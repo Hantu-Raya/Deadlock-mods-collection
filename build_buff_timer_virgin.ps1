@@ -207,6 +207,13 @@ for ($i = 0; $i -lt $validators.Count; $i++) {
         throw "$($validators[$i].Name) failed with exit code $($results[$i].ExitCode)"
     }
 }
+
+# WIDGETS switches: hiding, skipped logic, the schema 7 "x" mask, save/restore and RESET.
+$widgetsValidator = Join-Path $root 'buff_timer_virgin\scripts\validate-widget-toggles.js'
+& node $widgetsValidator
+if ($LASTEXITCODE -ne 0) {
+    throw "Widget toggle validator failed with exit code $LASTEXITCODE"
+}
 foreach ($script in @($compressedScript, $compressedSettingsScript)) {
     $stagedSource = [System.IO.File]::ReadAllText($script)
     $productionSource = [regex]::Replace(
@@ -241,6 +248,8 @@ Invoke-Closure -Jobs @(
             'BuffTime',
             'bt_timer_gen',
             'bt_linger_prev',
+            'bt_widgets_off',
+            'bt-widget-off',
             'TimerOverlayFrame',
             'MinimapGlowClip',
             'BTLingerLayer',
@@ -270,7 +279,9 @@ Invoke-Closure -Jobs @(
             'file://{resources}/layout/bt_minimap_settings.xml',
             'bt-linger-off',
             'bt-glow-off',
-            'bt_settings_gen'
+            'bt_settings_gen',
+            'bt_widgets_off',
+            'BTWidgetClaims'
         )
     }
 )
