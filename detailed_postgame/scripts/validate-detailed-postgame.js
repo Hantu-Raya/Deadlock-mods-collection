@@ -1839,6 +1839,9 @@ check("board: each player's 12 item cells as in game (items, empty slots, a lock
   const times = (t, k) => items(t, k).children.filter((p) => p.paneltype === "CitadelModIcon").map((icon) => (label(icon) ? label(icon).text : ""));
   deq(times(0, 0), ["1:04", "10:32", "10:32", "18:20", "28:01", "", "", "", ""], "kept items: the last purchase, in that order; no time on empty slots");
   deq(times(0, 3), Array(9).fill(""), "a player deadlock-api does not list: no times");
+  // "17:23" was cut to "17..." in a 45 px icon shown at 75 % (user 2026-11-23): small enough to fit, never an ellipsis.
+  const firstLabel = label(items(0, 0).children.find((p) => p.paneltype === "CitadelModIcon"));
+  assert.ok(parseFloat(firstLabel.style.fontSize) <= 14 && firstLabel.style.textOverflow === "noclip", "buy time fits its icon: 14 px, noclip");
   // Shown on the hovered icon only, by the item hover poll.
   const box = items(0, 0);
   const icons = box.children.filter((p) => p.paneltype === "CitadelModIcon");

@@ -2729,8 +2729,11 @@
   const BUY_TAIL_S = 0.5; // the tooltip layer stays hidden this long after the last hover (the stock hide lags)
   const BUY_RETRY_MS = 60000;
   // Styled inline: the board's stylesheet does not reach the stock scoreboard's panels (live 2026-11-23).
-  const BUY_LABEL = { horizontalAlign: "center", verticalAlign: "bottom", marginBottom: "3px", padding: "1px 5px", borderRadius: "3px",
-    backgroundColor: "#10130Ddd", color: "#FFEFD7", fontSize: "17px", fontWeight: "bold", zIndex: "10", visibility: "collapse" };
+  // 14 px and 2 px sides: the 45 px icon (shown at 75 %) holds "28:01"; 17 px with 5 px sides cut "17:23" to "17..."
+  // (user screenshot 2026-11-23). noclip: a longer time ("1:02:03") draws past the icon's edges instead of an ellipsis.
+  const BUY_LABEL = { horizontalAlign: "center", verticalAlign: "bottom", marginBottom: "2px", padding: "1px 2px", borderRadius: "3px",
+    backgroundColor: "#10130Ddd", color: "#FFEFD7", fontSize: "14px", fontWeight: "bold", letterSpacing: "0px", textOverflow: "noclip",
+    zIndex: "10", visibility: "collapse" };
   // opacity inline as on the stock icons (styleItems): stock rules may fade the container's children.
   // A blank cell is drawn as the game's empty item slot, a dark square with a thin light border (user 2026-11-23: "like
   // the base game empty boxes"); a locked one has the stock item lock on it. It lives in the stock icon, first and the
