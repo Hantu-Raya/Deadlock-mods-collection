@@ -108,3 +108,10 @@ citadel_events/
 
 # Local secrets
 .env
+
+# DLF: kept local only (user 2026-11-23)
+dlf/
+build_dlf.ps1
+
+# yabuddy: kept local only (user 2026-11-23)
+yabuddy/
