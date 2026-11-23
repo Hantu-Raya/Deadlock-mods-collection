@@ -83,11 +83,14 @@ function Get-HpColorsRewriteClosureContract {
         'dlf_state.js' {
             return @('DLFState', 'dlf_match_state', 'DLFC1.')
         }
+        'dlf_host.js' {
+            return @('DLFHost', 'DLFHostStop', 'DLFState', 'CitadelHudRoot', 'CitadelHudTopBarPlayer', 'cardsVersion', 'spec_mode', 'replay_playback')
+        }
         'dlf_banner.js' {
             return @('DLFBannerStop', 'DLFBanner')
         }
         'dlf_menu.js' {
-            return @('DLFMenuStop', 'DLFMenuCancel', 'hantu-raya.github.io/hpv2-store/dlf/', 'TextEntryCopyToClipboard')
+            return @('DLFMenuStop', 'DLFMenuAttach', 'DLFMenuOpen', 'DLFMenuUnsaved', 'DLFMenuAdoptRecord', 'hantu-raya.github.io/hpv2-store/dlf/', 'TextEntryCopyToClipboard')
         }
         'dlf_debuffs.js' {
             return @('DLFDebuffsStop', 'DLF_DEBUFF_SNAPSHOT', 'DLF_DEBUFF_CONFIG')
@@ -124,6 +127,12 @@ function Get-HpColorsRewriteClosureContract {
         }
         'dlf_pg_board.js' {
             return @('NSStop', 'CitadelMatchDetailsUpdated', 'CitadelPostGameSelectScreenIndex', 'DispatchPanelEvent', 'PostGameGraphTooltip', 'accountid', 'dlf/dlf_pg_column.xml', 'PageVisible', 'DLFM1:', 'ClientUI_FireOutput')
+        }
+        'dlf_lobby.js' {
+            return @('DLFLobbyStop', 'CitadelPrivateLobbyTeamSlot', 'Team1Listing', 'LobbyInfo', 'DLFL1:', 'DLFL1S:', 'ClientUI_FireOutput', 'accountid', 'PageVisible', 'layout/dlf/lobby_setup.xml', 'layout/dlf/lobby_alias.xml', 'HTMLTitle')
+        }
+        'dlf_link.js' {
+            return @('DLFLinkStop', 'DLFLinkReplay', 'DLFL1:', 'DLFL1S:', 'ClientUI_FireOutput', 'RegisterForUnhandledEvent')
         }
         'pickup_host.js' {
             return @('DLFPickupHostStop', 'DLFOnDebuffConfig', 'ClientUI_FireOutput')

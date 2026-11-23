@@ -1,0 +1,7 @@
+src/
+src_compiled/
+stage/
+out/
+chk/
+backup/
+*.log
