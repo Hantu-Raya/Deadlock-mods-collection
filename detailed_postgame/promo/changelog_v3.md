@@ -31,16 +31,28 @@ The board now loads a small page from the mod's GitHub to keep your row choices 
 
 ## Discord update post
 
+Same format as the v2 post: a linked `# [Update]` heading, then `Type - entry.` lines with a blank line between.
+
 ```
-**Detailed Postgame v3** is out
-- **Match timeline**: hover the soul lead graph and the whole board shows that moment. Souls, kills, deaths, damage, healing, souls by source, items and team totals, with the highlights on that moment's leaders.
-- **Pick your stats**: click a row name for souls/min, KDA, damage taken, kill participation, damage per minute or per life, bullet, headshot, ability or melee damage, and more. Right click goes back. Your choices are kept.
-- **Items**: buy order, empty slots like the game's, locks on extra slots not unlocked, and hover an item for its buy time.
-- **Create Build** next to commend when you hover a player's card.
-- Healing now includes barriers, like Statlocker and deadlock-api.
+# [Update](https://gamebanana.com/mods/739947)
 
-Buy times come from deadlock-api.com (asked once per match on your first hover). Row choices are saved by a small page from the mod's GitHub, kept on your PC.
+Addition - Match timeline: hover the soul lead graph and the whole board shows that moment, with the time and the soul lead on the graph. Move off the graph to get the final board back.
 
-Download: <https://gamebanana.com/mods/739947>
-Support: <https://ko-fi.com/hantuaraya>
+Addition - The best-value highlights move to the leaders at the hovered moment.
+
+Addition - Click a row name to swap it to another stat of its kind: souls/min, KDA, damage taken, kill participation, damage per minute or per life, bullet, headshot, ability and melee damage, healing only, barriers. Right click goes back. Your choices are kept.
+
+Addition - Hovering a row name shows a bar per stat it can show, the current one lit.
+
+Addition - Hover an item to see when it was bought (from deadlock-api.com, asked once per match on your first hover).
+
+Addition - Hover a player's card to show the Create Build button next to commend.
+
+Improvement - Final items line up in the order they were bought, and empty slots look like the game's own.
+
+Improvement - A lock shows on each extra item slot the team did not unlock with a Walker kill.
+
+Adjustment - Healing now includes barriers, as Statlocker and deadlock-api count it.
+
+Adjustment - Row choices are saved by a small page from the mod's GitHub (kept on your PC), and buy times come from deadlock-api.com. Everything else is still read from the game.
 ```
