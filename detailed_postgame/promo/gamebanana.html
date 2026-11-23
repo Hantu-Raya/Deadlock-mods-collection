@@ -1,32 +1,57 @@
 <strong>[<a href="https://www.twitch.tv/hanturaya101" target="_blank">Twitch</a>]</strong> | <strong>[<a href="https://x.com/hanturaya" target="_blank">Twitter</a>]</strong> | <strong>[<a href="https://ko-fi.com/hantuaraya" target="_blank">Support</a>]</strong><br><br>
-Detailed Postgame turns the post-game Scoreboard screen into a stats board for all 12 players. It shows every stat of the match on one screen: exact numbers, where each player's souls came from, final items, and a soul lead graph with the objectives marked on it. It appears whenever the game opens a match on the post-game page.<br><br>
+Detailed Postgame turns the post-game Scoreboard screen into a stats board for all 12 players. It shows every stat of the match on one screen: exact numbers, where each player's souls came from, final items, and a soul lead graph with the objectives marked on it. Hover the graph to see the whole board at any moment of the match. It appears whenever the game opens a match on the post-game page.<br><br>
 
 <b>Exact numbers</b>
 <ul>
-<li>Full values, not rounded: souls, kills, deaths, assists, player damage, objective damage and healing for every player.</li>
+<li>Full values, not rounded: souls, kills, deaths, assists, player damage, objective damage and healing for every player. Healing includes barriers, as Statlocker and deadlock-api count it.</li>
 <li>The best value in the match for each stat is highlighted.</li>
 <li>MVP and Key Player slips sit on the hero portraits.</li>
-<li>Team net worth, kills, game time and match ID are in the header.</li>
+<li>Team net worth, kills, game time, game mode and match ID are in the header.</li>
+</ul>
+
+<b>Pick the stat for each row</b>
+<ul>
+<li>Click a row name to swap that row to another stat of the same kind. Right click goes back.</li>
+<li>Souls: total souls, souls per minute.</li>
+<li>Kills: kills, KDA.</li>
+<li>Deaths: deaths, damage taken, damage taken per life.</li>
+<li>Assists: assists, kill participation.</li>
+<li>Player damage: total, per minute, per life, bullet, headshot, ability and melee damage.</li>
+<li>Objective damage: total, per minute.</li>
+<li>Healing: healing with barriers, healing only, barriers.</li>
+<li>Hovering a row name shows a bar for each stat it can show, with the current one lit. Your choices are kept for the next match.</li>
+</ul>
+
+<b>Soul lead graph and match timeline</b>
+<ul>
+<li>Shows which team was ahead, and by how much, over the whole match.</li>
+<li>Guardians, Walkers and base Guardians are marked on the timeline in the colour of the team that took them.</li>
+<li>Both teams' peak leads and the final lead are labelled.</li>
+<li>Hover anywhere on the graph and the whole board shows that moment: every player's souls, kills, deaths, damage and healing, souls by source, items, team net worth, kills and the game time. The highlights move to the leaders at that moment. A marker on the graph shows the time and the soul lead. Move the mouse off the graph and the final board comes back.</li>
+<li>Assists have no timeline in the game, so they stay at their final value, dimmed.</li>
 </ul>
 
 <b>Souls by source and final items</b>
 <ul>
 <li>Each player's souls split by source, with percentages: troopers, neutrals, breakables, team bonus, enemy kills, objectives, urn, assists and denies.</li>
-<li>Each player's final items sit below.</li>
-</ul>
-
-<b>Soul lead graph</b>
-<ul>
-<li>Shows which team was ahead, and by how much, over the whole match.</li>
-<li>Guardians, Walkers and base Guardians are marked on the timeline in the colour of the team that took them.</li>
-<li>Both teams' peak leads and the final lead are labelled.</li>
+<li>Final items, with empty slots drawn like the game's own. Once purchase times are in (see below), the items line up in the order they were bought.</li>
+<li>A lock shows on each extra slot the team did not unlock: one more slot opens per enemy Walker killed. Street Brawl has its own slot rules, so it shows no locks.</li>
+<li>Hover an item to see when it was bought.</li>
 </ul>
 
 <b>Other details</b>
 <ul>
+<li>Hover a player's card for the commend button, when the game lets you commend them, and the Create Build button, which makes a build from that player's items.</li>
 <li>Click the match ID in the header to copy it.</li>
+<li>Works in Street Brawl: smaller teams stay centred, and rows with no data for the match are dropped.</li>
 <li>Fits 4:3 screens: the board scales down so nothing is cut off.</li>
-<li>The board reads everything from the game's own post-game page. It makes no web requests.</li>
+</ul>
+
+<b>Web requests</b>
+<ul>
+<li>Everything on the board is read from the game's own post-game page, except for two things.</li>
+<li>Your row choices are saved on a small page from the mod's GitHub (<a href="https://hantu-raya.github.io/hpv2-store/dps/v1/" target="_blank">hantu-raya.github.io/hpv2-store</a>), loaded in the game's hidden web panel. The choices stay on your PC.</li>
+<li>Purchase times are not in the game. The first time you hover the graph or a player's items, that page asks <a href="https://deadlock-api.com" target="_blank">deadlock-api.com</a> for the match's purchases, once per match. A very new match may not be there yet: the board says so under FINAL ITEMS and tries again later.</li>
 </ul>
 
 <b>Install</b>
@@ -45,12 +70,14 @@ If you already have a <code>pak11_dir.vpk</code> from another mod, rename this o
 
 <b>Known limits</b>
 <ul>
-<li>The graph, the objective markers and souls by source take a moment to appear after the board opens, because the board reads them from the game's Graphs screen.</li>
+<li>The graph, the objective markers, souls by source and the timeline take a few seconds to appear after the board opens, because the board reads them from the game's Graphs screen.</li>
+<li>The timeline has one step per 1/40 of the match, the steps the game's graphs give, not one per minute.</li>
+<li>Damage taken comes from the game's Damage from Players graph and reads 10 to 28 % higher than deadlock-api's number.</li>
 <li>The mid boss, the shrines, the patron and one of the Walkers are not on the timeline. The game's post-game page does not list them.</li>
-<li>A player with more than 15 final items overlaps the top edge of the graph.</li>
+<li>The commend button only shows on matches you played, when the game lets you commend.</li>
 </ul>
 
 <b>Support</b><br>
 The mod is free. If you want to support my work, the DONATE button under the page buttons on the board opens <a href="https://ko-fi.com/hantuaraya" target="_blank">ko-fi.com/hantuaraya</a>.<br><br>
 
-Detailed Postgame v1 by hanturaya. Source: <a href="https://github.com/Hantu-Raya/Deadlock-mods-collection" target="_blank">github.com/Hantu-Raya/Deadlock-mods-collection</a>
+Detailed Postgame v3 by hanturaya. Source: <a href="https://github.com/Hantu-Raya/Deadlock-mods-collection" target="_blank">github.com/Hantu-Raya/Deadlock-mods-collection</a>

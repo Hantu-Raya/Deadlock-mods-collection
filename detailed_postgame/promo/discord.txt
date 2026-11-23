@@ -1,13 +1,16 @@
-# Detailed Postgame v1
-Turns the post-game **Scoreboard** screen into a stats board for all 12 players. Every stat of the match on one screen.
+# Detailed Postgame v3
+Turns the post-game **Scoreboard** screen into a stats board for all 12 players. Every stat of the match on one screen, and the whole board at any moment of the match.
 
 **What it shows**
-- **Exact numbers**, not rounded: souls, kills, deaths, assists, player damage, objective damage and healing. The best value in the match is highlighted.
+- **Exact numbers**, not rounded: souls, kills, deaths, assists, player damage, objective damage and healing (with barriers). The best value in the match is highlighted.
+- **Pick the stat for each row**: click a row name for souls/min, KDA, damage taken, kill participation, damage per minute or per life, bullet, headshot, ability or melee damage, and more. Right click goes back. Your choices are kept.
+- **Match timeline**: hover the soul lead graph and the whole board shows that moment, with the highlights on that moment's leaders.
 - **Souls by source** for every player: troopers, neutrals, breakables, team bonus, enemy kills, objectives, urn, assists and denies.
-- **Final items**, plus MVP and Key Player slips.
-- **Soul lead graph**: who was ahead and by how much, with objectives marked in the colour of the team that took them.
-- Click the **match ID** to copy it.
-- Fits **4:3** screens.
+- **Final items** in buy order, empty slots like the game's, locks on extra slots not unlocked. Hover an item for its buy time.
+- **Soul lead graph** with objectives marked in the colour of the team that took them.
+- Hover a player's card for **commend** and **Create Build**.
+- Game mode and match ID in the header. Click the match ID to copy it.
+- Works in **Street Brawl** and fits **4:3** screens.
 
 **Install**
 1. Put `pak11_dir.vpk` in `Deadlock\game\citadel\addons`.
@@ -17,7 +20,7 @@ Turns the post-game **Scoreboard** screen into a stats board for all 12 players.
 **Notes**
 - Only one mod can own the post-game page. With Observer HUD or DLF installed, their board shows instead.
 - Works alongside ShowRank.
-- Reads everything from the game's own post-game page. No web requests.
+- Row choices are saved by a small page from the mod's GitHub (kept on your PC). Buy times come from deadlock-api.com, asked once per match on your first hover.
 
 Free. Support: <https://ko-fi.com/hantuaraya>
 Download: <https://gamebanana.com/mods/739947>

@@ -1,0 +1,228 @@
+11/23 11:40:16 [PanoramaScript] [DPS] board loaded
+11/23 11:40:17 [PanoramaScript] [DPS] mode: STANDARD MATCH (LOBBY)
+11/23 11:40:17 [PanoramaScript] [DPS] items: 12 max, 4 rows, graph pushed 0px, per column 12,12,12,12,12,12,12,12,12,12,12,12
+11/23 11:40:17 [PanoramaScript] [DPS] board shown: match 121685912, 6v6, 23:47
+11/23 11:40:17 [PanoramaScript] [DPS] data rows begin 2
+11/23 11:40:17 [PanoramaScript] [DPS] data rows + {"win":false,"totals":{"souls":130660,"kills":17,"deaths":39,"assists":43,"pdmg":121273,"odmg":7859,"heal":36726},"rows":[{"hero":86,"account":"1066762570","mvp":0,"souls":19267,"kills":3,"deaths":6,"assists":5,"pdmg":20899,"odmg":542,"heal":5870},{"hero":11,"account":"170723536","mvp":0,"souls":22095,"kills":3,"deaths":6,"assists":8,"pdmg":11732,"odmg":1554,"heal":8251},{"hero":65,"account":"1011336875","mvp":0,"souls":22806,"kills":3,"deaths":7,"assists":5,"pdmg":13406,"odmg":858,"heal":2241},{"hero":6,"account":"490375281","mvp":3,"souls":20309,"kills":2,"deaths":7,"assists":11,"pdmg":26241,"odmg":3473,"heal":7901},{"hero":31,"account":"318832623","mvp":0,"souls":26779,"kills":5,"deaths":5,"assists":6,"pdmg":16297,"odmg":1353,"heal":3116},{"hero":77,"account":"168616803","mvp":0,"souls":19404,"kills":1,"deaths":8,"assists":8,"pdmg":32698,"odmg":79,"heal":9347}]}
+11/23 11:40:17 [PanoramaScript] [DPS] data rows + {"win":true,"totals":{"souls":171452,"kills":39,"deaths":17,"assists":83,"pdmg":128671,"odmg":55061,"heal":67251},"rows":[{"hero":87,"account":"767130300","mvp":0,"souls":24753,"kills":3,"deaths":2,"assists":14,"pdmg":20011,"odmg":3826,"heal":23885},{"hero":18,"account":"1026868463","mvp":0,"souls":27825,"kills":10,"deaths":4,"assists":17,"pdmg":24925,"odmg":2100,"heal":11603},{"hero":7,"account":"1125154645","mvp":2,"souls":35146,"kills":9,"deaths":2,"assists":7,"pdmg":25344,"odmg":29703,"heal":4647},{"hero":84,"account":"897049097","mvp":0,"souls":28821,"kills":4,"deaths":2,"assists":12,"pdmg":12637,"odmg":12744,"heal":865},{"hero":15,"account":"1018009958","mvp":1,"souls":28066,"kills":9,"deaths":3,"assists":18,"pdmg":33733,"odmg":4875,"heal":7022},{"hero":12,"account":"1812398528","mvp":0,"souls":26841,"kills":4,"deaths":4,"assists":15,"pdmg":12021,"odmg":1813,"heal":19229}]}
+11/23 11:40:17 [PanoramaScript] [DPS] scan: 69 steps, 40 columns, button heroes 11,6,31,86,65,77,87,18,15,7,84,12
+11/23 11:40:18 [PanoramaScript] [DPS] scan: lane 1: left team 1 by picked button, left heroes 86,11,65,6,31,77
+11/23 11:40:18 [PanoramaScript] [DPS] scan: lane 2: left team 1 by picked button, left heroes 86,11,65,6,31,77
+11/23 11:40:18 [PanoramaScript] [DPS] scan: lane 3: left team 1 by picked button, left heroes 86,11,65,6,31,77
+11/23 11:40:18 [PanoramaScript] [DPS] scan done in 336 ms, 3 frames, 3 retries, 0 failed: 40 lead points, 12 souls, 3 lanes, 12 objectives
+11/23 11:40:18 [PanoramaScript] [DPS] data series begin 40
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":35,"a":1936,"b":2110}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":71,"a":3927,"b":4280}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":107,"a":5919,"b":6450}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":142,"a":7855,"b":8560}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":178,"a":9846,"b":10730}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":214,"a":12030,"b":13426}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":249,"a":14165,"b":16077}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":285,"a":16360,"b":18804}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":321,"a":18556,"b":21531}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":356,"a":20690,"b":24182}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":392,"a":23647,"b":28058}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":428,"a":26699,"b":32077}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":463,"a":29666,"b":35985}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":499,"a":32717,"b":40004}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":535,"a":35769,"b":44024}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":570,"a":38490,"b":48569}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":606,"a":41247,"b":53353}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":642,"a":44003,"b":58137}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":677,"a":46683,"b":62788}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":713,"a":49440,"b":67572}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":749,"a":52882,"b":71593}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":784,"a":56390,"b":75323}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":820,"a":59998,"b":79159}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":856,"a":63605,"b":82996}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":891,"a":67113,"b":86726}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":927,"a":71002,"b":91675}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":963,"a":74984,"b":96994}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":998,"a":78856,"b":102166}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":1034,"a":82839,"b":107486}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":1070,"a":86821,"b":112805}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":1105,"a":90693,"b":117977}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":1141,"a":94675,"b":123297}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":1177,"a":98658,"b":128616}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":1212,"a":102759,"b":134100}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":1248,"a":107431,"b":140354}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":1284,"a":112103,"b":146608}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":1319,"a":116645,"b":152689}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":1355,"a":121316,"b":158943}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":1391,"a":125988,"b":165197}
+11/23 11:40:18 [PanoramaScript] [DPS] data series + {"t":1427,"a":130660,"b":171451}
+11/23 11:40:18 [PanoramaScript] [DPS] data souls begin 12
+11/23 11:40:18 [PanoramaScript] [DPS] data souls + {"hero":11,"total":21408,"rows":[{"name":"Troopers","value":13184,"pct":62},{"name":"Enemy Kills","value":2762,"pct":13},{"name":"Trophy Collector","value":1878,"pct":9},{"name":"Haunts","value":843,"pct":4},{"name":"Kill Assists","value":827,"pct":4},{"name":"Objectives","value":710,"pct":3},{"name":"Team Catch-Up","value":671,"pct":3},{"name":"Breakable Pickups","value":383,"pct":2},{"name":"Denies","value":150,"pct":1}]}
+11/23 11:40:18 [PanoramaScript] [DPS] data souls + {"hero":6,"total":19705,"rows":[{"name":"Troopers","value":9723,"pct":49},{"name":"Haunts","value":3629,"pct":18},{"name":"Enemy Kills","value":1998,"pct":10},{"name":"Kill Assists","value":1390,"pct":7},{"name":"Objectives","value":1355,"pct":7},{"name":"Breakable Pickups","value":1226,"pct":6},{"name":"Team Catch-Up","value":315,"pct":2},{"name":"Denies","value":69,"pct":0}]}
+11/23 11:40:18 [PanoramaScript] [DPS] data souls + {"hero":31,"total":26091,"rows":[{"name":"Troopers","value":14717,"pct":56},{"name":"Enemy Kills","value":5168,"pct":20},{"name":"Breakable Pickups","value":2075,"pct":8},{"name":"Haunts","value":1920,"pct":7},{"name":"Objectives","value":712,"pct":3},{"name":"Team Catch-Up","value":690,"pct":3},{"name":"Kill Assists","value":676,"pct":3},{"name":"Denies","value":133,"pct":1}]}
+11/23 11:40:18 [PanoramaScript] [DPS] data souls + {"hero":86,"total":19064,"rows":[{"name":"Troopers","value":10113,"pct":53},{"name":"Enemy Kills","value":2589,"pct":14},{"name":"Breakable Pickups","value":1806,"pct":9},{"name":"Team Catch-Up","value":1512,"pct":8},{"name":"Kill Assists","value":1407,"pct":7},{"name":"Objectives","value":921,"pct":5},{"name":"Haunts","value":435,"pct":2},{"name":"Denies","value":281,"pct":1}]}
+11/23 11:40:18 [PanoramaScript] [DPS] data souls + {"hero":65,"total":22951,"rows":[{"name":"Troopers","value":15034,"pct":66},{"name":"Enemy Kills","value":2501,"pct":11},{"name":"Haunts","value":2401,"pct":10},{"name":"Breakable Pickups","value":736,"pct":3},{"name":"Objectives","value":713,"pct":3},{"name":"Cultist Sacrifice","value":699,"pct":3},{"name":"Kill Assists","value":628,"pct":3},{"name":"Denies","value":125,"pct":1},{"name":"Team Catch-Up","value":114,"pct":0}]}
+11/23 11:40:18 [PanoramaScript] [DPS] data souls + {"hero":77,"total":19271,"rows":[{"name":"Troopers","value":10256,"pct":53},{"name":"Urn","value":2230,"pct":12},{"name":"Breakable Pickups","value":2187,"pct":11},{"name":"Enemy Kills","value":1653,"pct":9},{"name":"Kill Assists","value":846,"pct":4},{"name":"Objectives","value":709,"pct":4},{"name":"Haunts","value":662,"pct":3},{"name":"Team Catch-Up","value":540,"pct":3},{"name":"Denies","value":188,"pct":1}]}
+11/23 11:40:18 [PanoramaScript] [DPS] data souls + {"hero":87,"total":24486,"rows":[{"name":"Troopers","value":8453,"pct":35},{"name":"Objectives","value":4015,"pct":16},{"name":"Haunts","value":3495,"pct":14},{"name":"Breakable Pickups","value":2362,"pct":10},{"name":"Kill Assists","value":2093,"pct":9},{"name":"Team Catch-Up","value":1819,"pct":7},{"name":"Enemy Kills","value":1400,"pct":6},{"name":"Urn","value":716,"pct":3},{"name":"Denies","value":133,"pct":1}]}
+11/23 11:40:18 [PanoramaScript] [DPS] data souls + {"hero":18,"total":28399,"rows":[{"name":"Troopers","value":8176,"pct":29},{"name":"Enemy Kills","value":4713,"pct":17},{"name":"Objectives","value":3974,"pct":14},{"name":"Haunts","value":3623,"pct":13},{"name":"Kill Assists","value":2604,"pct":9},{"name":"Trophy Collector","value":2144,"pct":8},{"name":"Breakable Pickups","value":1567,"pct":6},{"name":"Team Catch-Up","value":854,"pct":3},{"name":"Urn","value":716,"pct":3},{"name":"Denies","value":28,"pct":0}]}
+11/23 11:40:18 [PanoramaScript] [DPS] data souls + {"hero":15,"total":27561,"rows":[{"name":"Troopers","value":8823,"pct":32},{"name":"Enemy Kills","value":4565,"pct":17},{"name":"Objectives","value":4062,"pct":15},{"name":"Haunts","value":3798,"pct":14},{"name":"Kill Assists","value":3181,"pct":12},{"name":"Urn","value":1666,"pct":6},{"name":"Breakable Pickups","value":1411,"pct":5},{"name":"Denies","value":55,"pct":0}]}
+11/23 11:40:18 [PanoramaScript] [DPS] data souls + {"hero":7,"total":34496,"rows":[{"name":"Troopers","value":15049,"pct":44},{"name":"Objectives","value":5247,"pct":15},{"name":"Haunts","value":3938,"pct":11},{"name":"Enemy Kills","value":3328,"pct":10},{"name":"Breakable Pickups","value":2715,"pct":8},{"name":"Urn","value":2366,"pct":7},{"name":"Kill Assists","value":1361,"pct":4},{"name":"Denies","value":492,"pct":1}]}
+11/23 11:40:18 [PanoramaScript] [DPS] data souls + {"hero":84,"total":28505,"rows":[{"name":"Troopers","value":11650,"pct":41},{"name":"Haunts","value":5138,"pct":18},{"name":"Objectives","value":3953,"pct":14},{"name":"Breakable Pickups","value":2659,"pct":9},{"name":"Enemy Kills","value":1840,"pct":6},{"name":"Kill Assists","value":1662,"pct":6},{"name":"Urn","value":716,"pct":3},{"name":"Cultist Sacrifice","value":703,"pct":2},{"name":"Team Catch-Up","value":108,"pct":0},{"name":"Denies","value":76,"pct":0}]}
+11/23 11:40:18 [PanoramaScript] [DPS] data souls + {"hero":12,"total":26157,"rows":[{"name":"Troopers","value":7223,"pct":28},{"name":"Haunts","value":3994,"pct":15},{"name":"Objectives","value":3870,"pct":15},{"name":"Breakable Pickups","value":3677,"pct":14},{"name":"Team Catch-Up","value":2610,"pct":10},{"name":"Kill Assists","value":2110,"pct":8},{"name":"Enemy Kills","value":1606,"pct":6},{"name":"Urn","value":716,"pct":3},{"name":"Denies","value":351,"pct":1}]}
+11/23 11:40:18 [PanoramaScript] [DPS] data events begin 12
+11/23 11:40:18 [PanoramaScript] [DPS] data events + {"t":475,"tier":"tier1","owner":1,"killer":2}
+11/23 11:40:18 [PanoramaScript] [DPS] data events + {"t":478,"tier":"tier1","owner":1,"killer":2}
+11/23 11:40:18 [PanoramaScript] [DPS] data events + {"t":501,"tier":"tier1","owner":1,"killer":2}
+11/23 11:40:18 [PanoramaScript] [DPS] data events + {"t":641,"tier":"tier2","owner":1,"killer":2}
+11/23 11:40:18 [PanoramaScript] [DPS] data events + {"t":834,"tier":"tier1","owner":2,"killer":1}
+11/23 11:40:18 [PanoramaScript] [DPS] data events + {"t":986,"tier":"tier2","owner":1,"killer":2}
+11/23 11:40:18 [PanoramaScript] [DPS] data events + {"t":1002,"tier":"tier1","owner":2,"killer":1}
+11/23 11:40:18 [PanoramaScript] [DPS] data events + {"t":1120,"tier":"tier2","owner":1,"killer":2}
+11/23 11:40:18 [PanoramaScript] [DPS] data events + {"t":1163,"tier":"tier1","owner":2,"killer":1}
+11/23 11:40:18 [PanoramaScript] [DPS] data events + {"t":1321,"tier":"base","owner":1,"killer":2}
+11/23 11:40:18 [PanoramaScript] [DPS] data events + {"t":1323,"tier":"base","owner":1,"killer":2}
+11/23 11:40:18 [PanoramaScript] [DPS] data events + {"t":1370,"tier":"base","owner":1,"killer":2}
+11/23 11:40:18 [PanoramaScript] [DPS] graph: chart 1512x112, zero 56, half 44, scale 45000, 40 points, 1 run(s)
+11/23 11:40:19 [PanoramaScript] [DPS] probe options [{"id":"","text":"General"},{"id":"type_0","text":"Souls Collected"},{"id":"type_3","text":"Souls per Minute"},{"id":"type_1","text":"Kills"},{"id":"type_2","text":"Deaths"},{"id":"type_6","text":"Healing"},{"id":"type_12","text":"Lane Stats"},{"id":"","text":"Player-Specific"},{"id":"type_4","text":"Souls by Source"},{"id":"type_14","text":"Permanent Buffs"},{"id":"type_5","text":"Damage Breakdown"},{"id":"type_7","text":"Damage Dealt by Type"},{"id":"type_8","text":"Healing by Type"},{"id":"type_9","text":"Regen by Type"},{"id":"type_10","text":"Damage to Players"},{"id":"type_11","text":"Damage from Players"}] selected type_0
+11/23 11:40:19 [PanoramaScript] [DPS] probe TeamCtnLeft 6 kids PlayerButton4:Panel,PlayerButton1:Panel,PlayerButton5:Panel,PlayerButton2:Panel,PlayerButton3:Panel,PlayerButton6:Panel
+11/23 11:40:19 [PanoramaScript] [DPS] probe TeamCtnRight 6 kids PlayerButton7:Panel,PlayerButton8:Panel,PlayerButton10:Panel,PlayerButton11:Panel,PlayerButton9:Panel,PlayerButton12:Panel
+11/23 11:40:19 [PanoramaScript] [DPS] probe ---  General
+11/23 11:40:19 [PanoramaScript] [DPS] probe  player-nopick col -1 n=40 :: 23:47|35,146|12%|28,821|10%|28,066|9%|27,824|9%|26,841|9%|26,779|9%|24,753|8%|22,806|8%|22,095|7%|20,309|7%|19,404|6%|19,267|6%|302,111
+11/23 11:40:19 [PanoramaScript] [DPS] probe  player-nopick col 10 n=40 :: 6:32|5,158|10%|5,053|10%|4,727|9%|4,633|9%|4,256|8%|4,230|8%|4,094|8%|4,081|8%|4,060|8%|4,001|8%|3,751|7%|3,660|7%|51,705
+11/23 11:40:20 [PanoramaScript] [DPS] probe  pick1 col -1 n=40 :: 23:47|35,146|12%|28,821|10%|28,066|9%|27,824|9%|26,841|9%|26,779|9%|24,753|8%|22,806|8%|22,095|7%|20,309|7%|19,404|6%|19,267|6%|302,111
+11/23 11:40:20 [PanoramaScript] [DPS] probe  pick1+2 col -1 n=40 :: 23:47|35,146|12%|28,821|10%|28,066|9%|27,824|9%|26,841|9%|26,779|9%|24,753|8%|22,806|8%|22,095|7%|20,309|7%|19,404|6%|19,267|6%|302,111
+11/23 11:40:21 [PanoramaScript] [DPS] probe  pick2again col -1 n=40 :: 23:47|35,146|12%|28,821|10%|28,066|9%|27,824|9%|26,841|9%|26,779|9%|24,753|8%|22,806|8%|22,095|7%|20,309|7%|19,404|6%|19,267|6%|302,111
+11/23 11:40:21 [PanoramaScript] [DPS] probe  pick1again col -1 n=40 :: 23:47|35,146|12%|28,821|10%|28,066|9%|27,824|9%|26,841|9%|26,779|9%|24,753|8%|22,806|8%|22,095|7%|20,309|7%|19,404|6%|19,267|6%|302,111
+11/23 11:40:21 [PanoramaScript] [DPS] probe  team col -1 n=40 :: 23:47|Archmother|171,451|(57%)|Hidden King|130,660|(43%)|302,111
+11/23 11:40:22 [PanoramaScript] [DPS] probe  team col 0 n=40 :: 0:35|Archmother|2,110|(52%)|Hidden King|1,936|(48%)|4,046
+11/23 11:40:22 [PanoramaScript] [DPS] probe --- type_0 Souls Collected
+11/23 11:40:22 [PanoramaScript] [DPS] probe type_0 player-nopick col -1 n=40 :: 23:47|35,146|12%|28,821|10%|28,066|9%|27,824|9%|26,841|9%|26,779|9%|24,753|8%|22,806|8%|22,095|7%|20,309|7%|19,404|6%|19,267|6%|302,111
+11/23 11:40:23 [PanoramaScript] [DPS] probe type_0 player-nopick col 10 n=40 :: 6:32|5,158|10%|5,053|10%|4,727|9%|4,633|9%|4,256|8%|4,230|8%|4,094|8%|4,081|8%|4,060|8%|4,001|8%|3,751|7%|3,660|7%|51,705
+11/23 11:40:23 [PanoramaScript] [DPS] probe type_0 pick1 col -1 n=40 :: 23:47|35,146|12%|28,821|10%|28,066|9%|27,824|9%|26,841|9%|26,779|9%|24,753|8%|22,806|8%|22,095|7%|20,309|7%|19,404|6%|19,267|6%|302,111
+11/23 11:40:24 [PanoramaScript] [DPS] probe type_0 pick1+2 col -1 n=40 :: 23:47|35,146|12%|28,821|10%|28,066|9%|27,824|9%|26,841|9%|26,779|9%|24,753|8%|22,806|8%|22,095|7%|20,309|7%|19,404|6%|19,267|6%|302,111
+11/23 11:40:24 [PanoramaScript] [DPS] probe type_0 pick2again col -1 n=40 :: 23:47|35,146|12%|28,821|10%|28,066|9%|27,824|9%|26,841|9%|26,779|9%|24,753|8%|22,806|8%|22,095|7%|20,309|7%|19,404|6%|19,267|6%|302,111
+11/23 11:40:24 [PanoramaScript] [DPS] probe type_0 pick1again col -1 n=40 :: 23:47|35,146|12%|28,821|10%|28,066|9%|27,824|9%|26,841|9%|26,779|9%|24,753|8%|22,806|8%|22,095|7%|20,309|7%|19,404|6%|19,267|6%|302,111
+11/23 11:40:25 [PanoramaScript] [DPS] probe type_0 team col -1 n=40 :: 23:47|Archmother|171,451|(57%)|Hidden King|130,660|(43%)|302,111
+11/23 11:40:25 [PanoramaScript] [DPS] probe type_0 team col 0 n=40 :: 0:35|Archmother|2,110|(52%)|Hidden King|1,936|(48%)|4,046
+11/23 11:40:25 [PanoramaScript] [DPS] probe --- type_3 Souls per Minute
+11/23 11:40:26 [PanoramaScript] [DPS] probe type_3 player-nopick col -1 n=40 :: 23:47|1,478|12%|1,212|10%|1,180|9%|1,170|9%|1,129|9%|1,126|9%|1,041|8%|959|8%|929|7%|854|7%|816|6%|810|6%|12,703
+11/23 11:40:26 [PanoramaScript] [DPS] probe type_3 player-nopick col 10 n=40 :: 6:32|780|10%|761|10%|714|9%|696|9%|644|8%|641|8%|628|8%|616|8%|612|8%|605|8%|568|7%|555|7%|7,820
+11/23 11:40:27 [PanoramaScript] [DPS] probe type_3 pick1 col -1 n=40 :: 23:47|1,478|12%|1,212|10%|1,180|9%|1,170|9%|1,129|9%|1,126|9%|1,041|8%|959|8%|929|7%|854|7%|816|6%|810|6%|12,703
+11/23 11:40:27 [PanoramaScript] [DPS] probe type_3 pick1+2 col -1 n=40 :: 23:47|1,478|12%|1,212|10%|1,180|9%|1,170|9%|1,129|9%|1,126|9%|1,041|8%|959|8%|929|7%|854|7%|816|6%|810|6%|12,703
+11/23 11:40:27 [PanoramaScript] [DPS] probe type_3 pick2again col -1 n=40 :: 23:47|1,478|12%|1,212|10%|1,180|9%|1,170|9%|1,129|9%|1,126|9%|1,041|8%|959|8%|929|7%|854|7%|816|6%|810|6%|12,703
+11/23 11:40:28 [PanoramaScript] [DPS] probe type_3 pick1again col -1 n=40 :: 23:47|1,478|12%|1,212|10%|1,180|9%|1,170|9%|1,129|9%|1,126|9%|1,041|8%|959|8%|929|7%|854|7%|816|6%|810|6%|12,703
+11/23 11:40:28 [PanoramaScript] [DPS] probe type_3 team col -1 n=40 :: 23:47|Archmother|7,209|(57%)|Hidden King|5,494|(43%)|12,703
+11/23 11:40:29 [PanoramaScript] [DPS] probe type_3 team col 0 n=40 :: 0:35|Archmother|703|(52%)|Hidden King|645|(48%)|1,349
+11/23 11:40:29 [PanoramaScript] [DPS] probe --- type_1 Kills
+11/23 11:40:29 [PanoramaScript] [DPS] probe type_1 player-nopick col -1 n=40 :: 23:47|10|18%|9|16%|9|16%|5|9%|4|7%|4|7%|3|5%|3|5%|3|5%|3|5%|2|4%|1|2%|56
+11/23 11:40:29 [PanoramaScript] [DPS] probe type_1 player-nopick col 10 n=40 :: 6:32|2|22%|2|22%|1|11%|1|11%|1|11%|1|11%|1|11%|9
+11/23 11:40:30 [PanoramaScript] [DPS] probe type_1 pick1 col -1 n=40 :: 23:47|10|18%|9|16%|9|16%|5|9%|4|7%|4|7%|3|5%|3|5%|3|5%|3|5%|2|4%|1|2%|56
+11/23 11:40:30 [PanoramaScript] [DPS] probe type_1 pick1+2 col -1 n=40 :: 23:47|10|18%|9|16%|9|16%|5|9%|4|7%|4|7%|3|5%|3|5%|3|5%|3|5%|2|4%|1|2%|56
+11/23 11:40:31 [PanoramaScript] [DPS] probe type_1 pick2again col -1 n=40 :: 23:47|10|18%|9|16%|9|16%|5|9%|4|7%|4|7%|3|5%|3|5%|3|5%|3|5%|2|4%|1|2%|56
+11/23 11:40:31 [PanoramaScript] [DPS] probe type_1 pick1again col -1 n=40 :: 23:47|10|18%|9|16%|9|16%|5|9%|4|7%|4|7%|3|5%|3|5%|3|5%|3|5%|2|4%|1|2%|56
+11/23 11:40:32 [PanoramaScript] [DPS] probe type_1 team col -1 n=40 :: 23:47|Archmother|39|(70%)|Hidden King|17|(30%)|56
+11/23 11:40:32 [PanoramaScript] [DPS] probe type_1 team col 0 n=40 :: 0:35|0
+11/23 11:40:32 [PanoramaScript] [DPS] probe --- type_2 Deaths
+11/23 11:40:33 [PanoramaScript] [DPS] probe type_2 player-nopick col -1 n=40 :: 23:47|8|14%|7|13%|7|13%|6|11%|6|11%|5|9%|4|7%|4|7%|3|5%|2|4%|2|4%|2|4%|56
+11/23 11:40:33 [PanoramaScript] [DPS] probe type_2 player-nopick col 10 n=40 :: 6:32|2|22%|1|11%|1|11%|1|11%|1|11%|1|11%|1|11%|1|11%|9
+11/23 11:40:33 [PanoramaScript] [DPS] probe type_2 pick1 col -1 n=40 :: 23:47|8|14%|7|13%|7|13%|6|11%|6|11%|5|9%|4|7%|4|7%|3|5%|2|4%|2|4%|2|4%|56
+11/23 11:40:34 [PanoramaScript] [DPS] probe type_2 pick1+2 col -1 n=40 :: 23:47|8|14%|7|13%|7|13%|6|11%|6|11%|5|9%|4|7%|4|7%|3|5%|2|4%|2|4%|2|4%|56
+11/23 11:40:34 [PanoramaScript] [DPS] probe type_2 pick2again col -1 n=40 :: 23:47|8|14%|7|13%|7|13%|6|11%|6|11%|5|9%|4|7%|4|7%|3|5%|2|4%|2|4%|2|4%|56
+11/23 11:40:35 [PanoramaScript] [DPS] probe type_2 pick1again col -1 n=40 :: 23:47|8|14%|7|13%|7|13%|6|11%|6|11%|5|9%|4|7%|4|7%|3|5%|2|4%|2|4%|2|4%|56
+11/23 11:40:35 [PanoramaScript] [DPS] probe type_2 team col -1 n=40 :: 23:47|Hidden King|39|(70%)|Archmother|17|(30%)|56
+11/23 11:40:35 [PanoramaScript] [DPS] probe type_2 team col 0 n=40 :: 0:35|0
+11/23 11:40:36 [PanoramaScript] [DPS] probe --- type_6 Healing
+11/23 11:40:36 [PanoramaScript] [DPS] probe type_6 player-nopick col -1 n=40 :: 23:47|22,671|23%|19,229|20%|10,231|10%|9,347|10%|8,251|8%|7,901|8%|7,081|7%|5,670|6%|3,116|3%|2,241|2%|1,439|1%|865|1%|98,042
+11/23 11:40:36 [PanoramaScript] [DPS] probe type_6 player-nopick col 10 n=40 :: 6:32|1,869|18%|1,770|17%|1,648|16%|1,206|12%|1,195|11%|712|7%|651|6%|646|6%|390|4%|267|3%|42|0%|10,395
+11/23 11:40:37 [PanoramaScript] [DPS] probe type_6 pick1 col -1 n=40 :: 23:47|22,671|23%|19,229|20%|10,231|10%|9,347|10%|8,251|8%|7,901|8%|7,081|7%|5,670|6%|3,116|3%|2,241|2%|1,439|1%|865|1%|98,042
+11/23 11:40:37 [PanoramaScript] [DPS] probe type_6 pick1+2 col -1 n=40 :: 23:47|22,671|23%|19,229|20%|10,231|10%|9,347|10%|8,251|8%|7,901|8%|7,081|7%|5,670|6%|3,116|3%|2,241|2%|1,439|1%|865|1%|98,042
+11/23 11:40:38 [PanoramaScript] [DPS] probe type_6 pick2again col -1 n=40 :: 23:47|22,671|23%|19,229|20%|10,231|10%|9,347|10%|8,251|8%|7,901|8%|7,081|7%|5,670|6%|3,116|3%|2,241|2%|1,439|1%|865|1%|98,042
+11/23 11:40:38 [PanoramaScript] [DPS] probe type_6 pick1again col -1 n=40 :: 23:47|22,671|23%|19,229|20%|10,231|10%|9,347|10%|8,251|8%|7,901|8%|7,081|7%|5,670|6%|3,116|3%|2,241|2%|1,439|1%|865|1%|98,042
+11/23 11:40:39 [PanoramaScript] [DPS] probe type_6 team col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:39 [PanoramaScript] [DPS] probe type_6 team col 0 n=40 :: 0:35|Archmother|247|(51%)|Hidden King|242|(49%)|489
+11/23 11:40:39 [PanoramaScript] [DPS] probe --- type_12 Lane Stats
+11/23 11:40:39 [PanoramaScript] [DPS] probe type_12 player-nopick col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:40 [PanoramaScript] [DPS] probe type_12 player-nopick col 10 n=40 :: 6:32|Hidden King|5,375|(52%)|Archmother|5,020|(48%)|10,395
+11/23 11:40:40 [PanoramaScript] [DPS] probe type_12 pick1 col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:41 [PanoramaScript] [DPS] probe type_12 pick1+2 col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:41 [PanoramaScript] [DPS] probe type_12 pick2again col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:42 [PanoramaScript] [DPS] probe type_12 pick1again col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:42 [PanoramaScript] [DPS] probe type_12 team col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:42 [PanoramaScript] [DPS] probe type_12 team col 0 n=40 :: 0:35|Archmother|247|(51%)|Hidden King|242|(49%)|489
+11/23 11:40:43 [PanoramaScript] [DPS] probe ---  Player-Specific
+11/23 11:40:43 [PanoramaScript] [DPS] probe  player-nopick col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:43 [PanoramaScript] [DPS] probe  player-nopick col 10 n=40 :: 6:32|Hidden King|5,375|(52%)|Archmother|5,020|(48%)|10,395
+11/23 11:40:44 [PanoramaScript] [DPS] probe  pick1 col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:44 [PanoramaScript] [DPS] probe  pick1+2 col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:45 [PanoramaScript] [DPS] probe  pick2again col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:45 [PanoramaScript] [DPS] probe  pick1again col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:46 [PanoramaScript] [DPS] probe  team col -1 n=40 :: 23:47|Archmother|61,516|(63%)|Hidden King|36,526|(37%)|98,042
+11/23 11:40:46 [PanoramaScript] [DPS] probe  team col 0 n=40 :: 0:35|Archmother|247|(51%)|Hidden King|242|(49%)|489
+11/23 11:40:46 [PanoramaScript] [DPS] probe --- type_4 Souls by Source
+11/23 11:40:46 [PanoramaScript] [DPS] probe type_4 player-nopick col -1 n=40 :: 23:47|Troopers|13,184|(62%)|Enemy Kills|2,762|(13%)|Trophy Collector|1,878|(9%)|Haunts|843|(4%)|Kill Assists|827|(4%)|Objectives|710|(3%)|Team Catch-Up|671|(3%)|Breakable Pickups|383|(2%)|Denies|150|(1%)|21,408
+11/23 11:40:47 [PanoramaScript] [DPS] probe type_4 player-nopick col 10 n=40 :: 6:32|Troopers|2,831|(81%)|Enemy Kills|285|(8%)|Haunts|249|(7%)|Denies|80|(2%)|Kill Assists|22|(1%)|Trophy Collector|10|(0%)|3,477
+11/23 11:40:47 [PanoramaScript] [DPS] probe type_4 pick1 col -1 n=40 :: 23:47|Troopers|13,184|(62%)|Enemy Kills|2,762|(13%)|Trophy Collector|1,878|(9%)|Haunts|843|(4%)|Kill Assists|827|(4%)|Objectives|710|(3%)|Team Catch-Up|671|(3%)|Breakable Pickups|383|(2%)|Denies|150|(1%)|21,408
+11/23 11:40:48 [PanoramaScript] [DPS] probe type_4 pick1+2 col -1 n=40 :: 23:47|Troopers|9,723|(49%)|Haunts|3,629|(18%)|Enemy Kills|1,998|(10%)|Kill Assists|1,390|(7%)|Objectives|1,355|(7%)|Breakable Pickups|1,226|(6%)|Team Catch-Up|315|(2%)|Denies|69|(0%)|19,705
+11/23 11:40:48 [PanoramaScript] [DPS] probe type_4 pick2again col -1 n=40 :: 23:47|Troopers|9,723|(49%)|Haunts|3,629|(18%)|Enemy Kills|1,998|(10%)|Kill Assists|1,390|(7%)|Objectives|1,355|(7%)|Breakable Pickups|1,226|(6%)|Team Catch-Up|315|(2%)|Denies|69|(0%)|19,705
+11/23 11:40:49 [PanoramaScript] [DPS] probe type_4 pick1again col -1 n=40 :: 23:47|Troopers|13,184|(62%)|Enemy Kills|2,762|(13%)|Trophy Collector|1,878|(9%)|Haunts|843|(4%)|Kill Assists|827|(4%)|Objectives|710|(3%)|Team Catch-Up|671|(3%)|Breakable Pickups|383|(2%)|Denies|150|(1%)|21,408
+11/23 11:40:49 [PanoramaScript] [DPS] probe type_4 team col -1 n=40 :: 23:47|Troopers|13,184|(62%)|Enemy Kills|2,762|(13%)|Trophy Collector|1,878|(9%)|Haunts|843|(4%)|Kill Assists|827|(4%)|Objectives|710|(3%)|Team Catch-Up|671|(3%)|Breakable Pickups|383|(2%)|Denies|150|(1%)|21,408
+11/23 11:40:49 [PanoramaScript] [DPS] probe type_4 team col 0 n=40 :: 0:35|Troopers|218|(88%)|Haunts|24|(10%)|Denies|5|(2%)|247
+11/23 11:40:49 [PanoramaScript] [DPS] probe --- type_14 Permanent Buffs
+11/23 11:40:50 [PanoramaScript] [DPS] probe type_14 player-nopick col -1 n=40 :: 23:47|Fire Rate|+1.5%
+11/23 11:40:50 [PanoramaScript] [DPS] probe type_14 player-nopick col 10 n=40 :: 6:32
+11/23 11:40:51 [PanoramaScript] [DPS] probe type_14 pick1 col -1 n=40 :: 23:47|Fire Rate|+1.5%
+11/23 11:40:51 [PanoramaScript] [DPS] probe type_14 pick1+2 col -1 n=40 :: 23:47|Bonus Health|+60|Fire Rate|+5.5%|Ability Range|+0.75%|Move Speed|+0.30m|Cooldown Reduction|+0.75%|Spirit Resist|+0.75%|Weapon Damage|+4%
+11/23 11:40:52 [PanoramaScript] [DPS] probe type_14 pick2again col -1 n=40 :: 23:47|Bonus Health|+60|Fire Rate|+5.5%|Ability Range|+0.75%|Move Speed|+0.30m|Cooldown Reduction|+0.75%|Spirit Resist|+0.75%|Weapon Damage|+4%
+11/23 11:40:52 [PanoramaScript] [DPS] probe type_14 pick1again col -1 n=40 :: 23:47|Fire Rate|+1.5%
+11/23 11:40:52 [PanoramaScript] [DPS] probe type_14 team col -1 n=40 :: 23:47|Fire Rate|+1.5%
+11/23 11:40:53 [PanoramaScript] [DPS] probe type_14 team col 0 n=40 :: 0:35
+11/23 11:40:53 [PanoramaScript] [DPS] probe --- type_5 Damage Breakdown
+11/23 11:40:53 [PanoramaScript] [DPS] probe type_5 player-nopick col -1 n=40 :: 23:47|Troopers|24,486|(63%)|Enemy Players|11,732|(30%)|Objectives|1,554|(4%)|Haunts|964|(2%)|38,736
+11/23 11:40:54 [PanoramaScript] [DPS] probe type_5 player-nopick col 10 n=40 :: 6:32|Troopers|6,735|(70%)|Enemy Players|1,639|(17%)|Haunts|964|(10%)|Objectives|254|(3%)|9,593
+11/23 11:40:54 [PanoramaScript] [DPS] probe type_5 pick1 col -1 n=40 :: 23:47|Troopers|24,486|(63%)|Enemy Players|11,732|(30%)|Objectives|1,554|(4%)|Haunts|964|(2%)|38,736
+11/23 11:40:54 [PanoramaScript] [DPS] probe type_5 pick1+2 col -1 n=40 :: 23:47|Enemy Players|26,241|(41%)|Troopers|23,347|(37%)|Haunts|10,256|(16%)|Objectives|3,473|(5%)|63,317
+11/23 11:40:55 [PanoramaScript] [DPS] probe type_5 pick2again col -1 n=40 :: 23:47|Enemy Players|26,241|(41%)|Troopers|23,347|(37%)|Haunts|10,256|(16%)|Objectives|3,473|(5%)|63,317
+11/23 11:40:55 [PanoramaScript] [DPS] probe type_5 pick1again col -1 n=40 :: 23:47|Troopers|24,486|(63%)|Enemy Players|11,732|(30%)|Objectives|1,554|(4%)|Haunts|964|(2%)|38,736
+11/23 11:40:56 [PanoramaScript] [DPS] probe type_5 team col -1 n=40 :: 23:47|Troopers|24,486|(63%)|Enemy Players|11,732|(30%)|Objectives|1,554|(4%)|Haunts|964|(2%)|38,736
+11/23 11:40:56 [PanoramaScript] [DPS] probe type_5 team col 0 n=40 :: 0:35|Troopers|622|(77%)|Haunts|93|(12%)|Enemy Players|90|(11%)|804
+11/23 11:40:56 [PanoramaScript] [DPS] probe --- type_7 Damage Dealt by Type
+11/23 11:40:57 [PanoramaScript] [DPS] probe type_7 player-nopick col -1 n=40 :: 23:47|Singularity|4,797|(41%)|Gun Damage|2,873|(24%)|Kinetic Pulse|2,356|(20%)|Melee|1,046|(9%)|Gun Damage - Crit|660|(6%)|11,732
+11/23 11:40:57 [PanoramaScript] [DPS] probe type_7 player-nopick col 10 n=40 :: 6:32|Gun Damage|707|(43%)|Kinetic Pulse|325|(20%)|Gun Damage - Crit|260|(16%)|Melee|240|(15%)|Singularity|107|(7%)|1,639
+11/23 11:40:57 [PanoramaScript] [DPS] probe type_7 pick1 col -1 n=40 :: 23:47|Singularity|4,797|(41%)|Gun Damage|2,873|(24%)|Kinetic Pulse|2,356|(20%)|Melee|1,046|(9%)|Gun Damage - Crit|660|(6%)|11,732
+11/23 11:40:58 [PanoramaScript] [DPS] probe type_7 pick1+2 col -1 n=40 :: 23:47|Melee|13,158|(50%)|Gun Damage|5,078|(19%)|Siphon Life|1,819|(7%)|Melee Charge|1,730|(7%)|Gun Damage - Crit|1,087|(4%)|Shoulder Charge|1,052|(4%)|Stalker|812|(3%)|Seismic Impact|755|(3%)|Wretched Vapors|750|(3%)|26,241
+11/23 11:40:58 [PanoramaScript] [DPS] probe type_7 pick2again col -1 n=40 :: 23:47|Melee|13,158|(50%)|Gun Damage|5,078|(19%)|Siphon Life|1,819|(7%)|Melee Charge|1,730|(7%)|Gun Damage - Crit|1,087|(4%)|Shoulder Charge|1,052|(4%)|Stalker|812|(3%)|Seismic Impact|755|(3%)|Wretched Vapors|750|(3%)|26,241
+11/23 11:40:59 [PanoramaScript] [DPS] probe type_7 pick1again col -1 n=40 :: 23:47|Singularity|4,797|(41%)|Gun Damage|2,873|(24%)|Kinetic Pulse|2,356|(20%)|Melee|1,046|(9%)|Gun Damage - Crit|660|(6%)|11,732
+11/23 11:40:59 [PanoramaScript] [DPS] probe type_7 team col -1 n=40 :: 23:47|Singularity|4,797|(41%)|Gun Damage|2,873|(24%)|Kinetic Pulse|2,356|(20%)|Melee|1,046|(9%)|Gun Damage - Crit|660|(6%)|11,732
+11/23 11:41:00 [PanoramaScript] [DPS] probe type_7 team col 0 n=40 :: 0:35|Gun Damage|76|(84%)|Gun Damage - Crit|14|(16%)|90
+11/23 11:41:00 [PanoramaScript] [DPS] probe --- type_8 Healing by Type
+11/23 11:41:00 [PanoramaScript] [DPS] probe type_8 player-nopick col -1 n=40 :: 23:47|Rejuvenating Aurora|8,251|(100%)|8,251
+11/23 11:41:00 [PanoramaScript] [DPS] probe type_8 player-nopick col 10 n=40 :: 6:32|Rejuvenating Aurora|1,206|(100%)|1,206
+11/23 11:41:01 [PanoramaScript] [DPS] probe type_8 pick1 col -1 n=40 :: 23:47|Rejuvenating Aurora|8,251|(100%)|8,251
+11/23 11:41:01 [PanoramaScript] [DPS] probe type_8 pick1+2 col -1 n=40 :: 23:47|Infernal Resilience|3,309|(42%)|Melee Lifesteal|2,075|(26%)|Siphon Life|1,359|(17%)|Restorative Shot|1,158|(15%)|7,901
+11/23 11:41:02 [PanoramaScript] [DPS] probe type_8 pick2again col -1 n=40 :: 23:47|Infernal Resilience|3,309|(42%)|Melee Lifesteal|2,075|(26%)|Siphon Life|1,359|(17%)|Restorative Shot|1,158|(15%)|7,901
+11/23 11:41:02 [PanoramaScript] [DPS] probe type_8 pick1again col -1 n=40 :: 23:47|Rejuvenating Aurora|8,251|(100%)|8,251
+11/23 11:41:03 [PanoramaScript] [DPS] probe type_8 team col -1 n=40 :: 23:47|Rejuvenating Aurora|8,251|(100%)|8,251
+11/23 11:41:03 [PanoramaScript] [DPS] probe type_8 team col 0 n=40 :: 0:35|Rejuvenating Aurora|81|(100%)|81
+11/23 11:41:03 [PanoramaScript] [DPS] probe --- type_9 Regen by Type
+11/23 11:41:04 [PanoramaScript] [DPS] probe type_9 player-nopick col -1 n=40 :: 23:47|Home Base|3,155|(38%)|#medic_trooper_aoe_health_pickup_sapphire/regen|3,124|(38%)|Hero Base Regen|1,285|(16%)|Trophy Collector|631|(8%)|Transcendent Cooldown|31|(0%)|8,226
+11/23 11:41:04 [PanoramaScript] [DPS] probe type_9 player-nopick col 10 n=40 :: 6:32|#medic_trooper_aoe_health_pickup_sapphire/regen|917|(59%)|Hero Base Regen|472|(30%)|Trophy Collector|171|(11%)|Home Base|3|(0%)|1,562
+11/23 11:41:04 [PanoramaScript] [DPS] probe type_9 pick1 col -1 n=40 :: 23:47|Home Base|3,155|(38%)|#medic_trooper_aoe_health_pickup_sapphire/regen|3,124|(38%)|Hero Base Regen|1,285|(16%)|Trophy Collector|631|(8%)|Transcendent Cooldown|31|(0%)|8,226
+11/23 11:41:05 [PanoramaScript] [DPS] probe type_9 pick1+2 col -1 n=40 :: 23:47|Home Base|7,361|(56%)|#medic_trooper_aoe_health_pickup_sapphire/regen|3,181|(24%)|Hero Base Regen|1,369|(10%)|Infernal Resilience|918|(7%)|Monster Rounds|217|(2%)|#modifier_invis_bush|49|(0%)|13,095
+11/23 11:41:05 [PanoramaScript] [DPS] probe type_9 pick2again col -1 n=40 :: 23:47|Home Base|7,361|(56%)|#medic_trooper_aoe_health_pickup_sapphire/regen|3,181|(24%)|Hero Base Regen|1,369|(10%)|Infernal Resilience|918|(7%)|Monster Rounds|217|(2%)|#modifier_invis_bush|49|(0%)|13,095
+11/23 11:41:06 [PanoramaScript] [DPS] probe type_9 pick1again col -1 n=40 :: 23:47|Home Base|3,155|(38%)|#medic_trooper_aoe_health_pickup_sapphire/regen|3,124|(38%)|Hero Base Regen|1,285|(16%)|Trophy Collector|631|(8%)|Transcendent Cooldown|31|(0%)|8,226
+11/23 11:41:06 [PanoramaScript] [DPS] probe type_9 team col -1 n=40 :: 23:47|Home Base|3,155|(38%)|#medic_trooper_aoe_health_pickup_sapphire/regen|3,124|(38%)|Hero Base Regen|1,285|(16%)|Trophy Collector|631|(8%)|Transcendent Cooldown|31|(0%)|8,226
+11/23 11:41:07 [PanoramaScript] [DPS] probe type_9 team col 0 n=40 :: 0:35|#medic_trooper_aoe_health_pickup_sapphire/regen|35|(55%)|Hero Base Regen|29|(45%)|64
+11/23 11:41:07 [PanoramaScript] [DPS] probe --- type_10 Damage to Players
+11/23 11:41:07 [PanoramaScript] [DPS] probe type_10 player-nopick col -1 n=40 :: 23:47|2,778|24%|2,730|23%|2,412|21%|1,835|16%|1,213|10%|764|7%|11,732
+11/23 11:41:07 [PanoramaScript] [DPS] probe type_10 player-nopick col 10 n=40 :: 6:32|680|41%|654|40%|217|13%|88|5%|1,639
+11/23 11:41:08 [PanoramaScript] [DPS] probe type_10 pick1 col -1 n=40 :: 23:47|2,778|24%|2,730|23%|2,412|21%|1,835|16%|1,213|10%|764|7%|11,732
+11/23 11:41:08 [PanoramaScript] [DPS] probe type_10 pick1+2 col -1 n=40 :: 23:47|8,850|34%|5,581|21%|4,626|18%|3,203|12%|3,176|12%|805|3%|26,241
+11/23 11:41:09 [PanoramaScript] [DPS] probe type_10 pick2again col -1 n=40 :: 23:47|8,850|34%|5,581|21%|4,626|18%|3,203|12%|3,176|12%|805|3%|26,241
+11/23 11:41:09 [PanoramaScript] [DPS] probe type_10 pick1again col -1 n=40 :: 23:47|2,778|24%|2,730|23%|2,412|21%|1,835|16%|1,213|10%|764|7%|11,732
+11/23 11:41:10 [PanoramaScript] [DPS] probe type_10 team col -1 n=40 :: 23:47|2,778|24%|2,730|23%|2,412|21%|1,835|16%|1,213|10%|764|7%|11,732
+11/23 11:41:10 [PanoramaScript] [DPS] probe type_10 team col 0 n=40 :: 0:35|49|54%|41|46%|90
+11/23 11:41:10 [PanoramaScript] [DPS] probe --- type_11 Damage from Players
+11/23 11:41:11 [PanoramaScript] [DPS] probe type_11 player-nopick col -1 n=40 :: 23:47|7,027|29%|3,995|16%|3,446|14%|3,274|(13%)|2,344|10%|2,204|9%|2,079|9%|24,369
+11/23 11:41:11 [PanoramaScript] [DPS] probe type_11 player-nopick col 10 n=40 :: 6:32|1,310|46%|991|(35%)|507|18%|33|1%|18|1%|2,859
+11/23 11:41:11 [PanoramaScript] [DPS] probe type_11 pick1 col -1 n=40 :: 23:47|7,027|29%|3,995|16%|3,446|14%|3,274|(13%)|2,344|10%|2,204|9%|2,079|9%|24,369
+11/23 11:41:12 [PanoramaScript] [DPS] probe type_11 pick1+2 col -1 n=40 :: 23:47|9,883|29%|5,796|17%|5,626|(17%)|5,158|15%|4,911|14%|2,713|8%|34,087
+11/23 11:41:12 [PanoramaScript] [DPS] probe type_11 pick2again col -1 n=40 :: 23:47|9,883|29%|5,796|17%|5,626|(17%)|5,158|15%|4,911|14%|2,713|8%|34,087
+11/23 11:41:13 [PanoramaScript] [DPS] probe type_11 pick1again col -1 n=40 :: 23:47|7,027|29%|3,995|16%|3,446|14%|3,274|(13%)|2,344|10%|2,204|9%|2,079|9%|24,369
+11/23 11:41:13 [PanoramaScript] [DPS] probe type_11 team col -1 n=40 :: 23:47|7,027|29%|3,995|16%|3,446|14%|3,274|(13%)|2,344|10%|2,204|9%|2,079|9%|24,369
+11/23 11:41:13 [PanoramaScript] [DPS] probe type_11 team col 0 n=40 :: 0:35|44|(47%)|38|41%|11|12%|92
+11/23 11:41:14 [PanoramaScript] [DPS] probe done

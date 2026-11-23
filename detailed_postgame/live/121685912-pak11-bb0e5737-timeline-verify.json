@@ -1,0 +1,1551 @@
+{
+  "match": 121685912,
+  "build": "pak11-bb0e5737",
+  "log": "F:/SteamLibrary/steamapps/common/Deadlock/game/citadel/console.log",
+  "columns": 40,
+  "checks": {
+    "killsDeaths": {
+      "compared": 960,
+      "ok": 960
+    },
+    "snapshots": [
+      {
+        "hero": 86,
+        "key": "souls",
+        "t": 180,
+        "column": 178,
+        "board": 1743,
+        "metadata": 1763
+      },
+      {
+        "hero": 86,
+        "key": "souls",
+        "t": 360,
+        "column": 356,
+        "board": 3480,
+        "metadata": 3519
+      },
+      {
+        "hero": 86,
+        "key": "souls",
+        "t": 540,
+        "column": 535,
+        "board": 6153,
+        "metadata": 6228
+      },
+      {
+        "hero": 86,
+        "key": "souls",
+        "t": 1427,
+        "column": 1427,
+        "board": 19267,
+        "metadata": 19267
+      },
+      {
+        "hero": 86,
+        "key": "pdmg",
+        "t": 180,
+        "column": 178,
+        "board": 1247,
+        "metadata": 1261
+      },
+      {
+        "hero": 86,
+        "key": "pdmg",
+        "t": 360,
+        "column": 356,
+        "board": 2343,
+        "metadata": 2368
+      },
+      {
+        "hero": 86,
+        "key": "pdmg",
+        "t": 540,
+        "column": 535,
+        "board": 6685,
+        "metadata": 6808
+      },
+      {
+        "hero": 86,
+        "key": "pdmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 20899,
+        "metadata": 20899
+      },
+      {
+        "hero": 86,
+        "key": "odmg",
+        "t": 180,
+        "column": 178,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 86,
+        "key": "odmg",
+        "t": 360,
+        "column": 356,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 86,
+        "key": "odmg",
+        "t": 540,
+        "column": 535,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 86,
+        "key": "odmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 542,
+        "metadata": 542
+      },
+      {
+        "hero": 86,
+        "key": "heal",
+        "t": 180,
+        "column": 178,
+        "board": 138,
+        "metadata": 140
+      },
+      {
+        "hero": 86,
+        "key": "heal",
+        "t": 360,
+        "column": 356,
+        "board": 523,
+        "metadata": 532
+      },
+      {
+        "hero": 86,
+        "key": "heal",
+        "t": 540,
+        "column": 535,
+        "board": 1517,
+        "metadata": 1545
+      },
+      {
+        "hero": 86,
+        "key": "heal",
+        "t": 1427,
+        "column": 1427,
+        "board": 5670,
+        "metadata": 5670
+      },
+      {
+        "hero": 11,
+        "key": "souls",
+        "t": 180,
+        "column": 178,
+        "board": 1851,
+        "metadata": 1872
+      },
+      {
+        "hero": 11,
+        "key": "souls",
+        "t": 360,
+        "column": 356,
+        "board": 3445,
+        "metadata": 3481
+      },
+      {
+        "hero": 11,
+        "key": "souls",
+        "t": 540,
+        "column": 535,
+        "board": 6760,
+        "metadata": 6854
+      },
+      {
+        "hero": 11,
+        "key": "souls",
+        "t": 1427,
+        "column": 1427,
+        "board": 22095,
+        "metadata": 22095
+      },
+      {
+        "hero": 11,
+        "key": "pdmg",
+        "t": 180,
+        "column": 178,
+        "board": 458,
+        "metadata": 463
+      },
+      {
+        "hero": 11,
+        "key": "pdmg",
+        "t": 360,
+        "column": 356,
+        "board": 1243,
+        "metadata": 1261
+      },
+      {
+        "hero": 11,
+        "key": "pdmg",
+        "t": 540,
+        "column": 535,
+        "board": 3329,
+        "metadata": 3388
+      },
+      {
+        "hero": 11,
+        "key": "pdmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 11732,
+        "metadata": 11732
+      },
+      {
+        "hero": 11,
+        "key": "odmg",
+        "t": 180,
+        "column": 178,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 11,
+        "key": "odmg",
+        "t": 360,
+        "column": 356,
+        "board": 211,
+        "metadata": 216
+      },
+      {
+        "hero": 11,
+        "key": "odmg",
+        "t": 540,
+        "column": 535,
+        "board": 425,
+        "metadata": 431
+      },
+      {
+        "hero": 11,
+        "key": "odmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 1554,
+        "metadata": 1554
+      },
+      {
+        "hero": 11,
+        "key": "heal",
+        "t": 180,
+        "column": 178,
+        "board": 412,
+        "metadata": 417
+      },
+      {
+        "hero": 11,
+        "key": "heal",
+        "t": 360,
+        "column": 356,
+        "board": 1086,
+        "metadata": 1101
+      },
+      {
+        "hero": 11,
+        "key": "heal",
+        "t": 540,
+        "column": 535,
+        "board": 1676,
+        "metadata": 1692
+      },
+      {
+        "hero": 11,
+        "key": "heal",
+        "t": 1427,
+        "column": 1427,
+        "board": 8251,
+        "metadata": 8251
+      },
+      {
+        "hero": 65,
+        "key": "souls",
+        "t": 180,
+        "column": 178,
+        "board": 1573,
+        "metadata": 1591
+      },
+      {
+        "hero": 65,
+        "key": "souls",
+        "t": 360,
+        "column": 356,
+        "board": 3557,
+        "metadata": 3602
+      },
+      {
+        "hero": 65,
+        "key": "souls",
+        "t": 540,
+        "column": 535,
+        "board": 6109,
+        "metadata": 6181
+      },
+      {
+        "hero": 65,
+        "key": "souls",
+        "t": 1427,
+        "column": 1427,
+        "board": 22806,
+        "metadata": 22806
+      },
+      {
+        "hero": 65,
+        "key": "pdmg",
+        "t": 180,
+        "column": 178,
+        "board": 338,
+        "metadata": 342
+      },
+      {
+        "hero": 65,
+        "key": "pdmg",
+        "t": 360,
+        "column": 356,
+        "board": 2303,
+        "metadata": 2348
+      },
+      {
+        "hero": 65,
+        "key": "pdmg",
+        "t": 540,
+        "column": 535,
+        "board": 5447,
+        "metadata": 5536
+      },
+      {
+        "hero": 65,
+        "key": "pdmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 13406,
+        "metadata": 13406
+      },
+      {
+        "hero": 65,
+        "key": "odmg",
+        "t": 180,
+        "column": 178,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 65,
+        "key": "odmg",
+        "t": 360,
+        "column": 356,
+        "board": 78,
+        "metadata": 80
+      },
+      {
+        "hero": 65,
+        "key": "odmg",
+        "t": 540,
+        "column": 535,
+        "board": 836,
+        "metadata": 858
+      },
+      {
+        "hero": 65,
+        "key": "odmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 858,
+        "metadata": 858
+      },
+      {
+        "hero": 65,
+        "key": "heal",
+        "t": 180,
+        "column": 178,
+        "board": 218,
+        "metadata": 220
+      },
+      {
+        "hero": 65,
+        "key": "heal",
+        "t": 360,
+        "column": 356,
+        "board": 577,
+        "metadata": 585
+      },
+      {
+        "hero": 65,
+        "key": "heal",
+        "t": 540,
+        "column": 535,
+        "board": 945,
+        "metadata": 955
+      },
+      {
+        "hero": 65,
+        "key": "heal",
+        "t": 1427,
+        "column": 1427,
+        "board": 2241,
+        "metadata": 2241
+      },
+      {
+        "hero": 6,
+        "key": "souls",
+        "t": 180,
+        "column": 178,
+        "board": 1562,
+        "metadata": 1580
+      },
+      {
+        "hero": 6,
+        "key": "souls",
+        "t": 360,
+        "column": 356,
+        "board": 3738,
+        "metadata": 3787
+      },
+      {
+        "hero": 6,
+        "key": "souls",
+        "t": 540,
+        "column": 535,
+        "board": 5466,
+        "metadata": 5514
+      },
+      {
+        "hero": 6,
+        "key": "souls",
+        "t": 1427,
+        "column": 1427,
+        "board": 20309,
+        "metadata": 20309
+      },
+      {
+        "hero": 6,
+        "key": "pdmg",
+        "t": 180,
+        "column": 178,
+        "board": 492,
+        "metadata": 498
+      },
+      {
+        "hero": 6,
+        "key": "pdmg",
+        "t": 360,
+        "column": 356,
+        "board": 2632,
+        "metadata": 2680
+      },
+      {
+        "hero": 6,
+        "key": "pdmg",
+        "t": 540,
+        "column": 535,
+        "board": 5898,
+        "metadata": 5990
+      },
+      {
+        "hero": 6,
+        "key": "pdmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 26241,
+        "metadata": 26241
+      },
+      {
+        "hero": 6,
+        "key": "odmg",
+        "t": 180,
+        "column": 178,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 6,
+        "key": "odmg",
+        "t": 360,
+        "column": 356,
+        "board": 61,
+        "metadata": 62
+      },
+      {
+        "hero": 6,
+        "key": "odmg",
+        "t": 540,
+        "column": 535,
+        "board": 62,
+        "metadata": 62
+      },
+      {
+        "hero": 6,
+        "key": "odmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 3473,
+        "metadata": 3473
+      },
+      {
+        "hero": 6,
+        "key": "heal",
+        "t": 180,
+        "column": 178,
+        "board": 341,
+        "metadata": 345
+      },
+      {
+        "hero": 6,
+        "key": "heal",
+        "t": 360,
+        "column": 356,
+        "board": 1540,
+        "metadata": 1567
+      },
+      {
+        "hero": 6,
+        "key": "heal",
+        "t": 540,
+        "column": 535,
+        "board": 2677,
+        "metadata": 2709
+      },
+      {
+        "hero": 6,
+        "key": "heal",
+        "t": 1427,
+        "column": 1427,
+        "board": 7901,
+        "metadata": 7901
+      },
+      {
+        "hero": 31,
+        "key": "souls",
+        "t": 180,
+        "column": 178,
+        "board": 1558,
+        "metadata": 1576
+      },
+      {
+        "hero": 31,
+        "key": "souls",
+        "t": 360,
+        "column": 356,
+        "board": 3208,
+        "metadata": 3245
+      },
+      {
+        "hero": 31,
+        "key": "souls",
+        "t": 540,
+        "column": 535,
+        "board": 5514,
+        "metadata": 5579
+      },
+      {
+        "hero": 31,
+        "key": "souls",
+        "t": 1427,
+        "column": 1427,
+        "board": 26779,
+        "metadata": 26779
+      },
+      {
+        "hero": 31,
+        "key": "pdmg",
+        "t": 180,
+        "column": 178,
+        "board": 1048,
+        "metadata": 1060
+      },
+      {
+        "hero": 31,
+        "key": "pdmg",
+        "t": 360,
+        "column": 356,
+        "board": 2541,
+        "metadata": 2575
+      },
+      {
+        "hero": 31,
+        "key": "pdmg",
+        "t": 540,
+        "column": 535,
+        "board": 4262,
+        "metadata": 4310
+      },
+      {
+        "hero": 31,
+        "key": "pdmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 16297,
+        "metadata": 16297
+      },
+      {
+        "hero": 31,
+        "key": "odmg",
+        "t": 180,
+        "column": 178,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 31,
+        "key": "odmg",
+        "t": 360,
+        "column": 356,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 31,
+        "key": "odmg",
+        "t": 540,
+        "column": 535,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 31,
+        "key": "odmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 1353,
+        "metadata": 1353
+      },
+      {
+        "hero": 31,
+        "key": "heal",
+        "t": 180,
+        "column": 178,
+        "board": 79,
+        "metadata": 80
+      },
+      {
+        "hero": 31,
+        "key": "heal",
+        "t": 360,
+        "column": 356,
+        "board": 325,
+        "metadata": 331
+      },
+      {
+        "hero": 31,
+        "key": "heal",
+        "t": 540,
+        "column": 535,
+        "board": 654,
+        "metadata": 663
+      },
+      {
+        "hero": 31,
+        "key": "heal",
+        "t": 1427,
+        "column": 1427,
+        "board": 3116,
+        "metadata": 3116
+      },
+      {
+        "hero": 77,
+        "key": "souls",
+        "t": 180,
+        "column": 178,
+        "board": 1558,
+        "metadata": 1575
+      },
+      {
+        "hero": 77,
+        "key": "souls",
+        "t": 360,
+        "column": 356,
+        "board": 3262,
+        "metadata": 3300
+      },
+      {
+        "hero": 77,
+        "key": "souls",
+        "t": 540,
+        "column": 535,
+        "board": 5767,
+        "metadata": 5837
+      },
+      {
+        "hero": 77,
+        "key": "souls",
+        "t": 1427,
+        "column": 1427,
+        "board": 19404,
+        "metadata": 19404
+      },
+      {
+        "hero": 77,
+        "key": "pdmg",
+        "t": 180,
+        "column": 178,
+        "board": 1137,
+        "metadata": 1150
+      },
+      {
+        "hero": 77,
+        "key": "pdmg",
+        "t": 360,
+        "column": 356,
+        "board": 2938,
+        "metadata": 2979
+      },
+      {
+        "hero": 77,
+        "key": "pdmg",
+        "t": 540,
+        "column": 535,
+        "board": 4441,
+        "metadata": 4483
+      },
+      {
+        "hero": 77,
+        "key": "pdmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 32698,
+        "metadata": 32698
+      },
+      {
+        "hero": 77,
+        "key": "odmg",
+        "t": 180,
+        "column": 178,
+        "board": 78,
+        "metadata": 79
+      },
+      {
+        "hero": 77,
+        "key": "odmg",
+        "t": 360,
+        "column": 356,
+        "board": 79,
+        "metadata": 79
+      },
+      {
+        "hero": 77,
+        "key": "odmg",
+        "t": 540,
+        "column": 535,
+        "board": 79,
+        "metadata": 79
+      },
+      {
+        "hero": 77,
+        "key": "odmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 79,
+        "metadata": 79
+      },
+      {
+        "hero": 77,
+        "key": "heal",
+        "t": 180,
+        "column": 178,
+        "board": 42,
+        "metadata": 42
+      },
+      {
+        "hero": 77,
+        "key": "heal",
+        "t": 360,
+        "column": 356,
+        "board": 554,
+        "metadata": 566
+      },
+      {
+        "hero": 77,
+        "key": "heal",
+        "t": 540,
+        "column": 535,
+        "board": 1003,
+        "metadata": 1015
+      },
+      {
+        "hero": 77,
+        "key": "heal",
+        "t": 1427,
+        "column": 1427,
+        "board": 9347,
+        "metadata": 9347
+      },
+      {
+        "hero": 87,
+        "key": "souls",
+        "t": 180,
+        "column": 178,
+        "board": 1893,
+        "metadata": 1914
+      },
+      {
+        "hero": 87,
+        "key": "souls",
+        "t": 360,
+        "column": 356,
+        "board": 4076,
+        "metadata": 4125
+      },
+      {
+        "hero": 87,
+        "key": "souls",
+        "t": 540,
+        "column": 535,
+        "board": 7416,
+        "metadata": 7510
+      },
+      {
+        "hero": 87,
+        "key": "souls",
+        "t": 1427,
+        "column": 1427,
+        "board": 24753,
+        "metadata": 24753
+      },
+      {
+        "hero": 87,
+        "key": "pdmg",
+        "t": 180,
+        "column": 178,
+        "board": 1114,
+        "metadata": 1127
+      },
+      {
+        "hero": 87,
+        "key": "pdmg",
+        "t": 360,
+        "column": 356,
+        "board": 2563,
+        "metadata": 2596
+      },
+      {
+        "hero": 87,
+        "key": "pdmg",
+        "t": 540,
+        "column": 535,
+        "board": 4466,
+        "metadata": 4519
+      },
+      {
+        "hero": 87,
+        "key": "pdmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 20011,
+        "metadata": 20011
+      },
+      {
+        "hero": 87,
+        "key": "odmg",
+        "t": 180,
+        "column": 178,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 87,
+        "key": "odmg",
+        "t": 360,
+        "column": 356,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 87,
+        "key": "odmg",
+        "t": 540,
+        "column": 535,
+        "board": 1621,
+        "metadata": 1667
+      },
+      {
+        "hero": 87,
+        "key": "odmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 3826,
+        "metadata": 3826
+      },
+      {
+        "hero": 87,
+        "key": "heal",
+        "t": 180,
+        "column": 178,
+        "board": 900,
+        "metadata": 910
+      },
+      {
+        "hero": 87,
+        "key": "heal",
+        "t": 360,
+        "column": 356,
+        "board": 1718,
+        "metadata": 1736
+      },
+      {
+        "hero": 87,
+        "key": "heal",
+        "t": 540,
+        "column": 535,
+        "board": 2463,
+        "metadata": 2484
+      },
+      {
+        "hero": 87,
+        "key": "heal",
+        "t": 1427,
+        "column": 1427,
+        "board": 22671,
+        "metadata": 22671
+      },
+      {
+        "hero": 18,
+        "key": "souls",
+        "t": 180,
+        "column": 178,
+        "board": 1717,
+        "metadata": 1736
+      },
+      {
+        "hero": 18,
+        "key": "souls",
+        "t": 360,
+        "column": 356,
+        "board": 3635,
+        "metadata": 3678
+      },
+      {
+        "hero": 18,
+        "key": "souls",
+        "t": 540,
+        "column": 535,
+        "board": 6842,
+        "metadata": 6932
+      },
+      {
+        "hero": 18,
+        "key": "souls",
+        "t": 1427,
+        "column": 1427,
+        "board": 27825,
+        "metadata": 27824
+      },
+      {
+        "hero": 18,
+        "key": "pdmg",
+        "t": 180,
+        "column": 178,
+        "board": 452,
+        "metadata": 457
+      },
+      {
+        "hero": 18,
+        "key": "pdmg",
+        "t": 360,
+        "column": 356,
+        "board": 2208,
+        "metadata": 2248
+      },
+      {
+        "hero": 18,
+        "key": "pdmg",
+        "t": 540,
+        "column": 535,
+        "board": 5458,
+        "metadata": 5550
+      },
+      {
+        "hero": 18,
+        "key": "pdmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 24925,
+        "metadata": 24925
+      },
+      {
+        "hero": 18,
+        "key": "odmg",
+        "t": 180,
+        "column": 178,
+        "board": 343,
+        "metadata": 347
+      },
+      {
+        "hero": 18,
+        "key": "odmg",
+        "t": 360,
+        "column": 356,
+        "board": 347,
+        "metadata": 347
+      },
+      {
+        "hero": 18,
+        "key": "odmg",
+        "t": 540,
+        "column": 535,
+        "board": 1204,
+        "metadata": 1228
+      },
+      {
+        "hero": 18,
+        "key": "odmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 2100,
+        "metadata": 2100
+      },
+      {
+        "hero": 18,
+        "key": "heal",
+        "t": 180,
+        "column": 178,
+        "board": 175,
+        "metadata": 177
+      },
+      {
+        "hero": 18,
+        "key": "heal",
+        "t": 360,
+        "column": 356,
+        "board": 1273,
+        "metadata": 1298
+      },
+      {
+        "hero": 18,
+        "key": "heal",
+        "t": 540,
+        "column": 535,
+        "board": 3211,
+        "metadata": 3266
+      },
+      {
+        "hero": 18,
+        "key": "heal",
+        "t": 1427,
+        "column": 1427,
+        "board": 10231,
+        "metadata": 10231
+      },
+      {
+        "hero": 7,
+        "key": "souls",
+        "t": 180,
+        "column": 178,
+        "board": 1843,
+        "metadata": 1864
+      },
+      {
+        "hero": 7,
+        "key": "souls",
+        "t": 360,
+        "column": 356,
+        "board": 4478,
+        "metadata": 4537
+      },
+      {
+        "hero": 7,
+        "key": "souls",
+        "t": 540,
+        "column": 535,
+        "board": 7934,
+        "metadata": 8031
+      },
+      {
+        "hero": 7,
+        "key": "souls",
+        "t": 1427,
+        "column": 1427,
+        "board": 35146,
+        "metadata": 35146
+      },
+      {
+        "hero": 7,
+        "key": "pdmg",
+        "t": 180,
+        "column": 178,
+        "board": 1340,
+        "metadata": 1355
+      },
+      {
+        "hero": 7,
+        "key": "pdmg",
+        "t": 360,
+        "column": 356,
+        "board": 3086,
+        "metadata": 3125
+      },
+      {
+        "hero": 7,
+        "key": "pdmg",
+        "t": 540,
+        "column": 535,
+        "board": 5831,
+        "metadata": 5908
+      },
+      {
+        "hero": 7,
+        "key": "pdmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 25344,
+        "metadata": 25344
+      },
+      {
+        "hero": 7,
+        "key": "odmg",
+        "t": 180,
+        "column": 178,
+        "board": 181,
+        "metadata": 183
+      },
+      {
+        "hero": 7,
+        "key": "odmg",
+        "t": 360,
+        "column": 356,
+        "board": 826,
+        "metadata": 841
+      },
+      {
+        "hero": 7,
+        "key": "odmg",
+        "t": 540,
+        "column": 535,
+        "board": 2704,
+        "metadata": 2757
+      },
+      {
+        "hero": 7,
+        "key": "odmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 29703,
+        "metadata": 29703
+      },
+      {
+        "hero": 7,
+        "key": "heal",
+        "t": 180,
+        "column": 178,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 7,
+        "key": "heal",
+        "t": 360,
+        "column": 356,
+        "board": 209,
+        "metadata": 214
+      },
+      {
+        "hero": 7,
+        "key": "heal",
+        "t": 540,
+        "column": 535,
+        "board": 505,
+        "metadata": 513
+      },
+      {
+        "hero": 7,
+        "key": "heal",
+        "t": 1427,
+        "column": 1427,
+        "board": 1439,
+        "metadata": 1439
+      },
+      {
+        "hero": 84,
+        "key": "souls",
+        "t": 180,
+        "column": 178,
+        "board": 1671,
+        "metadata": 1690
+      },
+      {
+        "hero": 84,
+        "key": "souls",
+        "t": 360,
+        "column": 356,
+        "board": 3923,
+        "metadata": 3974
+      },
+      {
+        "hero": 84,
+        "key": "souls",
+        "t": 540,
+        "column": 535,
+        "board": 7577,
+        "metadata": 7680
+      },
+      {
+        "hero": 84,
+        "key": "souls",
+        "t": 1427,
+        "column": 1427,
+        "board": 28821,
+        "metadata": 28821
+      },
+      {
+        "hero": 84,
+        "key": "pdmg",
+        "t": 180,
+        "column": 178,
+        "board": 419,
+        "metadata": 424
+      },
+      {
+        "hero": 84,
+        "key": "pdmg",
+        "t": 360,
+        "column": 356,
+        "board": 1456,
+        "metadata": 1479
+      },
+      {
+        "hero": 84,
+        "key": "pdmg",
+        "t": 540,
+        "column": 535,
+        "board": 3595,
+        "metadata": 3655
+      },
+      {
+        "hero": 84,
+        "key": "pdmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 12637,
+        "metadata": 12637
+      },
+      {
+        "hero": 84,
+        "key": "odmg",
+        "t": 180,
+        "column": 178,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 84,
+        "key": "odmg",
+        "t": 360,
+        "column": 356,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 84,
+        "key": "odmg",
+        "t": 540,
+        "column": 535,
+        "board": 2238,
+        "metadata": 2302
+      },
+      {
+        "hero": 84,
+        "key": "odmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 12744,
+        "metadata": 12744
+      },
+      {
+        "hero": 84,
+        "key": "heal",
+        "t": 180,
+        "column": 178,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 84,
+        "key": "heal",
+        "t": 360,
+        "column": 356,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 84,
+        "key": "heal",
+        "t": 540,
+        "column": 535,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 84,
+        "key": "heal",
+        "t": 1427,
+        "column": 1427,
+        "board": 865,
+        "metadata": 865
+      },
+      {
+        "hero": 15,
+        "key": "souls",
+        "t": 180,
+        "column": 178,
+        "board": 1753,
+        "metadata": 1773
+      },
+      {
+        "hero": 15,
+        "key": "souls",
+        "t": 360,
+        "column": 356,
+        "board": 4309,
+        "metadata": 4367
+      },
+      {
+        "hero": 15,
+        "key": "souls",
+        "t": 540,
+        "column": 535,
+        "board": 8120,
+        "metadata": 8227
+      },
+      {
+        "hero": 15,
+        "key": "souls",
+        "t": 1427,
+        "column": 1427,
+        "board": 28066,
+        "metadata": 28066
+      },
+      {
+        "hero": 15,
+        "key": "pdmg",
+        "t": 180,
+        "column": 178,
+        "board": 766,
+        "metadata": 775
+      },
+      {
+        "hero": 15,
+        "key": "pdmg",
+        "t": 360,
+        "column": 356,
+        "board": 2223,
+        "metadata": 2256
+      },
+      {
+        "hero": 15,
+        "key": "pdmg",
+        "t": 540,
+        "column": 535,
+        "board": 6857,
+        "metadata": 6988
+      },
+      {
+        "hero": 15,
+        "key": "pdmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 33733,
+        "metadata": 33733
+      },
+      {
+        "hero": 15,
+        "key": "odmg",
+        "t": 180,
+        "column": 178,
+        "board": 93,
+        "metadata": 94
+      },
+      {
+        "hero": 15,
+        "key": "odmg",
+        "t": 360,
+        "column": 356,
+        "board": 94,
+        "metadata": 94
+      },
+      {
+        "hero": 15,
+        "key": "odmg",
+        "t": 540,
+        "column": 535,
+        "board": 1735,
+        "metadata": 1782
+      },
+      {
+        "hero": 15,
+        "key": "odmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 4875,
+        "metadata": 4875
+      },
+      {
+        "hero": 15,
+        "key": "heal",
+        "t": 180,
+        "column": 178,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 15,
+        "key": "heal",
+        "t": 360,
+        "column": 356,
+        "board": 0,
+        "metadata": 0
+      },
+      {
+        "hero": 15,
+        "key": "heal",
+        "t": 540,
+        "column": 535,
+        "board": 228,
+        "metadata": 234
+      },
+      {
+        "hero": 15,
+        "key": "heal",
+        "t": 1427,
+        "column": 1427,
+        "board": 7081,
+        "metadata": 7081
+      },
+      {
+        "hero": 12,
+        "key": "souls",
+        "t": 180,
+        "column": 178,
+        "board": 1853,
+        "metadata": 1874
+      },
+      {
+        "hero": 12,
+        "key": "souls",
+        "t": 360,
+        "column": 356,
+        "board": 3761,
+        "metadata": 3804
+      },
+      {
+        "hero": 12,
+        "key": "souls",
+        "t": 540,
+        "column": 535,
+        "board": 6135,
+        "metadata": 6202
+      },
+      {
+        "hero": 12,
+        "key": "souls",
+        "t": 1427,
+        "column": 1427,
+        "board": 26841,
+        "metadata": 26841
+      },
+      {
+        "hero": 12,
+        "key": "pdmg",
+        "t": 180,
+        "column": 178,
+        "board": 918,
+        "metadata": 928
+      },
+      {
+        "hero": 12,
+        "key": "pdmg",
+        "t": 360,
+        "column": 356,
+        "board": 1716,
+        "metadata": 1734
+      },
+      {
+        "hero": 12,
+        "key": "pdmg",
+        "t": 540,
+        "column": 535,
+        "board": 2855,
+        "metadata": 2887
+      },
+      {
+        "hero": 12,
+        "key": "pdmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 12021,
+        "metadata": 12021
+      },
+      {
+        "hero": 12,
+        "key": "odmg",
+        "t": 180,
+        "column": 178,
+        "board": 240,
+        "metadata": 243
+      },
+      {
+        "hero": 12,
+        "key": "odmg",
+        "t": 360,
+        "column": 356,
+        "board": 882,
+        "metadata": 897
+      },
+      {
+        "hero": 12,
+        "key": "odmg",
+        "t": 540,
+        "column": 535,
+        "board": 928,
+        "metadata": 929
+      },
+      {
+        "hero": 12,
+        "key": "odmg",
+        "t": 1427,
+        "column": 1427,
+        "board": 1813,
+        "metadata": 1813
+      },
+      {
+        "hero": 12,
+        "key": "heal",
+        "t": 180,
+        "column": 178,
+        "board": 183,
+        "metadata": 185
+      },
+      {
+        "hero": 12,
+        "key": "heal",
+        "t": 360,
+        "column": 356,
+        "board": 807,
+        "metadata": 821
+      },
+      {
+        "hero": 12,
+        "key": "heal",
+        "t": 540,
+        "column": 535,
+        "board": 2864,
+        "metadata": 2922
+      },
+      {
+        "hero": 12,
+        "key": "heal",
+        "t": 1427,
+        "column": 1427,
+        "board": 19229,
+        "metadata": 19229
+      }
+    ]
+  },
+  "failures": []
+}
