@@ -6,6 +6,7 @@
 		<include src="s2r://panorama/styles/observer_hud/oh_feed.vcss_c" />
 	</styles>
 	<CitadelHudInfoFeed hittest="false">
+		<Panel id="OHOwnMark" style="visibility: collapse;" />
 		<Panel id="TextContainer">
 			<Panel id="KillerContainer" class="killerContainer">
 				<Panel class="unit_bg" />

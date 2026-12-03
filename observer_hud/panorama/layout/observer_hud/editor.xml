@@ -14,17 +14,21 @@
 						<Button id="OHNavMatch" class="OHNavButton"><Panel class="OHNavBrush" hittest="false" /><Label class="OHNavLabel" text="MATCH" hittest="false" /></Button>
 						<Button id="OHNavTeams" class="OHNavButton"><Panel class="OHNavBrush" hittest="false" /><Label class="OHNavLabel" text="TEAMS" hittest="false" /></Button>
 						<Button id="OHNavPlayers" class="OHNavButton"><Panel class="OHNavBrush" hittest="false" /><Label class="OHNavLabel" text="PLAYERS" hittest="false" /></Button>
-						<Button id="OHNavTopBar" class="OHNavButton"><Panel class="OHNavBrush" hittest="false" /><Label class="OHNavLabel" text="TOP BAR" hittest="false" /></Button>
-						<Button id="OHNavDesk" class="OHNavButton"><Panel class="OHNavBrush" hittest="false" /><Label class="OHNavLabel" text="NIGHT DESK" hittest="false" /><Label class="OHNavSub" text="off" hittest="false" /></Button>
-						<Button id="OHNavTimers" class="OHNavButton"><Panel class="OHNavBrush" hittest="false" /><Label class="OHNavLabel" text="TIMERS" hittest="false" /></Button>
+						<Button id="OHNavLook" class="OHNavButton"><Panel class="OHNavBrush" hittest="false" /><Label class="OHNavLabel" text="LOOK" hittest="false" /></Button>
+						<Button id="OHNavHud" class="OHNavButton"><Panel class="OHNavBrush" hittest="false" /><Label class="OHNavLabel" text="HUD" hittest="false" /></Button>
 						<Button id="OHNavShare" class="OHNavButton"><Panel class="OHNavBrush" hittest="false" /><Label class="OHNavLabel" text="SHARE" hittest="false" /></Button>
 						<Panel class="OHCredits">
 							<Button id="OHDonate" class="SecondaryButton light OHDonate"><Label text="Donate" hittest="false" /></Button>
 							<Button id="OHAuthor" class="OHAuthor"><Label id="OHAuthorLabel" class="OHAuthorLabel" text="by hanturaya" hittest="false" /></Button>
-							<Label id="OHVersion" class="OHVersion" text="v0.3.2" />
+							<Label id="OHVersion" class="OHVersion" text="v0.3.3" />
 						</Panel>
 					</Panel>
 					<Panel class="OHContent">
+						<Panel id="OHForeign" class="OHForeign">
+							<Label id="OHForeignTitle" class="OHForeignTitle" text="OTHER MODS CHANGE THE HUD" />
+							<Label id="OHForeignText" class="OHForeignText" text="" />
+							<Label id="OHForeignFiles" class="OHForeignFiles" text="" />
+						</Panel>
 						<Panel class="OHPageHead">
 							<Label id="OHPageTitle" class="OHPageTitle" text="MATCH" />
 							<Label id="OHStatus" class="OHPageDescription" text="" />
@@ -60,10 +64,15 @@
 								<Panel class="OHRow OHTallRow"><Label class="OHRowTitle" text="Logo URL" /><Panel class="OHRowControls"><TextEntry id="OHSapphireLogoEntry" class="OHEntry" maxchars="512" placeholder="image or GIF link: imgur, Giphy, Tenor... (optional)" text="" /><Label id="OHSapphireLogoNote" class="OHNote" text="" /></Panel></Panel>
 							</Panel>
 							<Panel class="OHCard">
+								<Panel class="OHCardHead"><Label class="OHCardTitle" text="Sides" /><Label class="OHScope" text="BOTH LOOKS" /></Panel>
+								<Panel class="OHRow"><Label class="OHRowTitle" text="Swap sides" /><Panel class="OHRowControls"><Button id="OHSwapSides" class="SecondaryButton light OHAction OHSwapSides"><Label text="Swap sides" /></Button><Label class="OHNote OHInlineNote" text="name, tag, logo, series wins and bans change sides" /></Panel></Panel>
+							</Panel>
+							<Panel class="OHCard">
 								<Panel class="OHCardHead"><Label class="OHCardTitle" text="Team logos" /><Label class="OHScope" text="BOTH LOOKS" /><Label class="OHNote OHWhere" text="both sides" /></Panel>
-								<Panel class="OHRow"><Label class="OHRowTitle" text="Shape" /><Panel class="OHRowControls"><Button id="OHLogoCircle" class="SecondaryButton light OHChoice"><Label text="Circle" /></Button><Button id="OHLogoSquare" class="SecondaryButton light OHChoice"><Label text="Square" /></Button></Panel></Panel>
-								<Panel class="OHRow"><Label class="OHRowTitle" text="Size" /><Panel class="OHRowControls"><Button id="OHLogoSizeDown" class="SecondaryButton light OHStepButton"><Label text="-" /></Button><Label id="OHLogoSizeValue" class="OHStepValue OHPollValue" text="" /><Button id="OHLogoSizeUp" class="SecondaryButton light OHStepButton"><Label text="+" /></Button><Label id="OHLogoSizeNote" class="OHNote OHInlineNote" text="" /></Panel></Panel>
-								<Panel class="OHRow OHDeskOnly"><Label class="OHRowTitle" text="Name gap" /><Panel class="OHRowControls"><Button id="OHLogoGapDown" class="SecondaryButton light OHStepButton"><Label text="-" /></Button><Label id="OHLogoGapValue" class="OHStepValue OHPollValue" text="" /><Button id="OHLogoGapUp" class="SecondaryButton light OHStepButton"><Label text="+" /></Button><Label class="OHNote OHInlineNote" text="Night Desk only: logo to team name" /></Panel></Panel>
+								<Panel class="OHRow"><Label class="OHRowTitle" text="Logos" /><Panel class="OHRowControls"><Button id="OHLogosOn" class="SecondaryButton light OHChoice"><Label text="Show" /></Button><Button id="OHLogosOff" class="SecondaryButton light OHChoice"><Label text="Hide" /></Button><Label class="OHNote OHInlineNote" text="Hide drops the logos and monograms on both looks" /></Panel></Panel>
+								<Panel class="OHRow OHLogoDetail"><Label class="OHRowTitle" text="Shape" /><Panel class="OHRowControls"><Button id="OHLogoCircle" class="SecondaryButton light OHChoice"><Label text="Circle" /></Button><Button id="OHLogoSquare" class="SecondaryButton light OHChoice"><Label text="Square" /></Button></Panel></Panel>
+								<Panel class="OHRow OHLogoDetail"><Label class="OHRowTitle" text="Size" /><Panel class="OHRowControls"><Button id="OHLogoSizeDown" class="SecondaryButton light OHStepButton"><Label text="-" /></Button><Label id="OHLogoSizeValue" class="OHStepValue OHPollValue" text="" /><Button id="OHLogoSizeUp" class="SecondaryButton light OHStepButton"><Label text="+" /></Button><Label id="OHLogoSizeNote" class="OHNote OHInlineNote" text="" /></Panel></Panel>
+								<Panel class="OHRow OHDeskOnly OHLogoDetail"><Label class="OHRowTitle" text="Name gap" /><Panel class="OHRowControls"><Button id="OHLogoGapDown" class="SecondaryButton light OHStepButton"><Label text="-" /></Button><Label id="OHLogoGapValue" class="OHStepValue OHPollValue" text="" /><Button id="OHLogoGapUp" class="SecondaryButton light OHStepButton"><Label text="+" /></Button><Label class="OHNote OHInlineNote" text="Night Desk only: logo to team name" /></Panel></Panel>
 							</Panel>
 						</Panel>
 						<Panel class="OHPage OHPagePlayers">
@@ -89,18 +98,8 @@
 									<Label id="OHSapphirePlayersEmpty" class="OHNote OHPlayersEmpty" text="Players appear here once the match is spectated." />
 								</Panel>
 							</Panel>
-							<Panel class="OHCard">
-								<Panel class="OHCardHead"><Label class="OHCardTitle" text="Purchase notices" /><Label class="OHScope" text="BOTH LOOKS" /><Label class="OHNote OHWhere" text="on the buyer's card, under the status column" /></Panel>
-								<Panel class="OHRow"><Label class="OHRowTitle" text="Show each" /><Panel class="OHRowControls"><Button id="OHBuysOff" class="SecondaryButton light OHChoice"><Label text="Off" /></Button><Button id="OHBuys3" class="SecondaryButton light OHChoice"><Label text="3 s" /></Button><Button id="OHBuys5" class="SecondaryButton light OHChoice"><Label text="5 s" /></Button><Button id="OHBuys8" class="SecondaryButton light OHChoice"><Label text="8 s" /></Button><Button id="OHBuys15" class="SecondaryButton light OHChoice"><Label text="15 s" /></Button><Label class="OHNote OHInlineNote" text="newest on top, three at most" /></Panel></Panel>
-							</Panel>
-							<Panel class="OHCard">
-								<Panel class="OHCardHead"><Label class="OHCardTitle" text="Status column" /><Label class="OHScope" text="BOTH LOOKS" /><Label class="OHNote OHWhere" text="under each top-bar card; this PC only, not in share codes" /></Panel>
-								<Panel class="OHRow"><Label class="OHRowTitle" text="Status column" /><Panel class="OHRowControls"><Button id="OHDebuffToggle" class="OHToggle"><Panel class="OHToggleOff" hittest="false" /><Panel class="OHToggleOn" hittest="false" /></Button><Label id="OHDebuffToggleLabel" class="OHToggleText" text="" /><Label class="OHNote OHInlineNote" text="ultimates and debuffs with their time left" /></Panel></Panel>
-								<Panel class="OHRow"><Label class="OHRowTitle" text="World-bar poll" /><Panel class="OHRowControls"><Button id="OHPollDown" class="SecondaryButton light OHStepButton"><Label text="-" /></Button><Label id="OHPollValue" class="OHStepValue OHPollValue" text="" /><Button id="OHPollUp" class="SecondaryButton light OHStepButton"><Label text="+" /></Button><Label class="OHNote OHInlineNote" text="lower reacts faster and costs more CPU; default 250 ms" /></Panel></Panel>
-								<Panel class="OHRow"><Label class="OHRowTitle" text="Status log" /><Panel class="OHRowControls"><Button id="OHLogToggle" class="OHToggle"><Panel class="OHToggleOff" hittest="false" /><Panel class="OHToggleOn" hittest="false" /></Button><Label id="OHLogToggleLabel" class="OHToggleText" text="" /><Label class="OHNote OHInlineNote" text="[OH-DB] console lines; leave off unless reporting a bug" /></Panel></Panel>
-							</Panel>
 						</Panel>
-						<Panel class="OHPage OHPageTopBar">
+						<Panel class="OHPage OHPageLook">
 							<Panel class="OHCard">
 								<Panel class="OHCardHead"><Label class="OHCardTitle" text="Look" /></Panel>
 								<Panel class="OHRow"><Label class="OHRowTitle" text="Look" /><Panel class="OHRowControls"><Button id="OHLookNames" class="SecondaryButton light OHChoice OHWideChoice"><Label text="Base Game+ Names" /></Button><Button id="OHLookDesk" class="SecondaryButton light OHChoice OHWideChoice"><Label text="Night Desk" /></Button></Panel></Panel>
@@ -112,16 +111,14 @@
 								<Panel class="OHRow OHTallRow"><Label class="OHRowTitle" text="Organiser logo URL" /><Panel class="OHRowControls"><TextEntry id="OHOrgLogoEntry" class="OHEntry" maxchars="512" placeholder="image or GIF link (replaces the name)" text="" /><Label id="OHOrgLogoNote" class="OHNote" text="" /></Panel></Panel>
 								<Panel class="OHRow OHTallRow"><Label class="OHRowTitle" text="Event title" /><Panel class="OHRowControls"><TextEntry id="OHEventEntry" class="OHEntry" maxchars="40" placeholder="e.g. Community Cup Season 2" text="" /><Label id="OHEventNote" class="OHNote" text="" /></Panel></Panel>
 							</Panel>
-						</Panel>
-						<Panel class="OHPage OHPageDesk">
-							<Panel class="OHCard">
+							<Panel class="OHCard OHDeskCard">
 								<Panel class="OHCardHead"><Label class="OHCardTitle" text="Info card" /><Label class="OHScope" text="NIGHT DESK ONLY" /><Label class="OHNote OHWhere" text="right of the band" /></Panel>
 								<Panel class="OHRow"><Label class="OHRowTitle" text="Title" /><Panel class="OHRowControls"><TextEntry id="OHInfoTitleEntry" class="OHEntry" maxchars="24" placeholder="e.g. Prize pool (empty: no card)" text="" /></Panel></Panel>
 								<Panel class="OHRow"><Label class="OHRowTitle" text="Value" /><Panel class="OHRowControls"><TextEntry id="OHInfoValueEntry" class="OHEntry" maxchars="16" placeholder="e.g. $2,130" text="" /></Panel></Panel>
 								<Panel class="OHRow"><Label class="OHRowTitle" text="Caption" /><Panel class="OHRowControls"><TextEntry id="OHInfoCaptionEntry" class="OHEntry" maxchars="32" placeholder="e.g. Donate to increase" text="" /></Panel></Panel>
 							</Panel>
 						</Panel>
-						<Panel class="OHPage OHPageTimers">
+						<Panel class="OHPage OHPageHud">
 							<Panel class="OHCard">
 								<Panel class="OHCardHead"><Label class="OHCardTitle" text="Objective timers" /><Label class="OHScope" text="BOTH LOOKS" /><Label class="OHNote OHWhere" text="under the clock" /></Panel><Label class="OHHelp" text="How long before its spawn each timer shows. A held rejuvenator always shows." />
 								<Panel class="OHRow"><Label class="OHRowTitle" text="Bridge buff" /><Panel class="OHRowControls"><Button id="OHCueBridgeOff" class="SecondaryButton light OHChoice"><Label text="Off" /></Button><Button id="OHCueBridge15" class="SecondaryButton light OHChoice"><Label text="15 s" /></Button><Button id="OHCueBridge30" class="SecondaryButton light OHChoice"><Label text="30 s" /></Button><Button id="OHCueBridge60" class="SecondaryButton light OHChoice"><Label text="60 s" /></Button><Button id="OHCueBridge120" class="SecondaryButton light OHChoice"><Label text="2 min" /></Button><Button id="OHCueBridgeAlways" class="SecondaryButton light OHChoice"><Label text="Always" /></Button></Panel></Panel>
@@ -135,6 +132,16 @@
 								<Panel class="OHRow"><Label class="OHRowTitle" text="Marks every" /><Panel class="OHRowControls"><Button id="OHGraphEvery60" class="SecondaryButton light OHChoice"><Label text="1 min" /></Button><Button id="OHGraphEvery120" class="SecondaryButton light OHChoice"><Label text="2 min" /></Button><Button id="OHGraphEvery180" class="SecondaryButton light OHChoice"><Label text="3 min" /></Button><Button id="OHGraphEvery300" class="SecondaryButton light OHChoice"><Label text="5 min" /></Button><Button id="OHGraphEvery600" class="SecondaryButton light OHChoice"><Label text="10 min" /></Button></Panel></Panel>
 								<Panel class="OHRow"><Label class="OHRowTitle" text="Size · X · Y" /><Panel class="OHRowControls"><Button id="OHGraphSizeDown" class="SecondaryButton light OHStepButton"><Label text="-" /></Button><Label id="OHGraphSizeValue" class="OHStepValue OHPollValue" text="" /><Button id="OHGraphSizeUp" class="SecondaryButton light OHStepButton"><Label text="+" /></Button><Label class="OHNote OHInlineNote" text="X" /><Button id="OHGraphXDown" class="SecondaryButton light OHStepButton"><Label text="-" /></Button><Label id="OHGraphXValue" class="OHStepValue OHPollValue" text="" /><Button id="OHGraphXUp" class="SecondaryButton light OHStepButton"><Label text="+" /></Button><Label class="OHNote OHInlineNote" text="Y" /><Button id="OHGraphYDown" class="SecondaryButton light OHStepButton"><Label text="-" /></Button><Label id="OHGraphYValue" class="OHStepValue OHPollValue" text="" /><Button id="OHGraphYUp" class="SecondaryButton light OHStepButton"><Label text="+" /></Button></Panel></Panel>
 							</Panel>
+							<Panel class="OHCard">
+								<Panel class="OHCardHead"><Label class="OHCardTitle" text="Purchase notices" /><Label class="OHScope" text="BOTH LOOKS" /><Label class="OHNote OHWhere" text="on the buyer's card, under the status column" /></Panel>
+								<Panel class="OHRow"><Label class="OHRowTitle" text="Show each" /><Panel class="OHRowControls"><Button id="OHBuysOff" class="SecondaryButton light OHChoice"><Label text="Off" /></Button><Button id="OHBuys3" class="SecondaryButton light OHChoice"><Label text="3 s" /></Button><Button id="OHBuys5" class="SecondaryButton light OHChoice"><Label text="5 s" /></Button><Button id="OHBuys8" class="SecondaryButton light OHChoice"><Label text="8 s" /></Button><Button id="OHBuys15" class="SecondaryButton light OHChoice"><Label text="15 s" /></Button><Label class="OHNote OHInlineNote" text="newest on top, three at most" /></Panel></Panel>
+							</Panel>
+							<Panel class="OHCard">
+								<Panel class="OHCardHead"><Label class="OHCardTitle" text="Status column" /><Label class="OHScope" text="BOTH LOOKS" /><Label class="OHNote OHWhere" text="under each top-bar card; this PC only, not in share codes" /></Panel>
+								<Panel class="OHRow"><Label class="OHRowTitle" text="Status column" /><Panel class="OHRowControls"><Button id="OHDebuffToggle" class="OHToggle"><Panel class="OHToggleOff" hittest="false" /><Panel class="OHToggleOn" hittest="false" /></Button><Label id="OHDebuffToggleLabel" class="OHToggleText" text="" /><Label class="OHNote OHInlineNote" text="ultimates and debuffs with their time left" /></Panel></Panel>
+								<Panel class="OHRow"><Label class="OHRowTitle" text="World-bar poll" /><Panel class="OHRowControls"><Button id="OHPollDown" class="SecondaryButton light OHStepButton"><Label text="-" /></Button><Label id="OHPollValue" class="OHStepValue OHPollValue" text="" /><Button id="OHPollUp" class="SecondaryButton light OHStepButton"><Label text="+" /></Button><Label class="OHNote OHInlineNote" text="lower reacts faster and costs more CPU; default 250 ms" /></Panel></Panel>
+								<Panel class="OHRow"><Label class="OHRowTitle" text="Status log" /><Panel class="OHRowControls"><Button id="OHLogToggle" class="OHToggle"><Panel class="OHToggleOff" hittest="false" /><Panel class="OHToggleOn" hittest="false" /></Button><Label id="OHLogToggleLabel" class="OHToggleText" text="" /><Label class="OHNote OHInlineNote" text="[OH-DB] console lines; leave off unless reporting a bug" /></Panel></Panel>
+							</Panel>
 						</Panel>
 						<Panel class="OHPage OHPageShare">
 							<Panel class="OHCard">
@@ -144,7 +151,7 @@
 							</Panel>
 							<Panel class="OHCard">
 								<Panel class="OHCardHead"><Label class="OHCardTitle" text="What the code carries" /></Panel>
-								<Panel class="OHInfoCols"><Panel class="OHInfoCol"><Panel class="OHRow OHInfoRow"><Label class="OHRowTitle" text="Match" /><Label class="OHInfoText" text="Stage, format, series wins and bans." /></Panel><Panel class="OHRow OHInfoRow"><Label class="OHRowTitle" text="Players" /><Label class="OHInfoText" text="Every alias, by Steam account once a marker shows it, else by in-game name. The status column stays on this PC." /></Panel><Panel class="OHRow OHInfoRow"><Label class="OHRowTitle" text="Night Desk" /><Label class="OHInfoText" text="The info card." /></Panel></Panel><Panel class="OHInfoCol"><Panel class="OHRow OHInfoRow"><Label class="OHRowTitle" text="Teams" /><Label class="OHInfoText" text="Names, tags, logo URLs, logo shape, size and gap." /></Panel><Panel class="OHRow OHInfoRow"><Label class="OHRowTitle" text="Top bar" /><Label class="OHInfoText" text="The look, organiser name and logo, event title." /></Panel><Panel class="OHRow OHInfoRow"><Label class="OHRowTitle" text="Timers" /><Label class="OHInfoText" text="The objective timers and the soul lead graph settings." /></Panel></Panel></Panel>
+								<Panel class="OHInfoCols"><Panel class="OHInfoCol"><Panel class="OHRow OHInfoRow"><Label class="OHRowTitle" text="Match" /><Label class="OHInfoText" text="Stage, format, series wins and bans." /></Panel><Panel class="OHRow OHInfoRow"><Label class="OHRowTitle" text="Players" /><Label class="OHInfoText" text="Every alias, by Steam account once a marker shows it, else by in-game name." /></Panel><Panel class="OHRow OHInfoRow"><Label class="OHRowTitle" text="Look" /><Label class="OHInfoText" text="The look, organiser name and logo, event title and the info card." /></Panel></Panel><Panel class="OHInfoCol"><Panel class="OHRow OHInfoRow"><Label class="OHRowTitle" text="Teams" /><Label class="OHInfoText" text="Names, tags, logo URLs, and whether logos show, their shape, size and gap." /></Panel><Panel class="OHRow OHInfoRow"><Label class="OHRowTitle" text="HUD" /><Label class="OHInfoText" text="Objective timers, the soul lead graph, other mods' timers and purchase notices. The status column stays on this PC." /></Panel></Panel></Panel>
 							</Panel>
 							<Panel class="OHCard">
 								<Panel class="OHCardHead"><Label class="OHCardTitle" text="How to use it" /></Panel>

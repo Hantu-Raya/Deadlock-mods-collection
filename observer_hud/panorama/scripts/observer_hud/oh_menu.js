@@ -1,22 +1,23 @@
 // Observer HUD tournament setup editor (observer_hud/editor.xml, injected into the stock #EscapeMenu
 // by oh_host.js, which calls $.OHMenuAttach with the injected panel). Every edit goes through
 // $.OHHost.setState, so the bar and the aliases change at once; texts apply while typing, a logo URL
-// on Enter or when the field loses focus. Pages in match-day order (design 18): MATCH (stage, format,
-// both series wins capped by it, bans), TEAMS (name, tag, logo URL per side; team logo shape, size and
-// Night Desk's name gap), PLAYERS (an alias per player listed on the stock top bar, and the status
-// column's DEV settings: on/off, world-bar poll, status log), TOP BAR (the look, organiser name and logo,
-// event title), NIGHT DESK (info card; dimmed with a Use Night Desk button while Base Game+ Names is
-// picked), TIMERS (objective timers and the soul lead graph, both looks since design 19) and SHARE (a code
-// carries the setup to another observer PC). Cards say BOTH LOOKS or NIGHT DESK ONLY; RESET <PAGE>
-// resets exactly that page's settings. The window is settings-style (rail of pages, cards of label +
-// control rows) but not full screen.
+// on Enter or when the field loses focus. Pages by category (user 2026-12-03; match-day order before,
+// design 18): MATCH (stage, format, both series wins capped by it, bans), TEAMS (name, tag, logo URL per
+// side; SWAP SIDES; team logos shown or hidden, shape, size and Night Desk's name gap), PLAYERS (an alias
+// per player listed on the stock top bar), LOOK (the look, organiser name and logo, event title, Night
+// Desk's info card, dimmed with a Use Night Desk button while Base Game+ Names is picked), HUD (objective
+// timers, the soul lead graph, purchase notices and the status column's DEV settings: on/off, world-bar
+// poll, status log) and SHARE (a code carries the setup to another observer PC). Cards say BOTH LOOKS or
+// NIGHT DESK ONLY; RESET <PAGE> resets exactly that page's settings. A warning banner over the page names
+// the stock HUD files another mod changes ($.OHHost.foreign; the list on hover). The window is
+// settings-style (rail of pages, cards of label + control rows) but not full screen.
 // Esc closes the whole Escape menu (the editor cannot hook the stock oncancel without replacing
 // another mod's handler); edits are already applied, so nothing is lost.
 (() => {
   "use strict";
 
   const TAG = "[OH-MENU]";
-  const VERSION = "0.3.2";
+  const VERSION = "0.3.3";
   const AUTHOR_URL = "https://x.com/hanturaya";
   const DONATE_URL = "https://ko-fi.com/hantuaraya";
   // Local save: the hpv2-store /oh/v2/ page (store v2) keeps the setup record and the match cards in Steam's
@@ -62,6 +63,8 @@
   const EVERY_CHOICES = choices(S.GRAPH_EVERY, "OHGraphEvery");
   const GRAPH_STEPS = [["size", "Size"], ["x", "X"], ["y", "Y"]];
   const LOGO_SHAPE_CHOICES = choices(S.LOGO_SHAPES, "OHLogo");
+  // Team logos shown or hidden on both looks (state.logo.show; user 2026-12-03).
+  const LOGO_SHOW_CHOICES = [[true, "OHLogosOn"], [false, "OHLogosOff"]];
   const LOGO_STEPS = [["size", "Size"], ["gap", "Gap"]];
   // Objective timers: [state key, value, button id]; the rift has only OFF / ON (Always id).
   const CUE_CHOICES = [];
@@ -69,21 +72,21 @@
     for (const [show, id] of choices(key === "rift" ? S.RIFT_SHOW : S.CUE_SHOW, `OHCue${side}`)) CUE_CHOICES.push([key, show, id]);
   }
   const BUYS_CHOICES = choices(S.BUYS_SHOW, "OHBuys");
-  // Settings-style pages: [name, title, description]; the rail button is #OHNav<name>, the root gets
-  // OHShow<name>. RESET <title> resets the state keys in PAGE_RESET (SHARE has none: its button hides).
+  // Settings-style pages by category (user 2026-12-03): [name, title, description]; the rail button is
+  // #OHNav<name>, the root gets OHShow<name>. RESET <title> resets exactly that page's state keys
+  // (resetPage; SHARE has none: its button hides). MATCH changes between games, TEAMS and PLAYERS are who
+  // plays, LOOK is how the top bar looks (Night Desk's info card included), HUD is what shows around it.
   const PAGES = [
     ["Match", "MATCH", "Changes between games: the stage, the series score and the bans. Edits show at once."],
-    ["Teams", "TEAMS", "Each side's name, tag and logo, and how both logos are drawn."],
-    ["Players", "PLAYERS", "An alias per player, by in-game name, and what shows under each card: purchases and the status column."],
-    ["TopBar", "TOP BAR", "The top bar's look and the text in its centre and corner."],
-    ["Desk", "NIGHT DESK", "Settings only the Night Desk look uses."],
-    ["Timers", "TIMERS", "What shows under the clock: the objective timers and the soul lead graph."],
+    ["Teams", "TEAMS", "Each side's name, tag and logo, swapping the sides, and how both logos are drawn."],
+    ["Players", "PLAYERS", "An alias per player, by in-game name."],
+    ["Look", "LOOK", "The top bar's look, the organiser and event text, and Night Desk's info card."],
+    ["Hud", "HUD", "What shows around the top bar: objective timers, the soul lead graph, purchase notices and the status column."],
     ["Share", "SHARE", "Carry the whole setup to another observer PC."]
   ];
-  const DESK_OFF_TEXT = "Only Night Desk uses these. Base Game+ Names is picked, so they are kept but not shown.";
   const LOOK_NOTE = {
     names: "Player names in a strip over the cards; team plates at the screen's top edge.",
-    desk: "A 56 px band with corner text and the info card; tune the card on NIGHT DESK."
+    desk: "A 56 px band with corner text and the info card; tune the card below."
   };
   const LOGO_SIZE_NOTE = {
     names: "Base Game+ Names: the plate is the logo + 13 px tall",
@@ -205,11 +208,37 @@
     render();
   }
 
-  // Title and description of the page shown; NIGHT DESK says why it is dimmed under Base Game+ Names.
-  function renderHead(state) {
+  // Title and description of the page shown.
+  function renderHead() {
     const [, title, description] = PAGES.find((entry) => entry[0] === page) || PAGES[0];
     setText(UI.OHPageTitle, title);
-    setText(UI.OHStatus, page === "Desk" && state.style !== "desk" ? DESK_OFF_TEXT : description);
+    setText(UI.OHStatus, description);
+  }
+
+  // Banner over the page: another mod changes stock HUD files this mod builds on ($.OHHost.foreign). A
+  // note (grey) while this mod works around every change; a warning (amber) once one breaks a part of it.
+  // Hidden while nothing was seen; the file list shows on hover. Redrawn only when the host's list moves.
+  const FOREIGN_TEXT = {
+    note: { title: "OTHER MODS CHANGE THE HUD",
+      text: "Observer HUD does not support other HUD mods. Nothing it needs is missing, but parts may not show right: run it without them. Hover to see the files." },
+    warn: { title: "ANOTHER MOD BREAKS PART OF OBSERVER HUD",
+      text: "It replaces something Observer HUD needs, so that part will not work while it is installed. Hover to see what and how to fix it." }
+  };
+  let foreignShown = -1;
+  function renderForeign() {
+    const version = $.OHHost.foreignVersion();
+    if (version === foreignShown) return;
+    foreignShown = version;
+    const seen = $.OHHost.foreign();
+    // A note while this mod works around every change; a warning once one breaks a part of it.
+    const warn = seen.some((entry) => entry.warn);
+    root.SetHasClass("OHForeignOn", seen.length > 0);
+    root.SetHasClass("OHForeignWarn", warn);
+    setText(UI.OHForeignTitle, FOREIGN_TEXT[warn ? "warn" : "note"].title);
+    setText(UI.OHForeignText, FOREIGN_TEXT[warn ? "warn" : "note"].text);
+    // Files that break a part first.
+    const ordered = seen.filter((entry) => entry.warn).concat(seen.filter((entry) => !entry.warn));
+    setText(UI.OHForeignFiles, ordered.map((entry) => `${entry.warn ? "BREAKS: " : ""}${entry.file} \u2014 ${entry.why.join("; ")}`).join("\n"));
   }
 
   function render() {
@@ -224,12 +253,12 @@
     for (const [look, id] of LOOKS) pick(UI[id], state.style === look);
     const desk = state.style === "desk";
     root.SetHasClass("OHLookDeskOn", desk);
-    UI.OHNavDesk.SetHasClass("OHNavOff", !desk);
+    renderForeign();
     setText(UI.OHRailLook, `Look: ${desk ? "Night Desk" : "Base Game+ Names"}`);
     setText(UI.OHLookNote, LOOK_NOTE[state.style]);
     setText(UI.OHLogoSizeNote, LOGO_SIZE_NOTE[state.style]);
     setText(UI.OHEventNote, EVENT_NOTE[state.style]);
-    renderHead(state);
+    renderHead();
     syncEntry(UI.OHOrgEntry, state.org.name);
     if (!logoError.org) syncEntry(UI.OHOrgLogoEntry, state.org.logo.url);
     renderLogo("org", "Org");
@@ -242,6 +271,8 @@
     setText(UI.OHGraphXValue, `${state.graph.x} px`);
     setText(UI.OHGraphYValue, `${state.graph.y} px`);
     for (const [shape, id] of LOGO_SHAPE_CHOICES) pick(UI[id], state.logo.shape === shape);
+    for (const [show, id] of LOGO_SHOW_CHOICES) pick(UI[id], state.logo.show === show);
+    root.SetHasClass("OHLogosHidden", !state.logo.show);
     setText(UI.OHLogoSizeValue, `${state.logo.size} px`);
     setText(UI.OHLogoGapValue, `${state.logo.gap} px`);
     for (const [key, show, id] of CUE_CHOICES) pick(UI[id], state.cues[key] === show);
@@ -468,6 +499,22 @@
     setText(UI.OHShareStatus, "Imported.");
   }
 
+  // SWAP SIDES (TEAMS): the teams change sides between games, so each one's name, tag, logo, series wins
+  // and bans move to the other side in one edit (user 2026-12-03). A rejected logo URL left in its box is
+  // dropped, so both boxes show the swapped URLs.
+  const SWAP_KEYS = ["name", "tag", "logo", "series", "bans"];
+  function swapSides() {
+    closePicker();
+    logoError.amber = logoError.sapphire = false;
+    edit((next) => {
+      for (const key of SWAP_KEYS) {
+        const amber = next.amber[key];
+        next.amber[key] = next.sapphire[key];
+        next.sapphire[key] = amber;
+      }
+    });
+  }
+
   // RESET asks once more; the second press within RESET_ARM_MS clears the setup (DEV settings stay).
   // RESET <PAGE> puts the settings on the page shown back to their defaults; RESET ALL does every page.
   // Each arms on the first press and acts on a second press within RESET_ARM_MS.
@@ -506,16 +553,14 @@
         next.players = base.players;
         next.legacy = base.legacy;
         next.pending = base.pending;
-        next.buys = base.buys;
-        next.dev = base.dev;
-      } else if (page === "TopBar") {
-        for (const key of ["style", "org", "event"]) next[key] = base[key];
+      } else if (page === "Look") {
+        for (const key of ["style", "org", "event", "info"]) next[key] = base[key];
         logoError.org = false;
-      } else if (page === "Desk") {
-        next.info = base.info;
-      } else if (page === "Timers") {
+      } else if (page === "Hud") {
         next.cues = base.cues;
         next.graph = base.graph;
+        next.buys = base.buys;
+        next.dev = base.dev;
       }
     });
   }
@@ -548,6 +593,8 @@
       // The save page gave up while unanswered: opening the editor asks it again.
       if (Store.phase === "unavailable" && Store.offline) startHello();
       rows = $.OHHost.roster();
+      // Other mods' changes to the stock layouts, for the banner (once per map load; costs nothing in play).
+      $.OHHost.scanForeign();
       render();
       const gen = ++rosterGen;
       $.Schedule(ROSTER_TICK_S, () => rosterTick(gen));
@@ -617,6 +664,8 @@
       bind(UI[`OHGraph${name}Up`], "onactivate", () => step(1));
     }
     for (const [shape, id] of LOGO_SHAPE_CHOICES) bind(UI[id], "onactivate", () => edit((next) => { next.logo.shape = shape; }));
+    for (const [show, id] of LOGO_SHOW_CHOICES) bind(UI[id], "onactivate", () => edit((next) => { next.logo.show = show; }));
+    bind(UI.OHSwapSides, "onactivate", swapSides);
     // Logo size and gap step by their LOGO_LIMITS step and stop at the limits.
     for (const [key, name] of LOGO_STEPS) {
       const step = (sign) => edit((next) => {
@@ -660,12 +709,13 @@
     "OHPollValue", "OHPollUp", "OHLogToggle", "OHLogToggleLabel", "OHReset", "OHResetLabel", "OHDone", "OHPicker",
     "OHPickerTitle", "OHPickerNone", "OHPickerCancel", "OHHeroGrid", "OHOrgEntry", "OHOrgLogoEntry", "OHOrgLogoNote",
     "OHInfoTitleEntry", "OHInfoValueEntry", "OHInfoCaptionEntry", "OHRailLook", "OHUseDesk", "OHLookNote",
-    "OHLogoSizeNote", "OHEventNote", "OHFormatNote"];
+    "OHLogoSizeNote", "OHEventNote", "OHFormatNote", "OHSwapSides", "OHForeign", "OHForeignFiles", "OHForeignTitle", "OHForeignText"];
   for (const [, id] of LOOKS) IDS.push(id);
   for (const [, id] of GRAPH_CHOICES) IDS.push(id);
   for (const [, id] of EVERY_CHOICES) IDS.push(id);
   for (const [, name] of GRAPH_STEPS) IDS.push(`OHGraph${name}Down`, `OHGraph${name}Value`, `OHGraph${name}Up`);
   for (const [, id] of LOGO_SHAPE_CHOICES) IDS.push(id);
+  for (const [, id] of LOGO_SHOW_CHOICES) IDS.push(id);
   for (const [, name] of LOGO_STEPS) IDS.push(`OHLogo${name}Down`, `OHLogo${name}Value`, `OHLogo${name}Up`);
   for (const [, , id] of CUE_CHOICES) IDS.push(id);
   for (const [, id] of BUYS_CHOICES) IDS.push(id);
@@ -702,6 +752,7 @@
       renderLogo("sapphire", "Sapphire");
       renderLogo("org", "Org");
       maybeSuggest();
+      renderForeign();
     } catch (e) {
       $.Msg(`${TAG} roster tick failed: ${e && e.message ? e.message : e}`);
     }
@@ -1049,6 +1100,7 @@
     }
     root = panel;
     picking = null;
+    foreignShown = -1;
     bindControls();
     buildHeroGrid();
     setPage(page);

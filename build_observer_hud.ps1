@@ -5,7 +5,7 @@ param(
     # Installed game pak whose scripts/abilities.vdata_c and modifiers.vdata_c are the VData baseline.
     # Default: the Deadlock install found in a Steam library on this PC.
     [string]$GamePak = '',
-    # Organisation variant (observer_hud/orgs/<Org>, observer_hud/orgs/README.md): the same pak10 with that
+    # Organisation variant (observer_hud/orgs/<Org>, observer_hud/docs/reference/orgs/README.md): the same pak10 with that
     # org's font, art, CSS and defaults on top; its own dist folder and archive, never the public release.
     [string]$Org = ''
 )
@@ -15,7 +15,7 @@ param(
 # soul lead graph), an Escape-menu editor, the ability status column under each card, the spectator
 # VData (dlf/spectator-status.json) that makes those statuses visible on world bars, and the Night Shift
 # post-game board (pg_*, ADR 0009).
-# The HUD parts are injected from hud_spectate_bar.xml (observer_hud/PLAN.md, approach B), so the pak
+# The HUD parts are injected from hud_spectate_bar.xml (observer_hud/docs/decisions/PLAN.md, approach B), so the pak
 # overrides only hud_spectate_bar.xml, citadel_status_effect.xml, the post-game page
 # (post_game/citadel_db_page_post_game_new.xml, ADR 0009), the private-lobby page
 # (citadel_db_page_private_lobby.xml, the 0.3.0 lobby setup), the kill feed row
@@ -125,7 +125,7 @@ if ($Org) {
     }
     if ($orgConfig.font) {
         $orgFont = Join-Path $orgDir $orgConfig.font.source
-        if (-not (Test-Path -LiteralPath $orgFont)) { throw "Org font missing: $orgFont (orgs/$Org/README.md says where it comes from)" }
+        if (-not (Test-Path -LiteralPath $orgFont)) { throw "Org font missing: $orgFont (observer_hud/docs/reference/orgs/$Org.md says where it comes from)" }
         if ($orgConfig.font.installAs -notmatch '^[a-z0-9-]+\.(otf|ttf)$') { throw "Org font installAs: $($orgConfig.font.installAs)" }
     }
 }

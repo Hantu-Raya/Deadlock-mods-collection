@@ -1,4 +1,4 @@
-// Renders designs/<id>.html to designs/shots/<id>.png at 1920x1080 and fails on page errors.
+// Renders docs/research/designs/<id>.html to docs/research/designs/shots/<id>.png at 1920x1080 and fails on page errors.
 //   node observer_hud/tools/render_shots.mjs d6-brass-slate d7-marquee-lite ...
 //   node observer_hud/tools/render_shots.mjs --long d6-brass-slate   (long team names, writes <id>-long.png)
 // Needs playwright-core (PLAYWRIGHT_CORE=<path to package>, default .scratch/yabuddy_tut/node_modules)
@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, "..", "..");
-const designs = path.join(repo, "observer_hud", "designs");
+const designs = path.join(repo, "observer_hud", "docs", "research", "designs");
 const pkg = process.env.PLAYWRIGHT_CORE || path.join(repo, ".scratch", "yabuddy_tut", "node_modules", "playwright-core");
 const { chromium } = createRequire(import.meta.url)(pkg);
 

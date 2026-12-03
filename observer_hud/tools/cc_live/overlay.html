@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CC by source</title>
+<style>
+  :root {
+    --amber: #e3a33b; --sapphire: #5b8cf0;
+    --panel: rgba(14, 13, 12, 0.86); --line: rgba(255, 255, 255, 0.08);
+    --text: #efe9df; --dim: #a59c8e;
+    --stun: #e0453a; --sleep: #9b6be0; --fear: #b4442a; --root: #d6b341;
+    --tether: #2cc4b0; --silence: #4a8fe0; --disarm: #e08a2c; --slow: #5ad35a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; color: var(--text);
+    font-family: "Bahnschrift", "Barlow Condensed", "Arial Narrow", sans-serif; }
+  body.debug { background: #303030; }
+  .hidden { display: none !important; }
+
+  /* board */
+  #board { position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%); width: 1480px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 14px 18px 16px; }
+  #board header { display: flex; align-items: baseline; gap: 16px; margin-bottom: 10px; }
+  #board h1 { margin: 0; font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
+  #board h1 small { color: var(--dim); font-weight: 400; letter-spacing: 0.04em; margin-left: 8px; }
+  .status { margin-left: auto; font-size: 16px; color: var(--dim); letter-spacing: 0.06em; }
+  .status b { color: #ff5a4f; } .status b.catching { color: var(--root); } .status b.ended { color: var(--dim); }
+  .legend { display: flex; gap: 12px; font-size: 14px; color: var(--dim); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .teams { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .team h2 { margin: 0 0 6px; font-size: 16px; letter-spacing: 0.12em; text-transform: uppercase; }
+  .team.t0 h2 { color: var(--amber); } .team.t1 h2 { color: var(--sapphire); } .team.tx h2 { color: var(--dim); }
+  .row { display: grid; grid-template-columns: 38px 118px 62px 1fr; align-items: center; gap: 10px;
+    height: 44px; border-top: 1px solid var(--line); }
+  .row img.hero { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: #222; }
+  .team.t0 .row img.hero { box-shadow: 0 0 0 2px var(--amber); } .team.t1 .row img.hero { box-shadow: 0 0 0 2px var(--sapphire); }
+  .name { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .total { font-size: 22px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .total small { font-size: 13px; color: var(--dim); font-weight: 400; }
+  .detail { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255,255,255,0.06); }
+  .bar span { display: block; height: 100%; }
+  .chips { display: flex; gap: 6px; overflow: hidden; height: 24px; }
+  .chip { display: flex; align-items: center; gap: 4px; padding: 0 6px 0 2px; height: 24px; border-radius: 3px;
+    background: rgba(255,255,255,0.06); font-size: 14px; white-space: nowrap; border-left: 3px solid var(--dim); }
+  .chip img { width: 20px; height: 20px; border-radius: 2px; }
+  .chip b { font-variant-numeric: tabular-nums; }
+
+  /* ticker */
+  #ticker { position: absolute; right: 30px; top: 140px; width: 470px; display: flex; flex-direction: column; gap: 6px; }
+  .event { display: grid; grid-template-columns: 34px 26px 1fr 34px auto; align-items: center; gap: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--dim); border-radius: 4px;
+    padding: 5px 10px 5px 6px; font-size: 16px; transition: opacity 0.4s; }
+  .event img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+  .event img.src { width: 26px; height: 26px; border-radius: 3px; }
+  .event .what { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .event .what small { color: var(--dim); }
+  .event .secs { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .event.live { box-shadow: 0 0 0 1px rgba(255,255,255,0.25) inset; }
+  .event.old { opacity: 0.55; }
+
+  /* single hero */
+  #hero { position: absolute; left: 40px; top: 140px; width: 560px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+  #hero .head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  #hero .head img { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+  #hero .head h1 { margin: 0; font-size: 26px; } #hero .head .total { margin-left: auto; font-size: 30px; }
+  .srcrow { display: grid; grid-template-columns: 30px 1fr 64px; gap: 10px; align-items: center; height: 40px;
+    border-top: 1px solid var(--line); }
+  .srcrow img { width: 30px; height: 30px; border-radius: 3px; }
+  .srcrow .label { display: flex; flex-direction: column; gap: 4px; font-size: 17px; min-width: 0; }
+  .srcrow .label small { color: var(--dim); font-size: 13px; }
+  .srcrow .secs { font-size: 20px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .note { color: var(--dim); font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<section id="board" class="hidden">
+  <header>
+    <h1>Crowd control dealt <small>by source</small></h1>
+    <div class="legend" id="legend"></div>
+    <div class="status" id="status"></div>
+  </header>
+  <div class="teams" id="teams"></div>
+</section>
+<section id="ticker" class="hidden"></section>
+<section id="hero" class="hidden"></section>
+
+<script>
+const params = new URLSearchParams(location.search);
+const view = params.get("view") || "board";
+if (params.has("debug")) document.body.classList.add("debug");
+const TYPE_LABEL = { stun: "Stun", sleep: "Sleep", fear: "Fear", root: "Root", tether: "Tether", silence: "Silence", disarm: "Disarm", slow: "Slow" };
+const TEAM_NAME = { 0: "Amber", 1: "Sapphire" };
+let assets = { heroes: {}, sources: {} };
+
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim();
+const secs = (ms) => (ms / 1000 >= 100 ? Math.round(ms / 1000) : (ms / 1000).toFixed(1));
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const sum = (obj) => Object.values(obj || {}).reduce((a, b) => a + b, 0);
+const esc = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function heroInfo(id) {
+  const h = assets.heroes[String(id)] || {};
+  return { name: h.name || (id ? `Hero ${id}` : "Unknown"), icon: h.icon || "" };
+}
+function sourceInfo(cls) {
+  const s = assets.sources[cls] || {};
+  const pretty = cls.replace(/^(upgrade_|ability_|citadel_ability_|citadel_)/, "").replace(/_/g, " ");
+  return { name: s.name || pretty, image: s.image || "", kind: s.type || (cls.startsWith("upgrade_") ? "upgrade" : "ability") };
+}
+function mainType(types) {
+  let best = null;
+  for (const [t, v] of Object.entries(types || {})) if (!best || v > types[best]) best = t;
+  return best;
+}
+function bar(types, total) {
+  return `<div class="bar">${Object.entries(types || {}).sort((a, b) => b[1] - a[1])
+    .map(([t, v]) => `<span title="${TYPE_LABEL[t]} ${secs(v)}s" style="width:${(100 * v / Math.max(total, 1)).toFixed(2)}%;background:${css(t)}"></span>`).join("")}</div>`;
+}
+function img(src, cls = "") { return src ? `<img class="${cls}" src="${esc(src)}" onerror="this.style.visibility='hidden'">` : `<img class="${cls}" style="visibility:hidden">`; }
+
+function renderBoard(state) {
+  const status = state.status === "live" ? `<b>● LIVE</b>` : state.status === "catching up" ? `<b class="catching">CATCHING UP</b>`
+    : `<b class="ended">${esc(state.status.toUpperCase())}</b>`;
+  document.getElementById("status").innerHTML = `${status} &nbsp;${clock(Math.max(state.game_time, 0))}${state.match_id ? ` &nbsp;· match ${state.match_id}` : ""}`;
+  document.getElementById("legend").innerHTML = state.types.map((t) => `<span><i style="background:${css(t)}"></i>${TYPE_LABEL[t]}</span>`).join("");
+  const teams = {};
+  for (const p of state.heroes) (teams[p.team ?? "x"] ||= []).push(p);
+  const order = ["0", "1", "x"].filter((k) => teams[k]);
+  document.getElementById("teams").innerHTML = order.map((team) => {
+    const rows = teams[team].map((p) => {
+      const dealt = state.dealt[p.hero_id] || {};
+      const total = sum(dealt);
+      const sources = Object.entries(state.sources[p.hero_id] || {}).map(([s, t]) => [s, t, sum(t)])
+        .filter((x) => x[2] >= 100).sort((a, b) => b[2] - a[2]).slice(0, 4);
+      const chips = sources.map(([s, t, v]) => {
+        const si = sourceInfo(s);
+        return `<span class="chip" style="border-left-color:${css(mainType(t))}" title="${esc(si.name)}">${img(si.image)}${esc(si.name)} <b>${secs(v)}</b></span>`;
+      }).join("");
+      const h = heroInfo(p.hero_id);
+      return `<div class="row">${img(h.icon, "hero")}<div class="name">${esc(h.name)}</div>
+        <div class="total">${secs(total)}<small>s</small></div>
+        <div class="detail">${bar(dealt, total)}<div class="chips">${chips}</div></div></div>`;
+    }).join("");
+    return `<div class="team t${team}"><h2>${TEAM_NAME[team] || "Unassigned"}</h2>${rows}</div>`;
+  }).join("");
+}
+
+function renderTicker(state) {
+  const items = state.recent.filter((e) => e.victim).slice(0, Number(params.get("n") || 8));
+  document.getElementById("ticker").innerHTML = items.map((e) => {
+    const c = heroInfo(e.caster), v = heroInfo(e.victim), s = sourceInfo(e.source);
+    const t = e.cc[0];
+    return `<div class="event ${e.active ? "live" : e.age > 20 ? "old" : ""}" style="border-left-color:${css(t)}">
+      ${img(c.icon)}${img(s.image, "src")}
+      <div class="what">${esc(s.name)} <small>${e.cc.map((x) => TYPE_LABEL[x]).join(" + ")} → ${esc(v.name)}</small></div>
+      ${img(v.icon)}<div class="secs">${e.seconds.toFixed(1)}s</div></div>`;
+  }).join("");
+}
+
+function renderHero(state) {
+  const id = params.get("hero") || (state.heroes[0] && state.heroes[0].hero_id);
+  const h = heroInfo(id);
+  const dealt = state.dealt[id] || {};
+  const total = sum(dealt);
+  const rows = Object.entries(state.sources[id] || {}).map(([s, t]) => [s, t, sum(t)]).sort((a, b) => b[2] - a[2]).map(([s, t, v]) => {
+    const si = sourceInfo(s);
+    const kinds = Object.entries(t).sort((a, b) => b[1] - a[1]).map(([k, ms]) => `${TYPE_LABEL[k]} ${secs(ms)}s`).join(" · ");
+    return `<div class="srcrow">${img(si.image)}<div class="label">${esc(si.name)}${bar(t, v)}<small>${kinds}</small></div><div class="secs">${secs(v)}s</div></div>`;
+  }).join("");
+  document.getElementById("hero").innerHTML = `<div class="head">${img(h.icon)}<h1>${esc(h.name)}</h1><div class="total">${secs(total)}s</div></div>
+    ${bar(dealt, total)}${rows || `<div class="note">No crowd control yet.</div>`}
+    <div class="note">Time on enemy heroes, server rule (ENGINE.md). Overlapping CC from one source counts once.</div>`;
+}
+
+async function tick() {
+  try {
+    const state = await (await fetch("/state.json", { cache: "no-store" })).json();
+    if (view === "ticker") renderTicker(state);
+    else if (view === "hero") renderHero(state);
+    else renderBoard(state);
+  } catch (error) { /* server restarting */ }
+  setTimeout(tick, 500);
+}
+
+(async () => {
+  try { assets = await (await fetch("/assets.json")).json(); } catch (error) { /* names fall back to class names */ }
+  document.getElementById(view === "ticker" ? "ticker" : view === "hero" ? "hero" : "board").classList.remove("hidden");
+  tick();
+})();
+</script>
+</body>
+</html>

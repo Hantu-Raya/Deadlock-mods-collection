@@ -3,19 +3,21 @@
 // State: { v: 1, style ("names" | "desk"), event, stage, bestOf (1|3|5|7), banCount (2|3),
 //          amber/sapphire: { name, tag, logo: { url }, series, bans: [heroId, heroId, heroId] },
 //          org: { name, logo: { url } }, info: { title, value, caption }, graph: { show, every, size, x, y },
-//          logo: { shape, size, gap },
+//          logo: { shape, size, gap, show },
 //          cues: { bridge, urn, rift, mid }, buys,
 //          players: { "<Steam account>": { a: alias, n: last seen in-game name } },
 //          legacy: { "<in-game name>": "<alias>" }, pending: { "<in-game name>": "<alias>" },
 //          dev: { debuffs, debuffPollMs, logStatus } }
-// style picks the look: "names" (Base Game+ Names, default) or "desk" (Night Desk). org is the
+// style picks the look: "names" (Base Game+ Names) or "desk" (Night Desk, default since 0.3.3). org is the
 // organiser wordmark or logo in the centre; info is Night Desk's optional card (no title: hidden);
 // graph.show is how long Night Desk's soul lead graph shows at each mark (s; 0 off, -1 always);
 // graph.every is the mark interval (s: 1, 2, 3, 5 or 10 minutes; default 5:00); size is a percentage
 // (GRAPH_LIMITS.size, laid out larger around the graph's top centre) and x/y move it in px from its spot
 // under the clock (GRAPH_LIMITS; [min, max, step]).
-// logo is Night Desk's team logo (design 16): shape circle or square, size in px (LOGO_LIMITS; past 30 px
-// each team's stock cards move outward by size - 30), gap in px between the logo's tab and the team name.
+// logo is the team logo (design 16): shape circle or square (square default since 0.3.3), size in px
+// (LOGO_LIMITS; past 30 px each team's stock cards move outward by size - 30), gap in px between the logo's
+// tab and the team name; show false hides the team logos and monograms on both looks (Night Desk then has
+// no logo tabs: the centre plate and the names close up; user 2026-12-03).
 // cues: when each objective timer shows: the seconds before a spawn (15, 30, 60, 120; default 30),
 // 0 off, -1 always. The rift is only 0 or -1 (the game warns 20 s ahead and never earlier).
 // buys: seconds a purchase notice shows on the buyer's top-bar card (BUYS_SHOW; 0 off).
@@ -73,13 +75,13 @@
   // The editor's boxes start filled with sample values (user 2026-10-22: real text, not only hints);
   // they show on the top bar until edited, and RESET returns to them. Logo URLs and aliases start empty.
   const DEFAULTS = Object.freeze({
-    v: 1, style: "names", event: "Community Cup Season 2", stage: "Grand Final", bestOf: 3, banCount: 2,
+    v: 1, style: "desk", event: "Community Cup Season 2", stage: "Grand Final", bestOf: 3, banCount: 2,
     amber: { name: "Night Owls", tag: "NOW", logo: { url: "" }, series: 0, bans: [0, 0, 0] },
     sapphire: { name: "Brass Saints", tag: "BRS", logo: { url: "" }, series: 0, bans: [0, 0, 0] },
     org: { name: "Community Cup", logo: { url: "" } },
     info: { title: "Prize pool", value: "$2,130", caption: "Donate to increase" },
     graph: { show: 30, every: 300, size: 100, x: 0, y: 0 },
-    logo: { shape: "circle", size: 30, gap: 12 },
+    logo: { shape: "square", size: 30, gap: 12, show: true },
     cues: { bridge: 30, urn: 30, rift: -1, mid: 30 },
     buys: 5,
     players: {}, legacy: {}, pending: {},
@@ -268,7 +270,8 @@
     state.logo = {
       shape: LOGO_SHAPES.includes(logo.shape) ? logo.shape : base.logo.shape,
       size: pick(logoStep(logo.size, "size"), base.logo.size),
-      gap: pick(logoStep(logo.gap, "gap"), base.logo.gap)
+      gap: pick(logoStep(logo.gap, "gap"), base.logo.gap),
+      show: typeof logo.show === "boolean" ? logo.show : base.logo.show
     };
     const cues = source.cues && typeof source.cues === "object" ? source.cues : {};
     state.cues = {};

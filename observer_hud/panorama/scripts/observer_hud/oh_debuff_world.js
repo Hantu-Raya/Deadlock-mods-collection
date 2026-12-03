@@ -144,7 +144,7 @@
   let hitSeq = 0;
   let muted = new Set();
   let carrierIsRoot = true; // CLASS_PLAYER was last seen on the world panel (else on the dialog)
-  // Quick polls (2026-10-25, phase 1 of decisions/postgame-identity-perf-plan.md): see quick().
+  // Quick polls (2026-10-25, phase 1 of docs/decisions/postgame-identity-perf-plan.md): see quick().
   let watch = true; // spectating (OH_DEBUFF_CONFIG watch); false sleeps the loop
   let wake = 0; // the column's wake counter: a change re-checks idle bars at once
   let configRaw = ""; // the last OH_DEBUFF_CONFIG heard
@@ -652,6 +652,41 @@
     realLabel = null;
   };
 
+  // This mod's hud_spectate_bar.xml (the host) carries a collapsed #OHOwnMark. When another mod's copy wins
+  // (the same file in a pak with a lower number), the host never runs and cannot say so; this layout's HUD
+  // status lists (the same HUD, another file) can: once a HUD list finds #spectate_bar without #OHOwnMark it logs
+  // it and puts a note in the Escape menu (#SubOptions). Only the HUD's list in #LowerLeft checks (its parent,
+  // read once at boot: world bars carry the same id and must cost nothing later), HOST_CHECK_S after boot,
+  // retried while the menu is not built yet.
+  const HOST_CHECK_S = 10;
+  const HOST_CHECK_TRIES = 30;
+  function checkHost(attempt) {
+    try {
+      let top = context;
+      for (let depth = 0; depth < 40 && valid(top.GetParent()); depth++) top = top.GetParent();
+      if (top.id !== "CitadelHudRoot") return;
+      const bar = top.FindChildTraverse("spectate_bar");
+      if (!valid(bar) || valid(bar.FindChildTraverse("OHOwnMark")) || valid(top.FindChildTraverse("OHHostLost"))) return;
+      const menu = top.FindChildTraverse("SubOptions");
+      if (!valid(menu)) {
+        if (attempt < HOST_CHECK_TRIES) $.Schedule(HOST_CHECK_S, () => checkHost(attempt + 1));
+        return;
+      }
+      const text = "OBSERVER HUD DID NOT START: another mod's hud_spectate_bar.xml loads instead of its own. " +
+        "The game uses the copy in the pak with the lowest number: give pak10_dir.vpk a lower number than that mod's pak, or remove that mod.";
+      $.Msg(`[OH] another mod changes hud_spectate_bar.xml (breaks a part): ${text}`);
+      const note = $.CreatePanel("Label", menu, "OHHostLost");
+      note.text = text;
+      note.hittest = false;
+      for (const [key, value] of [["width", "420px"], ["marginTop", "10px"], ["marginLeft", "6px"], ["fontSize", "15px"],
+        ["color", "#FFC15A"], ["backgroundColor", "#D6880C2E"], ["padding", "6px 10px 6px 10px"]]) note.style[key] = value;
+    } catch (e) {
+      $.Msg(`${TAG} host check: ${e && e.message ? e.message : e}`);
+    }
+  }
+
   listener = $.RegisterForUnhandledEvent("ClientUI_FireOutput", onConfig);
   schedule(IDLE_FIRST_S);
+  const bootParent = context.GetParent();
+  if (valid(bootParent) && bootParent.id === "LowerLeft") $.Schedule(HOST_CHECK_S, () => checkHost(0));
 })();

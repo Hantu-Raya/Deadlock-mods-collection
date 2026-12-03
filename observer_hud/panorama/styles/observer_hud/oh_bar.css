@@ -333,9 +333,9 @@
 	margin-top: 0px;
 }
 
-/* Last 10 s amber, spawned / open teal; a held rejuvenator has a 3 px bar at the bottom in the
-   holder's stock team colour (square bottom corners) and its buff time in the stock goldColor
-   (#FFED79, user 2026-10-23: yellow while they have the buff). No blinking. */
+/* Last 10 s amber, spawned / open teal; a held rejuvenator shows its buff time in the stock goldColor
+   (#FFED79, user 2026-10-23: yellow while they have the buff). No team-colour bar: the stock rejuvenator
+   timer already marks the holder's side (user 2026-12-03). No blinking. */
 .OHCue.OHSoon .OHCueTime
 {
 	color: #FFC15A;
@@ -344,23 +344,6 @@
 .OHCue.OHLive .OHCueTime
 {
 	color: #6FE8C8;
-}
-
-.OHCue.OHHeldAmber,
-.OHCue.OHHeldSapphire
-{
-	height: 38px;
-	border-radius: 4px 4px 0px 0px;
-}
-
-.OHCue.OHHeldAmber
-{
-	border-bottom: 3px solid #D6880C;
-}
-
-.OHCue.OHHeldSapphire
-{
-	border-bottom: 3px solid #4F74C3;
 }
 
 .OHCue.OHHeldAmber .OHCueTime,
@@ -387,16 +370,6 @@
 .OHStyleDesk .OHCueTime
 {
 	color: #EFE6D6;
-}
-
-.OHStyleDesk .OHCue.OHHeldAmber
-{
-	border-bottom: 3px solid #D6880C;
-}
-
-.OHStyleDesk .OHCue.OHHeldSapphire
-{
-	border-bottom: 3px solid #4F74C3;
 }
 
 /* Parts hidden while their stock panel (#GameTime) is missing (oh_host.js place): a class, not inline

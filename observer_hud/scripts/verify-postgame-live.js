@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // E2E check of a live post-game scan: reads the newest [NS] data lines from Deadlock's console.log
 // and compares them with the deadlock-api metadata of the same match. Writes the comparison to
-// observer_hud/live/<match>[-<label>]-verify.json and exits non-zero on any mismatch.
+// docs/research/live/<match>[-<label>]-verify.json and exits non-zero on any mismatch.
 //   node observer_hud/scripts/verify-postgame-live.js <metadata.json> [console.log] [label]
 // label names the build that ran (e.g. pak10); "-" keeps the default console.log.
 "use strict";
@@ -98,7 +98,7 @@ report.checks.events = events.length;
 report.uncovered = objectives.filter((o) => !o.used).map((o) => ({ team: o.team, id: o.team_objective_id, t: o.destroyed_time_s }));
 report.failures = failures;
 
-const outDir = path.join(__dirname, "..", "live");
+const outDir = path.join(__dirname, "..", "docs", "research", "live");
 fs.mkdirSync(outDir, { recursive: true });
 const out = path.join(outDir, `${meta.match_id}${label ? `-${label}` : ""}-verify.json`);
 fs.writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);

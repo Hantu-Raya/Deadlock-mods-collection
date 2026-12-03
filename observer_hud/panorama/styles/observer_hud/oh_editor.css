@@ -156,33 +156,6 @@
 	color: #10130D;
 }
 
-/* NIGHT DESK reads "off" while Base Game+ Names is picked. */
-.OHNavSub
-{
-	margin-left: 8px;
-	vertical-align: center;
-	font-family: sans;
-	font-size: 14px;
-	color: #FFEFD788;
-	visibility: collapse;
-}
-
-.OHNavOff .OHNavSub
-{
-	visibility: visible;
-}
-
-.OHNavOff .OHNavLabel
-{
-	color: #FFEFD744;
-}
-
-.OHNavButton.Selected .OHNavSub,
-.OHNavButton.Selected.OHNavOff .OHNavLabel
-{
-	color: #10130D;
-}
-
 /* Credits at the rail's foot: DONATE (Ko-fi), the author link (X) and the version. */
 .OHCredits
 {
@@ -238,6 +211,68 @@
 	flow-children: down;
 }
 
+/* Banner over the page head (oh_menu.js renderForeign): another mod changes stock HUD files this mod
+   builds on ($.OHHost.foreign). A grey note strip while this mod works around every change; amber
+   (.OHForeignWarn) once one breaks a part of it. The file list shows on hover. */
+.OHForeign
+{
+	width: 100%;
+	flow-children: down;
+	padding: 8px 14px 8px 14px;
+	background-color: #9D927F24;
+	border-left: 3px solid #9D927F;
+	visibility: collapse;
+}
+
+.OHForeignWarn .OHForeign
+{
+	background-color: #D6880C2E;
+	border-left: 3px solid #D6880C;
+}
+
+.OHForeignOn .OHForeign
+{
+	visibility: visible;
+}
+
+.OHForeignTitle
+{
+	font-family: sans;
+	font-size: 14px;
+	font-weight: bold;
+	letter-spacing: 1px;
+	color: #EFE6D6;
+}
+
+.OHForeignWarn .OHForeignTitle
+{
+	color: #FFC15A;
+}
+
+.OHForeignText
+{
+	width: 100%;
+	margin-top: 2px;
+	font-family: sans;
+	font-size: 13px;
+	color: #FFEFD7CC;
+}
+
+.OHForeignFiles
+{
+	width: 100%;
+	margin-top: 4px;
+	font-family: sans;
+	font-size: 13px;
+	color: #FFEFD7;
+	visibility: collapse;
+}
+
+.OHForeign:hover .OHForeignFiles
+{
+	visibility: visible;
+}
+
 .OHPageHead
 {
 	width: 100%;
@@ -282,9 +317,8 @@
 .OHShowMatch .OHPageMatch,
 .OHShowTeams .OHPageTeams,
 .OHShowPlayers .OHPagePlayers,
-.OHShowTopBar .OHPageTopBar,
-.OHShowDesk .OHPageDesk,
-.OHShowTimers .OHPageTimers,
+.OHShowLook .OHPageLook,
+.OHShowHud .OHPageHud,
 .OHShowShare .OHPageShare
 {
 	visibility: visible;
@@ -350,20 +384,27 @@
 	vertical-align: center;
 }
 
-/* Night Desk-only settings dim while Base Game+ Names is picked (values are kept and stay editable). */
-.OHPageDesk .OHCard,
-.OHDeskOnly
+/* Night Desk-only settings (the info card on LOOK, the name gap) dim while Base Game+ Names is picked
+   (values are kept and stay editable); the team logo details dim while the logos are hidden. */
+.OHDeskCard,
+.OHDeskOnly,
+.OHLogosHidden .OHLogoDetail
 {
 	opacity: 0.42;
 }
 
-.OHLookDeskOn .OHPageDesk .OHCard,
+.OHLookDeskOn .OHDeskCard,
 .OHLookDeskOn .OHDeskOnly
 {
 	opacity: 1;
 }
 
-/* Use Night Desk sits at the right of the page head, only on NIGHT DESK under Base Game+ Names. */
+.OHLogosHidden .OHLogoDetail.OHDeskOnly
+{
+	opacity: 0.42;
+}
+
+/* Use Night Desk sits at the right of the page head, only on LOOK under Base Game+ Names. */
 .OHUseDesk
 {
 	ignore-parent-flow: true;
@@ -373,7 +414,7 @@
 	visibility: collapse;
 }
 
-.OHShowDesk .OHUseDesk
+.OHShowLook .OHUseDesk
 {
 	visibility: visible;
 }

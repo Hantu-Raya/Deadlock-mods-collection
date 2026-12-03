@@ -42,4 +42,11 @@
 
   flame(0);
   boot(0);
+  // Tells the HUD this mod's post-game page loaded (oh_host.js PG_HELLO): without it the HUD names another
+  // mod's copy of this page in its banner.
+  try {
+    $.DispatchEvent("ClientUI_FireOutput", "OHPG1:hi");
+  } catch (e) {
+    $.Msg(`${TAG} could not reach the HUD`);
+  }
 })();

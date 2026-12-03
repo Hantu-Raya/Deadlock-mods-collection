@@ -3,7 +3,7 @@
    Two looks (state.style, class on the band root):
      .OHStyleNames  Base Game+ Names (mockups d14, d17): a 26 px strip over each
                     team's cards with the player names, the organiser wordmark in the centre;
-     .OHStyleDesk   Night Desk (designs/d12-night-desk.html rev 3c): a 56 px lacquer band, one brass
+     .OHStyleDesk   Night Desk (docs/research/designs/d12-night-desk.html rev 3c): a 56 px lacquer band, one brass
                     hairline, corners, logo ring, team name in Reaver, bans, names row, wordmark over
                     the series, optional info card.
    Colours: lacquer #0D0C0AD0 (with world blur), lacquer-2 #181510F0, brass #D6B06A, brass-dim #D6B06A61, text #EFE6D6,
@@ -338,7 +338,7 @@
 	height: 56px;
 }
 
-/* Night Desk arch (mockup designs/d15-night-desk-arch.html, A "Cradle", user 2026-10-23): each team's
+/* Night Desk arch (mockup docs/research/designs/d15-night-desk-arch.html, A "Cradle", user 2026-10-23): each team's
    logo ring sits on an edge of the centre plate, in an arch that bulges out of the plate in the band's
    top row (y 1-35), so the names row under it stays readable. #OHArch (before #OHMid: the plate covers
    the arches' inner halves) and #OHRings (after it) start one tab half (17 px) left of the plate.
@@ -900,6 +900,17 @@
 .OHScore.OHSapphire .OHScoreText
 {
 	color: #FFFFFF;
+}
+
+/* Team logos hidden (state.logo.show false, user 2026-12-03): no plate logo in Base Game+ Names; Night
+   Desk drops the logo rings, the tabs under the plate and their side borders (oh_host.js closes the plate
+   and the names up). As specific as each show rule and after it, so it wins. */
+.OHNoLogos .OHLogo,
+.OHNoLogos .OHLogo.OHLogoShown,
+.OHNoLogos.OHStyleDesk .OHArch,
+.OHNoLogos.OHStyleDesk .OHRings
+{
+	visibility: collapse;
 }
 
 /* Parts hidden while their stock panel (#GameTime, a team panel) is missing (oh_host.js place,

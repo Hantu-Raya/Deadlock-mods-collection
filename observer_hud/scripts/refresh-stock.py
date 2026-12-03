@@ -33,6 +33,8 @@ PANORAMA = dlf.PANORAMA
 STOCK = {PANORAMA + f"layout/{name}.xml": f"stock/{name}.xml" for name in (
     "hud", "hud_escape_menu", "citadel_hud_top_bar", "citadel_hud_top_bar_team", "citadel_hud_top_bar_player",
     "unit_status_overlay_v2", "citadel_hud_hero_shop", "citadel_ui_private_lobby_team_slot")}
+# Stock styles whose rule values the host's style probes expect (STYLE_PROBES in oh_host.js).
+STOCK[PANORAMA + "styles/citadel_hud_top_bar.css"] = "stock/citadel_hud_top_bar.css"
 # Stock path -> this mod's file that carries edits on top of it.
 OVERRIDDEN = {
     PANORAMA + "layout/hud_spectate_bar.xml": "panorama/layout/hud_spectate_bar.xml",

@@ -1,0 +1,63 @@
+{
+ "about": "Modifier _class -> server CC type (server.dll 6895 rule, docs/research/ENGINE.md). Stun, Sleep, Fear, Root, Tether, Silence and Disarm depend on the C++ class's states, which VData does not show. First pass: jevify over the 659 classes in abilities.vdata 6895 (tokens), every flagged class read by hand, then checked against Valve's per-caster totals with cc_validate.py. Slow is computed from VData, not listed here. Stun, Sleep, Root, Tether, Silence and Disarm also come from a modifier's VData m_nEnabledStateMask; the `slow` list names slow classes (the server's Slow is a property, see ENGINE.md).",
+ "classes": {
+  "stun": [
+   "modifier_citadel_stunned",
+   "modifier_citadel_parried_stun",
+   "modifier_lash_grapple_enemy_debuff",
+   "modifier_ult_combo_target",
+   "modifier_artist_stun",
+   "modifier_vacuumaura_target",
+   "modifier_citadel_gravity_lasso_enemy"
+  ],
+  "sleep": [
+   "modifier_sleep_bomb_asleep",
+   "modifier_cadence_sleeping",
+   "modifier_citadel_sleep_dagger_asleep"
+  ],
+  "fear": [
+   "modifier_citadel_nurse_fear_debuff",
+   "modifier_necro_rampup"
+  ],
+  "root": [
+   "modifier_citadel_root",
+   "modifier_warden_lockdown_debuff",
+   "modifier_trapper_immobilize",
+   "modifier_bookworm_immobilize",
+   "modifier_priest_immobilize"
+  ],
+  "tether": [
+   "modifier_boho_channeltether_tether",
+   "modifier_necro_zombiewall_tether",
+   "modifier_citadel_hornet_chain_connection"
+  ],
+  "silence": [
+   "modifier_citadel_silenced",
+   "modifier_cadence_silence_contraptions_debuff",
+   "modifier_citadel_silence_proc_debuff",
+   "modifier_item_aoe_silence_target",
+   "modifier_mod_disruptor",
+   "modifier_silencebomb_debuff"
+  ],
+  "disarm": [
+   "modifier_citadel_disarmed",
+   "modifier_citadel_throw_sand_debuff",
+   "modifier_citadel_disarm_proc",
+   "modifier_citadel_active_disarm_spirit_steal"
+  ],
+  "slow": [
+   "modifier_slow_base",
+   "modifier_diminishing_slow",
+   "modifier_weapon_capacitor_slow",
+   "modifier_slowing_bullets_proc",
+   "modifier_slowing_tech_proc",
+   "modifier_long_range_slowing_tech_proc",
+   "modifier_chrono_kinetic_carbine_slow",
+   "modifier_icebeam_stacking_slow",
+   "modifier_citadel_ice_grenade_chill",
+   "modifier_icegrenade_debuff",
+   "modifier_shiv_thrown_shiv_slow_debuff",
+   "modifier_pulsegrenade_timeslow"
+  ]
+ }
+}

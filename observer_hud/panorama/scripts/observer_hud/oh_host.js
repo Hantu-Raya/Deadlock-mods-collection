@@ -75,7 +75,7 @@
     ["fontSize", "58px"], ["marginTop", "4px"]];
   const PAUSE_WATCH_S = 0.1; // II / number swap check while the pause box shows
   const PAUSE_COUNT_STYLE = [["marginRight", "0px"], ["marginBottom", "0px"], ["verticalAlign", "top"], ["marginTop", "4px"], ["fontSize", "58px"]];
-  const PAUSE_TEXT = ["PauserLabel", "UnpauseButtonLabel", "QLPausedText"]; // stock (+ QOLLOCK) pause text
+  const PAUSE_TEXT = ["PauserLabel", "UnpauseButtonLabel"]; // stock pause text (no other mod's: user 2026-12-03)
   const KOTH_GAP = 4; // rift HUD top under the timers
   const KOTH_STOCK_TOP = 110;
   const KOTH_STOCK_RANGE = 120;
@@ -105,12 +105,13 @@
   const GRAPH_BOX = 200;
   const GRAPH_TOP = 4;
   const GRAPH_GAP = 4; // graph top under the stock rift HUD
-  // Objective cues (decisions/objective-timers.md, live-tested on demo 121685912): show windows in seconds.
+  // Objective cues (docs/research/objective-timers.md, live-tested on demo 121685912): show windows in seconds.
   // Bridge buff 5:00 then every 5:00, urn 10:00 then every 5:00 (game clock); the rift's time is random and
   // not networked, so its chip starts with the minimap warning 20 s before; the mid-boss from the stock
   // timer; a held rejuvenator for its 3:00 buff. "UP" stays at most up s (urnUp while the urn falls).
   // Fixed timings; how early each timer shows comes from state.cues (seconds, 0 off, -1 always).
   const CUE = { rift: 20, soon: 10, up: 30, urnUp: 15, rejuv: 180 };
+  const SCAN_AFTER_TICKS = 3; // host ticks after a new bar before other mods' changes are checked (scanForeign)
   // Order of the other chips; the mid-boss chip goes in the middle of whatever shows.
   const CUE_ORDER = ["Bridge", "Urn", "Rift"];
   const CUE_KINDS = ["Bridge", "Urn", "Rift", "Mid"];
@@ -307,6 +308,450 @@
     const team = teamPanel(teamId);
     return team ? stockPanel(`players:${teamId}`, team, "PlayersContainer") : null;
   }
+
+  // An older copy of citadel_hud_top_bar.css in another mod (live 2026-12-03: a pak26 that also moves the
+  // clock) lacks the stock rule that collapses a side's .rejuvTimerLabel until that side holds a
+  // rejuvenator (.has_rejuv on #RejuvenatorFriendly / #RejuvenatorEnemy, live), so both sides read "0:00"
+  // over the networth row. While nobody holds one (#RejuvenatorTimer without .has_rejuv) a laid-out label
+  // can only come from such a style; from then on (this #TopBar) each label shows exactly while its side
+  // holds one, as stock does. With the stock style nothing is written.
+  const REJUV_SIDES = ["RejuvenatorFriendly", "RejuvenatorEnemy"];
+  const REJUV_GAP = 6; // bar px between the stock rejuvenator timer label (or charges) and the clock stack
+  function fixRejuvLabels(charges, held) {
+    if (!valid(charges) || !valid(held)) return;
+    const sides = REJUV_SIDES.map((id) => {
+      const side = stockPanel(id, charges, id);
+      return { side, label: valid(side) ? stockClassPanel(`${id}:label`, side, "rejuvTimerLabel") : null };
+    });
+    if (!UI.stock.staleRejuv) {
+      if (held.BHasClass("has_rejuv")) return;
+      if (!sides.some((s) => valid(s.label) && Number(s.label.actuallayoutheight) > 0)) return;
+      UI.stock.staleRejuv = true;
+      markForeign("citadel_hud_top_bar.css", "rejuvenator timers show while nobody holds one (an older copy of the stock style)");
+    }
+    for (const s of sides) {
+      if (valid(s.label)) setStyle(s.label, "visibility", valid(s.side) && s.side.BHasClass("has_rejuv") ? "visible" : "collapse");
+    }
+  }
+
+  // Changes to stock HUD files that other mods make and this mod can see (a moved clock, an old style).
+  // The editor shows them in a banner (file -> what was seen); never cleared within a session. Most are
+  // notes: this mod works around them (it places by the live panels). `warn` marks the ones that break a
+  // part of it: a panel it reads is missing or has another type or classes, or another mod's copy of a
+  // layout this mod replaces loads instead of its own (OWN_LAYOUTS).
+  const Foreign = { files: new Map(), version: 0 };
+  function markForeign(file, why, warn = false) {
+    const list = Foreign.files.get(file) || [];
+    if (list.some((entry) => entry.why === why)) return;
+    Foreign.files.set(file, [...list, { why: why, warn: warn }]);
+    Foreign.version++;
+    $.Msg(`${TAG} another mod changes ${file}${warn ? " (breaks a part)" : ""}: ${why}`);
+  }
+
+  // Stock layouts this mod builds on, from the pinned stock/*.xml (the validator checks this table against
+  // them; refresh it after a stock rebase): [file, "id=Type.class.class" for every id in it (only the type
+  // when one id appears with different classes), the ids that have children in it].
+  const STOCK_LAYOUTS = [
+    ["citadel_hud_top_bar.xml",
+      "GameTime=Label.GameTime GradientBacker=Panel KothCashInMeter=Citadel_Hud_Koth " +
+      "MidbossTimerLabel=Label.midbossTimerLabel ObjectivesMap=CitadelObjectivesMap " +
+      "RejuvenatorCharges=Panel RejuvenatorEnemy=Panel RejuvenatorFriendly=Panel RejuvenatorTimer=Panel " +
+      "ScoreCounter=Panel StatusEffectCooldownOverlay=Panel StatusEffectImage=Image " +
+      "StatusEffectInner=Panel StatusEffectsBorder=Panel StretBrawlContainer=Panel " +
+      "Team1Chat=CitadelHudTopBarChat Team2Chat=CitadelHudTopBarChat TeamEnemy=CitadelHudTopBarTeam " +
+      "TeamFriendly=CitadelHudTopBarTeam TeamScoreEnemy=Panel.TeamScore.Right " +
+      "TeamScoreFriendly=Panel.TeamScore TeamsContainer=Panel",
+      "RejuvenatorCharges RejuvenatorEnemy RejuvenatorFriendly RejuvenatorTimer ScoreCounter " +
+      "StretBrawlContainer TeamScoreEnemy TeamScoreFriendly TeamsContainer"],
+    ["citadel_hud_top_bar_player.xml",
+      "AbilityButton1=CitadelAbilityIcon.abilityButton1 " +
+      "AbilityButton2=CitadelAbilityIcon.abilityButton2 " +
+      "AbilityButton3=CitadelAbilityIcon.abilityButton3 " +
+      "AbilityButton4=CitadelAbilityIcon.abilityButton4 BackgroundStrip=Panel BackgroundTexture=Panel " +
+      "BackgroundTexture2=Panel CriticalIndicator=Panel FrogImage=Panel HealthBar=Panel " +
+      "HealthBar_Border=Panel HealthBar_Contents=Panel HealthBar_Fill=Panel " +
+      "HeroBadge=CitadelHeroBadge.TopBar HeroContents=Panel.HeroContents HeroImageArea=Panel " +
+      "HeroReleaseVoteHeroImage=CitadelHeroImage ItemBarGraph=CitadelHudItemBarGraph.TopBarStyle " +
+      "KDAContainer=Panel.TopBottomFlow KillStreakContainer=Panel " +
+      "KillStreakParticlePanel=ParticleScenePanel KillStreakText=Panel " +
+      "LaneSwapContainer=CitadelHudTopBarLaneSwapContainer LaneSwapIcon=Panel PauseIcon=Panel " +
+      "PauseIndicator=Panel PlayerAbilitiesContainer=Panel PlayerDetailsContainer=Panel " +
+      "PlayerModsContainer=Panel.TopBottomFlow PlayerNameNWContainer=Panel " +
+      "PlayerStatDetails=CitadelTopBarPlayerDetails SoulsValue=Label.SoulsValue " +
+      "SpectatePlayerButtonPanel=Panel SpectateTeammateKeybind=CitadelBinding.TeammateKeybind " +
+      "StatusRow=Panel UltimateAbilityIconMini=Panel UltimateStatus=Panel.UltimateStatus " +
+      "UltimateStatusBG=Panel.UltimateStatusBG mod_universal=CitadelModsPurchasedPanel.mod_universal " +
+      "mod_universal_locked=CitadelModsPurchasedPanel.mod_universal_locked",
+      "CriticalIndicator HealthBar HealthBar_Contents HeroContents HeroImageArea KDAContainer " +
+      "KillStreakContainer KillStreakText LaneSwapContainer PauseIndicator PlayerAbilitiesContainer " +
+      "PlayerDetailsContainer PlayerModsContainer PlayerNameNWContainer StatusRow UltimateStatus"],
+    ["hud.xml",
+      "APContainer=Panel AbilitiesContainer=Panel.abilitiesContainer AbramsImg=Panel " +
+      "ActiveAbilitiesMenu=ActiveAbilitiesMenu.active_abilities AlertArea=Panel ButtonRow=Panel " +
+      "Chat=CitadelChat CheaterHeroImage=CitadelHeroImage CheaterInfo=Panel CheaterVoteBox=Panel " +
+      "CitadelHudCombatLog=CitadelHudCombatLog CitadelHudDamageReport=CitadelHudDamageReport " +
+      "CitadelHudGameAnnouncements=CitadelHudGameAnnouncements " +
+      "CitadelHudHeroBuilds=CitadelHudHeroBuilds CitadelHudHeroShop=CitadelHudHeroShop " +
+      "CitadelHudHideout=CitadelHudHideout CitadelHudQuickbuy=CitadelHudQuickbuy " +
+      "CitadelParty=CitadelParty CitadelPartyContainer=Panel " +
+      "CitadelQuickResponse=CitadelHudQuickResponse CommendNotification=CitadelCommendNotification " +
+      "ContextMenuManager=CitadelContextMenuManager " +
+      "CosmeticAbilitiesMenu=ActiveAbilitiesMenu.active_abilities " +
+      "DamageReportGlobalClassListener=GlobalClassListener DataFeed=HudDataFeed.clamp_width " +
+      "EscapeMenu=CitadelHudEscapeMenu HeldAbilitiesMenu=ActiveAbilitiesMenu.active_abilities " +
+      "HudEventIndicatorsPanel=CitadelHudEventIndicatorsPanel HudExperimentsContainer=Panel " +
+      "HudMinimapContainer=Panel HudSubtitles=CitadelHudSubtitles ItemDraft=CitadelItemDraftPanel " +
+      "KeepPlaying=Button.FrogButton KillerHeroImage=CitadelHeroImage Leave=Button.FrogButton " +
+      "LoadInFadeCover=Panel LowHealthWarning=Panel LowerLeft=Panel MatchEnd=CitadelHudMatchEnd " +
+      "MatchStart=CitadelHudMatchStart MidHealthWarning=Panel MinimapRevealNotif=Panel " +
+      "MinimapRevealPanel=Panel MinimapTip1=Label MinimapTip2=Label MinimapTip3=Label " +
+      "ModPurchasedPanelUniversal=CitadelModsPurchasedPanel.mod_universal.modsButton " +
+      "ModPurchasedPanelUniversalLocked=CitadelModsPurchasedPanel.mod_universal.modsButton " +
+      "ModifierMessages=CitadelModifierMessage ModsContainer=Panel.ModsContainer " +
+      "MovementSpeedPanel=CitadelHudMovementSpeed OffscreenEnemySnippet=Panel.damage_offscreen " +
+      "OffscreenPingSnippet=Panel.ping_offscreen PausedInfo=CitadelPaused " +
+      "PingIndicator=CitadelPingIndicator PopupManager=PopupManager Pregame=CitadelHudPregame " +
+      "PregameCountdown=CitadelPregameCountdown PromptRow=Panel SafeToAbandonIndicator=Panel " +
+      "SeasonalKillToast=Panel.SeasonalKillToast SnowballImage=Image " +
+      "StatsAndModsContainer=Panel.clamp_width StatusEffects=CitadelStatusEffect " +
+      "StreetBrawlDisplay=CitadelHudStreetBrawlRoundScoringDisplay ToastManager=ToastManager " +
+      "TooltipManager=CitadelTooltipManager TopBar=CitadelHudTopBar VictimHeroImage=CitadelHeroImage " +
+      "VotingArea=Panel ZiplineBoostIcon=CitadelZiplineBoostIcon " +
+      "ability_interrupt_panel=CitadelHudAbilityInterrupt ability_resource=CitadelHudAbilityResource " +
+      "cast_failed_box=Panel center_container=Panel " +
+      "citadel_ability_zip_line=Panel.action_zip_line.context_action context_action_container=Panel " +
+      "cp_container=Panel.cp_container crosshair=Citadel_AbilityHUDPanels " +
+      "damage_impact=CitadelDamageImpact damage_indicator_canvas=CitadelDamageIndicator " +
+      "damage_indicator_offscreen_enemy=CitadelDamageIndicatorOffscreenEnemy " +
+      "damage_indicator_radar=Panel damage_meter=Panel deathReplayNoticeLower=Panel.deathReplayBar " +
+      "deathReplayNoticeUpper=Panel.deathReplayBar death_penalty_gold_flash=Panel " +
+      "death_replay_loading=Panel disabled_container=Panel disabled_progress=CircularProgressBar " +
+      "enemy_final_objective_container=Panel.final_objective_container.enemy " +
+      "friendly_final_objective_container=Panel.final_objective_container.friendly " +
+      "gameplay_hud=Panel.gameplay_hud gameplay_hud_alive=Panel gameplay_hud_dead=Panel " +
+      "gold_and_ap_container=CitadelHudSoulAPContainer gun_position_debug=Panel " +
+      "health_and_abilities_container=CitadelHudHealthContainer health_backer=Panel health_bar=Panel " +
+      "health_container=Panel hero_icon=Image hero_pos_debug=Panel hintsPanel=CitadelHudHints " +
+      "hudAPInfinite=Image hudActivePlayerStats=CitadelHudActivePlayerStats.clamp_width hudBacker=Panel " +
+      "hudPlayerStats=CitadelHudPlayerStats hud_aura_modifiers=CitadelHudModifiers " +
+      "hud_damage_summary=CitadelHudDamageSummary hud_hero_testing=CitadelHudHeroTesting " +
+      "hud_minimap=HudMinimap hud_modifier_history=CitadelHudModifierHistory " +
+      "hud_modifiers=CitadelHudModifiers.center_modifiers " +
+      "hud_passive_items=CitadelHudPassiveAbilities.items.passive_items " +
+      "hud_playerintents=CitadelHudPlayerIntents hud_replay=CitadelHudReplay " +
+      "hud_reportcard=CitadelHudReportCard hud_sandbox_tutorial=CitadelHudSandboxTutorial " +
+      "hud_signature=CitadelHudAbilities.abilities invalid_cast_ability=Label invalid_cast_reason=Label " +
+      "invalid_cast_time_remaining=Label invisibility=Panel join_team=CitadelHudJoinTeam " +
+      "large_model_position_debug=Panel low_ammo_label=Label " +
+      "low_health_screen_effect=CitadelHudScreenEffects_LowHealth minimap_blur=Panel " +
+      "minimap_container=Panel minimap_frame=Panel minimap_hints=Panel minimap_location=Panel " +
+      "minimap_persp=GlobalClassListener mispredict_indicator=Panel model_position_debug=Panel " +
+      "objectives_health_friendly=TeamObjectiveHealthPanel out_of_ammo_label=Label " +
+      "out_of_mana_label=Label party_ctn=Panel partyinvites=CitadelPartyInviteList respawn_timer=Panel " +
+      "scope_screen_effect=CitadelHudScreenEffects_HornetScope shop_sign=Image " +
+      "silenced_screen_effect=CitadelHudScreenEffects_Silenced spectate_bar=CitadelHudSpectateBar " +
+      "spectate_container=Panel spectator_count=Panel spectator_count_container=Panel status_bars=Panel " +
+      "stunned_screen_effect=CitadelHudScreenEffects_Stunned teamChatStatus=TeamChatStatus " +
+      "unit_indicators_v2=CitadelHudUnitIndicatorsV2 unit_info=Panel voice_active_box=Panel " +
+      "voice_active_not_in_chat=Panel zipline_cooldown_indicator=Panel zipline_disabled=Panel " +
+      "zipline_info=Panel zipline_unhold_required=Label",
+      "APContainer AbilitiesContainer AlertArea ButtonRow CheaterInfo CheaterVoteBox " +
+      "CitadelPartyContainer HudExperimentsContainer HudMinimapContainer KeepPlaying Leave " +
+      "LowHealthWarning LowerLeft MidHealthWarning MinimapRevealNotif ModsContainer " +
+      "OffscreenEnemySnippet OffscreenPingSnippet PromptRow SafeToAbandonIndicator SeasonalKillToast " +
+      "StatsAndModsContainer VotingArea cast_failed_box center_container citadel_ability_zip_line " +
+      "context_action_container damage_indicator_radar damage_meter deathReplayNoticeUpper " +
+      "death_replay_loading disabled_container enemy_final_objective_container " +
+      "friendly_final_objective_container gameplay_hud gameplay_hud_alive gameplay_hud_dead " +
+      "gun_position_debug health_container hero_pos_debug invisibility large_model_position_debug " +
+      "minimap_container minimap_hints minimap_location minimap_persp model_position_debug party_ctn " +
+      "respawn_timer spectate_container spectator_count spectator_count_container status_bars unit_info " +
+      "voice_active_box voice_active_not_in_chat zipline_cooldown_indicator zipline_disabled " +
+      "zipline_info"],
+    ["hud_escape_menu.xml",
+      "ContextualMenu=Panel EscapeBackground=Panel EscapeButton=CitadelBindingButton " +
+      "FriendsList=CitadelFriendsList FriendsTab=TabButton.FriendsOrPlayersButton " +
+      "FriendsTabContents=TabContents LeftStripe=Panel LeftStripeBlur=Panel Menu=Panel " +
+      "PartySpacer=Panel PlayerFeedback=Button.nav_menu_item.minor PlayersList=CitadelPlayersList " +
+      "PlayersTab=TabButton.FriendsOrPlayersButton PlayersTabContents=TabContents " +
+      "PrivilegedFeatures=CitadelPrivilegedFeatures QuickMute=Button.nav_menu_item.minor " +
+      "RightSide=Panel RightSideBlur=Panel SubOptions=Panel Unstick=Button.nav_menu_item.minor " +
+      "abandon=Button.nav_menu_item.primary.endsession changehero=Button.nav_menu_item.primary " +
+      "disconnect=Button.nav_menu_item.primary matchmakingEditRoster=Button.nav_menu_item.primary " +
+      "matchmakingLeaveQueue=Button.nav_menu_item.primary.leavequeue quit=Button " +
+      "reconnectAbandon=Button.nav_menu_item.primary.endsession " +
+      "reconnectRejoin=Button.nav_menu_item.primary settings=Button.nav_menu_item.minor",
+      "ContextualMenu FriendsTabContents LeftStripe Menu PlayerFeedback PlayersTabContents RightSide " +
+      "SubOptions Unstick abandon changehero disconnect matchmakingEditRoster matchmakingLeaveQueue " +
+      "quit reconnectAbandon reconnectRejoin settings"],
+    ["citadel_hud_top_bar_team.xml",
+      "LaneColorsContiner=Panel PlayerContents=Panel.PlayerContents PlayersContainer=Panel",
+      "PlayerContents"],
+    ["hud_paused.xml",
+      "CantPauseContainer=Panel CantPauseLabel=Label.PausedText.CantPauseLabels " +
+      "CantUnpauseLabel=Label.PausedText.CantPauseLabels NextTip=Panel.TipButton " +
+      "NoPausesLeftLabel=Label.PausedText.CantPauseLabels " +
+      "NoTeamPausesLeftLabel=Label.PausedText.CantPauseLabels PausedContainer=Panel " +
+      "PausedCountdownLabel=Label PausedGameContainer=Panel PausedLabel=Label.PausedText " +
+      "PauserLabel=Label.PausedText PrevTip=Panel.TipButton TipContainer=Panel TipText=Label " +
+      "UnpauseButtonLabel=Label.PausedText",
+      "CantPauseContainer PausedContainer PausedGameContainer TipContainer"],
+    ["hud_data_feed.xml",
+      "EventFeed=Panel",
+      ""],
+    ["hud_unit_indicators_v2.xml",
+      "CriticalIndicator=Panel HeroIcon=CitadelHeroImage Icon=Panel OtherEntry=Panel.OtherEntry " +
+      "PlayerEntry=Panel.PlayerEntry PlayerName=CitadelUserName",
+      "CriticalIndicator OtherEntry PlayerEntry"],
+    ["citadel_hud_hero_shop.xml",
+      "ArmorNav=Panel.NavigationButton BackBinding=CitadelBinding BackButton=Panel CorruptItemBtn=Panel " +
+      "EnterPurchasePrompt=Panel FavoritesNav=Panel.NavigationButton FilteredNav=Panel.NavigationButton " +
+      "GoldAPContainer=CitadelHudSoulAPContainer HeroImage=Image HeroPanel=Panel " +
+      "HeroScenePanel=CitadelHeroScenePanelNew HeroStatsBtn=Panel InCombatAlert=Panel " +
+      "LeftCommandPanel=Panel.LeftRightFlow.commandPanel MainPanel=Panel NavPanel=Panel.TopBottomFlow " +
+      "Outline=Panel PriceTierShortcuts=CitadelScrollShortcuts RecentPurchase=Panel.recentPurchase " +
+      "RecentPurchaseHeroImage=CitadelHeroImage RecentPurchases=Label RecentPurchasesContainer=Panel " +
+      "RecentPurchasesPanel=Panel RecommendedNav=Panel.NavigationButton Shop=Panel " +
+      "ShopFilters=CitadelShopFilters ShopModListsContainer=Panel ShopModsContainer=Panel " +
+      "ShopModsFiltered=CitadelShopModsFiltered ShopModsRecommended=CitadelShopModsRecommended " +
+      "ShopModsSelectedBuild=CitadelShopModsBuild ShopNav=Panel ShopNavigation=Panel " +
+      "ShopSettingsButton=Button SoulAmount=Panel SoulRewards=Panel SoulsContainer=Panel " +
+      "TechNav=Panel.NavigationButton WeaponNav=Panel.NavigationButton",
+      "ArmorNav BackButton CorruptItemBtn EnterPurchasePrompt FavoritesNav FilteredNav HeroPanel " +
+      "HeroStatsBtn InCombatAlert LeftCommandPanel MainPanel NavPanel RecentPurchase " +
+      "RecentPurchasesPanel RecommendedNav Shop ShopModListsContainer ShopModsContainer ShopNav " +
+      "ShopNavigation ShopSettingsButton SoulAmount SoulRewards SoulsContainer TechNav WeaponNav"]
+  ];
+  // The stock ids this mod's HUD scripts read in each of those layouts, outside snippets (the validator keeps
+  // this equal to the ids they name). One missing, or of another type or classes, breaks the part that reads
+  // it. Snippet panels (a marker's name, a purchase's hero) exist only while the engine has entries.
+  const STOCK_READS = {
+    "citadel_hud_top_bar.xml": "GameTime KothCashInMeter MidbossTimerLabel RejuvenatorCharges RejuvenatorEnemy " +
+      "RejuvenatorFriendly RejuvenatorTimer StatusEffectsBorder TeamEnemy TeamFriendly TeamScoreEnemy TeamScoreFriendly TeamsContainer",
+    "citadel_hud_top_bar_player.xml": "HeroBadge UltimateStatusBG",
+    "hud.xml": "CitadelHudHeroShop DataFeed EscapeMenu MatchEnd PausedInfo StatusEffects TopBar hud_minimap " +
+      "objectives_health_friendly unit_indicators_v2",
+    "hud_escape_menu.xml": "SubOptions",
+    "citadel_hud_top_bar_team.xml": "PlayersContainer",
+    "hud_paused.xml": "PausedContainer PausedCountdownLabel PausedGameContainer PausedLabel PauserLabel UnpauseButtonLabel",
+    "hud_data_feed.xml": "EventFeed",
+    "hud_unit_indicators_v2.xml": "",
+    "citadel_hud_hero_shop.xml": "RecentPurchasesContainer"
+  };
+  // Panels that are not another mod's: this mod's own (OH*) and HP Colors v3's Escape-menu editor
+  // (HPColors*, tested with this mod: the validator's hpv3 world).
+  const OWN_PANEL = /^(OH|HPColors)/;
+  const SCAN_SHOW = 3; // panels named in the banner per file; the rest are counted
+  const stockIds = (text) => {
+    const map = new Map();
+    for (const entry of text.split(" ")) {
+      const [id, spec] = entry.split("=");
+      const [type, ...classes] = spec.split(".");
+      map.set(id, { type: type, classes: classes });
+    }
+    return map;
+  };
+  // A replaced stock layout (QOL-Lock 4.11, live 2026-12-03: top bar, player card, hud.xml and Escape menu)
+  // or a script that adds panels shows as ids the stock file lacks; an edited one as a stock id with another
+  // panel type or without a class the file gives it. Walks the panels the file describes: a root, the ids it
+  // gives children, and id-less Panels (the only id-less parents in these files); native panels the file
+  // gives no children are not entered (their content is the game's). Read-only.
+  function scanLayout(root, ids, kids) {
+    const extra = [];
+    const changed = [];
+    const seen = new Set();
+    const walk = (panel, depth) => {
+      if (depth > 24) return;
+      const count = Number(panel.GetChildCount()) || 0;
+      for (let i = 0; i < count; i++) {
+        const child = panel.GetChild(i);
+        if (!valid(child)) continue;
+        const id = child.id || "";
+        if (id && OWN_PANEL.test(id)) continue;
+        if (!id) {
+          if (child.paneltype === "Panel") walk(child, depth + 1);
+          continue;
+        }
+        const stock = ids.get(id);
+        if (!stock) {
+          extra.push(child);
+          continue;
+        }
+        if (!seen.has(id)) {
+          seen.add(id);
+          if (child.paneltype !== stock.type || stock.classes.some((cls) => !child.BHasClass(cls))) changed.push(id);
+        }
+        if (kids.has(id)) walk(child, depth + 1);
+      }
+    };
+    walk(root, 0);
+    return { extra: extra, changed: changed };
+  }
+  const listed = (names) => names.slice(0, SCAN_SHOW).join(", ") + (names.length > SCAN_SHOW ? ` +${names.length - SCAN_SHOW} more` : "");
+
+  // Style probes: stock rules (pinned stock/citadel_hud_top_bar.css; the validator checks these values) that
+  // this mod places things by, measured on an empty panel with the rule's class created in #TopBar for a
+  // moment: it takes whichever stylesheet wins (live 2026-12-03: .GameClock at 955,8 stock, 1800,544 with
+  // pak26). [class, show inline (the rule collapses it), expected box in top bar px: y, w, h, centred].
+  const STYLE_PROBES = [
+    ["GameClock", false, { y: 8, w: 10, h: 10, centre: true }],
+    ["TeamNetworth", false, { y: 45, w: 300, centre: true }],
+    ["KillsAndAbilityPointsContainer", true, { y: 120, w: 200, centre: true }],
+    ["TeamScore", false, { w: 145 }]
+  ];
+  const PROBE_SLACK = 2;
+  const Probes = { panels: [], tries: 0 };
+  function startProbes() {
+    if (!valid(UI.topBar) || Probes.panels.length) return;
+    for (const [cls, show, expect] of STYLE_PROBES) {
+      const panel = $.CreatePanel("Panel", UI.topBar, `OHProbe${cls}`);
+      panel.AddClass(cls);
+      panel.hittest = false;
+      if (show) panel.style.visibility = "visible";
+      Probes.panels.push({ panel: panel, cls: cls, expect: expect });
+    }
+    Probes.tries = 0;
+    $.Schedule(0.2, measureProbes);
+  }
+  function measureProbes() {
+    if (stopped) return;
+    const tb = rect(UI.topBar);
+    const boxes = Probes.panels.map((p) => rect(p.panel));
+    // Laid out one frame later; three tries, then the probes go without a verdict.
+    if ((!tb || boxes.some((b) => !b)) && ++Probes.tries < 3) {
+      $.Schedule(0.2, measureProbes);
+      return;
+    }
+    Probes.panels.forEach((p, i) => {
+      const b = boxes[i];
+      if (tb && b) {
+        const s = tb.s;
+        const got = { x: (b.x - tb.x) / s, y: (b.y - tb.y) / s, w: b.w / s, h: b.h / s };
+        const e = p.expect;
+        const off = (key) => e[key] !== undefined && Math.abs(got[key] - e[key]) > PROBE_SLACK;
+        const offCentre = e.centre && Math.abs(got.x - (tb.w / s - got.w) / 2) > PROBE_SLACK;
+        if (off("y") || off("w") || off("h") || offCentre) {
+          const where = `${Math.round(got.x)},${Math.round(got.y)} ${Math.round(got.w)}x${Math.round(got.h)}`;
+          const game = `${e.centre ? "centred, " : ""}${e.y !== undefined ? `${e.y} px down, ` : ""}${e.w} px wide`;
+          markForeign("citadel_hud_top_bar.css", `.${p.cls} is not the game's rule: a probe sits at ${where} (game: ${game})`);
+        }
+      }
+      if (valid(p.panel)) p.panel.DeleteAsync(0);
+    });
+    Probes.panels = [];
+  }
+
+  // Once per map load and Escape menu (layouts and styles are only replaced by paks, read at game start):
+  // a few ticks after a new bar (so the clock stack can make room for known displays) and when the editor
+  // opens (the Escape menu).
+  let scannedKey = "";
+  function scanForeign() {
+    const menu = valid(UI.escape) ? UI.escape : null;
+    const key = `${mapGen}|${UI.cards.length}|${menu ? 1 : 0}`;
+    if (key === scannedKey) return;
+    scannedKey = key;
+    const roots = {
+      "citadel_hud_top_bar.xml": valid(UI.topBar) ? UI.topBar : null,
+      "citadel_hud_top_bar_player.xml": UI.cards.length && valid(UI.cards[0].panel) ? UI.cards[0].panel : null,
+      "hud.xml": valid(UI.hud) ? UI.hud : null,
+      "hud_escape_menu.xml": menu
+    };
+    // Layouts the engine loads into a stock panel: the panel is the root (each team's panel loads the team
+    // layout; the shop may load its layout only when first opened, so an empty root waits for a later scan).
+    const inHud = (id) => (valid(UI.hud) ? UI.hud.FindChildTraverse(id) : null);
+    roots["citadel_hud_top_bar_team.xml"] = valid(UI.topBar) ? UI.topBar.FindChildTraverse("TeamFriendly") : null;
+    roots["hud_paused.xml"] = inHud("PausedInfo");
+    roots["hud_data_feed.xml"] = inHud("DataFeed");
+    roots["hud_unit_indicators_v2.xml"] = inHud("unit_indicators_v2");
+    roots["citadel_hud_hero_shop.xml"] = inHud("CitadelHudHeroShop");
+    for (const [file, idText, kidText] of STOCK_LAYOUTS) {
+      const root = roots[file];
+      if (!valid(root) || !(Number(root.GetChildCount()) > 0)) continue;
+      try {
+        const found = scanLayout(root, stockIds(idText), new Set(kidText.split(" ")));
+        const ids = found.extra.map((panel) => panel.id);
+        if (ids.length) markForeign(file, `replaced or added to: panels ${listed(ids)} are not in the game's file`);
+        const reads = STOCK_READS[file].split(" ").filter(Boolean);
+        const needed = found.changed.filter((id) => reads.includes(id));
+        const others = found.changed.filter((id) => !reads.includes(id));
+        if (needed.length) markForeign(file, `replaced: panels ${listed(needed)} that Observer HUD reads have another type or lack the game's classes`, true);
+        if (others.length) markForeign(file, `replaced: panels ${listed(others)} have another type or lack the game's classes`);
+        const lost = reads.filter((id) => !root.FindChildTraverse(id));
+        if (lost.length) markForeign(file, `replaced: panels ${listed(lost)} that Observer HUD reads are missing`, true);
+      } catch (e) {
+        logOnce(`scan:${file}`, `could not check ${file} for other mods' changes`);
+      }
+    }
+    startProbes();
+    checkOwn();
+  }
+  // Layouts this mod replaces carry a collapsed #OHOwnMark panel (a class on the root element could replace
+  // the classes the engine gave the panel, such as #StatusEffects.under_reticle). Another mod's copy of the same file in a pak with a lower number loads instead
+  // (live 2026-12-03: a pak05 with the stock hud_spectate_bar.xml kept this mod from loading at all; as
+  // pak50 it did not), and the part that file carries stops. Seen from a stock panel that loads the layout
+  // but lacks #OHOwnMark, once per session (paks are read at game start). Not checked: hud_spectate_bar.xml
+  // (this host: another copy keeps this mod from loading at all) and the dashboard pages (private lobby,
+  // post-game), which the HUD never sees. Their events are no proof either: live 2026-12-03,
+  // CitadelPartyPrivateLobbyStateChanged also arrived on loading into the hideout, with no lobby page.
+  const OWN_LAYOUTS = [
+    ["citadel_status_effect.xml", "the status column", () => valid(UI.hud) ? UI.hud.FindChildTraverse("StatusEffects") : null],
+    ["citadel_hud_data_feed_info.xml", "the kill feed's killstreak flame placement", () => {
+      const feed = valid(UI.hud) ? stockPanel("eventFeed", UI.hud, "EventFeed") : null;
+      return feed ? feed.Children().find((row) => row.paneltype === "CitadelHudInfoFeed") || null : null;
+    }]
+  ];
+  // Dashboard pages this mod replaces: the HUD never sees them, but the game announces each to every context
+  // as it shows (live 2026-12-03: CitadelShowPrivateLobbyPage, CitadelShowPostGameNew, both in the HUD), and
+  // this mod's copy says hello right away (oh_lobby.js through oh_link.js; pg_loader.js "OHPG1:hi"). No hello
+  // PAGE_HELLO_S after the page shows: another mod's copy loads instead (reportOwn).
+  const OWN_PAGES = {
+    "citadel_db_page_private_lobby.xml": "the private-lobby setup page",
+    "post_game/citadel_db_page_post_game_new.xml": "the post-game board"
+  };
+  const PAGE_HELLO_S = 8;
+  const PG_HELLO = "OHPG1:hi";
+  const Pages = { pgHeard: false, pgWaiting: false };
+  function onPostGameShown() {
+    if (stopped || Pages.pgHeard || Pages.pgWaiting) return;
+    Pages.pgWaiting = true;
+    $.Schedule(PAGE_HELLO_S, () => {
+      Pages.pgWaiting = false;
+      if (!stopped && !Pages.pgHeard) ownLost("post_game/citadel_db_page_post_game_new.xml", OWN_PAGES["post_game/citadel_db_page_post_game_new.xml"]);
+    });
+  }
+  function onPageMessage(raw) {
+    if (raw === PG_HELLO) Pages.pgHeard = true;
+  }
+  const ownChecked = new Set();
+  function ownLost(file, part) {
+    markForeign(file, `another mod's copy loads instead of Observer HUD's, so ${part} does not work. The game uses the ` +
+      "copy in the pak with the lowest number: give Observer HUD's pak10_dir.vpk a lower number than that mod's pak " +
+      "(that mod's change to this file then stops), or remove that mod", true);
+  }
+  function checkOwn() {
+    if (ownChecked.size === OWN_LAYOUTS.length) return;
+    for (const [file, part, find] of OWN_LAYOUTS) {
+      if (ownChecked.has(file)) continue;
+      const panel = find();
+      if (!valid(panel)) continue;
+      ownChecked.add(file);
+      if (!valid(panel.FindChild("OHOwnMark"))) ownLost(file, part);
+    }
+  }
+  const OWN_EVERY_TICKS = 5;
+
+  // The tick's part: the first scan of a map load waits for the cards (the player card is checked too).
+  let barTicks = 0;
+  let barGen = -1;
+  function autoScan() {
+    if (barGen !== mapGen) {
+      barGen = mapGen;
+      barTicks = 0;
+    }
+    if (++barTicks === SCAN_AFTER_TICKS) scanForeign();
+    if (barTicks % OWN_EVERY_TICKS === 0) checkOwn();
+  }
+
 
   // Moves the stock rift HUD (#KothCashInMeter: margin-top 110 at ui-scale 70%, 120 at 100% when in range
   // or captured; citadel_hud_koth.css 6813) so its top sits at `top` bar px. Whether ui-scale scales its
@@ -675,6 +1120,7 @@
     const desk = state.style === "desk";
     setClass(UI.band, "OHStyleDesk", desk);
     setClass(UI.band, "OHStyleNames", !desk);
+    setClass(UI.band, "OHNoLogos", !state.logo.show);
     for (const side of SIDES) {
       const teamKey = teamOn(side);
       const team = state[teamKey];
@@ -692,7 +1138,8 @@
       setClass(slot.name, "OHNameLong", team.name.length > NAME_LONG && team.name.length <= NAME_LONGER);
       setClass(slot.name, "OHNameLonger", team.name.length > NAME_LONGER);
       setText(slot.mono, S.monogram(team));
-      setLogo(slot.slot, desk ? team.logo.url : "");
+      // Hidden logos load nothing (state.logo.show; the band's OHNoLogos hides the rings, tabs and plate logos).
+      setLogo(slot.slot, desk && state.logo.show ? team.logo.url : "");
       renderBans(slot, S.shownBans(state, teamKey));
       // Base Game+ Names plate: name over a caption, logo at the inner end; the score in the centre tab.
       const plate = UI.sides[side];
@@ -708,7 +1155,7 @@
         setText(plate.mono, S.monogram(team));
         setText(plate.cap, side === "Left" ? stageCaption() : gameCaption());
         // Each look loads the team logo only where it shows it.
-        setLogo(plate.slot, desk ? "" : team.logo.url);
+        setLogo(plate.slot, !desk && state.logo.show ? team.logo.url : "");
       }
       setText(UI.digits[side].text, String(team.series));
       setText(UI.midSeries[side], String(team.series));
@@ -743,16 +1190,54 @@
     return [r.x, r.y, r.w, r.h, r.s].every(Number.isFinite) && r.s > 0 && r.w > 0 ? r : null;
   }
 
+  // The ultrawide clamp (a game setting: #Hud.AspectRatio21x9_clampwidth, hud.css) keeps the stock HUD's
+  // clamp_width panels (minimap, abilities, feed) in a centred 1920 px column. The bar and the band take
+  // the same column, so the corners, plates and info card stay beside the stock HUD on 21:9 and 32:9
+  // instead of at the far screen edges (user 2026-12-03). Without the clamp, or at 1920 px or less, the
+  // area is the whole HUD.
+  const CLAMP_WIDTH = 1920;
+  function hudArea(hud) {
+    const max = CLAMP_WIDTH * hud.s;
+    if (hud.w <= max || !valid(UI.hud) || !UI.hud.BHasClass("AspectRatio21x9_clampwidth")) return hud;
+    return { x: hud.x + (hud.w - max) / 2, y: hud.y, w: max, h: hud.h, s: hud.s };
+  }
+
+  // #GameTime anchors the clock stack (chips, graph), the clock bans and the centre plate. A mod that
+  // restyles the stock top bar can move the clock out of it (Night Shift broadcast, 2026-12: the clock box
+  // sat right of centre at mid-screen, and the chips and graph went with it). The stock clock is an 80x20
+  // label 14 px under the top bar's top, centred over the teams (citadel_hud_top_bar.css: .GameClock
+  // margin-top 8 + padding 5, .GameTime margin-top 1); a #GameTime that is not there is replaced by that
+  // stock box. A missing #GameTime stays missing (the parts hide).
+  const STOCK_CLOCK = { top: 14, w: 80, h: 20, slackX: 40, slackY: 60 };
+  function clockRect(time, bar) {
+    if (!time) return null;
+    const s = bar.s;
+    // Centred between the outer ends of the two stock teams (measured this tick), else on the bar.
+    const a = Teams.amber.rect;
+    const b = Teams.sapphire.rect;
+    const centre = a && b ? (Math.min(a.x, b.x) + Math.max(a.x + a.w, b.x + b.w)) / 2 : bar.x + bar.w / 2;
+    const dy = (time.y - bar.y) / s;
+    if (Math.abs(time.x + time.w / 2 - centre) <= STOCK_CLOCK.slackX * s && dy >= -10 && dy <= STOCK_CLOCK.slackY) return time;
+    markForeign("citadel_hud_top_bar.css", "#GameTime is outside the top bar; the timers and graph keep the stock spot");
+    return { x: centre - STOCK_CLOCK.w * s / 2, y: bar.y + STOCK_CLOCK.top * s, w: STOCK_CLOCK.w * s, h: STOCK_CLOCK.h * s, s };
+  }
+  // A stock panel the stack makes room for counts only in the clock's column near the top bar.
+  function inColumn(r, time, bar) {
+    const centre = time.x + time.w / 2;
+    return r && r.x <= centre && centre <= r.x + r.w && (r.y - bar.y) / bar.s <= 150 ? r : null;
+  }
   // Places everything from the stock panels it belongs to. #TopBar is width: fit-children and clips,
-  // so the bar spans the HUD width (spike); the band spans it from the HUD's top-left corner.
+  // so the bar spans the HUD area (spike); the band spans it from the area's top-left corner.
   function place() {
-    const hud = rect(topPanel());
-    if (!hud) return;
+    const full = rect(topPanel());
+    if (!full) return;
+    const hud = hudArea(full);
     // The spread the layout shows now (written last tick); placeNames measures stock gaps only at 0.
     Spread.shown = Spread.cur;
     const width = Math.round(hud.w / hud.s);
     setStyle(UI.bar, "width", `${width}px`);
     setStyle(UI.band, "width", `${width}px`);
+    setStyle(UI.band, "marginLeft", px((hud.x - full.x) / hud.s));
     setStyle(UI.topBar, "marginTop", px(BAND[state.style] + STOCK_TOP_MARGIN - TOP_BAR_TUCK));
     UI.pushed = true;
     const bar = rect(UI.bar);
@@ -784,7 +1269,7 @@
     // #GameTime is found again when it is rebuilt or arrives late (it used to be found once per bar, so a
     // clock that came back stayed hidden until the next #TopBar).
     UI.time = stockPanel("time", UI.topBar, "GameTime");
-    const time = rect(UI.time);
+    const time = clockRect(rect(UI.time), bar);
     // The clock's parts hide by class while #GameTime is missing (a cleared inline collapse never shows a
     // panel again, ENGINE.md); the stylesheets' own rules (look, bans set) still decide otherwise.
     for (const panel of [UI.clock, UI.mid, UI.arch, UI.rings, UI.clockBans.Left.bans, UI.clockBans.Right.bans]) {
@@ -805,8 +1290,21 @@
         const side = stockPanel(id, charges, id);
         return valid(side) && REJUV_COUNTS.some((cls) => side.BHasClass(cls));
       });
-      const chargesBox = icons ? rect(charges) : null;
-      const clockTop = chargesBox ? Math.max(drop, (chargesBox.y + chargesBox.h - bar.y) / bar.s + 2) : drop;
+      fixRejuvLabels(charges, held);
+      // Only charges in the clock column count: a mod that moves them elsewhere must not drag the stack along.
+      const chargesBox = icons ? inColumn(rect(charges), time, bar) : null;
+      // A holding side's timer label hangs under the charges box (stock .rejuvTimerLabel margin-bottom
+      // -10px): the stack starts REJUV_GAP px under whichever ends lower (user 2026-12-03: room for it).
+      let chargesBottom = chargesBox ? chargesBox.y + chargesBox.h : 0;
+      if (chargesBox) {
+        for (const id of REJUV_SIDES) {
+          const side = stockPanel(id, charges, id);
+          const label = valid(side) ? stockClassPanel(`${id}:label`, side, "rejuvTimerLabel") : null;
+          const box = valid(label) ? rect(label) : null;
+          if (box && box.h > 0) chargesBottom = Math.max(chargesBottom, box.y + box.h);
+        }
+      }
+      let clockTop = chargesBox ? Math.max(drop, (chargesBottom - bar.y) / bar.s + REJUV_GAP) : drop;
       setStyle(UI.clock, "marginTop", px(clockTop));
       // The scoreboard's kills row: the stock classes show #OHScoreSpace with it (oh_bar.css); its height
       // is the room from the stack's spot to 2 px under the row (measured while shown, else the stock
@@ -850,7 +1348,7 @@
       setStyle(UI.mid, "marginLeft", px(midLeft));
       setStyle(UI.mid, "width", desk ? px(plate) : null);
       Desk.plate = plate;
-      fitOrg(desk ? plate - 2 * logoTabHalf(state.logo.size) - 2 * ORG_PAD : plate - 2 * SCORE_W - 2 * ORG_PAD);
+      fitOrg(desk ? plate - 2 * logoHalf() - 2 * ORG_PAD : plate - 2 * SCORE_W - 2 * ORG_PAD);
       // Night Desk arch (d15 A, sized by state.logo, design 16): the tabs under the plate and the logos
       // over it, on its edges; #OHArch and #OHRings start one tab half left of the plate.
       Desk.midLeft = midLeft;
@@ -917,9 +1415,11 @@
   // plus size - 30 more (live 2026-10-23: when the plate took the whole spread, the 50 px logos covered
   // the innermost player names): 1.5 x (size - 30) px a side; at 50 px the innermost name box ends at
   // the tab's outer edge.
+  // Hidden logos (state.logo.show false) grow nothing and leave no tab.
   function plateGrowOf() {
-    return state.style === "desk" ? Math.max(0, state.logo.size - LOGO_BASE) / 2 : 0;
+    return state.style === "desk" && state.logo.show ? Math.max(0, state.logo.size - LOGO_BASE) / 2 : 0;
   }
+  const logoHalf = () => state.logo.show ? logoTabHalf(state.logo.size) : 0;
   function spreadOf() {
     return state.style === "desk" ? 3 * plateGrowOf() : Spread.bans;
   }
@@ -1013,9 +1513,10 @@
   // it both ways (logo + 13 px: 37 px at 24, 43 px at the default 30, 63 px at 50; user 2026-10-23), and a
   // circle logo curves the plate's inner bottom corner by the height it hangs below the strip (inline: one
   // radius per corner, top-left, top-right, bottom-right, bottom-left).
+  // Hidden logos (state.logo.show false): no logo, a default-height plate with square corners.
   function layoutPlateLogo(slot, side) {
-    const size = state.logo.size;
-    const square = state.logo.shape === "square";
+    const size = state.logo.show ? state.logo.size : LOGO_BASE;
+    const square = !state.logo.show || state.logo.shape === "square";
     const height = size + PLATE_PAD;
     const curve = square ? 0 : height - BAND.names;
     setStyle(slot.team, "height", px(height));
@@ -1031,7 +1532,7 @@
   function placeBand(hud) {
     const s = hud.s;
     const bandWidth = hud.w / s;
-    // Full-width lacquer, as in the mockup (designs/d12-night-desk.html); Night Desk's corners take the
+    // Full-width lacquer, as in the mockup (docs/research/designs/d12-night-desk.html); Night Desk's corners take the
     // place of the stock corner icons (voice, spectator count), which the band covers.
     setStyle(UI.bandBack, "marginLeft", "0px");
     setStyle(UI.bandBack, "width", px(bandWidth));
@@ -1054,7 +1555,7 @@
       setStyle(desk.team, "marginLeft", px(x));
       setStyle(desk.team, "width", px(w));
       // The name ends state.logo.gap px from the logo's tab (design 16), however far the teams spread.
-      const half = logoTabHalf(state.logo.size);
+      const half = logoHalf();
       const inset = Desk.midLeft === null ? DESK_NAME : side === "Left"
         ? x + w - (Desk.midLeft - half - state.logo.gap)
         : Desk.midLeft + Desk.plate + half + state.logo.gap - x;
@@ -2443,6 +2944,7 @@
           step("place", place);
           step("sampleGraph", sampleGraph);
           step("renderGraph", renderGraph);
+          step("autoScan", autoScan);
           step("sampleCues", sampleCues);
           step("placeFeed", placeFeed, true, Date.now());
         }
@@ -2469,8 +2971,13 @@
     $.Schedule(TICK_SEC, tick);
   }
 
+  const pageListeners = [["CitadelShowPostGameNew", $.RegisterForUnhandledEvent("CitadelShowPostGameNew", onPostGameShown)],
+    ["ClientUI_FireOutput", $.RegisterForUnhandledEvent("ClientUI_FireOutput", onPageMessage)]];
   context.OHHostStop = () => {
     stopped = true;
+    for (const [name, handle] of pageListeners) {
+      try { $.UnregisterForUnhandledEvent(name, handle); } catch (e) {}
+    }
   };
 
   $.OHHost = Object.freeze({
@@ -2507,7 +3014,16 @@
       return state[key].logo.url ? "loading" : "none";
     },
     // Soul lead pins recorded so far: [{ m: minute, v: lead in thousands, Amber positive }].
-    graphPins: () => graphPoints()
+    graphPins: () => graphPoints(),
+    // Changes other mods make to stock HUD files, seen this session: [{ file, why: [what was seen] }];
+    // foreignVersion() moves on each new one (the editor's warning banner).
+    foreign: () => Array.from(Foreign.files, ([file, list]) => ({ file: file, why: list.map((entry) => entry.why), warn: list.some((entry) => entry.warn) })),
+    // Another mod's copy of one of this mod's dashboard pages loads instead (oh_link.js: the lobby page).
+    reportOwn: (file) => { if (OWN_PAGES[file]) ownLost(file, OWN_PAGES[file]); },
+    // Checks the stock layouts for other mods' panels (once per map load and Escape menu; the editor
+    // calls it when it opens).
+    scanForeign: () => step("scanForeign", scanForeign),
+    foreignVersion: () => Foreign.version
   });
 
   adoptState();

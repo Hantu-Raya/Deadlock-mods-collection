@@ -1,6 +1,6 @@
 // Observer HUD lobby link, HUD side (loaded by hud_spectate_bar.xml after oh_host.js). The private-lobby
 // page (oh_lobby.js, dashboard context) edits the setup through this script, and $.OHHost stays the only
-// writer (decisions/private-lobby-setup-plan.md "Data flow"; live client 6842: both directions of
+// writer (docs/decisions/private-lobby-setup-plan.md "Data flow"; live client 6842: both directions of
 // ClientUI_FireOutput arrive in the same frame, before any map, during a lobby match and after it).
 //
 // Lobby -> HUD: "OHL1:" + JSON { k, h, ... }. HUD -> lobby: "OHL1S:" + JSON { h, v, s, c, e, q }:
@@ -208,9 +208,25 @@
     send("", 0);
   });
   const listener = $.RegisterForUnhandledEvent("ClientUI_FireOutput", onMessage);
+  // This mod's lobby page says hello as soon as it shows (oh_lobby.js). The game announces the page to every
+  // context as it shows (CitadelShowPrivateLobbyPage, live 2026-12-03; CitadelPartyPrivateLobbyStateChanged is
+  // no proof: it also arrives in a lobby made inside a map, with no page). No hello LOBBY_HELLO_S later: another
+  // mod's citadel_db_page_private_lobby.xml loads instead, which the host's banner names.
+  const LOBBY_HELLO_S = 8;
+  let lobbyCheck = false;
+  const onLobbyPage = () => {
+    if (stopped || lobbyCheck || heardAt > 0) return;
+    lobbyCheck = true;
+    $.Schedule(LOBBY_HELLO_S, () => {
+      lobbyCheck = false;
+      if (!stopped && heardAt < 0 && typeof H.reportOwn === "function") H.reportOwn("citadel_db_page_private_lobby.xml");
+    });
+  };
+  const pageListener = $.RegisterForUnhandledEvent("CitadelShowPrivateLobbyPage", onLobbyPage);
   context.OHLinkStop = () => {
     stopped = true;
     try { $.UnregisterForUnhandledEvent("ClientUI_FireOutput", listener); } catch (e) {}
+    try { $.UnregisterForUnhandledEvent("CitadelShowPrivateLobbyPage", pageListener); } catch (e) {}
   };
   $.Msg(`${TAG} link ready`);
 })();

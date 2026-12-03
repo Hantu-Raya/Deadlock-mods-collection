@@ -1,6 +1,6 @@
-"""Rebuild observer_hud/designs/assets from the installed Deadlock game.
+"""Rebuild docs/research/designs/assets from the installed Deadlock game.
 
-Extracts the top-bar assets chosen in decisions/asset-triage.json from pak01,
+Extracts the top-bar assets chosen in docs/research/scoring/asset-triage.json from pak01,
 copies the curated set and the mock roster, builds the gameplay backdrop and
 writes assets/generated.css: game fonts and SVG masks as data URIs, because
 Chrome blocks file:// fonts and masks across files.
@@ -20,7 +20,7 @@ from pathlib import Path
 from PIL import Image, ImageFilter
 
 REPO = Path(__file__).resolve().parents[2]
-OUT = REPO / "observer_hud" / "designs" / "assets"
+OUT = REPO / "observer_hud" / "docs" / "research" / "designs" / "assets"
 TMP = REPO / ".tmp" / "oh_extract"
 VIEWER_CANDIDATES = [
     REPO / ".tmp" / "source2viewer-cli" / "Source2Viewer-CLI.exe",

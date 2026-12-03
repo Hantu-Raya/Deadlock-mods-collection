@@ -247,7 +247,7 @@ const results = { checks: [], runs: [], budgets: null };
 // child count watch plus one rows pass a second: spectating 1129.4, countdown 1471.0. Ultimate cooldown
 // (2026-10-23): each card's source label is read at 2 Hz while spectating (24 text reads and 2 schedules a
 // second): spectating 1155.4, countdown 1497.0. Re-measure before raising.
-// 2026-10-25 (phase 1 of decisions/postgame-identity-perf-plan.md): the budgets are weighted, in
+// 2026-10-25 (phase 1 of docs/decisions/postgame-identity-perf-plan.md): the budgets are weighted, in
 // microseconds of native time per second. Each counted operation is priced at its live per-call cost
 // (P0 probe, client 6819, 20k-call loops). Raw calls are still printed beside them. GetChildCount
 // (formerly "traversal" only) and Children()'s child wrappers now count; subtree node visits are
@@ -342,6 +342,30 @@ function parseLayout(xml) {
   return stack[0].children[0];
 }
 
+// Stock rules the host's style probes expect (STYLE_PROBES in oh_host.js), read from the pinned
+// stock/citadel_hud_top_bar.css: the box an empty panel with that class gets in #TopBar (layout px).
+function stockRule(css, selector) {
+  const match = css.match(new RegExp(`(?:^|\\n)${selector.replace(/\./g, "\\.")}\\s*\\{([^}]*)\\}`));
+  assert.ok(match, `stock rule ${selector}`);
+  return Object.fromEntries([...match[1].matchAll(/([\w-]+):\s*([^;]+);/g)].map(([, key, value]) => [key, value.trim()]));
+}
+function stockProbeBox(css, cls) {
+  const rule = stockRule(css, `.${cls}`);
+  const pxOf = (value) => (value && /^-?\d+px$/.test(value) ? Number(value.slice(0, -2)) : null);
+  const pad = rule.padding ? pxOf(rule.padding.split(/\s+/)[0]) || 0 : 0;
+  return { y: pxOf(rule["margin-top"]) || 0, w: pxOf(rule.width) ?? 2 * pad, h: pxOf(rule.height) ?? 2 * pad,
+    centre: rule["horizontal-align"] === "center" };
+}
+const STOCK_TOP_BAR_CSS = read("stock/citadel_hud_top_bar.css");
+// The mock gives a probe the box the stock rule gives it (the engine lays it out; the mock does not).
+function placeProbe(panel, parent, cls) {
+  const box = stockProbeBox(STOCK_TOP_BAR_CSS, cls);
+  const scale = Number(parent.actualuiscale_x) || 1;
+  const parentW = (Number(parent.actuallayoutwidth) || 0) / scale;
+  Object.assign(panel, { actualxoffset: box.centre ? (parentW - box.w) / 2 : 0, actualyoffset: box.y, actualuiscale_x: scale,
+    actuallayoutwidth: box.w * scale, actuallayoutheight: box.h * scale });
+}
+
 const classesOf = (node) => (node.attrs.class || "").split(/\s+/).filter(Boolean);
 function instantiate(node, parent) {
   const panel = new MockPanel(node.type, parent, node.attrs.id || "");
@@ -385,6 +409,7 @@ const STOCK = {
 const OWN = {
   spectate: parseLayout(read("panorama/layout/hud_spectate_bar.xml")),
   status: parseLayout(read("panorama/layout/citadel_status_effect.xml")),
+  feedInfo: parseLayout(read("panorama/layout/citadel_hud_data_feed_info.xml")),
   bar: parseLayout(read("panorama/layout/observer_hud/tournament_bar.xml")),
   band: parseLayout(read("panorama/layout/observer_hud/band.xml")),
   debuffs: parseLayout(read("panorama/layout/observer_hud/debuffs.xml")),
@@ -426,7 +451,7 @@ function bindText(label, value) {
 }
 
 function world({ width = 1920, height = 1080, scale = 1, escape = "stock", spectating = true, gameTime = true,
-  teamsAt = null, samples = false, disk = null, offline = false } = {}) {
+  teamsAt = null, samples = false, disk = null, offline = false, look = "classic", own = { status: true, feed: true } } = {}) {
   const harness = createPanoramaHarness({ now: 7000000, rootWidth: width, rootHeight: height });
   lastLogs = harness.logs;
   const bus = [];
@@ -439,6 +464,7 @@ function world({ width = 1920, height = 1080, scale = 1, escape = "stock", spect
     GetContextPanel: () => panel,
     CreatePanel: (type, parent, id, props = {}) => {
       const created = new MockPanel(type, parent, id);
+      if (String(id).startsWith("OHProbe")) placeProbe(created, parent, String(id).slice("OHProbe".length));
       for (const [key, value] of Object.entries(props)) {
         if (key === "class") created.classes = String(value).split(/\s+/).filter(Boolean);
         else if (key === "text") bindText(created, value);
@@ -515,6 +541,9 @@ function world({ width = 1920, height = 1080, scale = 1, escape = "stock", spect
       amber: { name: "", tag: "" }, sapphire: { name: "", tag: "" }, org: { name: "" }, info: { title: "", value: "", caption: "" } }));
   }
   const hud = instantiate(STOCK.hud, hudRoot);
+  // The HUD's own status lists load citadel_status_effect.xml: this mod's copy, or (own.status false)
+  // another mod's that wins by pak number (no #OHOwnMark).
+  if (own.status) for (const list of findAll(hud, "CitadelStatusEffect")) loadInto(list, OWN.status);
   hud.id = "Hud";
   const topBar = hud.FindChildTraverse("TopBar");
   loadInto(topBar, STOCK.topBar);
@@ -588,6 +617,7 @@ function world({ width = 1920, height = 1080, scale = 1, escape = "stock", spect
   const indicators = hud.FindChildTraverse("unit_indicators_v2");
   const marker = (player, { shown = player, heroId = null, account = 0, side = null } = {}) => {
     const entry = instantiate(STOCK.indicator, indicators);
+    entry.id = "PlayerEntry"; // a snippet's root takes the snippet's name (live 2026-12-03)
     entry.AddClass("visible");
     entry.AddClass(side || (AMBER.includes(player) ? "team_1" : "team_2"));
     new MockPanel("Label", entry.FindChildTraverse("PlayerName"), "").__text = shown;
@@ -613,7 +643,7 @@ function world({ width = 1920, height = 1080, scale = 1, escape = "stock", spect
   // A kill row of a given screen width; with { killer, victim } it is a stock CitadelHudInfoFeed whose
   // dialog variables the engine set (killerHero / victimHero: the hero images' heroid).
   const killRow = (widthPx, kill = null) => {
-    const row = kill ? instantiate(STOCK.feedInfo, eventFeed) : new MockPanel("Panel", eventFeed, "");
+    const row = kill ? instantiate(own.feed ? OWN.feedInfo : STOCK.feedInfo, eventFeed) : new MockPanel("Panel", eventFeed, "");
     row.actuallayoutwidth = widthPx;
     if (kill) {
       row.__dialog = { killer_name: kill.killer, victim_name: kill.victim };
@@ -653,6 +683,8 @@ function world({ width = 1920, height = 1080, scale = 1, escape = "stock", spect
         actuallayoutwidth: teamW / 6 * scale, actuallayoutheight: 180 * scale, actualuiscale_x: scale }));
     }
     place("GameTime", Math.round(width / 2 - 40 * scale), 80 * scale, Math.round(14 * scale), 20 * scale);
+    // Stock style: each side's rejuvenator timer label is collapsed until that side holds one.
+    for (const label of topBar.FindChildrenWithClassTraverse("rejuvTimerLabel")) label.actuallayoutheight = 0;
   };
   geometry(teamsAt || { friendX: 330, enemyX: 1062 });
   const scaleBar = () => {
@@ -660,7 +692,25 @@ function world({ width = 1920, height = 1080, scale = 1, escape = "stock", spect
     if (bar) bar.actualuiscale_x = scale;
   };
 
-  const bootHost = () => runIn(spectateBar, HOST_FILES.map((name) => [name, script(name)]));
+  // Since 0.3.3 the defaults are Night Desk with square logos (user 2026-12-03). Most checks were written
+  // against Base Game+ Names with circles and switch looks themselves, so a world starts there unless it
+  // asks for look "default"; only a world's first boot is changed (a reload keeps what was set).
+  let booted = false;
+  const bootHost = () => {
+    const result = runIn(spectateBar, HOST_FILES.map((name) => [name, script(name)]));
+    const ctx = contexts.get(spectateBar);
+    const H = ctx && ctx[ctx.length - 1].$.OHHost;
+    if (look === "classic" && H && !booted) {
+      const next = JSON.parse(JSON.stringify(H.getState()));
+      if (next.style === "desk" && next.logo.shape === "square") {
+        next.style = "names";
+        next.logo.shape = "circle";
+        H.setState(next);
+      }
+    }
+    booted = true;
+    return result;
+  };
   const advance = (ms) => { harness.scheduler.runFor(ms, 1e6); scaleBar(); };
 
   // World healthbars: Panel#panorama_world_panel_N > ClientUIDialogPanel (stock overlay root: WindowRoot)
@@ -830,7 +880,7 @@ check("own s2r:// references resolve to source files, and every source file is l
   assert.match(wrapper, /pak10_dir\.vpk/, "pak10");
 });
 
-check("the five overrides are the pinned stock files plus this mod's include lines only", () => {
+check("the five overrides are the pinned stock files plus this mod's include lines and #OHOwnMark only", () => {
   const pin = JSON.parse(read("stock-pin.json"));
   const overrides = {
     "panorama/layout/hud_spectate_bar.xml": "game/citadel/pak01_dir/panorama/layout/hud_spectate_bar.xml",
@@ -841,7 +891,9 @@ check("the five overrides are the pinned stock files plus this mod's include lin
   for (const [local, stock] of Object.entries(overrides)) {
     const own = read(local);
     const stripped = own.replace(/\t\t<include src="s2r:\/\/panorama\/(?:styles|scripts)\/observer_hud\/[\w]+\.v(?:css|js)_c" \/>\n/g, "")
-      .replace(/\t<scripts>\n\t<\/scripts>\n/, "");
+      .replace(/\t<scripts>\n\t<\/scripts>\n/, "")
+      // The own-layout checks (OWN_LAYOUTS in oh_host.js, checkHost in oh_debuff_world.js): a collapsed #OHOwnMark.
+      .replace(/^\t\t<Panel id="OHOwnMark" style="visibility: collapse;" \/>\n/m, "");
     assert.equal(crypto.createHash("sha256").update(stripped).digest("hex"), pin.files[stock], `${local} = stock + includes`);
   }
   // The post-game page also drops the flame video src (the compiler rejects file://{resources}/videos);
@@ -1170,13 +1222,17 @@ check("state: field-by-field fallback, rejection instead of truncation, series c
   assert.equal(S.monogram({ name: "Night Owls", tag: "" }), "NO");
   assert.equal(S.monogram({ name: "Brass Saints", tag: "BRS" }), "BRS");
   // v2 fields: the look, the organiser, the info card and the graph time fall back one by one.
-  assert.equal(d.style, "names", "Base Game+ Names is the default look");
+  assert.equal(d.style, "desk", "Night Desk is the default look (user 2026-12-03)");
+  deq(d.logo, { shape: "square", size: 30, gap: 12, show: true }, "square team logos, shown, by default");
+  deq([S.normalize({ logo: { show: false } }).logo.show, S.normalize({ logo: { show: "no" } }).logo.show,
+    S.normalize({ style: "names", logo: { shape: "circle", size: 40, gap: 12 } }).logo], [false, true,
+    { shape: "circle", size: 40, gap: 12, show: true }], "a save from before show keeps its look and shape and shows its logos");
   assert.equal(d.graph.show, 30);
   const v2 = S.normalize({ style: "desk", org: { name: "Community Cup", logo: { url: "https://user:pw@x.org/a.png" } },
     info: { title: "Prize pool", value: "$".repeat(17), caption: "Donate" }, graph: { show: 45 } });
   deq([v2.style, v2.org, v2.info, v2.graph], ["desk", { name: "Community Cup", logo: { url: "" } },
     { title: "Prize pool", value: "$2,130", caption: "Donate" }, { show: 30, every: 300, size: 100, x: 0, y: 0 }], "a 17-character value keeps the sample");
-  assert.equal(S.normalize({ style: "base" }).style, "names", "v1's look is gone: unknown looks fall back");
+  assert.equal(S.normalize({ style: "base" }).style, "desk", "v1's look is gone: unknown looks fall back");
 });
 
 // The two captions an org variant translates (apply-org.py swaps the literals and reads the "one|many"
@@ -1608,6 +1664,65 @@ check("bar: plates at the outer ends joined to the strips, fit rules at 16:10 an
     "a plate without room goes by class (live 2026-10-23: clearing an inline collapse never shows a panel again)");
   assert.ok(!d.ui("OHJoinLeft").BHasClass("OHJoinShown"), "no plate, no join");
   results.runs.push({ name: "placement", p1920: [plate(a, "Left"), plate(a, "Right")], p1728: plate(b, "Left"), p1200: plate(c, "Left") });
+});
+
+check("bar: the ultrawide clamp keeps the bar and band in the centred 1920 px column; a #GameTime moved by another mod leaves the stack at the stock spot", () => {
+  // 32:9 (3840 px layout): the stock #TopBar stays centred, so its teams start 960 px in (330 inside it).
+  const ultra = (clamp) => {
+    const w = world({ width: 3840 });
+    if (clamp) w.hud.AddClass("AspectRatio21x9_clampwidth");
+    w.bootHost();
+    w.advance(1000);
+    w.topBar.actualxoffset = 960;
+    w.topBar.FindChildTraverse("GameTime").actualxoffset = 920;
+    w.advance(2000);
+    return w;
+  };
+  const a = ultra(true);
+  deq([a.bar().style.width, a.band().style.width, a.band().style.marginLeft], ["1920px", "1920px", "960px"],
+    "the band's corners and plates sit beside the clamped stock HUD, not at the screen edges (user 2026-12-03)");
+  assert.equal(a.ui("OHTeamLeft").style.marginLeft, "80px", "the plate keeps its 16:9 spot inside the column");
+  assert.equal(a.ui("OHClock").style.marginLeft, `${960 - 180}px`);
+  assert.equal(a.ui("OHMid").style.marginLeft, `${960 - 98}px`);
+  const b = ultra(false);
+  deq([b.bar().style.width, b.band().style.marginLeft], ["3840px", "0px"], "no clamp: the whole HUD");
+  // Another mod's top bar style moved the clock box to mid-screen right of centre (Night Shift broadcast, 2026-12).
+  const time = a.topBar.FindChildTraverse("GameTime");
+  Object.assign(time, { actualxoffset: 1475, actualyoffset: 523 });
+  a.advance(2000);
+  deq([a.ui("OHClock").style.marginLeft, a.ui("OHClock").style.marginTop], [`${960 - 180}px`, `${14 + 20 + 52}px`],
+    "the chips and graph stay under the top bar");
+  assert.equal(a.ui("OHMid").style.marginLeft, `${960 - 98}px`);
+  assert.ok(!a.ui("OHClock").BHasClass("OHGone"));
+  assert.ok(a.harness.logs.some((line) => String(line).includes("#GameTime is outside the top bar")));
+});
+
+check("bar: an older top bar style that shows both rejuvenator timers is corrected per side and reported as a foreign change", () => {
+  const w = world();
+  w.bootHost();
+  w.advance(2000);
+  const charges = w.topBar.FindChildTraverse("RejuvenatorCharges");
+  const timer = w.topBar.FindChildTraverse("RejuvenatorTimer");
+  const side = (id) => charges.FindChildTraverse(id);
+  const label = (id) => side(id).FindChildrenWithClassTraverse("rejuvTimerLabel")[0];
+  // Stock style: the labels are collapsed while nobody holds one; nothing is written, nothing reported.
+  assert.equal(label("RejuvenatorFriendly").style.visibility, undefined);
+  deq(w.host().foreign(), []);
+  // A pak26-style copy of citadel_hud_top_bar.css (live 2026-12-03): both labels laid out reading "0:00".
+  for (const id of ["RejuvenatorFriendly", "RejuvenatorEnemy"]) label(id).actuallayoutheight = 24;
+  w.advance(1000);
+  deq(["RejuvenatorFriendly", "RejuvenatorEnemy"].map((id) => label(id).style.visibility), ["collapse", "collapse"]);
+  const seen = w.host().foreign();
+  deq(seen.map((f) => f.file), ["citadel_hud_top_bar.css"]);
+  assert.ok(seen[0].why[0].includes("rejuvenator timers"));
+  // The enemy takes a rejuvenator: its label shows, as stock does.
+  timer.AddClass("has_rejuv");
+  side("RejuvenatorEnemy").AddClass("has_rejuv");
+  w.advance(1000);
+  deq(["RejuvenatorFriendly", "RejuvenatorEnemy"].map((id) => label(id).style.visibility), ["collapse", "visible"]);
+  const version = w.host().foreignVersion();
+  w.advance(3000);
+  assert.equal(w.host().foreignVersion(), version, "a change is reported once");
 });
 
 check("bar: editor fields reach the bar; a team follows its stock panel when the sides swap", () => {
@@ -2443,7 +2558,7 @@ check("editor: credits rail (version, author link, donate) and HP Colors v3's su
   w.press("OHMenuButton");
   assert.ok(loaded.length === 1 && loaded[0].startsWith("https://hantu-raya.github.io/hp-colors-preset-builder/supporters-strip-v3/?v="), loaded[0]);
   assert.ok(strip.BHasClass("Open"), "the strip shows while the editor is open");
-  assert.equal(text(w.ui("OHVersion")), "v0.3.2");
+  assert.equal(text(w.ui("OHVersion")), "v0.3.3");
   assert.equal(text(w.ui("OHAuthorLabel")), "by hanturaya");
   w.press("OHAuthor");
   w.press("OHDonate");
@@ -2523,7 +2638,7 @@ check("cues: each timer shows off, in a picked window before its spawn (default 
   deq(w.state().cues, { bridge: 120, urn: 0, rift: -1, mid: 30 });
   deq(stateApiOf().normalize({ cues: { bridge: 45, urn: -1, rift: 30, mid: "x" } }).cues, { bridge: 30, urn: -1, rift: -1, mid: 30 });
   // RESET TIMERS puts them back.
-  w.press("OHNavTimers");
+  w.press("OHNavHud");
   w.press("OHResetPage");
   w.press("OHResetPage");
   deq(w.state().cues, { bridge: 30, urn: 30, rift: -1, mid: 30 });
@@ -2534,35 +2649,41 @@ check("editor: RESET <PAGE> clears exactly the settings on the page shown; RESET
   w.bootHost();
   w.advance(2000);
   w.press("OHMenuButton");
-  // One edit per page.
+  // One edit per page (pages by category since 0.3.3, user 2026-12-03).
   w.type("OHStageEntry", "Semi Final");
   w.press("OHBo5");
   w.press("OHAmberSeriesUp");
   w.press("OHNavTeams");
   w.type("OHAmberNameEntry", "Edited");
   w.press("OHLogoSquare");
+  w.press("OHLogosOff");
   w.press("OHNavPlayers");
   w.type("OHAmberPlayer0Entry", "Kes");
-  w.press("OHDebuffToggle");
-  w.press("OHNavTopBar");
+  w.press("OHNavLook");
   w.type("OHEventEntry", "Cup");
   w.press("OHLookDesk");
-  w.press("OHNavDesk");
   w.type("OHInfoTitleEntry", "Prize");
-  w.press("OHNavTimers");
+  w.press("OHNavHud");
   w.press("OHCueUrnOff");
   w.press("OHGraph60");
-  // Design 19: the graph's controls sit on TIMERS (both looks), the status column's on PLAYERS.
+  w.press("OHBuysOff");
+  w.press("OHDebuffToggle");
+  // Each card on its page: LOOK has the look, the organiser and event and Night Desk's info card; HUD has
+  // the timers, the graph, the purchase notices and the status column; PLAYERS only the aliases.
   const pageOf = (id) => {
     for (let p = w.ui(id); p; p = p.GetParent()) {
-      const page = ["OHPagePlayers", "OHPageDesk", "OHPageTimers"].find((cls) => p.BHasClass(cls));
+      const page = ["OHPageMatch", "OHPageTeams", "OHPagePlayers", "OHPageLook", "OHPageHud", "OHPageShare"].find((cls) => p.BHasClass(cls));
       if (page) return page;
     }
     return null;
   };
-  for (const id of ["OHGraphOff", "OHGraphEvery300", "OHGraphSizeUp", "OHGraphXUp", "OHGraphYUp"]) assert.equal(pageOf(id), "OHPageTimers", id);
-  for (const id of ["OHDebuffToggle", "OHPollUp", "OHLogToggle"]) assert.equal(pageOf(id), "OHPagePlayers", id);
-  assert.equal(pageOf("OHInfoTitleEntry"), "OHPageDesk");
+  for (const id of ["OHGraphOff", "OHGraphEvery300", "OHGraphSizeUp", "OHGraphXUp", "OHGraphYUp", "OHCueUrnOff",
+    "OHBuysOff", "OHDebuffToggle", "OHPollUp", "OHLogToggle"]) assert.equal(pageOf(id), "OHPageHud", id);
+  for (const id of ["OHLookDesk", "OHOrgEntry", "OHEventEntry", "OHInfoTitleEntry"]) assert.equal(pageOf(id), "OHPageLook", id);
+  for (const id of ["OHSwapSides", "OHLogosOff", "OHLogoSquare", "OHAmberNameEntry"]) assert.equal(pageOf(id), "OHPageTeams", id);
+  assert.equal(pageOf("OHAmberPlayer0Entry"), "OHPagePlayers");
+  deq(["Match", "Teams", "Players", "Look", "Hud", "Share"].map((name) => text(w.ui(`OHNav${name}`).Children()[1])),
+    ["MATCH", "TEAMS", "PLAYERS", "LOOK", "HUD", "SHARE"]);
   // PLAYERS: arms on the first press, the label names the page.
   w.press("OHNavPlayers");
   assert.equal(text(w.ui("OHResetPageLabel")), "RESET PLAYERS");
@@ -2570,47 +2691,43 @@ check("editor: RESET <PAGE> clears exactly the settings on the page shown; RESET
   assert.equal(text(w.ui("OHResetPageLabel")), "CONFIRM RESET PLAYERS");
   assert.ok(Object.keys(w.state().pending).length === 1, "the first press only arms");
   w.press("OHResetPage");
-  deq([w.state().pending, w.state().players, w.state().legacy, w.state().dev.debuffs], [{}, {}, {}, true], "aliases and the status column");
-  assert.equal(w.state().event, "Cup", "other pages keep their values");
-  // MATCH: stage, format, series wins and bans; the event title (TOP BAR) stays.
+  deq([w.state().pending, w.state().players, w.state().legacy], [{}, {}, {}], "the aliases");
+  deq([w.state().event, w.state().buys, w.state().dev.debuffs], ["Cup", 0, false], "other pages keep their values");
+  // MATCH: stage, format, series wins and bans; the event title (LOOK) stays.
   w.press("OHNavMatch");
   w.press("OHResetPage");
   w.press("OHResetPage");
   deq([w.state().stage, w.state().bestOf, w.state().amber.series], ["Grand Final", 3, 0]);
-  deq([w.state().event, w.state().amber.name, w.state().logo.shape], ["Cup", "Edited", "square"]);
-  // TEAMS: names, tags, logo URLs and the team logo shape, size and gap.
+  deq([w.state().event, w.state().amber.name, w.state().logo.shape, w.state().logo.show], ["Cup", "Edited", "square", false]);
+  // TEAMS: names, tags, logo URLs and the team logos (show, shape, size, gap) back to the defaults.
   w.press("OHNavTeams");
   w.press("OHResetPage");
   w.press("OHResetPage");
-  deq([w.state().amber.name, w.state().logo.shape], ["Night Owls", "circle"]);
-  // NIGHT DESK: the info card; the graph (TIMERS) and the look (TOP BAR) stay.
-  w.press("OHNavDesk");
+  deq([w.state().amber.name, w.state().logo], ["Night Owls", { shape: "square", size: 30, gap: 12, show: true }]);
+  // HUD: the objective timers, the graph, the purchase notices and the status column; LOOK stays.
+  w.press("OHNavHud");
   w.press("OHResetPage");
   w.press("OHResetPage");
-  deq([w.state().info.title, w.state().graph.show, w.state().style], ["Prize pool", 60, "desk"]);
-  // TIMERS: the objective timers and the soul lead graph.
-  w.press("OHNavTimers");
+  deq([w.state().cues.urn, w.state().graph.show, w.state().buys, w.state().dev.debuffs], [30, 30, 5, true]);
+  deq([w.state().info.title, w.state().style], ["Prize", "desk"]);
+  // LOOK: the look, the organiser, the event title and the info card.
+  w.press("OHNavLook");
   w.press("OHResetPage");
   w.press("OHResetPage");
-  deq([w.state().cues.urn, w.state().graph.show], [30, 30]);
-  // TOP BAR: the look, the organiser and the event title.
-  w.press("OHNavTopBar");
-  w.press("OHResetPage");
-  w.press("OHResetPage");
-  deq([w.state().style, w.state().event], ["names", "Community Cup Season 2"]);
+  deq([w.state().style, w.state().event, w.state().info.title], ["desk", "Community Cup Season 2", "Prize pool"]);
   // SHARE has nothing to reset: its page button is hidden.
   w.press("OHNavShare");
   assert.ok(w.menu().BHasClass("OHNoPageReset"));
   w.press("OHNavMatch");
   assert.ok(!w.menu().BHasClass("OHNoPageReset"));
   // Arming one button never confirms the other.
-  w.press("OHNavTopBar");
+  w.press("OHNavLook");
   w.type("OHEventEntry", "Cup");
   w.press("OHResetPage");
   w.press("OHReset");
   assert.equal(w.state().event, "Cup");
   assert.equal(text(w.ui("OHResetLabel")), "CONFIRM RESET ALL");
-  assert.equal(text(w.ui("OHResetPageLabel")), "RESET TOP BAR");
+  assert.equal(text(w.ui("OHResetPageLabel")), "RESET LOOK");
 });
 
 check("cues: objective chips only while close; rejuvenator in the middle; minimap, stock timer and cards drive them", () => {
@@ -2792,7 +2909,16 @@ check("cues: objective chips only while close; rejuvenator in the middle; minima
   assert.equal(stackTop(), `${34 + 52}px`, "icon classes only count while a rejuvenator is held");
   timer.AddClass("has_rejuv");
   at("27:42");
-  assert.equal(stackTop(), `${40 + 130 + 2}px`, "under the charges while a team's rejuvenator icons show");
+  assert.equal(stackTop(), `${40 + 130 + 6}px`, "under the charges while a team's rejuvenator icons show");
+  // The holding side's timer label hangs 10 px under the box (stock margin-bottom -10px): the stack goes
+  // 6 px under it (user 2026-12-03: a gap for the stock timer).
+  enemy.AddClass("has_rejuv");
+  const sideLabel = enemy.FindChildrenWithClassTraverse("rejuvTimerLabel")[0];
+  Object.assign(sideLabel, { actualxoffset: 0, actualyoffset: 130 - 18 + 10, actualuiscale_x: 1, actuallayoutwidth: 70, actuallayoutheight: 18 });
+  at("27:43");
+  assert.equal(stackTop(), `${40 + 130 + 10 + 6}px`, "under the label that hangs below");
+  Object.assign(sideLabel, { actuallayoutwidth: 0, actuallayoutheight: 0 });
+  enemy.RemoveClass("has_rejuv");
   enemy.RemoveClass("RejuvCount_2");
   timer.RemoveClass("has_rejuv");
   // The scoreboard's kills row (stock: shown under .wants_scoreboard) gets room from #OHScoreSpace, which
@@ -2926,7 +3052,7 @@ check("logo: Night Desk team logo shape, size and gap; past 30 px the stock team
   const image = w.ui("OHDeskLogoLeft").Children().find((child) => child.paneltype === "Image");
   deq([image.style.width, image.style.height, image.style.borderRadius, image.attributes.scaling], ["48px", "48px", "2px", "stretch-to-cover-preserve-aspect"]);
   // Shares and saves carry the fields; bad values fall back field by field.
-  deq(Object.assign({}, stateApiOf().normalize({ logo: { shape: "hex", size: 51, gap: 48 } }).logo), { shape: "circle", size: 30, gap: 48 });
+  deq(Object.assign({}, stateApiOf().normalize({ logo: { shape: "hex", size: 51, gap: 48 } }).logo), { shape: "square", size: 30, gap: 48, show: true });
   // Base Game+ Names and leaving spectating give the stock teams their width back.
   w.press("OHLookNames");
   w.advance(1100);
@@ -2941,6 +3067,349 @@ check("logo: Night Desk team logo shape, size and gap; past 30 px the stock team
   w.advance(1100);
   assert.equal((teams.style.width || ""), "", "stock width outside spectating");
 });
+
+check("logo: hidden team logos drop the logos and monograms on both looks; Night Desk loses its tabs and closes up (user 2026-12-03)", () => {
+  const w = world();
+  const teams = w.topBar.FindChildTraverse("TeamsContainer");
+  Object.assign(teams, { actuallayoutwidth: 1260, actualuiscale_x: 1 });
+  w.bootHost();
+  w.advance(2000);
+  w.press("OHMenuButton");
+  w.press("OHLookDesk");
+  w.press("OHNavTeams");
+  w.press("OHLogoSquare");
+  for (let i = 0; i < 20; i++) w.press("OHLogoSizeUp");
+  for (let i = 0; i < 4; i++) w.press("OHLogoGapUp");
+  w.type("OHAmberLogoEntry", "https://cdn.example.org/owls.png", { submit: true });
+  w.advance(1100);
+  const st = (id, key) => w.ui(id).style[key] || "";
+  const images = () => ["OHDeskLogoLeft", "OHDeskLogoRight", "OHLogoLeft", "OHLogoRight"]
+    .reduce((n, id) => n + w.ui(id).Children().filter((child) => child.paneltype === "Image").length, 0);
+  // Shown, 50 px: the plate grows 10 px a side and the teams spread 30 px a side (design 16).
+  deq([st("OHMid", "width"), teams.style.width, images()], ["212px", `${1260 + 60}px`, 1]);
+  assert.ok(w.ui("OHLogosOn").BHasClass("OHSelected") && !w.menu().BHasClass("OHLogosHidden"));
+  w.press("OHLogosOff");
+  w.advance(1100);
+  assert.equal(w.state().logo.show, false);
+  assert.ok(w.band().BHasClass("OHNoLogos"), "the band hides the rings, the tabs and the plate logos");
+  assert.ok(w.ui("OHLogosOff").BHasClass("OHSelected") && w.menu().BHasClass("OHLogosHidden"), "the logo rows dim");
+  // No tab: the plate keeps 192 px, the organiser gets it all but its padding, the teams are not spread and
+  // the names end the gap (20 px) from the plate: 960 - 96 - 20 = 844 (the mock's left team ends at 858).
+  deq([st("OHMid", "width"), st("OHMid", "marginLeft"), st("OHOrgName", "maxWidth"), teams.style.width || ""],
+    ["192px", "864px", "188px", ""]);
+  deq([st("OHDeskNameLeft", "marginRight"), st("OHDeskNameRight", "marginLeft")], [`${858 - 844}px`, `${864 + 192 + 20 - 1062}px`]);
+  assert.equal(images(), 0, "a hidden logo loads nothing");
+  // Base Game+ Names: no plate logo; the plate keeps the 30 px logo's height with square corners.
+  w.press("OHLookNames");
+  w.advance(1100);
+  assert.ok(w.band().BHasClass("OHNoLogos"));
+  deq([st("OHTeamLeft", "height"), st("OHPlateLeft", "borderRadius"), images()], ["43px", "0px 0px 0px 0px", 0]);
+  // Shown again: the logo, its size and the plate height come back.
+  w.press("OHLogosOn");
+  w.advance(1100);
+  assert.ok(!w.band().BHasClass("OHNoLogos"));
+  deq([st("OHTeamLeft", "height"), images()], ["63px", 1]);
+});
+
+check("teams: SWAP SIDES moves each team's name, tag, logo, series wins and bans to the other side in one edit (user 2026-12-03)", () => {
+  const w = world();
+  w.bootHost();
+  w.advance(2000);
+  w.press("OHMenuButton");
+  w.press("OHNavTeams");
+  w.type("OHAmberNameEntry", "Kastalia");
+  w.type("OHAmberTagEntry", "KAS");
+  w.type("OHAmberLogoEntry", "https://cdn.example.org/kas.png", { submit: true });
+  w.type("OHSapphireNameEntry", "Leviathan");
+  w.type("OHSapphireTagEntry", "LEV");
+  w.press("OHNavMatch");
+  w.press("OHAmberSeriesUp");
+  const host = w.host();
+  const before = JSON.parse(JSON.stringify(host.getState()));
+  before.amber.bans = [11, 0, 0];
+  before.sapphire.bans = [0, 22, 0];
+  host.setState(before);
+  const version = host.version();
+  w.press("OHNavTeams");
+  w.press("OHSwapSides");
+  const after = host.getState();
+  assert.equal(host.version(), version + 1, "one edit");
+  deq([after.amber.name, after.amber.tag, after.amber.logo.url, after.amber.series, after.amber.bans],
+    ["Leviathan", "LEV", "", 0, [0, 22, 0]]);
+  deq([after.sapphire.name, after.sapphire.tag, after.sapphire.logo.url, after.sapphire.series, after.sapphire.bans],
+    ["Kastalia", "KAS", "https://cdn.example.org/kas.png", 1, [11, 0, 0]]);
+  deq([after.stage, after.bestOf, after.style], [before.stage, before.bestOf, before.style], "nothing else changes");
+  // The boxes follow the swapped state.
+  deq([w.ui("OHAmberNameEntry").text, w.ui("OHSapphireNameEntry").text, w.ui("OHSapphireLogoEntry").text],
+    ["Leviathan", "Kastalia", "https://cdn.example.org/kas.png"]);
+  w.press("OHSwapSides");
+  deq(JSON.parse(JSON.stringify(host.getState())), before, "swapping twice gives the setup back");
+});
+
+check("editor: a warning banner names the HUD files another mod changes, the list on hover; none without one", () => {
+  const w = world();
+  w.bootHost();
+  w.advance(2000);
+  w.press("OHMenuButton");
+  const banner = w.ui("OHForeign");
+  assert.ok(!w.menu().BHasClass("OHForeignOn"), "no foreign change, no banner");
+  assert.equal(text(w.ui("OHForeignFiles")), "");
+  // Another mod's top bar style moves the clock (the pak26 seen live 2026-12-03).
+  Object.assign(w.topBar.FindChildTraverse("GameTime"), { actualxoffset: 1475, actualyoffset: 523 });
+  w.advance(2000);
+  assert.ok(w.menu().BHasClass("OHForeignOn"), "the banner shows while the editor is open");
+  assert.ok(/^citadel_hud_top_bar\.css \u2014 #GameTime is outside the top bar/.test(text(w.ui("OHForeignFiles"))));
+  assert.ok(banner.FindChildTraverse("OHForeignFiles"), "the file list sits in the banner (shown on :hover, oh_editor.css)");
+});
+
+// "id=Type.class.class" for each id in a stock layout (only the type when one id appears with different
+// classes) and the ids that have children in it, snippets included (the host's STOCK_LAYOUTS table).
+function layoutIds(xml) {
+  const body = xml.replace(/<!--[\s\S]*?-->/g, "").replace(/<(styles|scripts)>[\s\S]*?<\/\1>/g, "");
+  const specs = new Map();
+  const kids = new Set();
+  const stack = [];
+  for (const [, close, type, attrs, selfClose] of body.matchAll(/<(\/?)(\w+)([^>]*?)(\/?)>/g)) {
+    if (close) { stack.pop(); continue; }
+    // A snippet's root panel takes the snippet's name as its id (live 2026-12-03: the far-away markers
+    // are Panel#PlayerEntry).
+    const snippet = type === "snippet" ? (attrs.match(/\bname="([^"]*)"/) || [])[1] || "" : "";
+    const id = (attrs.match(/\bid="([^"]*)"/) || [])[1] || (stack.length && stack[stack.length - 1] && stack[stack.length - 1].startsWith("snippet:") ? stack[stack.length - 1].slice(8) : "");
+    if (snippet) { stack.push(`snippet:${snippet}`); continue; }
+    // Classes the engine toggles at run time (hud_paused.xml #PausedGameContainer.Hidden) are not the file's.
+    const classes = ((attrs.match(/\bclass="([^"]*)"/) || [])[1] || "").split(/\s+/).filter((cls) => cls && !["Hidden"].includes(cls));
+    if (stack.length && stack[stack.length - 1] && !stack[stack.length - 1].startsWith("snippet:")) kids.add(stack[stack.length - 1]);
+    if (id && !["root", "snippets", "snippet"].includes(type)) {
+      const spec = [type, ...classes].join(".");
+      if (!specs.has(id)) specs.set(id, spec);
+      else if (specs.get(id) !== spec) specs.set(id, type);
+    }
+    if (!selfClose) stack.push(id);
+  }
+  return { specs, kids };
+}
+
+check("foreign: the host's stock layout table matches the pinned stock files", () => {
+  const source = read("panorama/scripts/observer_hud/oh_host.js");
+  const literal = source.match(/const STOCK_LAYOUTS = (\[[\s\S]*?\n  \]);/);
+  assert.ok(literal, "STOCK_LAYOUTS in oh_host.js");
+  const table = Function(`return ${literal[1]};`)();
+  deq(table.map(([file]) => file), ["citadel_hud_top_bar.xml", "citadel_hud_top_bar_player.xml", "hud.xml", "hud_escape_menu.xml",
+    "citadel_hud_top_bar_team.xml", "hud_paused.xml", "hud_data_feed.xml", "hud_unit_indicators_v2.xml", "citadel_hud_hero_shop.xml"]);
+  for (const [file, specs, kids] of table) {
+    const stock = layoutIds(read(`stock/${file}`));
+    const want = Array.from(stock.specs.keys()).sort().map((id) => `${id}=${stock.specs.get(id)}`).join(" ");
+    assert.equal(specs, want, `${file}: ids, types and classes (refresh STOCK_LAYOUTS after a stock rebase)`);
+    assert.equal(kids, Array.from(stock.kids).sort().join(" "), `${file}: ids with children`);
+  }
+  // STOCK_READS: per file, the stock ids outside snippets that the HUD scripts name anywhere else (so a new
+  // read is listed).
+  const readsLiteral = source.match(/const STOCK_READS = (\{[\s\S]*?\n  \});/);
+  assert.ok(readsLiteral, "STOCK_READS in oh_host.js");
+  const reads = Function(`return ${readsLiteral[1]};`)();
+  deq(Object.keys(reads), table.map(([file]) => file));
+  const rest = HOST_FILES.map((name) => (name === "oh_host.js" ? source.replace(literal[0], "").replace(readsLiteral[0], "") : script(name))).join("\n");
+  const named = new Set([...rest.matchAll(/"([A-Za-z_][A-Za-z0-9_]*)"/g)].map((m) => m[1]));
+  for (const [file, specs] of table) {
+    const xml = read(`stock/${file}`);
+    const inSnippets = new Set([...xml.matchAll(/<snippet[\s\S]*?<\/snippet>/g)].flatMap((m) => [...m[0].matchAll(/\b(?:id|name)="([^"]*)"/g)].map((x) => x[1])));
+    const ids = specs.split(" ").map((spec) => spec.split("=")[0]);
+    deq(reads[file].split(" ").filter(Boolean), ids.filter((id) => named.has(id) && !inSnippets.has(id)).sort(), `${file}: STOCK_READS lists the stock ids the HUD scripts read`);
+  }
+});
+
+check("foreign: another mod's copy of a layout this mod replaces (a lower pak number) is a warning naming the fix; this mod's own copies are not", () => {
+  // Stock world with this mod's copies: the HUD's status lists and kill rows carry #OHOwnMark, nothing reported.
+  const a = world();
+  a.bootHost();
+  a.killRow(300, { killer: "a", victim: "b" });
+  a.advance(12000);
+  deq(a.host().foreign(), []);
+  // Another mod's citadel_status_effect.xml and citadel_hud_data_feed_info.xml win.
+  const b = world({ own: { status: false, feed: false } });
+  b.bootHost();
+  b.advance(12000);
+  deq(b.host().foreign().map((entry) => [entry.file, entry.warn]), [["citadel_status_effect.xml", true]], "a kill row is not there yet");
+  b.killRow(300, { killer: "a", victim: "b" });
+  b.advance(6000);
+  const seen = Object.fromEntries(b.host().foreign().map((entry) => [entry.file, entry.why.join("; ")]));
+  deq(Object.keys(seen), ["citadel_status_effect.xml", "citadel_hud_data_feed_info.xml"]);
+  assert.ok(/so the status column does not work/.test(seen["citadel_status_effect.xml"]));
+  assert.ok(/killstreak flame/.test(seen["citadel_hud_data_feed_info.xml"]));
+  assert.ok(/lowest number: give Observer HUD's pak10_dir\.vpk a lower number/.test(seen["citadel_status_effect.xml"]));
+  const version = b.host().foreignVersion();
+  b.advance(12000);
+  assert.equal(b.host().foreignVersion(), version, "checked once per session");
+  b.press("OHMenuButton");
+  assert.ok(b.menu().BHasClass("OHForeignOn") && b.menu().BHasClass("OHForeignWarn"));
+  // Only the dashboard pages may be reported from outside.
+  b.host().reportOwn("hud.xml");
+  assert.equal(b.host().foreignVersion(), version);
+});
+
+check("foreign: another mod's hud_spectate_bar.xml (the host never runs) is named in the Escape menu by this mod's HUD status list", () => {
+  const lists = (w) => findAll(w.hud, "CitadelStatusEffect");
+  const note = (w) => w.escapeMenu.FindChildTraverse("OHHostLost");
+  // This mod's host: it carries #OHOwnMark; nothing is added.
+  const a = world();
+  a.bootHost();
+  for (const list of lists(a)) a.runIn(list, [["oh_debuff_world.js", script("oh_debuff_world.js")]]);
+  a.advance(12000);
+  assert.ok(!note(a));
+  // Another mod's copy: no host, no #OHOwnMark in #spectate_bar.
+  const b = world();
+  b.hud.FindChildTraverse("spectate_bar").FindChildTraverse("OHOwnMark").DeleteAsync();
+  for (const list of lists(b)) b.runIn(list, [["oh_debuff_world.js", script("oh_debuff_world.js")]]);
+  b.advance(12000);
+  const shown = note(b);
+  assert.ok(shown && /OBSERVER HUD DID NOT START: another mod's hud_spectate_bar\.xml/.test(text(shown)) && /lower number/.test(text(shown)));
+  assert.equal(findAll(b.escapeMenu, "Label").filter((label) => label.id === "OHHostLost").length, 1, "one note for both lists");
+  assert.ok(lastLogs.some((line) => /another mod changes hud_spectate_bar\.xml \(breaks a part\)/.test(line)));
+});
+
+check("foreign: the team, paused, kill feed, marker and shop layouts are scanned too; a panel this mod reads there missing is a warning", () => {
+  const w = world();
+  w.bootHost();
+  markAll(w);
+  loadInto(w.hud.FindChildTraverse("PausedInfo"), STOCK.paused);
+  w.advance(6000);
+  deq(w.host().foreign(), [], "the stock layouts: nothing");
+  const b = world();
+  b.bootHost();
+  markAll(b);
+  loadInto(b.hud.FindChildTraverse("PausedInfo"), STOCK.paused);
+  // Another mod's panels in each layout, and a team layout without #PlayersContainer.
+  new MockPanel("Label", b.hud.FindChildTraverse("DataFeed"), "FeedModPanel");
+  new MockPanel("Label", b.hud.FindChildTraverse("PausedInfo"), "PauseModPanel");
+  new MockPanel("Label", b.hud.FindChildTraverse("CitadelHudHeroShop"), "ShopModPanel");
+  const entry = b.hud.FindChildTraverse("unit_indicators_v2").children[0];
+  new MockPanel("Label", entry.FindChildTraverse("PlayerName").GetParent(), "AllyHPPercent");
+  const team = b.topBar.FindChildTraverse("TeamFriendly");
+  team.FindChildTraverse("PlayersContainer").id = "RenamedPlayers";
+  b.advance(6000);
+  const seen = Object.fromEntries(b.host().foreign().map((entry) => [entry.file, [entry.warn, entry.why.join("; ")]]));
+  for (const [file, id] of [["hud_data_feed.xml", "FeedModPanel"], ["hud_paused.xml", "PauseModPanel"], ["citadel_hud_hero_shop.xml", "ShopModPanel"],
+    ["hud_unit_indicators_v2.xml", "AllyHPPercent"]]) {
+    assert.ok(seen[file] && !seen[file][0] && seen[file][1].includes(id), `${file}: ${id} as a note`);
+  }
+  assert.ok(seen["citadel_hud_top_bar_team.xml"] && seen["citadel_hud_top_bar_team.xml"][0], "team layout: a warning");
+  assert.ok(/panels PlayersContainer that Observer HUD reads are missing/.test(seen["citadel_hud_top_bar_team.xml"][1]));
+});
+
+
+check("foreign: style probes measure the stock rules this mod places by; another stylesheet's rule is named, and the probes go", () => {
+  // The host's expected boxes are the pinned stock rules.
+  const source = read("panorama/scripts/observer_hud/oh_host.js");
+  const literal = source.match(/const STYLE_PROBES = (\[[\s\S]*?\n  \]);/);
+  assert.ok(literal, "STYLE_PROBES in oh_host.js");
+  for (const [cls, , expect] of Function(`return ${literal[1]};`)()) {
+    const stock = stockProbeBox(STOCK_TOP_BAR_CSS, cls);
+    for (const key of Object.keys(expect)) assert.equal(expect[key], stock[key], `${cls}.${key} is the stock rule's`);
+  }
+  // Stock: nothing reported; the probes are gone after measuring.
+  const probes = (w) => w.topBar.Children().filter((child) => /^OHProbe/.test(child.id));
+  const a = world();
+  a.bootHost();
+  a.advance(6000);
+  assert.ok(!a.host().foreign().some((entry) => /probe/.test(entry.why.join(" "))), "stock rules: no report");
+  assert.equal(probes(a).length, 0, "the probes are deleted");
+  // pak26's .GameClock (live 2026-12-03: the probe at 1800,544).
+  const b = world();
+  b.bootHost();
+  let probe = null;
+  for (let i = 0; i < 80 && !probe; i++) {
+    b.advance(100);
+    probe = b.topBar.FindChild("OHProbeGameClock");
+  }
+  assert.ok(probe, "a .GameClock probe in #TopBar a few ticks after the bar");
+  Object.assign(probe, { actualxoffset: 1800, actualyoffset: 544 });
+  b.advance(1000);
+  const why = b.host().foreign().map((entry) => `${entry.file}: ${entry.why.join("; ")}`).join("\n");
+  assert.ok(/citadel_hud_top_bar\.css: .*\.GameClock is not the game's rule: a probe sits at 1800,544/.test(why), why);
+  assert.ok(!/TeamNetworth/.test(why), "only the moved rule");
+  assert.ok(b.host().foreign().every((entry) => !entry.warn), "this mod places by the live panels: a note");
+});
+
+check("foreign: an edited stock panel (type or classes) is reported; one this mod reads, missing or edited, is a warning", () => {
+  const w = world();
+  w.bootHost();
+  // Before the first scan (3 ticks after the bar): another mod's panel and edited stock panels.
+  new MockPanel("Panel", w.topBar, "OtherModPanel");
+  w.topBar.FindChildTraverse("GameTime").RemoveClass("GameTime");
+  // A panel this mod does not read, now of another type; one it reads, gone.
+  const backer = w.topBar.FindChildTraverse("GradientBacker");
+  new MockPanel("Label", backer.GetParent(), "GradientBacker");
+  backer.DeleteAsync();
+  w.topBar.FindChildTraverse("MidbossTimerLabel").DeleteAsync();
+  w.advance(6000);
+  const why = w.host().foreign().map((entry) => `${entry.file}: ${entry.why.join("; ")}`).join("\n");
+  assert.ok(/citadel_hud_top_bar\.xml: .*panels GameTime that Observer HUD reads have another type or lack the game's classes/.test(why), why);
+  assert.ok(/panels GradientBacker have another type/.test(why), why);
+  assert.ok(/panels MidbossTimerLabel that Observer HUD reads are missing/.test(why), why);
+  deq(w.host().foreign().map((entry) => [entry.file, entry.warn]), [["citadel_hud_top_bar.xml", true]]);
+  w.press("OHMenuButton");
+  assert.ok(w.menu().BHasClass("OHForeignOn"));
+  assert.ok(w.menu().BHasClass("OHForeignWarn"), "a part breaks: the warning");
+  assert.equal(text(w.ui("OHForeignTitle")), "ANOTHER MOD BREAKS PART OF OBSERVER HUD");
+  assert.ok(/^BREAKS: citadel_hud_top_bar\.xml/.test(text(w.ui("OHForeignFiles"))));
+});
+
+check("foreign: panels another mod adds to the stock layouts are named in the banner; own, HP Colors v3 and native panels are not (QOLLOCK)", () => {
+  const clean = world({ escape: "hpv3" });
+  clean.bootHost();
+  clean.advance(2000);
+  clean.press("OHMenuButton");
+  clean.advance(1000);
+  assert.ok(!clean.menu().BHasClass("OHForeignOn"), "stock layouts, this mod's panels and HP Colors v3's editor: no banner");
+  deq(clean.host().foreign(), []);
+  const w = world();
+  w.bootHost();
+  w.advance(2000);
+  // QOL-Lock 4.11 (live 2026-12-03) replaces these four layouts and keeps every stock id; it adds:
+  const add = (parent, type, id) => new MockPanel(type, parent, id);
+  add(w.topBar, "Panel", "RejuvHUD");
+  add(w.topBar, "Panel", "QOLRankTeamAverages");
+  const card = w.card(AMBER[0]);
+  add(card.FindChildTraverse("PlayerNameNWContainer"), "Label", "HiddenGoldValue");
+  add(w.hud.FindChildrenWithClassTraverse("HudCore")[0], "GlobalClassListener", "QOLCombatStateListener");
+  const sub = w.escapeMenu.FindChildTraverse("SubOptions");
+  add(add(sub, "Panel", ""), "Button", "ModSettingsBtn");
+  // Native content of a panel the file gives no children is the game's, not another mod's.
+  add(w.topBar.FindChildTraverse("ObjectivesMap"), "Panel", "NativeObjective");
+  w.advance(1000);
+  w.press("OHMenuButton");
+  w.advance(1000);
+  assert.ok(w.menu().BHasClass("OHForeignOn"));
+  const seen = Object.fromEntries(w.host().foreign().map((entry) => [entry.file, entry.why.join("; ")]));
+  deq(Object.keys(seen).sort(), ["citadel_hud_top_bar.xml", "citadel_hud_top_bar_player.xml", "hud.xml", "hud_escape_menu.xml"]);
+  assert.ok(/RejuvHUD, QOLRankTeamAverages/.test(seen["citadel_hud_top_bar.xml"]) && !/NativeObjective/.test(seen["citadel_hud_top_bar.xml"]));
+  assert.ok(/HiddenGoldValue/.test(seen["citadel_hud_top_bar_player.xml"]));
+  assert.ok(/QOLCombatStateListener/.test(seen["hud.xml"]));
+  assert.ok(/ModSettingsBtn/.test(seen["hud_escape_menu.xml"]));
+  // Added panels break nothing this mod reads: a note, not a warning.
+  assert.ok(!w.menu().BHasClass("OHForeignWarn") && w.host().foreign().every((entry) => !entry.warn));
+  assert.equal(text(w.ui("OHForeignTitle")), "OTHER MODS CHANGE THE HUD");
+  assert.ok(/does not support other HUD mods\. Nothing it needs is missing/.test(text(w.ui("OHForeignText"))));
+  const lines = text(w.ui("OHForeignFiles")).split("\n");
+  assert.equal(lines.length, 4, "one line per file");
+  assert.ok(lines.every((line) => / \u2014 replaced or added to: panels /.test(line)));
+  // Once per map load: reopening does not walk the layouts again.
+  const version = w.host().foreignVersion();
+  w.press("OHDone");
+  add(w.topBar, "Panel", "LaterPanel");
+  w.press("OHMenuButton");
+  assert.equal(w.host().foreignVersion(), version);
+});
+
+
+check("state: Night Desk with square logos is what a fresh setup starts with (user 2026-12-03)", () => {
+  const w = world({ look: "default" });
+  w.bootHost();
+  w.advance(2000);
+  deq([w.state().style, w.state().logo.shape, w.state().logo.show], ["desk", "square", true]);
+  assert.ok(w.band().BHasClass("OHStyleDesk") && !w.band().BHasClass("OHNoLogos"));
+});
+
 
 check("names: the plate follows the team logo shape (curve or step) and size (logo + 13 px high, both ways over 24-50 px), joins and digits carry the team colour (design 17)", () => {
   const w = world();
@@ -3013,7 +3482,7 @@ check("pause: while spectating the stock pause box is DLF's minimal 80 px box wi
   // The stock text fades out (opacity): live 2026-10-23 a collapsed panel stayed hidden after its inline
   // visibility was cleared, so a collapse could never hand the stock text back.
   for (const id of ["PausedLabel", "PauserLabel", "UnpauseButtonLabel"]) assert.equal(info.FindChildTraverse(id).style.opacity, "0", id);
-  assert.equal(qollock.style.opacity, "0", "QOLLOCK's pause text too");
+  assert.ok(!qollock.style.opacity, "another mod's pause text is left alone (no QOL-Lock support, user 2026-12-03)");
   // The countdown number sits where II does (stock: 175 px left, 180 px tall; live 2026-10-23 off centre).
   const count = info.FindChildTraverse("PausedCountdownLabel");
   deq(css(count.style.marginRight, count.style.marginBottom, count.style.verticalAlign, count.style.marginTop, count.style.fontSize),
@@ -3090,7 +3559,7 @@ check("aliases: rows list the stock cards' names; an alias replaces the stock na
 });
 
 // ---------------------------------------------------------------- identity: accounts and aliases v2
-// Plan phase 3 (decisions/postgame-identity-perf-plan.md decisions 2-3). Live facts (client 6819, demo
+// Plan phase 3 (docs/decisions/postgame-identity-perf-plan.md decisions 2-3). Live facts (client 6819, demo
 // 121685912, 2026-10-25): a far-away marker's CitadelUserName#PlayerName.accountid is 0 until the marker is
 // first set, then the player's Steam account (11 of 12 after a minute; the followed player and a bot stay 0;
 // 13 entries exist); the side class team_1 is Amber, team_2 Sapphire; the label shows the Steam persona,
@@ -3761,7 +4230,7 @@ check("editor: share code export and import on another PC, reset asks twice, DEV
   assert.equal(text(b.ui("OHResetLabel")), "CONFIRM RESET ALL");
   b.press("OHReset");
   assert.equal(b.state().event, "Community Cup Season 2", "reset returns to the sample values");
-  assert.equal(b.state().style, "names", "reset returns to the default look");
+  deq([b.state().style, b.state().logo.shape], ["desk", "square"], "reset returns to the default look (Night Desk, square logos)");
   deq([b.state().players, b.state().legacy, b.state().pending], [{}, {}, {}]);
   b.press("OHDone");
   assert.ok(!b.menu().BHasClass("OHOpen"));
@@ -3935,8 +4404,8 @@ check("purchases: a notice on the buyer's card under the status column; old rows
   w.buy("Ironclad", "Lucky Shot");
   w.advance(7500);
   assert.equal(w.notices("Ironclad").length, 1, "8 s");
-  // The setting is on the PLAYERS page: RESET PLAYERS returns it to 5 s.
-  w.press("OHNavPlayers");
+  // The setting is on the HUD page: RESET HUD returns it to 5 s.
+  w.press("OHNavHud");
   w.press("OHResetPage");
   w.press("OHResetPage");
   assert.equal(w.state().buys, 5);
@@ -4208,7 +4677,7 @@ check("column: late hero class, recycled bars, HUD lists, forged and stale messa
   deq(w.icons("Mole"), []);
 });
 
-// Latency floors for the quick-poll world sampler (phase 1 of decisions/postgame-identity-perf-plan.md).
+// Latency floors for the quick-poll world sampler (phase 1 of docs/decisions/postgame-identity-perf-plan.md).
 // How it could fail: a status that keeps the child count (a refreshed radial, a stack change) waits for
 // the 2 s full sample; a stun or listed status waits for the full sample; a removal lingers; an idle bar
 // that becomes a hero (a respawn on another world panel) waits for the slow 4 s cap; bars keep polling
@@ -4293,33 +4762,32 @@ check("column: latency floors hold with quick polls (onset, stun, removal, stack
   assert.ok(back <= 1500, `spectating again: ${back} ms`);
 });
 
-check("editor: pages in match-day order; scope by look; stock pill and switch states follow the state", () => {
+check("editor: pages by category; scope by look; stock pill and switch states follow the state", () => {
   const w = world();
   w.bootHost();
   w.advance(2000);
   w.press("OHMenuButton");
   const root = w.menu();
-  const pages = ["Match", "Teams", "Players", "TopBar", "Desk", "Timers", "Share"];
+  const pages = ["Match", "Teams", "Players", "Look", "Hud", "Share"];
   const shown = () => pages.filter((page) => root.BHasClass(`OHShow${page}`));
   deq(shown(), ["Match"], "opens on MATCH");
   assert.ok(w.ui("OHNavMatch").BHasClass("Selected"));
   assert.equal(text(w.ui("OHPageTitle")), "MATCH");
   w.press("OHNavTeams");
   deq(shown(), ["Teams"]);
-  deq(pages.map((page) => w.ui(`OHNav${page}`).BHasClass("Selected")), [false, true, false, false, false, false, false]);
+  deq(pages.map((page) => w.ui(`OHNav${page}`).BHasClass("Selected")), [false, true, false, false, false, false]);
   assert.equal(text(w.ui("OHPageTitle")), "TEAMS");
-  // The rail names the look; NIGHT DESK reads "off" under Base Game+ Names, its page says why and offers the switch.
+  // The rail names the look; LOOK offers the switch to Night Desk while Base Game+ Names is picked and dims
+  // the info card (OHLookDeskOn off).
   assert.equal(text(w.ui("OHRailLook")), "Look: Base Game+ Names");
-  assert.ok(w.ui("OHNavDesk").BHasClass("OHNavOff"));
   assert.equal(text(w.ui("OHLogoSizeNote")), "Base Game+ Names: the plate is the logo + 13 px tall");
-  w.press("OHNavDesk");
-  assert.equal(text(w.ui("OHPageTitle")), "NIGHT DESK");
-  assert.ok(/kept but not shown/.test(text(w.ui("OHStatus"))));
+  w.press("OHNavLook");
+  assert.equal(text(w.ui("OHPageTitle")), "LOOK");
+  assert.ok(!root.BHasClass("OHLookDeskOn"));
   w.press("OHUseDesk");
   assert.equal(w.state().style, "desk");
-  assert.ok(root.BHasClass("OHLookDeskOn") && !w.ui("OHNavDesk").BHasClass("OHNavOff"));
+  assert.ok(root.BHasClass("OHLookDeskOn"));
   assert.equal(text(w.ui("OHRailLook")), "Look: Night Desk");
-  assert.ok(!/kept but not shown/.test(text(w.ui("OHStatus"))));
   assert.equal(text(w.ui("OHLogoSizeNote")), "Night Desk uses 24-50 px; past 30 the cards spread");
   // MATCH: the format caps the series wins shown beside it; the rows carry the team names.
   w.press("OHNavMatch");
@@ -4330,8 +4798,8 @@ check("editor: pages in match-day order; scope by look; stock pill and switch st
   w.press("OHNavTeams");
   w.type("OHAmberNameEntry", "Night Owls");
   assert.equal(text(w.ui("OHAmberSeriesTitle")), "Night Owls wins", "the rows follow the team name");
-  // TIMERS: the status column uses the stock switch, Checked while on.
-  w.press("OHNavTimers");
+  // HUD: the status column uses the stock switch, Checked while on.
+  w.press("OHNavHud");
   assert.equal(w.ui("OHDebuffToggle").BHasClass("Checked"), true);
   w.press("OHDebuffToggle");
   assert.equal(w.ui("OHDebuffToggle").BHasClass("Checked"), false);
@@ -4340,7 +4808,7 @@ check("editor: pages in match-day order; scope by look; stock pill and switch st
   w.press("OHDone");
   assert.ok(!root.BHasClass("OHOpen"));
   w.press("OHMenuButton");
-  deq(shown(), ["Timers"]);
+  deq(shown(), ["Hud"]);
 });
 
 check("column: back to playing it idles; a status that ended meanwhile is gone on return, a new one shows", () => {
@@ -4430,7 +4898,7 @@ check("column: the DEV switch and poll reach every world bar; OFF stops publishi
   w.advance(2000);
   deq(w.icons("Geist"), [PETRIFY]);
   w.press("OHMenuButton");
-  w.press("OHNavTimers");
+  w.press("OHNavHud");
   w.press("OHDebuffToggle");
   w.advance(1500);
   deq(w.icons("Geist"), []);
@@ -4590,6 +5058,7 @@ function bindAll(label, value) {
 // "m:ss | <team> | <souls> | (<pct>%) | <team> | ... | <total>", Archmother (team 2) first. Live
 // (demo 121685912) the last column read 171,451 against a totals row of 171,452.
 function boardWorld({ visible = true, disk = null, offline = false, graph = null, names = true, api = {} } = {}) {
+  const fired = []; // ClientUI_FireOutput sent from the page (the hello to the HUD)
   const harness = createPanoramaHarness({ now: 7000000, rootWidth: 1600, rootHeight: 900 });
   lastLogs = harness.logs;
   const bus = [];
@@ -4619,6 +5088,7 @@ function boardWorld({ visible = true, disk = null, offline = false, graph = null
       (target.__handlers[name] = target.__handlers[name] || []).push(fn);
     },
     DispatchEvent: (name, ...args) => {
+      if (name === "ClientUI_FireOutput") fired.push(String(args[0]));
       if (name === "DispatchPanelEvent" && args[0] && args[0].paneltype === "CitadelModIcon") { itemTip.hover(args[0], args[1]); return true; }
       if (graph && name === "DispatchPanelEvent" && args[1] === "onmouseover") showTip(args[0]);
       // The native column mouseout hides the tooltip: TooltipVisible off (client.dll 6821 0x181a98620).
@@ -4943,7 +5413,7 @@ function boardWorld({ visible = true, disk = null, offline = false, graph = null
   const boardHost = () => page.FindChildTraverse("ScoreboardScreen").FindChild("NSHost");
   const shown = () => harness.logs.filter((line) => line.startsWith("[NS] board shown")).length;
   const columns = () => findAll(scoreboard, "Panel").filter((p) => p.valid && (p.classes.has("NSColumnTeam1") || p.classes.has("NSColumnTeam2")));
-  return { harness, page, scoreboard, bus, fill, fire, selectScreen, boardHost, shown, columns, tipLog, itemTip,
+  return { harness, page, scoreboard, bus, fill, fire, selectScreen, boardHost, shown, columns, tipLog, itemTip, fired,
     tip: () => tip, tipDrawn, copy,
     // The player's own mouse on graph column c, and leaving it: the stock column events.
     userHover: (c) => showTip(graphCanvas.children[c]),
@@ -4954,6 +5424,33 @@ function boardWorld({ visible = true, disk = null, offline = false, graph = null
     advance: (ms) => harness.scheduler.runFor(ms, 1e6),
     text: (id) => boardHost().FindChildTraverse(id).__text };
 }
+
+check("foreign: the post-game page shown without this mod's hello (another mod's copy) is a warning; pg_loader.js says hello", () => {
+  const fire = (w, name, ...args) => { for (const entry of w.bus.slice()) if (entry.name === name) entry.fn(...args); };
+  // This mod's page: pg_loader.js says hello when it loads.
+  const board = boardWorld();
+  board.boot();
+  deq(board.fired.filter((raw) => raw.startsWith("OHPG1")), ["OHPG1:hi"]);
+  const a = world();
+  a.bootHost();
+  a.advance(2000);
+  fire(a, "CitadelShowPostGameNew", "133691157", false);
+  a.advance(1000);
+  fire(a, "ClientUI_FireOutput", "OHPG1:hi");
+  a.advance(10000);
+  deq(a.host().foreign(), []);
+  // Another mod's page: no hello.
+  const b = world();
+  b.bootHost();
+  b.advance(2000);
+  fire(b, "CitadelShowPostGameNew", "133691157", false);
+  b.advance(7000);
+  deq(b.host().foreign(), [], "not before 8 s");
+  b.advance(2000);
+  const seen = b.host().foreign();
+  deq(seen.map((entry) => [entry.file, entry.warn]), [["post_game/citadel_db_page_post_game_new.xml", true]]);
+  assert.ok(/so the post-game board does not work/.test(seen[0].why[0]));
+});
 
 check("board: the scan reads the lead with a totals row a few souls off, and the tooltip is never drawn while it runs", () => {
   const m = pgMatch(121685912);
@@ -7459,6 +7956,29 @@ function lobbyWorld({ link = "host", visible = true, initial = null, card = 0 } 
     hudState, hudHost, submit, ui, pickFormat, advance: (ms) => w.advance(ms) };
 }
 
+check("lobby: a lobby page shown with no hello (another mod's citadel_db_page_private_lobby.xml) is reported to the host; this mod's page is not", () => {
+  // This mod's page: it says hello as it shows (here just after the game's event), so nothing is reported.
+  const a = lobbyWorld();
+  a.fire("CitadelShowPrivateLobbyPage");
+  a.w.advance(500);
+  a.boot();
+  a.w.advance(12000);
+  deq(a.hudHost().foreign(), []);
+  // A lobby made inside a map: the state event alone (no page) proves nothing (live 2026-12-03).
+  const b = lobbyWorld();
+  b.fire("CitadelPartyPrivateLobbyStateChanged");
+  b.w.advance(12000);
+  deq(b.hudHost().foreign(), []);
+  // Another mod's page shows: no hello 8 s later.
+  b.fire("CitadelShowPrivateLobbyPage");
+  b.w.advance(7000);
+  deq(b.hudHost().foreign(), [], "not before 8 s");
+  b.w.advance(2000);
+  const seen = b.hudHost().foreign();
+  deq(seen.map((entry) => [entry.file, entry.warn]), [["citadel_db_page_private_lobby.xml", true]]);
+  assert.ok(/so the private-lobby setup page does not work/.test(seen[0].why[0]));
+});
+
 check("lobby: the override includes the lobby scripts, keeps the stock Esc handler, and every OHL class is styled", () => {
   const page = read("panorama/layout/citadel_db_page_private_lobby.xml");
   for (const include of ["styles/observer_hud/oh_lobby.vcss_c", "scripts/observer_hud/oh_state.vjs_c", "scripts/observer_hud/oh_heroes.vjs_c", "scripts/observer_hud/oh_lobby.vjs_c"]) {
@@ -8153,7 +8673,8 @@ check("lobby: without a HUD answer the controls stay off and the stock titles sh
   assert.notEqual(l.ctn("amber").FindChildrenWithClassTraverse("TeamTitleText")[0].style.visibility, "collapse", "stock title shown");
   assert.equal(l.page.FindChildTraverse("OHLSwap").enabled, false);
   assert.ok(!l.shown(l.alias("amber", 0)), "no alias button");
-  assert.match(text(l.page.FindChildTraverse("OHLLink")), /Not linked/);
+  assert.match(text(l.page.FindChildTraverse("OHLLink")), /Not linked: the HUD part did not start\. Another mod's hud_spectate_bar\.xml/,
+    "never linked this session: the likely cause");
   assert.ok(l.page.FindChildTraverse("OHLSetup").BHasClass("OHLOff"), "the block dims");
   for (const id of ["OHLFormat", "OHLBanCount", "OHLStage", "OHLClearBans", "OHLShareOpen"]) assert.equal(l.page.FindChildTraverse(id).enabled, false, id);
   // The HUD comes up later: the page links on its next hello.

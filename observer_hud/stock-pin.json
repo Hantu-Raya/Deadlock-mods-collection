@@ -1,18 +1,18 @@
 {
   "repo": "SteamTracking/GameTracking-Deadlock",
-  "commit": "fc53d8b267db6949b03d3fdb975dff4c9028f77b",
+  "commit": "580cde9aec07ccddd1ae63366ba5e836b0e1d153",
   "files": {
-    "game/citadel/pak01_dir/panorama/layout/hud.xml": "932480bfe9590544ef575734ebbba39059b40ecc5bf0da3321a0aea9ae1a0342",
+    "game/citadel/pak01_dir/panorama/layout/hud.xml": "ea888bdfd6021e83b1a1cfd804bb01851e9ac53857c257dcd8c9e1b43975e1a0",
     "game/citadel/pak01_dir/panorama/layout/hud_escape_menu.xml": "378378848d72bba376520720173661dbd23de42ac112fdd3620eb78d81babd63",
-    "game/citadel/pak01_dir/panorama/layout/citadel_hud_top_bar.xml": "f619d59a36bf8a23d73910af2c22e67ac96d87ee6efeb8b895f842bdd4cc8869",
+    "game/citadel/pak01_dir/panorama/layout/citadel_hud_top_bar.xml": "427282d271eb6d239de13794d9f3ffd2d554de879bb3112f07eaf1622f00eff4",
     "game/citadel/pak01_dir/panorama/layout/citadel_hud_top_bar_team.xml": "46f9b3a104aea56fe1b0323d036d00652dcd6f032712ab9145432a300d097e60",
     "game/citadel/pak01_dir/panorama/layout/citadel_hud_top_bar_player.xml": "b984f328395e050be40665a38628420733fce4cb709ad7d933e04b86d4200626",
-    "game/citadel/pak01_dir/panorama/layout/unit_status_overlay_v2.xml": "9d77cae72a080deebd57a0767ebc815dbaeb5dc95216d1ac39a1aeb4ab12e1f4",
+    "game/citadel/pak01_dir/panorama/layout/unit_status_overlay_v2.xml": "aa7ad9582612da3cf94ba2309ca9d4faffad22dc08b7202d4ae4dec577f89b77",
     "game/citadel/pak01_dir/panorama/layout/hud_spectate_bar.xml": "1af7eb3aeb058ea4bc5d0dbcf16c1095e27854c7297f5183b7579ee8dde815f3",
     "game/citadel/pak01_dir/panorama/layout/citadel_status_effect.xml": "e35e9ecc801873740d04b56067edf84174e79e01199b8d11cd24bdb48b9b5e01",
-    "game/citadel/pak01_dir/scripts/heroes.vdata": "e114bc27dfac8d56926db6fe6d805e8c48eaef0f738f3bac5460dea4edd5bc88",
+    "game/citadel/pak01_dir/scripts/heroes.vdata": "08f2549529135386935ab358b572c5abc0eca578e8d64e39bd8b6ec5317d6108",
     "game/citadel/resource/localization/citadel_gc_hero_names/citadel_gc_hero_names_english.txt": "d270ce41b8b4bcc1b92f5657301d0634701cb28dbd85d303f4e0bc65292c6e9b",
-    "game/citadel/pak01_dir/scripts/abilities.vdata": "712c899e19c2c2c3455d5b4d2ffa84ad6c819b191d6233a3dfa5f605907fa88d",
+    "game/citadel/pak01_dir/scripts/abilities.vdata": "727317f67882445362793361038498d53ba4de2b56d2fa81e6a38a74b4302e7c",
     "game/citadel/pak01_dir/panorama/layout/citadel_hud_hero_shop.xml": "54645be890730942884b75d511911ba1d3b6e44812415eb17598787a177e0d34",
     "game/citadel/resource/localization/citadel_gc_mod_names/citadel_gc_mod_names_english.txt": "25d275c6410f6d4a249ee51545690a3902a352e19968982ff7e48b9a6e834d38",
     "game/citadel/pak01_dir/panorama/layout/hud_unit_indicators_v2.xml": "769f08e557163d090001eb8666b5c7922c920fb79654076f97688079fa591083",
@@ -20,7 +20,8 @@
     "game/citadel/pak01_dir/panorama/styles/hud_data_feed.css": "102a86b7e1a8b6d184affb9635366d252d4039644cc17d60b9cba9ad2a5d4024",
     "game/citadel/pak01_dir/panorama/layout/citadel_hud_data_feed_info.xml": "9973979e5b5328f09431bf8deb7f7714bc06d7b6db13fe14266cd6fbd4cfd7ba",
     "game/citadel/pak01_dir/panorama/layout/post_game/citadel_db_page_post_game_new.xml": "9bcdf0f5a64f0e62a84439fb9b502b733de6433117eb6cc8f9537cb037981ac2",
-    "game/citadel/pak01_dir/panorama/layout/citadel_ui_private_lobby_team_slot.xml": "3adba4abdee19cc9298096fcd7838cbff1c365ffb98ece93508f78d1e80761b4",
-    "game/citadel/pak01_dir/panorama/layout/citadel_db_page_private_lobby.xml": "c07d9b6206a52d675dbffc79fe233f9ae03c902bb1357a18b62b6723772647ec"
+    "game/citadel/pak01_dir/panorama/layout/citadel_ui_private_lobby_team_slot.xml": "e80380b86bca219c34bfbbcb61799e5c088adf9d91ebb504f321e840c88323b4",
+    "game/citadel/pak01_dir/panorama/layout/citadel_db_page_private_lobby.xml": "c51cb5cc2bafd22538617a254b51e674deef81f548a538ab110a42d5c8ce7092",
+    "game/citadel/pak01_dir/panorama/styles/citadel_hud_top_bar.css": "6bc18464c8d1e05e84e7c0f7e89835acf6637f1699df830febda42d065f6358d"
   }
 }

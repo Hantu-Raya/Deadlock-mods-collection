@@ -86,7 +86,7 @@
   }
 
   // ---------------------------------------------------------------- link
-  const Link = { host: "", version: -1, state: null, card: 0, heardAt: -1e12, request: 0, note: "", noteAt: 0, sentAt: -1e12 };
+  const Link = { host: "", version: -1, state: null, card: 0, heardAt: -1e12, request: 0, note: "", noteAt: 0, sentAt: -1e12, firstAt: -1 };
   function send(op) {
     // An instance that was stopped (a second boot on this page) sends nothing, whatever its panels do.
     if (stopped) return;
@@ -99,8 +99,11 @@
       $.Msg(`${TAG} could not reach the HUD`);
     }
   }
-  const hello = () => { Link.sentAt = Date.now(); send({ k: "hi" }); };
+  const hello = () => { Link.sentAt = Date.now(); if (Link.firstAt < 0) Link.firstAt = Link.sentAt; send({ k: "hi" }); };
   const linked = () => !!Link.state && Date.now() - Link.heardAt < LINK_MS;
+  // No reply LINK_MS after the first hello this session: the HUD part is not running, most likely another
+  // mod's hud_spectate_bar.xml.
+  const neverLinked = () => Link.heardAt < 0 && Link.firstAt >= 0 && Date.now() - Link.firstAt >= LINK_MS;
   function note(text) {
     Link.note = text;
     Link.noteAt = Date.now();
@@ -832,7 +835,9 @@
     setClass(UI.setup, "OHLOff", !on);
     for (const id of ["OHLFormat", "OHLBanCount", "OHLStage", "OHLSwap", "OHLClearBans", "OHLShareOpen", "OHLShareCopy", "OHLShareImport", "OHLReset", "OHLShareEntry"]) setEnabled(ids[id], on);
     const fresh = Link.note && Date.now() - Link.noteAt < NOTE_MS;
-    setText(ids.OHLLink, fresh ? Link.note : on ? "Linked to the HUD" : "Not linked: restart the game if this stays");
+    setText(ids.OHLLink, fresh ? Link.note : on ? "Linked to the HUD" : neverLinked() ?
+      "Not linked: the HUD part did not start. Another mod's hud_spectate_bar.xml in a pak with a lower number can stop it" :
+      "Not linked: restart the game if this stays");
     setClass(ids.OHLLink, "OHLLinkNote", !!fresh);
     setClass(ids.OHLLinkDot, "OHLLinkOn", on);
     const open = UI.shareOpen && on;
@@ -895,8 +900,10 @@
       }
       if (now - Link.sentAt >= HELLO_MS) hello();
       const linkedNow = linked();
-      if (linkedNow !== tick.linked || (Link.note && now - Link.noteAt >= NOTE_MS && tick.noteShown)) render();
+      const neverNow = neverLinked();
+      if (linkedNow !== tick.linked || neverNow !== tick.never || (Link.note && now - Link.noteAt >= NOTE_MS && tick.noteShown)) render();
       tick.linked = linkedNow;
+      tick.never = neverNow;
       tick.noteShown = !!Link.note && now - Link.noteAt < NOTE_MS;
     } else if (shownLast) {
       closeOverlays("");

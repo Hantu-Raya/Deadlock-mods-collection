@@ -26,5 +26,6 @@
 	</snippets>
 	<CitadelStatusEffect hittest="false">
 		<Panel id="StatusEffectContainer" />
+		<Panel id="OHOwnMark" style="visibility: collapse;" />
 	</CitadelStatusEffect>
 </root>
