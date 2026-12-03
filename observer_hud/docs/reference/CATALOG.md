@@ -94,7 +94,7 @@ Paths are relative to `observer_hud/` (so `docs/` is `observer_hud/docs/`); `../
 | `docs/research/scoring/` | Design scoring and asset triage data (JSON). |
 | `docs/research/designs/`, `tools/` | Design mockups and their asset and screenshot tools (generated `assets/` and `shots/` are git-ignored). |
 | `docs/guide/`, `docs/reference/`, `docs/research/`, `docs/memory/` | The rest of the docs: overview, terms and spec; this catalog, the map and org variants; engine evidence and live checks; agent memory. Index: [docs/README.md](../README.md). |
-| `AGENTS.md` | A pointer to [docs/memory/AGENTS.md](../memory/AGENTS.md). |
+| `README.md`, `AGENTS.md` | Short pointers: the module's landing page and the agent rules ([docs/memory/AGENTS.md](../memory/AGENTS.md)), both leading to `docs/`. |
 | `tools/cc_live/` | Live crowd-control-by-source overlay, a prototype outside the pak (Python standard library, no game files changed). `broadcast.py` reads Valve's live broadcast, a `.dem` or a saved recording and the `ActiveModifiers` table; `cc_catalog.py` builds `.tmp/cc_live/catalog.json` from the game's VData with `cc_classes.json` (modifier class to CC type); `cc_tracker.py` applies the server's CC rule; `cc_overlay.py` + `overlay.html` serve the OBS page on `127.0.0.1:8765` (`--watch-console` follows what the game spectates); `cc_validate.py` compares totals with Valve's match metadata. Evidence: [ENGINE.md](../research/ENGINE.md#crowd-control-demos-and-the-live-broadcast). |
 | `promo/` | GameBanana page, gif and video sources. |
 | `docs/research/spike/` | The first injection spike. Kept for reference; nothing uses it. |
