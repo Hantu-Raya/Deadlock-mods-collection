@@ -1216,9 +1216,11 @@
   // Shown only while the board is shown (tagOn: frame NSOn on the focused Scoreboard screen, page visible), the reveal is done and
   // the stats view is up: the layer is outside the frame, so the frame's own states no longer hide it. A placement that finds no
   // layout yet (the graph just shown) retries a few times.
-  // The tag and the souls axis share the layer and show together.
+  // The tag and the souls axis share the layer and show together, except while the graph is hovered: the hover chip names the lead at
+  // the cursor, so the final-lead tag steps aside (user 2026-12-10: "does not overload the information"); the axis stays.
   function overOpacity(on) {
-    for (const p of [UI.end, UI.axis]) if (ok(p)) p.style.opacity = on ? "1" : "0";
+    if (ok(UI.axis)) UI.axis.style.opacity = on ? "1" : "0";
+    if (ok(UI.end)) UI.end.style.opacity = on && board.hoverCol < 0 ? "1" : "0";
   }
   function showEndTag(retry) {
     if (!ok(UI.end)) return;
@@ -3012,6 +3014,7 @@
       css(UI.chip, { marginLeft: `${Math.max(0, left).toFixed(1)}px` });
     }
     if (ok(UI.hover)) UI.hover.AddClass("NSHoverOn");
+    if (ok(UI.end)) UI.end.style.opacity = "0"; // the chip has the lead at the cursor: no final-lead tag beside it
   }
 
   function leaveAt(colIndex) {
@@ -3023,6 +3026,7 @@
 
   function restoreFinal() {
     board.hoverCol = -1;
+    if (board.tagOn) showEndTag(0); // the final-lead tag comes back with the final numbers
     paintCells(-1);
     paintSlots(-1);
     for (const col of board.cols) {

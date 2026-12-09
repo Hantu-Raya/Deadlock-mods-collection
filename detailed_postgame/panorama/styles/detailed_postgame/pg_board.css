@@ -828,6 +828,8 @@
 
 .NSGraphEnd {
 	font-family: ohFaceOracle;
+	transition-property: opacity;
+	transition-duration: 0.15s;
 	height: 22px;
 	padding: 3px 9px 0px 9px;
 	border-radius: 3px;

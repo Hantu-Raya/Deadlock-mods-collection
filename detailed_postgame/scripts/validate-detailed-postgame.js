@@ -2717,6 +2717,10 @@ check("board: the lead plot spans to the background's right edge (12 px inner pa
   assert.match(js, /function teardown\(\) \{[^]*?board\.revealToken\+\+;\s*board\.revealing = false;\s*endTagOn\(false\);/, "teardown hides it and ends the reveal state");
   assert.match(js, /function fitWrite\(s\) \{[^}]*?\}[^]*?if \(board\.tagOn\) endTagSoon\(\);/, "placed again after a fit change");
   assert.match(js, /function setView\(view\) \{[^]*?renderDamage\(\);\s*if \(board\.tagOn\) endTagSoon\(\);/, "placed again on the way back from the damage view");
+  // User 2026-12-10: hovering the graph hides the final-lead tag (the chip shows the lead at the cursor); leaving brings it back.
+  assert.match(js, /if \(ok\(UI\.hover\)\) UI\.hover\.AddClass\("NSHoverOn"\);\s*if \(ok\(UI\.end\)\) UI\.end\.style\.opacity = "0";/, "hover hides the tag");
+  assert.match(js, /function restoreFinal\(\) \{\s*board\.hoverCol = -1;\s*if \(board\.tagOn\) showEndTag\(0\);/, "leaving brings it back");
+  assert.match(js, /if \(ok\(UI\.end\)\) UI\.end\.style\.opacity = on && board\.hoverCol < 0 \? "1" : "0";/, "a re-show while hovering keeps it hidden");
   const marks = host.FindChildTraverse("NSGraphMarks").Children();
   const dot = marks.filter((p) => p.BHasClass("NSGraphEndDot"))[0];
   assert.ok(dot, "the end dot");
