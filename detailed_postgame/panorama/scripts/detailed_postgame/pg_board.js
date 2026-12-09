@@ -151,6 +151,8 @@
     fitOn: false,
     fitLogged: 1,
     revealToken: 0,
+    tagOn: false, // the end tag may show (board shown); see showEndTag
+    tagToken: 0,
     graphDraws: [],
     matchId: "", // the shown match's id (copied by a click on #NSMatch)
     mode: "",
@@ -226,7 +228,6 @@
   // hit-tests (so the hidden nav takes the hover), FooterBar / FooterBarMid are hittest=false and never get :hover, and an ancestor of
   // a hovered panel has :hover (BHasHoverStyle). The events sit on the nav and on #ReplayButton's parent (FooterBarBR: the stock
   // button's own events, e.g. a tooltip, stay untouched). One scheduled check per transition, no polling.
-  const DRAW_CLIP_DONE = "rect( -50%, 150%, 150%, 0% )"; // the lead graph's wipe ends here: wider than the plot, for the end tag
   const FOOT_INTRO_S = 5;
   const FOOT_GRACE_S = 0.5;
   const FOOT_IN_S = 0.4;
@@ -315,11 +316,9 @@
       $.Schedule(FOOT_INTRO_S, () => footSettle(token));
     });
     log("footer: hidden on the board, shown on hover");
-    $.Schedule(0.1, () => { if (!stopped && foot.on) showEndTag(); });
   }
   function footOff() {
     if (!foot.on) return;
-    if (ok(UI.end)) UI.end.style.opacity = "0";
     foot.on = false;
     foot.shown = false;
     foot.token++;
@@ -617,6 +616,7 @@
     for (const p of [UI.frame, UI.scoreboard]) css(p, { uiScale: fitUi(s) });
     css(UI.scoreboard, { marginTop: `${fitTop(s)}px` });
     if (s >= 1) board.fitOn = false;
+    if (board.tagOn) endTagSoon(); // the frame's scale moved the graph: place the tag again
   }
   function fitBoard() {
     const w = fitWidth();
@@ -1201,9 +1201,28 @@
       marginTop: `${((d.y - r.y) / s + ((board.endY || 11) - 11) * k).toFixed(1)}px`, uiScale: `${(k * 100).toFixed(1)}%` });
     return true;
   }
-  function showEndTag() {
-    if (!ok(UI.end) || board.revealing) return;
-    UI.end.style.opacity = placeEndTag() ? "1" : "0";
+  // Shown only while the board is shown (tagOn: frame NSOn on the focused Scoreboard screen, page visible), the reveal is done and
+  // the stats view is up: the layer is outside the frame, so the frame's own states no longer hide it. A placement that finds no
+  // layout yet (the graph just shown) retries a few times.
+  function showEndTag(retry) {
+    if (!ok(UI.end)) return;
+    const want = board.tagOn && !board.revealing && board.view !== "damage";
+    const placed = want && placeEndTag();
+    UI.end.style.opacity = placed ? "1" : "0";
+    if (want && !placed && (retry || 0) < 4) {
+      const token = board.tagToken;
+      $.Schedule(0.25, () => { if (!stopped && token === board.tagToken) showEndTag((retry || 0) + 1); });
+    }
+  }
+  function endTagSoon() {
+    const token = ++board.tagToken;
+    $.Schedule(0.1, () => { if (!stopped && token === board.tagToken) showEndTag(0); });
+  }
+  function endTagOn(on) {
+    if (on === board.tagOn) return;
+    board.tagOn = on;
+    if (on) endTagSoon();
+    else { board.tagToken++; if (ok(UI.end)) UI.end.style.opacity = "0"; }
   }
   // Draw in from the left: canvas strokes are repainted up to a growing x (a panel clip does not reach a UICanvas, live
   // 2026-10-26); dots and labels (#NSGraphDraw, outside the torn mask) are wiped in with a stepped clip.
@@ -1412,6 +1431,8 @@
     board.fitScale = 1;
     fitWrite(1);
     board.revealToken++;
+    board.revealing = false;
+    endTagOn(false);
     board.graphDraws = [];
     if (ok(UI.canvas)) UI.canvas.ClearJS("#00000000");
     if (ok(UI.marks)) UI.marks.RemoveAndDeleteChildren();
@@ -2533,6 +2554,7 @@
     setText(UI.viewBtn, on ? "SHOW STATS" : "DAMAGE BREAKDOWN");
     if (on && board.hoverCol >= 0) restoreFinal();
     renderDamage();
+    if (board.tagOn) endTagSoon(); // back on the stats: the graph is laid out again
   }
 
   // ---------- damage breakdown key (STANDALONE: fixed) ----------
@@ -3032,6 +3054,7 @@
     if (!ok(UI.scoreboard) || !ok(UI.graphs) || !ok(UI.screen)) return false;
     if (!UI.page.BHasClass("PageVisible")) {
       footOff();
+      endTagOn(false);
       if (board.loadingSince) { board.loadingSince = 0; progressHide(); }
       // Closed with the mouse on the lead graph: no onmouseout comes, so the final numbers come back here.
       if (board.hoverCol >= 0) restoreFinal();
@@ -3048,7 +3071,9 @@
     const focused = UI.screen.BHasClass("Focused");
     if (!focused && board.focused) board.blurAt = Date.now();
     board.focused = focused;
-    if (focused && ok(UI.frame) && UI.frame.BHasClass("NSOn")) footOn(); else footOff();
+    const shown = focused && ok(UI.frame) && UI.frame.BHasClass("NSOn");
+    if (shown) footOn(); else footOff();
+    endTagOn(shown);
     if (!focused && board.hoverCol >= 0) restoreFinal();
     if (board.key && focused && !board.introShown) playIntro();
     if (board.key && !focused && board.introShown && Date.now() - board.blurAt >= INTRO_RESET_MS) resetIntro();

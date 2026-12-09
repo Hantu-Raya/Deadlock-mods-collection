@@ -2704,6 +2704,14 @@ check("board: the lead plot spans to the background's right edge (12 px inner pa
   assert.ok(Math.max(...xs) >= chartW && Math.max(...xs) <= plotW, `the lines reach ${chartW} and stay on the background (max ${Math.max(...xs)})`);
   const end = host.FindChildTraverse("NSGraphEnd");
   assert.match(js, /marginLeft: `\$\{\(\(d\.x - r\.x\) \/ s \+ geometry\.tagX \* k\)/, "the tag sits outside the background (tagX past the plot, scaled with the frame)");
+  // Review 2026-12-10: the layer is outside the frame, so the tag shows only while the board is shown, after the reveal, in the stats
+  // view; it is hidden off the board and at teardown, and placed again after a fit change and on the way back from the damage view.
+  assert.match(js, /const want = board\.tagOn && !board\.revealing && board\.view !== "damage";/, "the tag shows only on the shown board, after the reveal, in the stats view");
+  assert.match(js, /if \(!UI\.page\.BHasClass\("PageVisible"\)\) \{\s*footOff\(\);\s*endTagOn\(false\);/, "hidden with the page");
+  assert.match(js, /if \(shown\) footOn\(\); else footOff\(\);\s*endTagOn\(shown\);/, "follows the board's shown state");
+  assert.match(js, /function teardown\(\) \{[^]*?board\.revealToken\+\+;\s*board\.revealing = false;\s*endTagOn\(false\);/, "teardown hides it and ends the reveal state");
+  assert.match(js, /function fitWrite\(s\) \{[^}]*?\}[^]*?if \(board\.tagOn\) endTagSoon\(\);/, "placed again after a fit change");
+  assert.match(js, /function setView\(view\) \{[^]*?renderDamage\(\);\s*if \(board\.tagOn\) endTagSoon\(\);/, "placed again on the way back from the damage view");
   const marks = host.FindChildTraverse("NSGraphMarks").Children();
   const dot = marks.filter((p) => p.BHasClass("NSGraphEndDot"))[0];
   assert.ok(dot, "the end dot");
