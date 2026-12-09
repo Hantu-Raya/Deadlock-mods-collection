@@ -72,15 +72,16 @@
   // .NSHeadSide/.NSTeam and .NSHeadCentre/.NSLabels/.NSProgress.
   const GRAPH_H = 112;
   // col / team / gutter: column, a team's six columns (6 px margins), label column; itemGap / itemRow: item margin and row pitch
-  // (fitGraph); chartW: the lead's x range; line / glow / fill: [team 1, team 2], the fill pre-mixed into the plot. OH also has a
+  // (fitGraph); chartW: the lead's x range (the plot's 1600 px less a 12 px inner pad); plotW / tagX: the plot's width and the end tag's left edge (just outside it); over: how far the tag reaches past the frame (4 px gap + its width, about 80 px at 15 px bold: estimated, check live); tickMax: the end time label's last left edge; line / glow / fill: [team 1, team 2], the fill pre-mixed into the plot. OH also has a
   // second, Clean look here (a DEV TEST page picks it); this fork is Paper only (detailed_postgame/AGENTS.md).
   const GEO = {
-    paper: { col: 105, team: 702, gutter: 196, chartW: 1512, line: ["FFB23A", "86A9FF"], glow: ["E8920C", "4D7FE0"],
+    paper: { col: 105, team: 702, gutter: 196, chartW: 1588, plotW: 1600, tagX: 1604, over: 84, tickMax: 1538, line: ["FFB23A", "86A9FF"], glow: ["E8920C", "4D7FE0"],
       fill: [["#3F2E12FF", "#684610FF"], ["#232A38FF", "#2D3F61FF"]], pen: 3, itemGap: "0px 1px 1px 0px", itemRow: 34.75 }
   };
   const geometry = GEO.paper;
-  // Width the board needs: 1600 plus the final-lead pill's overhang (16 px, estimated) and 8 px margin per side; narrower screens scale (fitWrite).
-  const fitNeed = () => 2 * geometry.team + geometry.gutter + 48;
+  // Width the board needs: 1600 plus the end tag's overhang (geometry.over) and 8 px margin per side; narrower screens scale (fitWrite).
+  // The board is centred, so both sides count.
+  const fitNeed = () => 2 * geometry.team + geometry.gutter + 2 * (geometry.over + 8);
   const FIT_FROM = 22; // the frame's margin-top (px, not scaled by the frame's own ui-scale)
   const HAIR = 2; // the thinnest canvas stroke: at least one full screen pixel down to 720p (UI scale 0.67)
   // Objective drop lines are panels in #NSGraphStems, outside the paper's mask. STEM_END = .NSGraphStems height (plot 112 + ticks 18
@@ -214,6 +215,117 @@
     if (!ok(p)) return;
     if (on) p.AddClass("NSOn"); else p.RemoveClass("NSOn");
     if (intro) p.AddClass("NSIntro"); else p.RemoveClass("NSIntro");
+  }
+
+  // ---------- footer toaster --------
+  // The stock page footer (.CarouselNav = screen arrows + dots, #ReplayButton) covers the bottom of the board. While the board is shown
+  // (built, Scoreboard screen focused, page visible) both are hidden by default and pop in like a toast while the mouse is on them; when the
+  // board first shows they pop in for FOOT_INTRO_S and leave, so the player learns they are there. Off the board nothing of it is left:
+  // every inline style written here is written back to its stock value. Stock panels are restyled in place, never reparented. Inline styles + panel events (not a
+  // stylesheet in the page override): the page override is pinned and a wrong include breaks the whole page. An opacity-0 panel still
+  // hit-tests (so the hidden nav takes the hover), FooterBar / FooterBarMid are hittest=false and never get :hover, and an ancestor of
+  // a hovered panel has :hover (BHasHoverStyle). The events sit on the nav and on #ReplayButton's parent (FooterBarBR: the stock
+  // button's own events, e.g. a tooltip, stay untouched). One scheduled check per transition, no polling.
+  const DRAW_CLIP_DONE = "rect( -50%, 150%, 150%, 0% )"; // the lead graph's wipe ends here: wider than the plot, for the end tag
+  const FOOT_INTRO_S = 5;
+  const FOOT_GRACE_S = 0.5;
+  const FOOT_IN_S = 0.4;
+  const FOOT_OUT_S = 0.3;
+  const FOOT_DROP_PX = 28; // small: if the hit box follows the transform, the hidden nav must still be partly on screen to take the hover
+  const FOOT_POP = "cubic-bezier( 0.3, 1.6, 0.5, 1 )"; // overshoots: the same curve as the stylesheet's NSStamp
+  const FOOT_STOCK = { transitionProperty: "none", transitionDuration: "0s", transitionTimingFunction: "ease", opacity: "1", transform: "none" };
+  const foot = { on: false, shown: false, token: 0, nav: null, replay: null, zone: null, strip: null, hooked: [] };
+  // Live 2026-12-10 (pak11 86d7a653): neither the hidden nav nor FooterBarBR took the hover (opacity 0 or the transform moved their hit
+  // box), so an own transparent strip (#NSFootZone, footStrip) takes it where the hidden panels were; once they show, the mouse is on
+  // them instead (FooterBar is drawn over the board).
+  function footFind() {
+    if (!ok(UI.page)) return false;
+    if (!ok(foot.nav)) {
+      const dots = UI.page.FindChildTraverse("CarouselNavItems");
+      foot.nav = ok(dots) ? dots.GetParent() : null;
+    }
+    if (!ok(foot.replay)) {
+      foot.replay = UI.page.FindChildTraverse("ReplayButton");
+      foot.zone = ok(foot.replay) ? foot.replay.GetParent() : null;
+    }
+    return ok(foot.nav) || ok(foot.replay);
+  }
+  function footHeld() {
+    return [foot.nav, foot.zone, foot.strip].some((p) => ok(p) && p.BHasHoverStyle());
+  }
+  // Both panels move together. The transition is written before the target so the change animates.
+  function footMove(show, instant) {
+    foot.shown = show;
+    const how = instant ? { transitionDuration: "0s" }
+      : show ? { transitionDuration: `${FOOT_IN_S}s`, transitionTimingFunction: FOOT_POP }
+        : { transitionDuration: `${FOOT_OUT_S}s`, transitionTimingFunction: "ease-in" };
+    const to = show ? { opacity: "1", transform: "translateY( 0px )" } : { opacity: "0", transform: `translateY( ${FOOT_DROP_PX}px )` };
+    for (const p of [foot.nav, foot.replay]) css(p, { transitionProperty: "opacity, transform", ...how, ...to });
+  }
+  // Back to stock with explicit values, never null: a null write leaves opacity 0 hidden live (the OH validator's stuckHidden rule). The
+  // transition goes first, so the panel does not animate back.
+  function footClear(panel) {
+    css(panel, FOOT_STOCK);
+  }
+  // The mouse left (or the intro ran out): hide unless the mouse is on one of them again.
+  function footSettle(token) {
+    if (stopped || !foot.on || token !== foot.token || footHeld()) return;
+    footMove(false, false);
+  }
+  function footOver() {
+    if (stopped || !foot.on) return;
+    foot.token++;
+    if (!foot.shown) footMove(true, false);
+  }
+  function footOut() {
+    if (stopped || !foot.on) return;
+    const token = ++foot.token;
+    $.Schedule(FOOT_GRACE_S, () => footSettle(token));
+  }
+  // The strip: own, full width, FOOT_STRIP_PX high at the bottom of the board root (the ScoreboardScreen, drawn under FooterBar), before
+  // the credit strip so DONATE stays on top. Live 2026-12-10 (pak11 c4a60139): a strip made in the page's own container took no hover.
+  const FOOT_STRIP_PX = 80;
+  function footStrip() {
+    if (ok(foot.strip)) return foot.strip;
+    const root = ok(UI.frame) ? UI.frame.GetParent() : null; // NSBoard
+    if (!ok(root)) return null;
+    const strip = $.CreatePanel("Panel", root, "NSFootZone");
+    strip.hittest = true;
+    css(strip, { width: "100%", height: `${FOOT_STRIP_PX}px`, verticalAlign: "bottom" });
+    if (ok(UI.credit) && UI.credit.GetParent() === root) root.MoveChildBefore(strip, UI.credit);
+    foot.strip = strip;
+    return strip;
+  }
+  function footOn() {
+    if (foot.on || !footFind()) return;
+    const strip = footStrip();
+    if (ok(strip)) { strip.visible = true; strip.hittest = true; }
+    for (const p of [foot.nav, foot.zone, strip]) {
+      if (!ok(p) || foot.hooked.includes(p)) continue;
+      p.SetPanelEvent("onmouseover", footOver);
+      p.SetPanelEvent("onmouseout", footOut);
+      foot.hooked.push(p);
+    }
+    foot.on = true;
+    const token = ++foot.token;
+    footMove(false, true);
+    $.Schedule(0.05, () => {
+      if (stopped || !foot.on || token !== foot.token) return;
+      footMove(true, false);
+      $.Schedule(FOOT_INTRO_S, () => footSettle(token));
+    });
+    log("footer: hidden on the board, shown on hover");
+    $.Schedule(0.1, () => { if (!stopped && foot.on) showEndTag(); });
+  }
+  function footOff() {
+    if (!foot.on) return;
+    if (ok(UI.end)) UI.end.style.opacity = "0";
+    foot.on = false;
+    foot.shown = false;
+    foot.token++;
+    footClear(foot.nav);
+    footClear(foot.replay);
+    if (ok(foot.strip)) { foot.strip.hittest = false; foot.strip.visible = false; }
   }
 
   // ---------- progress bar ----------
@@ -1021,13 +1133,12 @@
     dot(`NSGraphEndDot NSPeakDotTeam${lastSide + 1}`, endX, lastY, 10);
     const pillY = Math.max(11, Math.min(GRAPH_H - 11, lastY));
     const tied = fmtK(Math.abs(last.l)) === "0.0K"; // a dead heat (under 50 souls apart, exactly 0 included): no leader, no end pill
-    if (!tied) stroke([endX + 5, lastY, geometry.chartW + 8, pillY], HAIR, 0.5, `#${(geometry.glow || geometry.line)[lastSide]}70`);
+    if (!tied && endX + 5 < geometry.plotW) stroke([endX + 5, lastY, geometry.plotW, pillY], HAIR, 0.5, `#${(geometry.glow || geometry.line)[lastSide]}70`);
     if (ok(UI.end)) {
       UI.end.SetHasClass("NSOff", tied);
       setText(UI.end, `+${fmtK(Math.abs(last.l))}`);
       teamClass(UI.end, "NSEnd", lastSide);
-      UI.end.style.marginLeft = `${geometry.chartW + 8}px`;
-      UI.end.style.marginTop = `${(pillY - 11).toFixed(1)}px`;
+      board.endY = pillY; // placeEndTag puts the tag at this height, just past the paper's right edge
     }
     board.graphScale = scale;
     board.graphYOf = yOf;
@@ -1041,7 +1152,7 @@
       tick.style.marginLeft = `${Math.max(0, Math.min(geometry.chartW - 60, graphX(t, duration) - 30)).toFixed(1)}px`;
     }
     const endTick = $.CreatePanel("Label", UI.ticks, "", { class: "NSTick NSTickEnd", text: clock(duration), hittest: "false" });
-    endTick.style.marginLeft = `${geometry.chartW - 30}px`;
+    endTick.style.marginLeft = `${Math.min(geometry.chartW - 30, geometry.tickMax)}px`; // centred on the end, kept on the background
     UI.events.RemoveAndDeleteChildren();
     if (ok(UI.stems)) UI.stems.RemoveAndDeleteChildren();
     for (const o of objs) {
@@ -1074,6 +1185,26 @@
     setText(UI.topScale, axis);
     setText(UI.bottomScale, axis);
   }
+  // The final-lead tag hangs past the paper's right edge. Live 2026-12-10 (pak11): a tag past the graph's 1600 px box was laid out but
+  // never drawn (a margin left it no width; a transform drew nothing: the fading frame and graph draw only inside their own box), so it
+  // lives in #NSGraphOver, a full-screen layer of the board root, and is placed from the graph's window position each time it shows.
+  function placeEndTag() {
+    if (!ok(UI.end) || !ok(UI.draw)) return false;
+    const layer = UI.end.GetParent();
+    const d = UI.draw.GetPositionWithinWindow();
+    const r = ok(layer) ? layer.GetPositionWithinWindow() : null;
+    const w = UI.draw.actuallayoutwidth;
+    if (!d || !r || !Number.isFinite(d.x) || !Number.isFinite(r.x) || !(w > 0)) return false;
+    const s = layer.actualuiscale_x || 1; // window px per layout px of the layer
+    const k = w / (geometry.plotW * s); // the frame's fit against the layer
+    css(UI.end, { marginLeft: `${((d.x - r.x) / s + geometry.tagX * k).toFixed(1)}px`,
+      marginTop: `${((d.y - r.y) / s + ((board.endY || 11) - 11) * k).toFixed(1)}px`, uiScale: `${(k * 100).toFixed(1)}%` });
+    return true;
+  }
+  function showEndTag() {
+    if (!ok(UI.end) || board.revealing) return;
+    UI.end.style.opacity = placeEndTag() ? "1" : "0";
+  }
   // Draw in from the left: canvas strokes are repainted up to a growing x (a panel clip does not reach a UICanvas, live
   // 2026-10-26); dots and labels (#NSGraphDraw, outside the torn mask) are wiped in with a stepped clip.
   function reveal() {
@@ -1084,13 +1215,16 @@
       if (stopped || token !== board.revealToken || !ok(UI.draw)) return;
       const f = Math.min(1, (Date.now() - t0) / REVEAL_MS);
       const e = 1 - Math.pow(1 - f, 3);
-      paint(f >= 1 ? Infinity : e * (geometry.chartW + 96));
-      // Done: no clip at all. rect( 0%, 100%, 100%, 0% ) is the panel's own box and cut off the pill past the paper.
+      paint(f >= 1 ? Infinity : e * (geometry.plotW + 8));
+      // Done: no clip at all. rect( 0%, 100%, 100%, 0% ) is the panel's own box.
       UI.draw.style.clip = f >= 1 ? "none" : `rect( 0%, ${(e * 100).toFixed(2)}%, 100%, 0% )`;
+      if (f >= 1) { board.revealing = false; showEndTag(); }
       if (f < 1) $.Schedule(1 / 60, step);
     };
     paint(0);
     UI.draw.style.clip = "rect( 0%, 0%, 100%, 0% )";
+    board.revealing = true;
+    if (ok(UI.end)) UI.end.style.opacity = "0";
     $.Schedule(1 / 60, step);
   }
 
@@ -1259,6 +1393,9 @@
     unhoverItems(HOVER.items);
     if (ok(UI.frame)) { UI.frame.RemoveClass("NSOn"); UI.frame.RemoveClass("NSIntro"); }
     creditSet(false, false);
+    footOff();
+    if (ok(foot.strip)) foot.strip.DeleteAsync(0);
+    foot.strip = null;
     for (const col of board.cols) {
       if (ok(col.column)) col.column.DeleteAsync(0);
       css(col.items, { transitionDuration: "0s", opacity: "1", visibility: "visible" });
@@ -2894,6 +3031,7 @@
     }
     if (!ok(UI.scoreboard) || !ok(UI.graphs) || !ok(UI.screen)) return false;
     if (!UI.page.BHasClass("PageVisible")) {
+      footOff();
       if (board.loadingSince) { board.loadingSince = 0; progressHide(); }
       // Closed with the mouse on the lead graph: no onmouseout comes, so the final numbers come back here.
       if (board.hoverCol >= 0) restoreFinal();
@@ -2910,6 +3048,7 @@
     const focused = UI.screen.BHasClass("Focused");
     if (!focused && board.focused) board.blurAt = Date.now();
     board.focused = focused;
+    if (focused && ok(UI.frame) && UI.frame.BHasClass("NSOn")) footOn(); else footOff();
     if (!focused && board.hoverCol >= 0) restoreFinal();
     if (board.key && focused && !board.introShown) playIntro();
     if (board.key && !focused && board.introShown && Date.now() - board.blurAt >= INTRO_RESET_MS) resetIntro();

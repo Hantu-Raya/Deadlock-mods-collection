@@ -8,8 +8,9 @@ A detailed stats board on the post-game **Scoreboard** screen. It appears whenev
 - Final items in buy order, empty slots, locks on extra slots the team did not unlock, buy time on hover
 - Hero art, MVP and Key Player slips; commend and Create Build on card hover
 - Team net worth, kills, game time, game mode and match id in the header
-- Soul lead graph with objective markers, both teams' peak leads and the final lead
+- Soul lead graph with objective markers, both teams' peak leads and the final lead (the final lead's tag hangs outside the graph's right edge)
 - Hover the graph to see the whole board at that moment of the match
+- The page's bottom controls (screen arrows and dots, REPLAY) hide while the board is shown and slide back in when you hover that spot; they show for 5 s when the board first appears
 - Damage breakdown: the DAMAGE BREAKDOWN button, or **Ctrl+Shift+F8** (fixed, only on the Scoreboard screen), lists each player's damage dealt by type under PLAYER DAMAGE: gun, headshots, melee and each ability with its icon, largest first, bars on one scale for all 12 players
 - One look, Paper (no look switch). The paper uses the stock commend plate as its torn edge
 

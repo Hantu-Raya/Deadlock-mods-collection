@@ -16,6 +16,7 @@
 	horizontal-align: center;
 	flow-children: down;
 	margin-top: 22px;
+	overflow: noclip; /* the lead graph's end tag hangs past the frame's right edge */
 	visibility: collapse;
 }
 
@@ -713,13 +714,19 @@
 }
 
 /* dots, peak labels and the final-lead pill: over the plot, not in it (the plot's opacity-mask cuts its
-   children to the torn paper); noclip so the pill may pass the paper's right edge. pg_board.js wipes it in
+   children to the torn paper); noclip so the end tag hangs past the paper's right edge (tagX 1604, outside the plot's 1600 px). pg_board.js wipes it in
    with a stepped clip and clears the clip when the wipe is done. */
 .NSGraphDraw {
 	ignore-parent-flow: true;
 	width: 1600px;
 	height: 112px;
 	overflow: noclip;
+}
+
+/* the final-lead tag's layer: the whole board root (placeEndTag places the tag from the graph's window position) */
+.NSGraphOver {
+	width: 100%;
+	height: 100%;
 }
 
 .NSGraphCanvas,
@@ -729,7 +736,7 @@
 }
 
 .NSGraphMid {
-	width: 1512px;
+	width: 1588px; /* the plot's 1600 px less a 12 px inner pad (G.chartW) */
 	height: 1px;
 	vertical-align: center;
 	background-color: ohOffWhiteA25;
@@ -1248,7 +1255,8 @@
 .NSDamageView .NSItemsLabel,
 .NSDamageView .NSBuyNote,
 .NSDamageView .NSRowHint,
-.NSDamageView .NSGraph {
+.NSDamageView .NSGraph,
+.NSDamageView .NSGraphOver {
 	visibility: collapse;
 }
 

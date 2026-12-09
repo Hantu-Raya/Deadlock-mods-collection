@@ -428,7 +428,11 @@ check("board: torn paper surfaces use the stock commend plate as a full-strength
     assert.equal(opens, (plotXml.match(/<\/Panel>/g) || []).length, "NSGraphPlot is closed before NSGraphDraw: the marks are not inside the masked paper");
     assert.ok(plotXml.includes('id="NSGraphCanvas"'), "the line canvas stays on the masked paper");
     const drawXml = xml.slice(drawAt, xml.indexOf("</Panel>\n\t\t\t\t<!--", drawAt));
-    for (const id of ["NSGraphMarks", "NSGraphPeak1", "NSGraphPeak2", "NSGraphEnd"]) assert.ok(drawXml.includes(`id="${id}"`), `${id} is in NSGraphDraw`);
+    for (const id of ["NSGraphMarks", "NSGraphPeak1", "NSGraphPeak2"]) assert.ok(drawXml.includes(`id="${id}"`), `${id} is in NSGraphDraw`);
+    // The end tag hangs past the paper: in its own unclipped layer, not in NSGraphDraw (its wipe clip cut it off live, 2026-12-10).
+    assert.ok(!drawXml.includes('id="NSGraphEnd"'), "NSGraphEnd is not in the wiped NSGraphDraw");
+    assert.match(read("panorama/layout/detailed_postgame/pg_board.xml"), /<Panel class="NSBoard"[^>]*>[^]*?<Panel id="NSGraphOver" class="NSGraphOver"[^>]*>\s*<Label id="NSGraphEnd"[^]*<Panel id="NSFrame"/, "NSGraphEnd is in NSGraphOver, a layer of the board root (not in the fading frame)");
+    assert.match(body(".NSGraphOver"), /width:\s*100%;\s*height:\s*100%;/, "NSGraphOver covers the board root");
     assert.ok(/opacity-mask:/.test(body(".NSGraphPlot")), "(the plot is the masked panel)");
     assert.ok(!/opacity-mask:/.test(body(".NSGraphDraw")), "NSGraphDraw has no mask");
     for (const sel of [".NSGraph", ".NSGraphDraw", ".NSGraphStems"]) assert.match(body(sel), /overflow:\s*noclip;/, `${sel} does not clip what passes its box`);
@@ -1395,7 +1399,8 @@ check("board: the soul lead is one smooth line over a soft area on a canvas, col
   const end = host.FindChildTraverse("NSGraphEnd");
   assert.equal(text(end), `+${(Math.abs(last.l) / 1000).toFixed(1)}K`, "the final lead");
   assert.ok(end.classes.has(last.l < 0 ? "NSEndTeam2" : "NSEndTeam1"), "in the leader's colour");
-  assert.ok(Math.abs(px(end, "marginTop") + 11 - Math.max(11, Math.min(H - 11, last.y))) <= 2, "level with the line's end");
+  // Placed in the board root's layer from the graph's window position (placeEndTag; the harness has no layout): level with the line's end.
+  assert.match(read("panorama/scripts/detailed_postgame/pg_board.js"), /board\.endY = pillY;[^]*marginTop: `\$\{\(\(d\.y - r\.y\) \/ s \+ \(\(board\.endY \|\| 11\) - 11\) \* k\)/, "level with the line's end");
   // Captions name the header's teams.
   assert.ok(text(host.FindChildTraverse("NSGraphTop")).includes("HIDDEN KING") && text(host.FindChildTraverse("NSGraphBottom")).includes("ARCHMOTHER"), "captions from the header");
   // No match cards here: a forged Observer HUD handoff (OHM1 on ClientUI_FireOutput) changes nothing.
@@ -1403,7 +1408,7 @@ check("board: the soul lead is one smooth line over a soft area on a canvas, col
   w.advance(500);
   assert.ok(text(host.FindChildTraverse("NSGraphTop")).includes("HIDDEN KING") && text(host.FindChildTraverse("NSGraphBottom")).includes("ARCHMOTHER"), "captions keep the stock names");
   // The reveal finishes.
-  assert.equal(String(host.FindChildTraverse("NSGraphDraw").style.clip), "none", "fully revealed: no clip, so the pill may pass the paper");
+  assert.equal(String(host.FindChildTraverse("NSGraphDraw").style.clip), "none", "fully revealed: no clip");
   // How it failed live (2026-10-29, 1600x900): 1 px strokes are 0.83 screen px at UI scale 0.83 and drop out
   // by sub-pixel position (the 5:00 guide and most objective drop lines were missing). Nothing under 2 px.
   const painted = host.FindChildTraverse("NSGraphCanvas").__draws || [];
@@ -2392,7 +2397,7 @@ check("board: more than 12 final items push the lead graph down (capped), and te
   assert.ok(noBoardErrors(w));
 });
 
-check("board: a screen narrower than 1648 px sets one ui-scale on the frame and the stock scoreboard (never a transform); 16:9, 16:10 and 21:9 write nothing; width 0 retries; teardown resets", () => {
+check("board: a screen narrower than 1784 px (1600 + the end tag's 84 px overhang and 8 px, both sides) sets one ui-scale on the frame and the stock scoreboard (never a transform); 16:9, 16:10 and 21:9 write nothing; width 0 retries; teardown resets", () => {
   // How it could fail: a wide screen gets a ui-scale or a transform (the board moves); the transform approach comes back (it clips at the page width); 4:3 or 5:4 scales only one of the two subtrees
   // (rows and header drift apart); the factor is read before the layout exists and sticks; a resize is never seen;
   // the scale outlives teardown; a rebuild (next match) drops the ui-scale; the log line repeats on every 1 s check.
@@ -2404,7 +2409,7 @@ check("board: a screen narrower than 1648 px sets one ui-scale on the frame and 
     assert.ok([undefined, "", "100%"].includes(p.style.uiScale), `no ui-scale on ${p.id || p.type}: ${p.style.uiScale}`);
     noTransform(p);
   });
-  for (const width of [1920, 1728, 2560]) {
+  for (const width of [1920, 1784, 2560]) {
     const w = boardWorld();
     w.boot();
     size(w, width, 1);
@@ -2415,7 +2420,7 @@ check("board: a screen narrower than 1648 px sets one ui-scale on the frame and 
     assert.equal(String(w.scoreboard.style.marginTop), "129px", `${width}: the rows stay where they were`);
     assert.equal(fits(w).length, 0, `${width}: no fit line`);
   }
-  for (const [width, factor, top, uiScale] of [[1440, "0.873", "115.41px", 1], [1350, "0.819", "109.63px", 1], [1440, "0.873", "115.41px", 2]]) {
+  for (const [width, factor, top, uiScale] of [[1728, "0.968", "125.58px", 1], [1440, "0.807", "108.35px", 1], [1350, "0.756", "102.89px", 1], [1440, "0.807", "108.35px", 2]]) {
     const w = boardWorld();
     w.boot();
     size(w, width, uiScale);
@@ -2449,14 +2454,14 @@ check("board: a screen narrower than 1648 px sets one ui-scale on the frame and 
   assert.equal(fits(w).length, 0, "width 0 writes nothing");
   size(w, 1440, 1);
   w.advance(1100);
-  subjects(w).forEach((p) => assert.equal(p.style.uiScale, "87.3%", "the 1 s check retried"));
+  subjects(w).forEach((p) => assert.equal(p.style.uiScale, "80.7%", "the 1 s check retried"));
   size(w, 1920, 1);
   w.advance(1100);
   untouched(w);
   assert.equal(String(w.scoreboard.style.marginTop), "129px", "a resize back to 16:9 restores the margin");
   size(w, 1350, 1);
   w.advance(1100);
-  subjects(w).forEach((p) => assert.equal(p.style.uiScale, "81.9%", "a resize is seen"));
+  subjects(w).forEach((p) => assert.equal(p.style.uiScale, "75.6%", "a resize is seen"));
   assert.equal(fits(w).length, 3, "one line per change");
   w.boardHost().NSStop();
   untouched(w);
@@ -2533,6 +2538,185 @@ check("board: the damage breakdown lists each player's Damage Dealt by Type unde
     const m = t.match(gone);
     assert.ok(!m, `${f}: ${m && m[0]} is removed`);
   }
+  assert.ok(noBoardErrors(w));
+});
+
+check("board: the stock footer nav and REPLAY button are hidden on the board, pop in on hover and for 5 s when the board first shows, and are exactly stock off the board", () => {
+  // How it could fail: they stay over the bottom of the board; the hidden nav cannot be hovered (hit testing off, or the events on a panel that never gets the hover);
+  // the intro never ends or never starts again on a screen switch; the mouse leaving hides at once (no grace) or while the mouse is still on a child; an inline
+  // style outlives the board (other screens, page hidden, teardown); the stock REPLAY button's own events are replaced; the loop polls per frame.
+  const js = read("panorama/scripts/detailed_postgame/pg_board.js");
+  assert.match(js, /const FOOT_INTRO_S = 5;/, "5 s intro");
+  assert.match(js, /function footClear\(panel\) \{\s*css\(panel, FOOT_STOCK\);/, "restored with explicit stock values, not null");
+  assert.match(js, /FOOT_POP = "cubic-bezier\( 0\.3, 1\.6, 0\.5, 1 \)"/, "a pop with overshoot");
+  assert.ok(/footMove\(show, instant\)[^]*?transitionProperty: "opacity, transform", \.\.\.how, \.\.\.to/.test(js), "the transition is written before the target");
+  const footSrc = js.slice(js.indexOf("// ---------- footer toaster"), js.indexOf("// ---------- progress bar"));
+  assert.ok(!/(?<!strip)\.hittest\s*=|hittest:|stockHit/.test(footSrc), "the stock panels keep hit testing (only the own strip's is written)");
+  // Live 2026-12-10: the hidden nav took no hover, so an own strip under FooterBar takes it (created before FooterBar, removed at teardown).
+  assert.match(footSrc, /root\.MoveChildBefore\(strip, UI\.credit\)/, "the strip sits in the board under the credit strip");
+  assert.match(js, /if \(ok\(foot\.strip\)\) foot\.strip\.DeleteAsync\(0\);/, "the strip goes at teardown");
+  const KEYS = ["opacity", "transform", "transitionProperty", "transitionDuration", "transitionTimingFunction"];
+  const w = boardWorld();
+  w.boot();
+  const nav = w.page.FindChildTraverse("CarouselNavItems").GetParent();
+  const replay = w.page.FindChildTraverse("ReplayButton");
+  const zone = replay.GetParent();
+  assert.ok(nav.BHasClass("CarouselNav") && zone.BHasClass("FooterBarBR"), "the panels are the page override's");
+  // Stock = never written, or written back with the stock value (explicit, not null: a null write leaves opacity 0 hidden live).
+  const STOCKV = { opacity: "1", transform: "none", transitionProperty: "none", transitionDuration: "0s", transitionTimingFunction: "ease" };
+  const stock = (p) => KEYS.forEach((k) => assert.ok([undefined, "", STOCKV[k]].includes(String(p.style[k]) === "undefined" ? undefined : String(p.style[k])), `${p.id || p.classes}: stock ${k}: ${p.style[k]}`));
+  const shown = (p) => String(p.style.opacity) === "1" && p.style.transform === "translateY( 0px )";
+  const hidden = (p) => String(p.style.opacity) === "0" && p.style.transform === "translateY( 28px )";
+  const both = (f, why) => { assert.ok(f(nav), `nav: ${why}`); assert.ok(f(replay), `replay: ${why}`); };
+  const events = () => ({ nav: Object.keys(nav.events).sort(), zone: Object.keys(zone.events).sort(), replay: Object.keys(replay.events).sort() });
+  stock(nav); stock(replay);
+  assert.deepEqual(events().replay, [], "the stock button's events are not touched");
+  present(w, pgMatch(121685912));
+  w.advance(5000);
+  assert.equal(w.shown(), 1, "built");
+  w.selectScreen("ScoreboardScreen");
+  w.advance(1500);
+  assert.equal(nav.hittest, true);
+  assert.equal(replay.hittest, true);
+  both(shown, "the intro shows them");
+  assert.equal(nav.style.transitionTimingFunction, "cubic-bezier( 0.3, 1.6, 0.5, 1 )", "the pop overshoots");
+  assert.deepEqual(events().replay, [], "still no event on the stock button");
+  assert.equal(typeof nav.events.onmouseover, "function");
+  assert.equal(typeof zone.events.onmouseout, "function");
+  w.advance(2000);
+  both(shown, "still shown 3.5 s in");
+  w.advance(2500);
+  both(hidden, "hidden after the 5 s intro");
+  // hover in: both come back, the mouse leaves: after the grace, not at once
+  nav.hovered = true; nav.events.onmouseover();
+  w.advance(100);
+  both(shown, "hover on the hidden nav shows both");
+  nav.hovered = false; nav.events.onmouseout();
+  w.advance(300);
+  both(shown, "grace: not hidden at once");
+  nav.hovered = true; nav.events.onmouseover();
+  w.advance(1000);
+  both(shown, "the mouse came back inside the grace: they stay");
+  nav.hovered = false; nav.events.onmouseout();
+  w.advance(1000);
+  both(hidden, "hidden after the grace");
+  assert.equal(replay.style.transitionTimingFunction, "ease-in", "slides out without the overshoot");
+  zone.hovered = true; zone.events.onmouseover();
+  w.advance(100);
+  both(shown, "hover on the REPLAY side shows both");
+  zone.events.onmouseout(); // a mouseout while a child still holds the hover (zone.hovered stays true): stays
+  w.advance(2000);
+  both(shown, "a mouseout with the mouse still on it does not hide");
+  zone.hovered = false; zone.events.onmouseout();
+  w.advance(1000);
+  both(hidden, "hidden");
+  // hover during the intro cancels the pending hide; leaving starts a fresh one
+  w.selectScreen("GraphsScreen");
+  w.advance(3000);
+  stock(nav); stock(replay);
+  w.selectScreen("ScoreboardScreen");
+  w.advance(1500);
+  both(shown, "back on the Scoreboard screen: the intro again");
+  nav.hovered = true; nav.events.onmouseover();
+  w.advance(6000);
+  both(shown, "hovered through the intro: stays");
+  nav.hovered = false; nav.events.onmouseout();
+  w.advance(1000);
+  both(hidden, "and goes after the mouse leaves");
+  // off the board everything is stock, and a late event does nothing
+  w.selectScreen("GraphsScreen");
+  w.advance(3000);
+  stock(nav); stock(replay);
+  nav.events.onmouseover();
+  w.advance(500);
+  stock(nav); stock(replay);
+  w.selectScreen("ScoreboardScreen");
+  w.advance(1500);
+  both(shown, "intro");
+  w.page.RemoveClass("PageVisible");
+  w.advance(1500);
+  stock(nav); stock(replay);
+  w.page.AddClass("PageVisible");
+  w.advance(1500);
+  both(shown, "page shown again: the intro");
+  w.advance(6000);
+  both(hidden, "hidden");
+  w.boardHost().NSStop();
+  stock(nav); stock(replay);
+  assert.ok(noBoardErrors(w));
+  // no polling: a hidden footer on a quiet board costs only the 1 s check
+  const w2 = boardWorld();
+  w2.boot();
+  present(w2, pgMatch(121685912));
+  w2.selectScreen("ScoreboardScreen");
+  w2.advance(9000);
+  const nav2 = w2.page.FindChildTraverse("CarouselNavItems").GetParent();
+  assert.equal(String(nav2.style.opacity), "0", "hidden");
+  const before = w2.harness.operationCounts.schedules;
+  w2.advance(10000);
+  const used = w2.harness.operationCounts.schedules - before;
+  assert.ok(used <= 14, `a hidden footer on a quiet board schedules only the 1 s check (${used} in 10 s)`);
+});
+
+check("board: the lead plot spans to the background's right edge (12 px inner pad) and the end tag hangs outside it at the last point's height, never clipped", () => {
+  // How it could fail: the plot stops short of the background again (dead space); the tag moves back inside it; the tag is cut by an ancestor's clip; the time axis
+  // end label or an objective icon leaves the background; the board is not widened for the tag's overhang (the screen's edge cuts it).
+  const js = read("panorama/scripts/detailed_postgame/pg_board.js");
+  const css = read("panorama/styles/detailed_postgame/pg_board.css");
+  const geo = /paper: \{[^}]*?chartW: (\d+), plotW: (\d+), tagX: (\d+),/.exec(js);
+  assert.ok(geo, "geometry numbers");
+  const [chartW, plotW, tagX] = geo.slice(1).map(Number);
+  const rule = (sel) => [...css.matchAll(new RegExp(`(?:^|\\n)${sel.replace(/\./g, "\\.")}\\s*\\{([^}]*)\\}`, "g"))].map((m) => m[1]).join("\n");
+  const cssPx = (sel, prop) => Number((new RegExp(`(?:^|[\\s;])${prop}:\\s*(\\d+)px`).exec(rule(sel)) || [])[1]);
+  assert.equal(cssPx(".NSGraphPlot", "width"), 1600, "the background is 1600 px");
+  assert.equal(plotW, 1600);
+  assert.equal(chartW, plotW - 12, "a 12 px inner pad");
+  assert.equal(cssPx(".NSGraphMid", "width"), chartW, "the mid guide spans the plot");
+  assert.ok(tagX >= plotW && tagX - plotW <= 8, "the tag starts at the background's right edge");
+  assert.match(js, /function placeEndTag\(\)/);
+  assert.ok(!/geometry\.chartW \+ 8/.test(js) && !/chartW \+ 96/.test(js), "nothing still leaves room for the tag inside the plot");
+  assert.match(js, /over: 84,/);
+  assert.match(js, /2 \* \(geometry\.over \+ 8\)/, "the board is widened for the overhang");
+  // overflow: the tag's own layer and its parent are noclip; no ancestor up to the board clips
+  assert.match(rule(".NSGraphDraw"), /overflow: noclip/);
+  assert.match(rule(".NSGraph"), /overflow: noclip/);
+  for (const sel of [".NSBoard", ".NSFrame"]) assert.doesNotMatch(rule(sel), /overflow:\s*(?:clip|scroll)/, `${sel} does not clip`);
+  const board = read("panorama/layout/detailed_postgame/pg_board.xml");
+  // Live 2026-12-10: past the graph's box the tag was laid out but not drawn (the fading frame draws only inside its box), so it is in a
+  // layer of the board root, before the frame, and placed from the graph's window position.
+  assert.ok(/<Panel id="NSGraphOver"[^>]*>\s*<Label id="NSGraphEnd"[^]*<Panel id="NSFrame"/.test(board), "the tag is in the board root's layer, outside the fading frame");
+  const m = pgMatch(121685912);
+  m.minutes = 30;
+  m.seconds = 57;
+  const T = m.teams.map((t) => t.reduce((s, p) => s + p.net_worth, 0));
+  const lanes = [[[300, 520], [700, -1], [-1, -1]], [[410, 600], [800, 1200], [-1, 1300]], [[350, -1], [-1, -1], [-1, -1]]];
+  const w = boardWorld({ graph: { duration: 30 * 60 + 57, souls: T, lanes } });
+  w.boot();
+  w.fill(m);
+  w.fire("CitadelMatchDetailsUpdated", m.id);
+  w.advance(30000);
+  const host = w.boardHost();
+  const canvas = host.FindChildTraverse("NSGraphCanvas");
+  const xs = (canvas.__draws || []).flatMap((d) => d.pts.filter((_, i) => i % 2 === 0));
+  assert.ok(xs.length > 20, "the plot is drawn");
+  const guides = (canvas.__draws || []).filter((d) => d.n === 2 && d.pts[0] === 0);
+  assert.ok(guides.length >= 4 && guides.every((d) => d.pts[2] === chartW), "the scale guides span the plot");
+  assert.ok(Math.max(...xs) >= chartW && Math.max(...xs) <= plotW, `the lines reach ${chartW} and stay on the background (max ${Math.max(...xs)})`);
+  const end = host.FindChildTraverse("NSGraphEnd");
+  assert.match(js, /marginLeft: `\$\{\(\(d\.x - r\.x\) \/ s \+ geometry\.tagX \* k\)/, "the tag sits outside the background (tagX past the plot, scaled with the frame)");
+  const marks = host.FindChildTraverse("NSGraphMarks").Children();
+  const dot = marks.filter((p) => p.BHasClass("NSGraphEndDot"))[0];
+  assert.ok(dot, "the end dot");
+  const dotX = parseFloat(dot.style.marginLeft) + 5;
+  const dotY = parseFloat(dot.style.marginTop) + 5;
+  assert.ok(Math.abs(dotX - chartW) < 0.6, `the last point is at the plot's end (${dotX})`);
+  assert.ok(end, "the tag");
+  const ticks = host.FindChildTraverse("NSGraphTicks").Children();
+  const endTick = ticks.find((p) => p.BHasClass("NSTickEnd"));
+  assert.equal(endTick.__text, "30:57", "the end time label");
+  assert.ok(parseFloat(endTick.style.marginLeft) + 60 <= plotW, "the end time label stays on the background");
+  for (const icon of host.FindChildTraverse("NSGraphEvents").Children()) assert.ok(parseFloat(icon.style.marginLeft) + 26 <= chartW + 0.01, "an objective icon stays on the plot");
+  for (const stem of host.FindChildTraverse("NSGraphStems").Children()) assert.ok(parseFloat(stem.style.marginLeft) <= chartW, "a drop line stays on the plot");
   assert.ok(noBoardErrors(w));
 });
 

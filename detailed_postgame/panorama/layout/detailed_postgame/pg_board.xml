@@ -23,6 +23,10 @@
 			</Panel>
 			<Label id="NSProgressStep" class="NSProgressStep" text="" />
 		</Panel>
+		<!-- The final-lead tag: a full-screen layer of the board root, so it can hang past the graph paper (placeEndTag). -->
+		<Panel id="NSGraphOver" class="NSGraphOver" hittest="false">
+			<Label id="NSGraphEnd" class="NSGraphEnd" text="" />
+		</Panel>
 		<!-- STANDALONE ONLY (pak11): credit + Ko-fi donate strip under the stock page-nav row. Not in observer_hud (its own branding).
 		     Sibling of NSFrame, so the board fit (ui-scale on NSFrame / the scoreboard) never scales it. Only #NSCreditDonate is hittable. -->
 		<Panel id="NSCredit" class="NSCredit" hittest="false">
@@ -122,7 +126,6 @@
 					<Panel id="NSGraphMarks" class="NSGraphMarks" hittest="false" />
 					<Label id="NSGraphPeak1" class="NSGraphPeak" text="" />
 					<Label id="NSGraphPeak2" class="NSGraphPeak NSPeakTeam2" text="" />
-					<Label id="NSGraphEnd" class="NSGraphEnd" text="" />
 				</Panel>
 				<!-- Objective drop lines, one panel each from under the dot to the icon (pg_board.js STEM_END): over the torn edge, under the tick labels and the icons. -->
 				<Panel id="NSGraphStems" class="NSGraphStems" hittest="false" />
