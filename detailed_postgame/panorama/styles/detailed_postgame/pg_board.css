@@ -729,6 +729,29 @@
 	height: 100%;
 }
 
+/* the souls axis left of the paper, like the stock Graphs screen's labels (plain sans, light grey); in the layer with the end tag */
+.NSGraphAxis {
+	width: 56px;
+	height: 112px;
+	opacity: 0;
+	transition-property: opacity;
+	transition-duration: 0.2s;
+}
+
+.NSAxisLabel {
+	width: 100%;
+	height: 16px;
+	text-align: right;
+	font-family: ohFaceSans;
+	font-size: 13px;
+	color: #CCCCCC;
+	text-shadow: ohShadow2;
+}
+
+.NSAxisLabel.NSAxisTeam1 { color: #E8D2A8; }
+
+.NSAxisLabel.NSAxisTeam2 { color: #B9C8EC; }
+
 .NSGraphCanvas,
 .NSGraphMarks {
 	width: 100%;
@@ -749,15 +772,6 @@
 .NSGraphBottomRow { vertical-align: bottom; margin-bottom: 10px; }
 
 .NSGraphCaption { text-shadow: ohShadow3; font-family: ohFaceBlock; font-size: 12px; font-weight: bold; letter-spacing: 1px; }
-
-.NSGraphScale {
-	font-family: ohFaceOracle;
-	text-shadow: ohShadow3;
-	margin-left: 8px;
-	font-size: 13px;
-	font-weight: bold;
-	opacity: 0.7;
-}
 
 .NSGraphTop { color: ohAmberBright; }
 
@@ -905,11 +919,11 @@
 .NSGraphTicks { width: 1600px; height: 18px; }
 
 .NSTick {
-	font-family: ohFaceBlock;
+	font-family: ohFaceSans;
 	width: 60px;
 	text-align: center;
-	font-size: 12px;
-	color: ohBoardMuted;
+	font-size: 13px;
+	color: #CCCCCC;
 	text-shadow: ohShadow2;
 }
 

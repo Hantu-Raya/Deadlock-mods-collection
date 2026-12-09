@@ -25,6 +25,7 @@
 		</Panel>
 		<!-- The final-lead tag: a full-screen layer of the board root, so it can hang past the graph paper (placeEndTag). -->
 		<Panel id="NSGraphOver" class="NSGraphOver" hittest="false">
+			<Panel id="NSGraphAxis" class="NSGraphAxis" hittest="false" />
 			<Label id="NSGraphEnd" class="NSGraphEnd" text="" />
 		</Panel>
 		<!-- STANDALONE ONLY (pak11): credit + Ko-fi donate strip under the stock page-nav row. Not in observer_hud (its own branding).
@@ -113,11 +114,9 @@
 					<Panel class="NSGraphMid" hittest="false" />
 					<Panel class="NSGraphCaptionRow NSGraphTopRow" hittest="false">
 						<Label id="NSGraphTop" class="NSGraphCaption NSGraphTop" text="" />
-						<Label id="NSGraphTopScale" class="NSGraphScale NSGraphTop" text="" />
 					</Panel>
 					<Panel class="NSGraphCaptionRow NSGraphBottomRow" hittest="false">
 						<Label id="NSGraphBottom" class="NSGraphCaption NSGraphBottom" text="" />
-						<Label id="NSGraphBottomScale" class="NSGraphScale NSGraphBottom" text="" />
 					</Panel>
 					<UICanvas id="NSGraphCanvas" class="NSGraphCanvas" hittest="false" />
 				</Panel>

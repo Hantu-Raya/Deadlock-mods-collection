@@ -431,7 +431,7 @@ check("board: torn paper surfaces use the stock commend plate as a full-strength
     for (const id of ["NSGraphMarks", "NSGraphPeak1", "NSGraphPeak2"]) assert.ok(drawXml.includes(`id="${id}"`), `${id} is in NSGraphDraw`);
     // The end tag hangs past the paper: in its own unclipped layer, not in NSGraphDraw (its wipe clip cut it off live, 2026-12-10).
     assert.ok(!drawXml.includes('id="NSGraphEnd"'), "NSGraphEnd is not in the wiped NSGraphDraw");
-    assert.match(read("panorama/layout/detailed_postgame/pg_board.xml"), /<Panel class="NSBoard"[^>]*>[^]*?<Panel id="NSGraphOver" class="NSGraphOver"[^>]*>\s*<Label id="NSGraphEnd"[^]*<Panel id="NSFrame"/, "NSGraphEnd is in NSGraphOver, a layer of the board root (not in the fading frame)");
+    assert.match(read("panorama/layout/detailed_postgame/pg_board.xml"), /<Panel class="NSBoard"[^>]*>[^]*?<Panel id="NSGraphOver" class="NSGraphOver"[^>]*>\s*<Panel id="NSGraphAxis"[^>]*\/>\s*<Label id="NSGraphEnd"[^]*<Panel id="NSFrame"/, "NSGraphEnd is in NSGraphOver, a layer of the board root (not in the fading frame)");
     assert.match(body(".NSGraphOver"), /width:\s*100%;\s*height:\s*100%;/, "NSGraphOver covers the board root");
     assert.ok(/opacity-mask:/.test(body(".NSGraphPlot")), "(the plot is the masked panel)");
     assert.ok(!/opacity-mask:/.test(body(".NSGraphDraw")), "NSGraphDraw has no mask");
@@ -1401,6 +1401,11 @@ check("board: the soul lead is one smooth line over a soft area on a canvas, col
   assert.ok(end.classes.has(last.l < 0 ? "NSEndTeam2" : "NSEndTeam1"), "in the leader's colour");
   // Placed in the board root's layer from the graph's window position (placeEndTag; the harness has no layout): level with the line's end.
   assert.match(read("panorama/scripts/detailed_postgame/pg_board.js"), /board\.endY = pillY;[^]*marginTop: `\$\{\(\(d\.y - r\.y\) \/ s \+ \(\(board\.endY \|\| 11\) - 11\) \* k\)/, "level with the line's end");
+  // The souls axis (user 2026-12-10, like the stock Graphs screen): plain souls at the guides, full and half scale each way and 0.
+  const axisText = host.FindChildTraverse("NSGraphAxis").Children().map(text);
+  const num = (t) => Number(t.replace(/,/g, ""));
+  assert.ok(axisText.length === 5 && axisText[2] === "0" && axisText[0] === axisText[4] && axisText[1] === axisText[3], `the axis: ${axisText}`);
+  assert.ok(/^\d{1,3}(,\d{3})+$/.test(axisText[0]) && num(axisText[0]) === 2 * num(axisText[1]) && num(axisText[0]) >= Math.abs(last.l), `souls with thousands commas, the full scale on top: ${axisText}`);
   // Captions name the header's teams.
   assert.ok(text(host.FindChildTraverse("NSGraphTop")).includes("HIDDEN KING") && text(host.FindChildTraverse("NSGraphBottom")).includes("ARCHMOTHER"), "captions from the header");
   // No match cards here: a forged Observer HUD handoff (OHM1 on ClientUI_FireOutput) changes nothing.
@@ -2684,7 +2689,7 @@ check("board: the lead plot spans to the background's right edge (12 px inner pa
   const board = read("panorama/layout/detailed_postgame/pg_board.xml");
   // Live 2026-12-10: past the graph's box the tag was laid out but not drawn (the fading frame draws only inside its box), so it is in a
   // layer of the board root, before the frame, and placed from the graph's window position.
-  assert.ok(/<Panel id="NSGraphOver"[^>]*>\s*<Label id="NSGraphEnd"[^]*<Panel id="NSFrame"/.test(board), "the tag is in the board root's layer, outside the fading frame");
+  assert.ok(/<Panel id="NSGraphOver"[^>]*>\s*<Panel id="NSGraphAxis"[^>]*\/>\s*<Label id="NSGraphEnd"[^]*<Panel id="NSFrame"/.test(board), "the tag is in the board root's layer, outside the fading frame");
   const m = pgMatch(121685912);
   m.minutes = 30;
   m.seconds = 57;

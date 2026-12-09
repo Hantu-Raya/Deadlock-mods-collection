@@ -71,6 +71,9 @@
   // .NSGraphMid; the 105 px column = .NSColumn/.NSPaper/.NSPortrait; 702 px team and 196 px gutter (layoutScoreboard) =
   // .NSHeadSide/.NSTeam and .NSHeadCentre/.NSLabels/.NSProgress.
   const GRAPH_H = 112;
+  const AXIS_W = 56; // the souls axis column left of the paper (.NSGraphAxis), AXIS_GAP px from it; fits in geometry.over
+  const AXIS_GAP = 8;
+  const AXIS_LABEL_H = 16; // .NSAxisLabel height
   // col / team / gutter: column, a team's six columns (6 px margins), label column; itemGap / itemRow: item margin and row pitch
   // (fitGraph); chartW: the lead's x range (the plot's 1600 px less a 12 px inner pad); plotW / tagX: the plot's width and the end tag's left edge (just outside it); over: how far the tag reaches past the frame (4 px gap + its width, about 80 px at 15 px bold: estimated, check live); tickMax: the end time label's last left edge; line / glow / fill: [team 1, team 2], the fill pre-mixed into the plot. OH also has a
   // second, Clean look here (a DEV TEST page picks it); this fork is Paper only (detailed_postgame/AGENTS.md).
@@ -117,7 +120,7 @@
     clock: null, match: null, mode: null, soulsLabel: null, frame: null,
     viewBtn: null,
     graph: null, draw: null, canvas: null, marks: null, peaks: [null, null], end: null, ticks: null, events: null, stems: null,
-    top: null, bottom: null, topScale: null, bottomScale: null,
+    top: null, bottom: null, axis: null,
     hover: null, strips: null, cursor: null, cursorDot: null, chip: null, // stat timeline
     rowLabels: [], rowHint: null, pips: null, buyNote: null,
     progress: null, progressFill: null, progressText: null, progressStep: null,
@@ -186,8 +189,8 @@
   // UI field -> the layout's panel id. The per-team fields (arrays of two) take the team number, 1 or 2, after their id.
   const PANEL_IDS = { clock: "NSClock", match: "NSMatch", mode: "NSMode", soulsLabel: "NSSoulsLabel", labels: "NSLabels",
     graph: "NSGraph", draw: "NSGraphDraw", canvas: "NSGraphCanvas", marks: "NSGraphMarks", end: "NSGraphEnd", ticks: "NSGraphTicks",
-    events: "NSGraphEvents", stems: "NSGraphStems", top: "NSGraphTop", bottom: "NSGraphBottom", topScale: "NSGraphTopScale",
-    bottomScale: "NSGraphBottomScale", hover: "NSGraphHover", strips: "NSGraphStrips", cursor: "NSGraphCursor", cursorDot: "NSGraphCursorDot",
+    events: "NSGraphEvents", stems: "NSGraphStems", top: "NSGraphTop", bottom: "NSGraphBottom", axis: "NSGraphAxis",
+    hover: "NSGraphHover", strips: "NSGraphStrips", cursor: "NSGraphCursor", cursorDot: "NSGraphCursorDot",
     chip: "NSGraphChip", rowHint: "NSRowHint", buyNote: "NSBuyNote", progress: "NSProgress", progressFill: "NSProgressFill",
     progressText: "NSProgressText", progressStep: "NSProgressStep", frame: "NSFrame", viewBtn: "NSViewBtn" };
   const TEAM_IDS = { names: "NSTeamName", results: "NSResult", worth: "NSWorth", kills: "NSKills", peaks: "NSGraphPeak" };
@@ -1140,6 +1143,16 @@
       teamClass(UI.end, "NSEnd", lastSide);
       board.endY = pillY; // placeEndTag puts the tag at this height, just past the paper's right edge
     }
+    // The souls axis, like the stock Graphs screen's: plain souls at the guides (full and half scale each way, and the even line), right
+    // aligned in #NSGraphAxis, a column in the board root's layer just left of the paper (placed with the end tag: placeEndTag).
+    if (ok(UI.axis)) {
+      UI.axis.RemoveAndDeleteChildren();
+      for (const f of [1, 0.5, 0, -0.5, -1]) {
+        const v = String(Math.round(Math.abs(f) * scale)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        const label = $.CreatePanel("Label", UI.axis, "", { class: `NSAxisLabel${f > 0 ? " NSAxisTeam1" : f < 0 ? " NSAxisTeam2" : ""}`, text: v, hittest: "false" });
+        label.style.marginTop = `${(zero - f * half - AXIS_LABEL_H / 2).toFixed(1)}px`;
+      }
+    }
     board.graphScale = scale;
     board.graphYOf = yOf;
     board.leadAt = new Map(pts.map((p) => [p.t, p.a - p.b]));
@@ -1180,10 +1193,6 @@
     const name = (i) => String(ok(UI.names[i]) ? UI.names[i].text || "" : "").toUpperCase();
     setText(UI.top, `${name(0)} AHEAD`);
     setText(UI.bottom, `${name(1)} AHEAD`);
-    const scale = board.graphScale % 1000 ? fmtK(board.graphScale) : `${board.graphScale / 1000}K`;
-    const axis = `+${scale}`;
-    setText(UI.topScale, axis);
-    setText(UI.bottomScale, axis);
   }
   // The final-lead tag hangs past the paper's right edge. Live 2026-12-10 (pak11): a tag past the graph's 1600 px box was laid out but
   // never drawn (a margin left it no width; a transform drew nothing: the fading frame and graph draw only inside their own box), so it
@@ -1199,16 +1208,22 @@
     const k = w / (geometry.plotW * s); // the frame's fit against the layer
     css(UI.end, { marginLeft: `${((d.x - r.x) / s + geometry.tagX * k).toFixed(1)}px`,
       marginTop: `${((d.y - r.y) / s + ((board.endY || 11) - 11) * k).toFixed(1)}px`, uiScale: `${(k * 100).toFixed(1)}%` });
+    css(UI.axis, { marginLeft: `${((d.x - r.x) / s - (AXIS_W + AXIS_GAP) * k).toFixed(1)}px`, marginTop: `${((d.y - r.y) / s).toFixed(1)}px`,
+      uiScale: `${(k * 100).toFixed(1)}%` });
     return true;
   }
   // Shown only while the board is shown (tagOn: frame NSOn on the focused Scoreboard screen, page visible), the reveal is done and
   // the stats view is up: the layer is outside the frame, so the frame's own states no longer hide it. A placement that finds no
   // layout yet (the graph just shown) retries a few times.
+  // The tag and the souls axis share the layer and show together.
+  function overOpacity(on) {
+    for (const p of [UI.end, UI.axis]) if (ok(p)) p.style.opacity = on ? "1" : "0";
+  }
   function showEndTag(retry) {
     if (!ok(UI.end)) return;
     const want = board.tagOn && !board.revealing && board.view !== "damage";
     const placed = want && placeEndTag();
-    UI.end.style.opacity = placed ? "1" : "0";
+    overOpacity(placed);
     if (want && !placed && (retry || 0) < 4) {
       const token = board.tagToken;
       $.Schedule(0.25, () => { if (!stopped && token === board.tagToken) showEndTag((retry || 0) + 1); });
@@ -1222,7 +1237,7 @@
     if (on === board.tagOn) return;
     board.tagOn = on;
     if (on) endTagSoon();
-    else { board.tagToken++; if (ok(UI.end)) UI.end.style.opacity = "0"; }
+    else { board.tagToken++; overOpacity(false); }
   }
   // Draw in from the left: canvas strokes are repainted up to a growing x (a panel clip does not reach a UICanvas, live
   // 2026-10-26); dots and labels (#NSGraphDraw, outside the torn mask) are wiped in with a stepped clip.
@@ -1243,7 +1258,7 @@
     paint(0);
     UI.draw.style.clip = "rect( 0%, 0%, 100%, 0% )";
     board.revealing = true;
-    if (ok(UI.end)) UI.end.style.opacity = "0";
+    overOpacity(false);
     $.Schedule(1 / 60, step);
   }
 
