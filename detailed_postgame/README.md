@@ -1,4 +1,4 @@
-# Detailed Post Scoreboard Menu (Detailed Postgame v3)
+# Detailed Post Scoreboard Menu (Detailed Postgame v4)
 
 A detailed stats board on the post-game **Scoreboard** screen. It appears whenever the stock post-game page opens a match.
 
@@ -10,8 +10,10 @@ A detailed stats board on the post-game **Scoreboard** screen. It appears whenev
 - Team net worth, kills, game time, game mode and match id in the header
 - Soul lead graph with objective markers, both teams' peak leads and the final lead
 - Hover the graph to see the whole board at that moment of the match
+- Damage breakdown: the DAMAGE BREAKDOWN button, or **Ctrl+Shift+F8** (fixed, only on the Scoreboard screen), lists each player's damage dealt by type under PLAYER DAMAGE: gun, headshots, melee and each ability with its icon, largest first, bars on one scale for all 12 players
+- One look, Paper (no look switch). The paper uses the stock commend plate as its torn edge
 
-Changes since v2: `promo/changelog_v3.md`. Store texts: `promo/gamebanana.html`, `promo/discord.txt`.
+Changes since v3: `docs/changelogs/2026-12-10_detailed_postgame_v4_builds.txt`. Store texts: `promo/gamebanana.html`, `promo/discord.txt`.
 
 ## Web requests
 
@@ -25,3 +27,9 @@ Everything on the board is read from the stock post-game page, except:
 Put `pak11_dir.vpk` in `Deadlock\game\citadel\addons`, then restart Deadlock.
 
 Observer HUD (pak10) and DLF (pak01) ship their own versions of this board and override the same post-game page. If either is installed, its board shows instead of this one. Works alongside ShowRank.
+
+## For developers
+
+- Colours live in `styles/detailed_postgame/pg_tokens.css` (the subset of Observer HUD's tokens the board uses); `pg_board.css` uses them by name.
+- `pg_damage_icons.js` and `pg_item_icons.js` are copies of Observer HUD's generated icon tables (ability and item English name to icon). Regenerate them there and copy again; do not edit them here.
+- No image files ship: the torn paper edges are masked with the stock commend plate (`post_game/commend_bg`).

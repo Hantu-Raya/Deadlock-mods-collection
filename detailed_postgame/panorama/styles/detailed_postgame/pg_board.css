@@ -1,25 +1,16 @@
-/* Night Shift post-game stats board (pak10, ADR 0009), base-game Deadlock look: dark paper, torn
-   header and graph, ink halos, stock team colours, stock post-game art.
-   Sizes are 1080p pixels. Fonts are real family names (stock "oracle" = VALVEOracle,
-   "block" = VALVEPulp, "sans" = Radiance); this sheet does not import citadel_base_styles, so the
-   stock colour defines are written out: team1 #D4860B / bright #FBDCA0 / neutral #55503E,
-   team2 #4D75C3 / bright #BDCBFF / neutral #54596C, offWhite #FFEFD7, offBlack #10130D.
-   Animations use only opacity and transforms. Each torn surface (header plates, graph, award slip,
-   progress track) has its own mask at its own size (detailed_postgame/scripts/make-torn-masks.py), at full
-   strength: opacity-mask reads alpha, and the stock rough_edge masks (alpha 255) mask nothing. No light
-   rim (user 2026-10-26). */
+/* Fonts are written as family names (stock "oracle" = VALVEOracle, "block" = VALVEPulp, "sans" = Radiance):
+   the board's layouts do not load citadel_base_styles. opacity-mask reads alpha, and the stock rough_edge
+   masks (alpha 255) mask nothing, so the torn surfaces take the stock post-game commend plate
+   (post_game/commend_bg_psd: a horizontal plate with a rough edge in its alpha), stretched to each surface. */
 
-.NSBoard
-{
+.NSBoard {
 	width: 100%;
 	height: 100%;
-	font-family: Radiance, "Noto Sans", sans-serif;
-	color: #FFEFD7;
+	font-family: ohFaceSans;
+	color: ohOffWhite;
 }
 
-/* JS (fitBoard) scales this frame and the stock scoreboard by one factor on a screen narrower than 1648 px. */
-.NSFrame
-{
+.NSFrame {
 	width: 1600px;
 	height: 100%;
 	horizontal-align: center;
@@ -28,25 +19,17 @@
 	visibility: collapse;
 }
 
-.NSFrame.NSOn
-{
-	visibility: visible;
-	opacity: 0;
-}
+.NSFrame.NSOn { visibility: visible; opacity: 0; }
 
 /* NSIntro lands a frame after NSOn (JS trigger), so the first laid-out frame is not shown bare */
-.NSFrame.NSOn.NSIntro
-{
-	opacity: 1;
-}
+.NSFrame.NSOn.NSIntro { opacity: 1; }
 
 /* ---------- credit strip (STANDALONE ONLY: pak11; observer_hud has its own branding) ----------
    One line at the bottom centre of the screen, under the stock page-nav row. Measured 2026-11-13 (live shots,
    build 6861, 16:9 and 4:3): the nav buttons span y 1011..1050 of the 1080 virtual height at both ratios (the
    stock footer is not scaled by the board), so the strip's 18 px box sits at y 1058..1076 (4 px margin-bottom),
    8 px under the buttons. It is a sibling of NSFrame, outside the ui-scale fit. Only NSCreditDonate is hittable. */
-.NSCredit
-{
+.NSCredit {
 	width: fit-children;
 	height: 18px;
 	horizontal-align: center;
@@ -57,73 +40,49 @@
 }
 
 /* same two steps as the frame: NSOn (set by show) lays it out at opacity 0, NSIntro (set by the intro) fades it in */
-.NSCredit.NSOn
-{
+.NSCredit.NSOn {
 	visibility: visible;
 	opacity: 0;
 	transition-property: opacity;
 	transition-duration: 0.4s;
 }
 
-.NSCredit.NSOn.NSIntro
-{
-	opacity: 1;
-}
+.NSCredit.NSOn.NSIntro { opacity: 1; }
 
 .NSCreditText,
 .NSCreditSep,
-.NSCreditDonate
-{
+.NSCreditDonate {
 	vertical-align: center;
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
+	font-family: ohFaceBlock;
 	font-size: 12px;
 	letter-spacing: 1px;
-	text-shadow: 0px 0px 0px 2 #10130D;
+	text-shadow: ohShadow2;
 }
 
-.NSCreditText
-{
-	color: #aeaa94aa;
-}
+.NSCreditText { color: ohBoardMutedA67; }
 
-.NSCreditSep
-{
-	color: #aeaa9466;
+.NSCreditSep {
+	color: #AEAA9466;
 	margin: 0px 8px;
 }
 
 /* not hittable until the entrance has played, so it never takes a click while the board is faded out */
-.NSCreditDonate
-{
-	color: #D4860B;
+.NSCreditDonate {
+	color: ohTeam1;
 	padding: 2px 6px;
 	visibility: collapse;
 }
 
-.NSCredit.NSIntro .NSCreditDonate
-{
-	visibility: visible;
-}
+.NSCredit.NSIntro .NSCreditDonate { visibility: visible; }
 
-.NSCreditDonate:hover
-{
-	color: #FBDCA0;
-}
+.NSCreditDonate:hover { color: ohAmberBright; }
 
-/* ---------- header: two dark torn paper scraps, plain centre ---------- */
+/* Header */
 
-.NSHeader
-{
-	width: 100%;
-	height: 96px;
-	flow-children: right;
-}
+.NSHeader { width: 100%; height: 96px; flow-children: right; }
 
-.NSHeadSide
-{
-	width: 702px;
-	height: 100%;
-	flow-children: right;
+.NSHeadSide,
+.NSGraphPlot {
 	background-image: url("s2r://panorama/images/textures/paper_tile_1k_02_dark_psd.vtex");
 	background-size: 1024px 1024px;
 	background-repeat: repeat;
@@ -131,21 +90,19 @@
 	opacity-mask-scale: 100% 100%;
 }
 
-.NSHeadLeft
-{
-	opacity-mask: url("s2r://panorama/images/detailed_postgame/torn_head_l.vtex") 1;
-	background-color: gradient( linear, 0% 0%, 100% 0%, from( #6F3806cc ), color-stop( 0.55, #55503Ecc ), to( #1b1915cc ) );
+.NSHeadSide { width: 702px; height: 100%; flow-children: right; }
+
+.NSHeadLeft {
+	opacity-mask: url("s2r://panorama/images/post_game/commend_bg_psd.vtex") 1;
+	background-color: gradient( linear, 0% 0%, 100% 0%, from( #6F3806cc ), color-stop( 0.55, #55503Ecc ), to( ohBoardHeadA80 ) );
 }
 
-.NSHeadRight
-{
-	opacity-mask: url("s2r://panorama/images/detailed_postgame/torn_head_r.vtex") 1;
-	background-color: gradient( linear, 0% 0%, 100% 0%, from( #1b1915cc ), color-stop( 0.45, #54596Ccc ), to( #243265cc ) );
+.NSHeadRight {
+	opacity-mask: url("s2r://panorama/images/post_game/commend_bg_psd.vtex") 1;
+	background-color: gradient( linear, 0% 0%, 100% 0%, from( ohBoardHeadA80 ), color-stop( 0.45, #54596Ccc ), to( #243265cc ) );
 }
 
-/* team wordmark, stamped through the stock ink speckle */
-.NSLogo
-{
+.NSLogo {
 	width: 112px;
 	height: 72px;
 	vertical-align: center;
@@ -156,31 +113,34 @@
 	opacity-mask-scale: 100% 100%;
 }
 
-/* the plates' inner margin (on the logos, so the torn plates carry no padding) */
-#NSLogo1
-{
-	margin-left: 22px;
+#NSLogo1 { margin-left: 22px; }
+
+#NSLogo2 { margin-right: 22px; }
+
+.NSPrefsWrap {
+	width: 10px;
+	height: 10px;
+	ignore-parent-flow: true;
+	visibility: collapse;
 }
 
-#NSLogo2
-{
-	margin-right: 22px;
+.NSPrefs {
+	width: 100%;
+	height: 100%;
+	opacity: 0.01;
 }
 
-.NSLogoTeam1
-{
+.NSLogoTeam1 {
 	background-image: url("s2r://panorama/images/hud/objectives/team1_patron_logo_psd.vtex");
-	wash-color: #D4860B;
+	wash-color: ohTeam1;
 }
 
-.NSLogoTeam2
-{
+.NSLogoTeam2 {
 	background-image: url("s2r://panorama/images/hud/objectives/team2_patron_logo_psd.vtex");
-	wash-color: #4D75C3;
+	wash-color: ohTeam2;
 }
 
-.NSTeamText
-{
+.NSTeamText {
 	width: fill-parent-flow( 1.0 );
 	vertical-align: center;
 	flow-children: down;
@@ -188,27 +148,23 @@
 	margin-right: 14px;
 }
 
-.NSHeadRight .NSTeamText Label
-{
-	horizontal-align: right;
-	text-align: right;
-}
+.NSHeadRight .NSTeamText Label { horizontal-align: right; text-align: right; }
 
-.NSTeamName
-{
-	font-family: VALVEOracle, Reaver, sans-serif;
+.NSPlate Label { font-family: ohFaceOracle; }
+.NSPlate CitadelUserName { font-family: ohFaceOracle; }
+
+.NSTeamName {
+	font-family: ohFaceOracle;
 	font-size: 34px;
 	font-weight: bold;
-	color: #FFEFD7;
-	text-shadow: 0px 0px 0px 4 #10130D;
+	color: ohOffWhite;
+	text-shadow: ohShadow4;
 	white-space: nowrap;
 	text-overflow: shrink;
 }
 
-/* result: the stock team screen's tilted Victorious / Defeat language */
-.NSResult
-{
-	font-family: VALVEOracle, Reaver, sans-serif;
+.NSResult {
+	font-family: ohFaceOracle;
 	font-size: 21px;
 	font-weight: bold;
 	letter-spacing: 2px;
@@ -217,359 +173,257 @@
 	pre-transform-rotate2d: -2.2deg;
 }
 
-.NSHeadRight .NSResult
-{
-	transform-origin: 100% 50%;
-	pre-transform-rotate2d: 2.2deg;
-}
+.NSHeadRight .NSResult { transform-origin: 100% 50%; pre-transform-rotate2d: 2.2deg; }
+.NSResult.NSWin { color: ohAmberBright; text-shadow: ohShadow4; }
+.NSHeadRight .NSResult.NSWin { color: ohSapphireBright; }
 
-.NSResult.NSWin
-{
-	color: #FBDCA0;
-	text-shadow: 0px 0px 0px 4 #10130D;
-}
+.NSColumnTeam2 .NSPlate Label { text-shadow: ohShadow3; }
+.NSColumnTeam2 .NSPlate CitadelUserName { text-shadow: ohShadow3; }
 
-.NSHeadRight .NSResult.NSWin
-{
-	color: #BDCBFF;
-}
-
-.NSResult.NSLoss
-{
-	color: #aeaa94;
-	text-shadow: 0px 0px 0px 3 #10130D;
+.NSResult.NSLoss {
+	text-shadow: ohShadow3;
+	color: ohBoardMuted;
 	opacity-mask: url("s2r://panorama/images/main_menu/text_speckle_mask_main_psd.vtex") 1;
 	opacity-mask-scale: 180% 180%;
 }
 
-.NSHeadRight .NSResult.NSLoss
-{
-	color: #92aaad;
-}
+.NSHeadRight .NSResult.NSLoss { color: #92aaad; }
 
-.NSHeadStat
-{
+.NSHeadStat {
 	height: 100%;
 	flow-children: down;
 	margin-left: 14px;
 	margin-right: 14px;
 }
 
-.NSHeadCaption
-{
+.NSHeadCaption {
+	text-shadow: ohShadow3;
+	font-family: ohFaceBlock;
 	horizontal-align: center;
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
 	font-size: 13px;
 	letter-spacing: 1px;
-	color: #FFEFD7aa;
-	text-shadow: 0px 0px 0px 3 #10130D;
+	color: ohOffWhiteA67;
 	margin-top: 20px;
 }
 
-.NSHeadWorthValue
-{
+.NSHeadWorthValue {
+	font-family: ohFaceOracle;
 	horizontal-align: center;
-	font-family: VALVEOracle, Reaver, sans-serif;
 	font-size: 31px;
 	font-weight: bold;
-	text-shadow: 0px 0px 0px 4 #10130D;
+	text-shadow: ohShadow4;
 }
 
-.NSHeadKillsValue
-{
+.NSHeadKillsValue {
+	font-family: ohFaceOracle;
 	horizontal-align: center;
-	font-family: VALVEOracle, Reaver, sans-serif;
 	font-size: 48px;
 	font-weight: bold;
-	text-shadow: 0px 0px 0px 5 #10130D;
+	text-shadow: ohShadow5;
 	margin-top: -8px;
 }
 
-.NSHeadKills .NSHeadCaption
-{
-	margin-top: 14px;
-}
+.NSHeadKills .NSHeadCaption { margin-top: 14px; }
 
 .NSHeadLeft .NSHeadWorthValue,
-.NSHeadLeft .NSHeadKillsValue
-{
-	color: #FBDCA0;
+.NSHeadLeft .NSHeadKillsValue {
+	color: ohAmberBright;
 }
 
 .NSHeadRight .NSHeadWorthValue,
-.NSHeadRight .NSHeadKillsValue
-{
-	color: #BDCBFF;
+.NSHeadRight .NSHeadKillsValue {
+	color: ohSapphireBright;
 }
 
-.NSHeadCentre
-{
+.NSHeadCentre {
 	width: 196px;
 	height: 100%;
 	flow-children: down;
 	overflow: noclip;
 }
 
-.NSClockCaption
-{
+.NSClockCaption {
+	text-shadow: ohShadow3;
+	font-family: ohFaceBlock;
 	horizontal-align: center;
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
 	font-size: 14px;
 	letter-spacing: 1px;
-	color: #FFEFD7cc;
-	text-shadow: 0px 0px 0px 3 #10130D;
+	color: ohOffWhiteA80;
 	margin-top: 4px;
 }
 
-/* caption, clock, mode and match id fit the 96 px header (the match id was cut at its bottom, user 2026-11-23) */
-.NSClock
-{
+.NSClock {
+	font-family: ohFaceOracle;
 	horizontal-align: center;
 	margin: -2px 0px -6px 0px;
-	font-family: VALVEOracle, Reaver, sans-serif;
 	font-size: 36px;
 	font-weight: bold;
-	color: #FFEFD7;
-	text-shadow: 0px 0px 0px 5 #10130D;
+	color: ohOffWhite;
+	text-shadow: ohShadow5;
 }
 
-/* the game mode, its own line over the match id: one "STANDARD MATCH (LOBBY) | MATCH 121685912" line was cut
-   with an ellipsis (user 2026-11-23); a fixed width past the 196 px centre keeps either line whole */
-.NSMode
-{
+.NSMode,
+.NSMatch {
 	horizontal-align: center;
 	white-space: nowrap;
 	width: 320px;
 	text-align: center;
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
-	font-size: 11px;
-	letter-spacing: 1.5px;
-	color: #aeaa94aa;
-	text-shadow: 0px 0px 0px 2 #10130D;
+	color: ohBoardMutedA67;
+	text-shadow: ohShadow2;
 }
 
-.NSMatch
-{
-	horizontal-align: center;
-	white-space: nowrap;
-	width: 320px;
-	text-align: center;
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
-	font-size: 12px;
-	letter-spacing: 1px;
-	color: #aeaa94aa;
-	text-shadow: 0px 0px 0px 2 #10130D;
-	padding: 0px 6px;
-}
+.NSMode { font-family: ohFaceBlock; font-size: 11px; letter-spacing: 1.5px; }
 
-/* click copies the id (pg_board.js copyMatchId) */
-.NSMatch:hover
-{
-	color: #FFEFD7;
-}
+.NSMatch { font-family: ohFaceBlock; font-size: 12px; letter-spacing: 1px; padding: 0px 6px; }
 
-.NSMatch.NSCopied
-{
-	color: #9fd77a;
-}
+/* Click copies the id (pg_board.js copyMatchId) */
+.NSMatch:hover { color: ohOffWhite; }
 
-/* the copy carrier: laid out but never seen or hit */
-.NSCopyEntry
-{
+.NSMatch.NSCopied { color: #9fd77a; }
+
+.NSCopyEntry {
 	width: 10px;
 	height: 10px;
 	ignore-parent-flow: true;
 	opacity: 0;
 }
 
-/* ---------- body: spacers over the stock rows (restyled inline by pg_board.js) + label column ---------- */
+/* body: spacers over the stock rows, which pg_board.js restyles inline */
 
-.NSBody
-{
+.NSBody {
 	width: 100%;
 	height: 700px;
 	flow-children: right;
 	margin-top: 12px;
 }
 
-.NSTeam
-{
-	width: 702px;
-}
+.NSTeam { width: 702px; }
 
-/* ---------- column (pg_column.xml, one per stock row) ---------- */
+/* Column (pg_column.xml) */
 
-.NSColumn
-{
+.NSColumn {
 	width: 105px;
 	flow-children: down;
 	overflow: noclip;
 	transform-origin: 50% 0%;
 }
 
-/* dark paper behind plate, cells and souls, a plain rectangle: no tear on the stat columns (user
-   2026-10-26: "this part you actually don't need the paper tear"). (The stock torn card svgs,
-   key_player_bg_*, ignored wash-color and brightness live and stayed a light slab.) Height stays inside
-   the column's flow height: a fit-children parent counts ignore-parent-flow children too (live: a
-   552 px card pushed the items onto the graph). */
-.NSPaper
-{
-	ignore-parent-flow: true;
-	width: 105px;
-	height: 406px;
-	margin-top: 131px;
-	background-color: #1b1915ee;
+/* The stock torn card svgs (key_player_bg_*) ignored wash-color and brightness live and stayed a light
+   slab. Height stays inside the column's flow height: a fit-children parent counts ignore-parent-flow
+   children too (live: a 552 px card pushed the items onto the graph). */
+.NSPaper,
+.NSDmg {
+	background-color: ohBoardHeadA93;
 	background-image: url("s2r://panorama/images/textures/paper_tile_1k_01_psd.vtex");
 	background-size: 512px 512px;
 	background-repeat: repeat;
 	background-img-opacity: 0.25;
 }
 
-.NSColumnTeam2 .NSPaper
-{
-	background-color: #191a1fee;
+.NSPaper {
+	ignore-parent-flow: true;
+	width: 105px;
+	height: 406px;
+	margin-top: 131px;
 }
+
+.NSColumnTeam2 .NSPaper { background-color: ohSapphirePaperA93; }
 
 /* hero card (a plain rectangle: the stock rough_edge masks carry no alpha and mask nothing) */
-/* the hero art alone: the stock cards are cut out, so no box behind them (user 2026-11-23: "remove the bg of the
-   hero banner"); the page shows through around the hero */
-.NSPortrait
-{
-	width: 105px;
-	height: 139px;
-	margin-bottom: -4px;
-}
+.NSPortrait { width: 105px; height: 139px; margin-bottom: -4px; }
 
-/* winners keep the gloat card; a losing column (NSLoss) swaps to the critical card */
 .NSPortraitLoss,
-.NSColumn.NSLoss .NSPortraitWin
-{
+.NSColumn.NSLoss .NSPortraitWin {
 	visibility: collapse;
 }
 
-.NSColumn.NSLoss .NSPortraitLoss
-{
-	visibility: visible;
-}
+.NSColumn.NSLoss .NSPortraitLoss { visibility: visible; }
 
-/* name plate: the stock team colour at full strength, fading to the stock darker team tone like
-   team1ColorFade / team2ColorFade. (The light chat_texture grain overlay greyed it to beige and
-   lavender; user, 2026-10-25: "too washed, base game has high vibrance".) */
-.NSPlate
-{
+/* The light chat_texture grain overlay greyed the name plate to beige and lavender. */
+.NSPlate {
 	width: 100%;
 	height: 36px;
-	background-color: gradient( linear, 0% 0%, 0% 100%, from( #E8920C ), to( #B86A08 ) );
-	border-bottom: 1px solid #10130D;
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( ohBoardAmber ), to( #B86A08 ) );
+	border-bottom: 1px solid ohOffBlack;
 }
 
-.NSColumnTeam2 .NSPlate
-{
+.NSColumnTeam2 .NSPlate {
 	background-color: gradient( linear, 0% 0%, 0% 100%, from( #5A86DC ), to( #3A5CA8 ) );
 }
 
-/* long names wrap to two lines like the target (EMPTY DREAMS), then shrink */
 .NSPlate Label,
-.NSPlate CitadelUserName
-{
+.NSPlate CitadelUserName {
 	width: 100px;
 	max-height: 33px;
-	horizontal-align: center;
-	vertical-align: center;
+	align: center center;
 	text-align: center;
-	font-family: VALVEOracle, Reaver, sans-serif;
 	font-size: 15px;
 	line-height: 15px;
 	font-weight: bold;
 	text-transform: uppercase;
 	text-overflow: shrink;
-	color: #201500;
+	color: ohBoardInk;
 }
 
 .NSColumnTeam2 .NSPlate Label,
-.NSColumnTeam2 .NSPlate CitadelUserName
-{
-	color: #FFFFFF;
-	text-shadow: 0px 0px 0px 3 #10130D;
+.NSColumnTeam2 .NSPlate CitadelUserName {
+	color: ohWhite;
 }
 
-/* stat cells: ledger rows, translucent team tints over the paper, ink rules, Oracle numbers */
-.NSCells
-{
+.NSCells,
+.NSRowLabels,
+.NSDmgLabels {
 	width: 100%;
 	flow-children: down;
 	margin-top: 6px;
 }
 
-.NSCell
-{
+.NSCell {
 	width: 100%;
 	height: 38px;
-	background-color: #D4860B14;
-	border-bottom: 1px solid #10130D99;
+	background-color: ohTeam1A8;
+	border-bottom: 1px solid ohOffBlackA60;
 }
 
-.NSCell.NSOdd
-{
-	background-color: #D4860B08;
-}
+.NSCell.NSOdd { background-color: ohTeam1A3; }
+.NSColumnTeam2 .NSCell { background-color: ohTeam2A8; }
+.NSColumnTeam2 .NSCell.NSOdd { background-color: ohTeam2A3; }
 
-.NSColumnTeam2 .NSCell
-{
-	background-color: #4D75C314;
-}
-
-.NSColumnTeam2 .NSCell.NSOdd
-{
-	background-color: #4D75C308;
-}
-
-.NSCellValue
-{
-	horizontal-align: center;
-	vertical-align: center;
+.NSCellValue {
+	font-family: ohFaceOracle;
+	align: center center;
 	text-align: center;
-	font-family: VALVEOracle, Reaver, sans-serif;
 	font-size: 21px;
 	font-weight: bold;
-	color: #FFEFD7;
-	text-shadow: 0px 0px 0px 4 #10130D;
+	color: ohOffWhite;
+	text-shadow: ohShadow4;
 }
 
-/* best of 12: team starburst behind the number with the stock wobble. The label fits the number
-   (a fixed 64x38 box was narrower than "27,731" and the text sat at its top, so the burst was
-   off-centre; line-height 38px pushed the text below the burst live). Auto size plus symmetric
-   padding keeps the text where the plain cells put it and the burst on the text's centre.
-   Solid, saturated ink instead of the stock "shine" gradients plus brightness 1.3, which read
-   washed out at this size (user, 2026-10-25). */
-.NSCell.NSBest
-{
-	overflow: noclip;
-}
+/* best of 12: a fixed 64x38 box was narrower than "27,731", and line-height 38px pushed the text below the
+   burst (live) */
+.NSCell.NSBest { overflow: noclip; }
 
-.NSCell.NSBest .NSCellValue
-{
+/* no max-width, nowrap or text-overflow on these labels: they put the number small and left of its
+	   burst (live 2026-11-13) */
+.NSCell.NSBest .NSCellValue {
 	min-width: 42px;
-	/* no max-width, nowrap or text-overflow on these labels: they put the number small and left of its burst (user, live 2026-11-13) */
 	padding: 8px 3px;
 	background-size: 42px 42px;
 	background-repeat: no-repeat;
 	background-position: 50% 50%;
 	background-img-opacity: 0.9;
-	text-shadow: 0px 0px 0px 4 #10130D;
+	text-shadow: ohShadow4;
 	animation-name: NSGroove;
 	animation-duration: 2s;
 	animation-iteration-count: infinite;
 	animation-timing-function: linear;
 }
 
-.NSColumnTeam1 .NSCell.NSBest .NSCellValue
-{
+.NSColumnTeam1 .NSCell.NSBest .NSCellValue {
 	background-image: url("s2r://panorama/images/post_game/starburst_team1.vsvg");
 }
 
-.NSColumnTeam2 .NSCell.NSBest .NSCellValue
-{
+.NSColumnTeam2 .NSCell.NSBest .NSCellValue {
 	background-image: url("s2r://panorama/images/post_game/starburst_team2.vsvg");
 }
 
@@ -577,16 +431,19 @@
 .NSBest_kills .NSCellValue { color: #FF4040; }
 .NSBest_assists .NSCellValue { color: #FF7033; }
 .NSBest_heal .NSCellValue { color: #6CFF3A; }
-.NSColumnTeam1 .NSBest_pdmg .NSCellValue,
-.NSColumnTeam1 .NSBest_odmg .NSCellValue { color: #FFC24A; }
-.NSColumnTeam2 .NSBest_pdmg .NSCellValue,
-.NSColumnTeam2 .NSBest_odmg .NSCellValue { color: #7CC4FF; }
 
-/* MVP / Key Player slip pinned over the portrait's lower edge: gold paper scrap with a torn edge,
-   the stock trophy art and dark ink text (svg backgrounds ignore wash-color, so the slip is a
-   coloured, masked panel) */
-.NSAward
-{
+.NSColumnTeam1 .NSBest_pdmg .NSCellValue,
+.NSColumnTeam1 .NSBest_odmg .NSCellValue {
+	color: #FFC24A;
+}
+
+.NSColumnTeam2 .NSBest_pdmg .NSCellValue,
+.NSColumnTeam2 .NSBest_odmg .NSCellValue {
+	color: #7CC4FF;
+}
+
+/* svg backgrounds ignore wash-color, so the slip is a coloured, masked panel */
+.NSAward {
 	ignore-parent-flow: true;
 	visibility: collapse;
 	width: 108px;
@@ -594,12 +451,12 @@
 	margin-top: 104px;
 	margin-left: -2px;
 	flow-children: right;
-	background-color: #c6a269;
+	background-color: ohBoardTan;
 	background-image: url("s2r://panorama/images/hud/top_bar/chat_texture_png.vtex");
 	background-size: 120px 120px;
 	background-repeat: repeat;
 	background-img-opacity: 0.35;
-	opacity-mask: url("s2r://panorama/images/detailed_postgame/torn_award.vtex") 1;
+	opacity-mask: url("s2r://panorama/images/post_game/commend_bg_psd.vtex") 1;
 	opacity-mask-scale: 100% 100%;
 	transform-origin: 10% 50%;
 	pre-transform-rotate2d: -3deg;
@@ -607,18 +464,13 @@
 }
 
 .NSColumn.NSKey .NSAward,
-.NSColumn.NSMVP .NSAward
-{
+.NSColumn.NSMVP .NSAward {
 	visibility: visible;
 }
 
-.NSColumn.NSMVP .NSAward
-{
-	background-color: #E6C694;
-}
+.NSColumn.NSMVP .NSAward { background-color: #E6C694; }
 
-.NSColumn.NSIn .NSAward
-{
+.NSColumn.NSIn .NSAward {
 	animation-name: NSStamp;
 	animation-duration: 0.5s;
 	animation-timing-function: cubic-bezier( 0.3, 1.6, 0.5, 1 );
@@ -626,8 +478,7 @@
 	animation-delay: 0.7s;
 }
 
-.NSAwardTrophy
-{
+.NSAwardTrophy {
 	width: 24px;
 	height: 28px;
 	margin-left: 5px;
@@ -638,45 +489,33 @@
 	background-repeat: no-repeat;
 }
 
-.NSColumn.NSMVP .NSAwardTrophy
-{
-	background-image: url("s2r://panorama/images/post_game/mvp_trophy.vsvg");
-}
+.NSColumn.NSMVP .NSAwardTrophy { background-image: url("s2r://panorama/images/post_game/mvp_trophy.vsvg"); }
 
-.NSAwardText
-{
+.NSAwardText {
+	font-family: ohFaceOracle;
 	width: fill-parent-flow( 1.0 );
 	vertical-align: center;
 	margin-left: 3px;
 	margin-right: 3px;
-	font-family: VALVEOracle, Reaver, sans-serif;
 	font-size: 13px;
 	white-space: nowrap;
 	text-overflow: shrink;
 	font-weight: bold;
 	letter-spacing: 0.5px;
 	text-transform: uppercase;
-	color: #201500;
+	color: ohBoardInk;
 }
 
-/* souls by source: ink strokes, stock flat palette */
-.NSSouls
-{
+.NSSouls {
 	width: 100%;
 	height: 92px;
 	margin-top: 4px;
 	flow-children: down;
 }
 
-.NSSrc
-{
-	width: 100%;
-	height: 18px;
-	border-bottom: 1px solid #10130D55;
-}
+.NSSrc { width: 100%; height: 18px; border-bottom: 1px solid ohOffBlackA33; }
 
-.NSSrcBar
-{
+.NSSrcBar {
 	height: 100%;
 	background-color: #888070;
 	transform-origin: 0% 50%;
@@ -685,40 +524,35 @@
 
 /* arrival: JS adds NSShow to the souls block a frame after creating the rows (never animate a
    panel that is not laid out yet) */
-.NSSouls.NSShow .NSSrcBar
-{
+.NSSouls.NSShow .NSSrcBar {
 	animation-name: NSInkStroke;
 	animation-duration: 0.42s;
 	animation-timing-function: cubic-bezier( 0.25, 1, 0.5, 1 );
 	animation-fill-mode: forwards;
 }
 
-.NSSrcName
-{
+.NSSrcName {
+	text-shadow: ohShadow3;
+	font-family: ohFaceBlock;
 	vertical-align: center;
 	margin-left: 4px;
-	/* stops before the right-aligned .NSSrcPct: 105 - 4 - 4 - ~28 (4 digits at 12 px) - gap */
 	max-width: 66px;
 	white-space: nowrap;
 	text-overflow: shrink;
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
 	font-size: 11px;
 	letter-spacing: 0.5px;
 	text-transform: uppercase;
-	color: #FFEFD7;
-	text-shadow: 0px 0px 0px 3 #10130D;
+	color: ohOffWhite;
 }
 
-.NSSrcPct
-{
-	horizontal-align: right;
-	vertical-align: center;
+.NSSrcPct {
+	font-family: ohFaceOracle;
+	text-shadow: ohShadow3;
+	align: right center;
 	margin-right: 4px;
-	font-family: VALVEOracle, Reaver, sans-serif;
 	font-size: 12px;
 	font-weight: bold;
-	color: #FFEFD7;
-	text-shadow: 0px 0px 0px 3 #10130D;
+	color: ohOffWhite;
 }
 
 /* the labels are not animated: an opacity-0 resting state on these labels never came back live */
@@ -727,64 +561,49 @@
 .NSSouls.NSShow .NSSrc.NSR3 .NSSrcBar { animation-delay: 0.15s; }
 .NSSouls.NSShow .NSSrc.NSR4 .NSSrcBar { animation-delay: 0.20s; }
 
-/* saturated source colours (the stock "flat" defines read greyed out here; user 2026-10-25) */
-.NSSrc_troopers .NSSrcBar { background-color: #F0A21E; }
+/* The stock "flat" colour defines read greyed out here */
+.NSSrc_troopers .NSSrcBar { background-color: ohSourceOrange; }
 .NSSrc_neutrals .NSSrcBar { background-color: #7CBC1D; }
 .NSSrc_breakables .NSSrcBar { background-color: #E8641A; }
 .NSSrc_bonus .NSSrcBar { background-color: #1FC98A; }
-.NSSrc_kills .NSSrcBar { background-color: #E8302E; }
+.NSSrc_kills .NSSrcBar { background-color: ohSourceRed; }
 .NSSrc_objectives .NSSrcBar { background-color: #3D7BF0; }
-.NSSrc_urn .NSSrcBar { background-color: #2CB8D0; }
+.NSSrc_urn .NSSrcBar { background-color: ohSourceCyan; }
 .NSSrc_assists .NSSrcBar { background-color: #C2502A; }
-.NSSrc_denies .NSSrcBar { background-color: #9A9A9A; }
+.NSSrc_denies .NSSrcBar { background-color: ohBoardGrey; }
 
-/* ---------- label column ---------- */
+/* Label column */
 
-.NSLabels
-{
-	width: 196px;
-	flow-children: down;
-}
+.NSLabels { width: 196px; flow-children: down; }
 
-/* spacer over the portrait, plate and award rows, so the row labels line up with the cells */
-.NSOrg
-{
+.NSOrg {
 	width: 100%;
 	height: 171px;
+	transition-property: opacity;
+	transition-duration: 0.2s;
 }
 
-/* the line at the bottom of the spacer over the portraits saying the row names are clickable */
-.NSRowHint
-{
+/* pg_board.js rowHint shows this; no fade (an opacity-0 resting state on these labels never came back
+	   live) */
+.NSRowHint {
+	font-family: ohFaceBlock;
 	width: 100%;
 	vertical-align: bottom;
 	margin-bottom: 8px;
 	text-align: center;
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
 	font-size: 10px;
 	letter-spacing: 1px;
-	color: #FFEFD766;
-	/* shown (pg_board.js rowHint) until the player has clicked a row name; no fade (an opacity-0 resting state on
-	   these labels never came back live) */
+	color: ohOffWhiteA40;
 	visibility: collapse;
 }
 
-.NSRowHint.NSRowHintOn
-{
-	visibility: visible;
-}
+.NSRowHint.NSRowHintOn { visibility: visible; }
 
-/* a row name is clickable: it changes that row's stat (pg_board.js cycleRow) */
-.NSRowLabel.NSCycle:hover
-{
-	color: #FFEFD7;
-	background-color: #FFEFD710;
-}
+/* Pg_board.js cycleRow */
+.NSRowLabel.NSCycle:hover { color: ohOffWhite; background-color: ohOffWhiteA6; }
 
-/* the hovered row name's kind (pg_board.js rowPips): a bar per stat on the middle of its bottom border, the shown
-   one lit; placed out of the column's flow at the row's bottom (its y set by script) */
-.NSRowPips
-{
+/* pg_board.js rowPips sets its y: placed out of the column's flow at the row's bottom */
+.NSRowPips {
 	ignore-parent-flow: true;
 	horizontal-align: center;
 	width: fit-children;
@@ -793,96 +612,52 @@
 	visibility: collapse;
 }
 
-.NSRowPips.NSRowPipsOn
-{
-	visibility: visible;
-}
+.NSRowPips.NSRowPipsOn { visibility: visible; }
 
-.NSRowPip
-{
+.NSRowPip {
 	width: 14px;
 	height: 3px;
 	margin: 0px 2px;
 	border-radius: 1px;
-	background-color: #FFEFD733;
+	background-color: ohOffWhiteA20;
 	visibility: collapse;
 }
 
-.NSRowPip.NSRowPipShown
-{
-	visibility: visible;
-}
+.NSRowPip.NSRowPipShown { visibility: visible; }
+.NSRowPip.NSRowPipOn { background-color: ohOffWhite; }
 
-.NSRowPip.NSRowPipOn
-{
-	background-color: #FFEFD7;
-}
+.NSRowLabel.NSRowLabelEmpty { color: ohOffWhiteA27; }
 
-.NSRowLabel.NSRowLabelEmpty
-{
-	color: #FFEFD744;
-}
-
-/* the hidden save page (pg_board.js prefs*): laid out, never seen or hit */
-.NSPrefsWrap
-{
-	width: 10px;
-	height: 10px;
-	ignore-parent-flow: true;
-	visibility: collapse;
-}
-
-.NSPrefs
-{
-	width: 100%;
-	height: 100%;
-	opacity: 0.01;
-}
-
-.NSRowLabels
-{
-	width: 100%;
-	flow-children: down;
-	margin-top: 6px;
-}
-
-.NSRowLabel
-{
+.NSRowLabel {
+	text-shadow: ohShadow3;
+	font-family: ohFaceBlock;
 	width: 100%;
 	height: 38px;
 	padding-top: 10px;
 	text-align: center;
 	vertical-align: top;
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
 	font-size: 16px;
 	letter-spacing: 1.5px;
 	text-transform: uppercase;
-	color: #FFEFD7cc;
-	text-shadow: 0px 0px 0px 3 #10130D;
-	border-bottom: 1px solid #10130D55;
+	color: ohOffWhiteA80;
+	border-bottom: 1px solid ohOffBlackA33;
 }
 
-.NSSoulsLabel
-{
+.NSSoulsLabel {
 	height: 96px;
 	padding-top: 38px;
-	border-bottom: 0px solid #00000000;
+	border-bottom: 0px solid ohBlackA0;
 	transition-property: opacity;
 	transition-duration: 0.3s;
 }
 
-.NSSoulsLabel.NSEmpty
-{
-	opacity: 0.35;
-}
+.NSSoulsLabel.NSEmpty { opacity: 0.35; }
 
-/* a row with nothing to say in this game (Street Brawl: no souls by source, every player on the same total
-   souls) is dropped from the label column and every player column (pg_board.js dropRow) */
+/* pg_board.js dropRow removes a row with nothing to say from the label column and every player column */
 .NSLabels.NSNoSouls .NSSoulsLabel,
 .NSColumn.NSNoSouls .NSSouls,
 .NSLabels.NSNoTotal .NSTotalLabel,
-.NSColumn.NSNoTotal .NSSlot0
-{
+.NSColumn.NSNoTotal .NSSlot0 {
 	height: 0px;
 	padding-top: 0px;
 	margin-top: 0px;
@@ -894,36 +669,26 @@
 .NSColumn.NSNoSouls .NSPaper { height: 310px; }
 .NSColumn.NSNoTotal.NSNoSouls .NSPaper { height: 272px; }
 
-.NSItemsLabel
-{
-	height: 110px;
-	padding-top: 40px;
-	border-bottom: 0px solid #00000000;
-}
+.NSItemsLabel { height: 110px; padding-top: 40px; border-bottom: 0px solid ohBlackA0; }
 
-/* under FINAL ITEMS: asking deadlock-api for the buy times, or why there are none (pg_board.js buyNote) */
-.NSBuyNote
-{
+/* Under FINAL ITEMS: pg_board.js buyNote */
+.NSBuyNote {
+	font-family: ohFaceBlock;
 	width: 100%;
 	margin-top: -52px;
 	padding: 0px 14px;
 	text-align: center;
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
 	font-size: 10px;
 	letter-spacing: 1px;
 	color: #E8A25Ccc;
 	visibility: collapse;
 }
 
-.NSBuyNote.NSBuyNoteOn
-{
-	visibility: visible;
-}
+.NSBuyNote.NSBuyNoteOn { visibility: visible; }
 
-/* ---------- soul lead graph ---------- */
+/* Soul lead graph */
 
-.NSGraph
-{
+.NSGraph {
 	width: 100%;
 	flow-children: down;
 	margin-top: 8px;
@@ -931,38 +696,26 @@
 	visibility: collapse;
 }
 
-.NSGraph.NSOn
-{
-	visibility: visible;
-	opacity: 0;
-}
+.NSGraph.NSOn { visibility: visible; opacity: 0; }
 
-.NSGraph.NSOn.NSShow
-{
+.NSGraph.NSOn.NSShow {
 	animation-name: NSRiseIn;
 	animation-duration: 0.35s;
 	animation-timing-function: ease-out;
 	animation-fill-mode: forwards;
 }
 
-.NSGraphPlot
-{
+.NSGraphPlot {
 	width: 1600px;
 	height: 112px;
 	background-color: #15130fdd;
-	background-image: url("s2r://panorama/images/textures/paper_tile_1k_02_dark_psd.vtex");
-	background-size: 1024px 1024px;
-	background-repeat: repeat;
-	background-img-opacity: 0.5;
-	opacity-mask: url("s2r://panorama/images/detailed_postgame/torn_graph.vtex") 1;
-	opacity-mask-scale: 100% 100%;
+	opacity-mask: url("s2r://panorama/images/post_game/commend_bg_psd.vtex") 1;
 }
 
-/* dots, peak labels and the final-lead pill: over the plot, not in it (the plot's opacity-mask cuts its children
-   to the torn paper). The same 1600 x 112 box as the plot; noclip so the pill may pass the paper's right edge.
-   pg_board.js wipes it in with a stepped clip and clears the clip when the wipe is done. */
-.NSGraphDraw
-{
+/* dots, peak labels and the final-lead pill: over the plot, not in it (the plot's opacity-mask cuts its
+   children to the torn paper); noclip so the pill may pass the paper's right edge. pg_board.js wipes it in
+   with a stepped clip and clears the clip when the wipe is done. */
+.NSGraphDraw {
 	ignore-parent-flow: true;
 	width: 1600px;
 	height: 112px;
@@ -970,334 +723,204 @@
 }
 
 .NSGraphCanvas,
-.NSGraphMarks
-{
+.NSGraphMarks {
 	width: 100%;
 	height: 100%;
 }
 
-.NSGraphMid
-{
+.NSGraphMid {
 	width: 1512px;
 	height: 1px;
 	vertical-align: center;
-	background-color: #FFEFD740;
+	background-color: ohOffWhiteA25;
 }
 
-.NSGraphCaptionRow
-{
-	flow-children: right;
-	margin-left: 20px;
-}
+.NSGraphCaptionRow { flow-children: right; margin-left: 20px; }
 
-.NSGraphTopRow
-{
-	vertical-align: top;
-	margin-top: 11px;
-}
+.NSGraphTopRow { vertical-align: top; margin-top: 11px; }
 
-.NSGraphBottomRow
-{
-	vertical-align: bottom;
-	margin-bottom: 10px;
-}
+.NSGraphBottomRow { vertical-align: bottom; margin-bottom: 10px; }
 
-.NSGraphCaption
-{
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
-	font-size: 12px;
-	font-weight: bold;
-	letter-spacing: 1px;
-	text-shadow: 0px 0px 0px 3 #10130D;
-}
+.NSGraphCaption { text-shadow: ohShadow3; font-family: ohFaceBlock; font-size: 12px; font-weight: bold; letter-spacing: 1px; }
 
-.NSGraphScale
-{
+.NSGraphScale {
+	font-family: ohFaceOracle;
+	text-shadow: ohShadow3;
 	margin-left: 8px;
-	font-family: VALVEOracle, Reaver, sans-serif;
 	font-size: 13px;
 	font-weight: bold;
-	text-shadow: 0px 0px 0px 3 #10130D;
 	opacity: 0.7;
 }
 
-.NSGraphTop
-{
-	color: #FBDCA0;
-}
+.NSGraphTop { color: ohAmberBright; }
 
-.NSGraphBottom
-{
-	color: #BDCBFF;
-}
+.NSGraphBottom { color: ohSapphireBright; }
 
-/* objective, peak and end dots: a dark ring with a coloured core */
 .NSGraphObj,
 .NSGraphPeakDot,
-.NSGraphEndDot
-{
+.NSGraphEndDot {
 	width: 10px;
 	height: 10px;
 	border-radius: 50%;
-	background-color: #10130D;
+	background-color: ohOffBlack;
 }
 
-.NSGraphDotCore
-{
+.NSGraphDotCore {
 	width: 6px;
 	height: 6px;
-	horizontal-align: center;
-	vertical-align: center;
+	align: center center;
 	border-radius: 50%;
 	background-color: #FFB23A;
 }
 
-.NSObjTeam2 .NSGraphDotCore
-{
-	background-color: #86A9FF;
-}
+.NSObjTeam2 .NSGraphDotCore { background-color: #86A9FF; }
 
 .NSGraphPeakDot .NSGraphDotCore,
-.NSGraphEndDot .NSGraphDotCore
-{
-	background-color: #FFEFD7;
+.NSGraphEndDot .NSGraphDotCore {
+	background-color: ohOffWhite;
 }
 
 .NSGraphPeakDot.NSPeakDotTeam1,
-.NSGraphEndDot.NSPeakDotTeam1
-{
-	background-color: #E8920C;
+.NSGraphEndDot.NSPeakDotTeam1 {
+	background-color: ohBoardAmber;
 }
 
 .NSGraphPeakDot.NSPeakDotTeam2,
-.NSGraphEndDot.NSPeakDotTeam2
-{
-	background-color: #4D7FE0;
+.NSGraphEndDot.NSPeakDotTeam2 {
+	background-color: ohBoardSapphire;
 }
 
-.NSGraphPeak
-{
+.NSGraphPeak {
+	text-shadow: ohShadow3;
+	font-family: ohFaceBlock;
 	width: 140px;
 	text-align: center;
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
 	font-size: 12px;
 	font-weight: bold;
 	letter-spacing: 1px;
-	color: #FBDCA0;
-	text-shadow: 0px 0px 0px 3 #10130D;
+	color: ohAmberBright;
 	visibility: collapse;
 }
 
-.NSGraphPeak.NSPeakTeam2
-{
-	color: #BDCBFF;
-}
+.NSGraphPeak.NSPeakTeam2 { color: ohSapphireBright; }
+.NSGraphPeak.NSOn { visibility: visible; }
 
-.NSGraphPeak.NSOn
-{
-	visibility: visible;
-}
-
-/* the final lead, in the leader's colour */
-.NSGraphEnd
-{
+.NSGraphEnd {
+	font-family: ohFaceOracle;
 	height: 22px;
 	padding: 3px 9px 0px 9px;
 	border-radius: 3px;
-	font-family: VALVEOracle, Reaver, sans-serif;
 	font-size: 15px;
 	font-weight: bold;
-	color: #201500;
-	background-color: #E8920C;
+	color: ohBoardInk;
+	background-color: ohBoardAmber;
 }
 
-.NSGraphEnd.NSEndTeam1
-{
-	background-color: #E8920C;
+.NSSrc.NSOff,
+.NSDmgLine.NSOff,
+.NSGraphEnd.NSOff {
+	visibility: collapse;
 }
 
-.NSGraphEnd.NSEndTeam2
-{
-	color: #FFFFFF;
-	background-color: #4D7FE0;
-	text-shadow: 0px 0px 0px 2 #10130D;
-}
+.NSGraphEnd.NSEndTeam1 { background-color: ohBoardAmber; }
+.NSGraphEnd.NSEndTeam2 { color: ohWhite; background-color: ohBoardSapphire; text-shadow: ohShadow2; }
 
-/* ---------- stat timeline: the board's numbers at a hovered graph column (pg_board.js hoverAt) ---------- */
+/* Stat timeline (pg_board.js hoverAt) */
 
-/* over the plot, the same 1600 x 112 box; only the strips take the mouse */
-.NSGraphHover
-{
+.NSGraphHover {
 	ignore-parent-flow: true;
 	width: 1600px;
 	height: 112px;
 	overflow: noclip;
 }
 
-.NSGraphStrips
-{
-	width: 100%;
-	height: 100%;
-}
+.NSGraphStrips { width: 100%; height: 100%; }
 
-/* one per stock graph column; margin-left and width from pg_board.js */
-.NSGraphStrip
-{
-	height: 100%;
-	background-color: #00000000;
-}
+/* Margin-left and width from pg_board.js */
+.NSGraphStrip { height: 100%; background-color: ohBlackA0; }
 
-.NSGraphCursor
-{
+.NSGraphCursor {
 	width: 2px;
 	height: 112px;
-	background-color: #FFEFD7aa;
+	background-color: ohOffWhiteA67;
 	visibility: collapse;
 }
 
-.NSGraphCursorDot
-{
+.NSGraphCursorDot {
 	width: 12px;
 	height: 12px;
 	border-radius: 50%;
-	background-color: #10130D;
+	background-color: ohOffBlack;
 	visibility: collapse;
 }
 
-.NSGraphCursorDot.NSPeakDotTeam1
-{
-	background-color: #E8920C;
-}
+.NSGraphCursorDot.NSPeakDotTeam1 { background-color: ohBoardAmber; }
+.NSGraphCursorDot.NSPeakDotTeam2 { background-color: ohBoardSapphire; }
 
-.NSGraphCursorDot.NSPeakDotTeam2
-{
-	background-color: #4D7FE0;
-}
+.NSGraphCursorDot .NSGraphDotCore { background-color: ohOffWhite; }
 
-.NSGraphCursorDot .NSGraphDotCore
-{
-	background-color: #FFEFD7;
-}
-
-/* the time and the lead at the column, beside the cursor (CHIP_W in pg_board.js) */
-.NSGraphChip
-{
+.NSGraphChip {
+	font-family: ohFaceOracle;
 	width: 112px;
 	height: 22px;
 	margin-top: 4px;
 	padding-top: 3px;
 	border-radius: 3px;
 	text-align: center;
-	font-family: VALVEOracle, Reaver, sans-serif;
 	font-size: 14px;
 	font-weight: bold;
-	color: #FFEFD7;
-	background-color: #10130Ddd;
+	color: ohOffWhite;
+	background-color: ohOffBlackA87;
 	visibility: collapse;
 }
 
-.NSGraphChip.NSChipTeam1
-{
-	color: #201500;
-	background-color: #E8920C;
-}
-
-.NSGraphChip.NSChipTeam2
-{
-	color: #FFFFFF;
-	background-color: #4D7FE0;
-}
+.NSGraphChip.NSChipTeam1 { color: ohBoardInk; background-color: ohBoardAmber; }
+.NSGraphChip.NSChipTeam2 { color: ohWhite; background-color: ohBoardSapphire; }
 
 .NSGraphHover.NSHoverOn .NSGraphCursor,
 .NSGraphHover.NSHoverOn .NSGraphCursorDot,
-.NSGraphHover.NSHoverOn .NSGraphChip
-{
+.NSGraphHover.NSHoverOn .NSGraphChip {
 	visibility: visible;
 }
 
-.NSGraphHover.NSHoverOn .NSGraphCursorDot.NSNoLead
-{
-	visibility: collapse;
-}
+.NSGraphHover.NSHoverOn .NSGraphCursorDot.NSNoLead { visibility: collapse; }
 
-/* the clock reads amber at a hovered time (NSAtTime on the frame; the numbers keep their own colours, the best-of-12
-   ones their stat colour); a number no graph gives over time (assists) stays final, dimmed */
-.NSAtTime .NSClock
-{
-	color: #FBDCA0;
-}
+.NSAtTime .NSClock { color: ohAmberBright; }
 
-.NSCell.NSCellFinal .NSCellValue
-{
-	opacity: 0.35;
-}
+.NSCell.NSCellFinal .NSCellValue { opacity: 0.35; }
 
-/* a row label with a note while hovering ("HEALING (NO BARRIER)") */
-.NSRowLabel.NSRowLabelNote
-{
-	font-size: 13px;
-	letter-spacing: 0.5px;
-	padding-top: 12px;
-}
+.NSRowLabel.NSRowLabelNote { font-size: 13px; letter-spacing: 0.5px; padding-top: 12px; }
 
-/* souls by source while hovering: no arrival stroke on every move */
-.NSSouls.NSStatic .NSSrcBar
-{
-	transform: scale3d( 1, 1, 1 );
-	animation-name: none;
-}
+.NSSouls.NSStatic .NSSrcBar { transform: scale3d( 1, 1, 1 ); animation-name: none; }
 
-.NSSouls.NSSoulsFinal
-{
-	opacity: 0.45;
-}
+.NSSouls.NSSoulsFinal { opacity: 0.45; }
 
-.NSGraphTicks
-{
-	width: 1600px;
-	height: 18px;
-}
+.NSGraphTicks { width: 1600px; height: 18px; }
 
-.NSTick
-{
+.NSTick {
+	font-family: ohFaceBlock;
 	width: 60px;
 	text-align: center;
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
 	font-size: 12px;
-	color: #aeaa94;
-	text-shadow: 0px 0px 0px 2 #10130D;
+	color: ohBoardMuted;
+	text-shadow: ohShadow2;
 }
 
-/* the match length, under the end of the line */
-.NSTick.NSTickEnd
-{
-	color: #FFEFD7;
-}
+.NSTick.NSTickEnd { color: ohOffWhite; }
 
-.NSGraphEvents
-{
-	width: 1600px;
-	height: 30px;
-}
+.NSGraphEvents { width: 1600px; height: 30px; }
 
-/* Objective drop lines, outside the paper's mask: from just under each dot (margin-top and height set by
-   pg_board.js) past the 112 px plot and the 18 px ticks to 4 px into the icons (STEM_END 134). */
-.NSGraphStems
-{
+/* Margin-top and height set by pg_board.js */
+.NSGraphStems {
 	ignore-parent-flow: true;
 	width: 1600px;
 	height: 134px;
 	overflow: noclip;
 }
 
-.NSStem
-{
-	width: 2px;
-	background-color: #FFEFD722;
-}
+.NSStem { width: 2px; background-color: ohOffWhiteA13; }
 
-.NSGraph.NSShow .NSStem
-{
+.NSGraph.NSShow .NSStem {
 	opacity: 0;
 	animation-name: NSStemIn;
 	animation-duration: 0.28s;
@@ -1314,29 +937,26 @@
 .NSGraph.NSShow .NSStem.NSW6 { animation-delay: 0.70s; }
 .NSGraph.NSShow .NSStem.NSW7 { animation-delay: 0.75s; }
 
-@keyframes 'NSStemIn'
-{
+@keyframes 'NSStemIn' {
 	0% { opacity: 0; }
 	100% { opacity: 1; }
 }
 
-.NSEvent
-{
+.NSEvent {
 	width: 22px;
 	height: 22px;
 	background-size: contain;
 	background-position: center;
 	background-repeat: no-repeat;
 	background-image: url("s2r://panorama/images/minimap/objective_icon_t1.vsvg");
-	wash-color: #D4860B;
+	wash-color: ohTeam1;
 	transform-origin: 50% 50%;
 }
 
 /* opacity 0 sits in the same rule as the animation (the header logo pattern, which works live);
    a separate opacity-0 resting rule left these icons hidden. The graph itself is transparent
    until NSShow, so nothing flashes. */
-.NSGraph.NSShow .NSEvent
-{
+.NSGraph.NSShow .NSEvent {
 	opacity: 0;
 	animation-name: NSStampIcon;
 	animation-duration: 0.28s;
@@ -1346,22 +966,12 @@
 }
 
 .NSEvent.NSEvTier2,
-.NSEvent.NSEvBase
-{
+.NSEvent.NSEvBase {
 	background-image: url("s2r://panorama/images/minimap/objective_icon_t2.vsvg");
 }
 
-.NSEvent.NSEvBase
-{
-	width: 26px;
-	height: 26px;
-}
-
-.NSEvent.NSEvTeam2
-{
-	wash-color: #4D75C3;
-}
-
+.NSEvent.NSEvBase { width: 26px; height: 26px; }
+.NSEvent.NSEvTeam2 { wash-color: ohTeam2; }
 .NSGraph.NSShow .NSEvent.NSW1 { animation-delay: 0.45s; }
 .NSGraph.NSShow .NSEvent.NSW2 { animation-delay: 0.50s; }
 .NSGraph.NSShow .NSEvent.NSW3 { animation-delay: 0.55s; }
@@ -1370,10 +980,9 @@
 .NSGraph.NSShow .NSEvent.NSW6 { animation-delay: 0.70s; }
 .NSGraph.NSShow .NSEvent.NSW7 { animation-delay: 0.75s; }
 
-/* ---------- progress bar (outside NSFrame, in the label column's empty logo slot) ---------- */
+/* progress bar (outside NSFrame, in the label column's empty logo slot) */
 
-.NSProgress
-{
+.NSProgress {
 	horizontal-align: center;
 	width: 196px;
 	margin-top: 196px;
@@ -1381,13 +990,9 @@
 	visibility: collapse;
 }
 
-.NSBoard.NSBusy .NSProgress
-{
-	visibility: visible;
-}
+.NSBoard.NSBusy .NSProgress { visibility: visible; }
 
-.NSProgress.NSDone
-{
+.NSProgress.NSDone {
 	animation-name: NSInkDry;
 	animation-duration: 0.35s;
 	animation-timing-function: ease-in;
@@ -1395,38 +1000,35 @@
 	animation-fill-mode: forwards;
 }
 
-.NSProgressText
-{
+.NSProgressText {
+	text-shadow: ohShadow3;
+	font-family: ohFaceBlock;
 	horizontal-align: center;
-	font-family: VALVEPulp, "Noto Sans", sans-serif;
 	font-size: 13px;
 	letter-spacing: 1.5px;
 	text-transform: uppercase;
-	color: #FFEFD7cc;
-	text-shadow: 0px 0px 0px 3 #10130D;
+	color: ohOffWhiteA80;
 	margin-bottom: 4px;
 }
 
-.NSProgressTrack
-{
+.NSProgressTrack {
 	horizontal-align: center;
 	width: 164px;
 	height: 18px;
-	background-color: #1b1915;
+	background-color: ohBoardHead;
 	background-image: url("s2r://panorama/images/textures/paper_tile_1k_01_psd.vtex");
 	background-size: 256px 256px;
 	background-repeat: repeat;
 	background-img-opacity: 0.3;
-	opacity-mask: url("s2r://panorama/images/detailed_postgame/torn_track.vtex") 1;
+	opacity-mask: url("s2r://panorama/images/post_game/commend_bg_psd.vtex") 1;
 	opacity-mask-scale: 100% 100%;
 }
 
-.NSProgressFill
-{
+.NSProgressFill {
 	width: 156px;
 	height: 12px;
 	margin: 3px 4px;
-	background-color: #c6a269;
+	background-color: ohBoardTan;
 	background-image: url("s2r://panorama/images/hud/top_bar/chat_texture_png.vtex");
 	background-size: 80px 80px;
 	background-repeat: repeat;
@@ -1438,23 +1040,18 @@
 	transition-timing-function: linear;
 }
 
-.NSProgress.NSIndeterminate .NSProgressFill
-{
-	opacity: 0;
-}
+.NSProgress.NSIndeterminate .NSProgressFill { opacity: 0; }
 
-.NSProgressSeek
-{
+.NSProgressSeek {
 	ignore-parent-flow: true;
 	width: 100%;
 	height: 100%;
-	background-color: #c6a269;
+	background-color: ohBoardTan;
 	transform-origin: 0% 50%;
 	visibility: collapse;
 }
 
-.NSProgress.NSIndeterminate .NSProgressSeek
-{
+.NSProgress.NSIndeterminate .NSProgressSeek {
 	visibility: visible;
 	animation-name: NSInkSeek;
 	animation-duration: 1.2s;
@@ -1462,41 +1059,37 @@
 	animation-iteration-count: infinite;
 }
 
-/* hand-drawn chalk outline from the hideout rank blackboard, over both fills */
-.NSProgressFrame
-{
+/* Hand-drawn chalk outline from the hideout rank blackboard */
+.NSProgressFrame {
 	ignore-parent-flow: true;
 	width: 100%;
 	height: 100%;
 	background-image: url("s2r://panorama/images/hideout/hideout_rank_blackboard_progressbar_border_psd.vtex");
 	background-size: 100% 100%;
 	background-repeat: no-repeat;
-	wash-color: #FFEFD7;
+	wash-color: ohOffWhite;
 	opacity: 0.8;
 }
 
-.NSProgressStep
-{
+.NSProgressStep {
+	font-family: ohFaceOracle;
 	horizontal-align: center;
-	font-family: VALVEOracle, Reaver, sans-serif;
 	font-size: 11px;
-	color: #aeaa94aa;
-	text-shadow: 0px 0px 0px 2 #10130D;
+	color: ohBoardMutedA67;
+	text-shadow: ohShadow2;
 	margin-top: 3px;
 }
 
-/* ---------- intro: header and label column, after the frame gets NSIntro ---------- */
+/* Intro */
 
-.NSFrame.NSIntro .NSHeader
-{
+.NSFrame.NSIntro .NSHeader {
 	animation-name: NSDropIn;
 	animation-duration: 0.28s;
 	animation-timing-function: ease-out;
 	animation-fill-mode: forwards;
 }
 
-.NSFrame.NSIntro .NSLogo
-{
+.NSFrame.NSIntro .NSLogo {
 	opacity: 0;
 	animation-name: NSStampIcon;
 	animation-duration: 0.26s;
@@ -1505,13 +1098,11 @@
 	animation-delay: 0.18s;
 }
 
-.NSFrame.NSIntro .NSLogoTeam2
-{
+.NSFrame.NSIntro .NSLogoTeam2 {
 	animation-delay: 0.26s;
 }
 
-.NSFrame.NSIntro .NSResult
-{
+.NSFrame.NSIntro .NSResult {
 	opacity: 0;
 	animation-name: NSFadeUp;
 	animation-duration: 0.30s;
@@ -1520,8 +1111,7 @@
 	animation-delay: 0.42s;
 }
 
-.NSFrame.NSIntro .NSHeadStat
-{
+.NSFrame.NSIntro .NSHeadStat {
 	opacity: 0;
 	animation-name: NSFadeUp;
 	animation-duration: 0.24s;
@@ -1530,8 +1120,7 @@
 	animation-delay: 0.30s;
 }
 
-.NSFrame.NSIntro .NSLabels
-{
+.NSFrame.NSIntro .NSLabels {
 	opacity: 0;
 	animation-name: NSFadeUp;
 	animation-duration: 0.30s;
@@ -1542,13 +1131,9 @@
 
 /* columns: stagger from the centre outward; the class NSIn is added a frame after the column
    layout loads, so the animation starts on a laid-out panel */
-.NSColumn
-{
-	opacity: 0;
-}
+.NSColumn { opacity: 0; }
 
-.NSColumn.NSIn
-{
+.NSColumn.NSIn {
 	animation-name: NSColumnIn;
 	animation-duration: 0.32s;
 	animation-timing-function: cubic-bezier( 0.2, 0.9, 0.3, 1.05 );
@@ -1562,47 +1147,40 @@
 .NSColumnTeam1.NSCol2.NSIn, .NSColumnTeam2.NSCol5.NSIn { animation-delay: 0.30s; }
 .NSColumnTeam1.NSCol1.NSIn, .NSColumnTeam2.NSCol6.NSIn { animation-delay: 0.35s; }
 
-@keyframes 'NSDropIn'
-{
+@keyframes 'NSDropIn' {
 	0% { opacity: 0; transform: translateY( -18px ); }
 	100% { opacity: 1; transform: translateY( 0px ); }
 }
 
-@keyframes 'NSFadeUp'
-{
+@keyframes 'NSFadeUp' {
 	0% { opacity: 0; transform: translateY( 10px ); }
 	100% { opacity: 1; transform: translateY( 0px ); }
 }
 
-@keyframes 'NSRiseIn'
-{
+@keyframes 'NSRiseIn' {
 	0% { opacity: 0; transform: translateY( 16px ); }
 	100% { opacity: 1; transform: translateY( 0px ); }
 }
 
-@keyframes 'NSColumnIn'
-{
+@keyframes 'NSColumnIn' {
 	0% { opacity: 0; transform: translateY( 24px ) scale3d( 0.96, 0.96, 1 ); }
 	100% { opacity: 1; transform: translateY( 0px ) scale3d( 1, 1, 1 ); }
 }
 
-/* stock AwardReveal shape with the slip's final tilt kept */
-@keyframes 'NSStamp'
-{
+/* Stock AwardReveal shape with the slip's final tilt kept */
+@keyframes 'NSStamp' {
 	0% { opacity: 0; pre-transform-scale2d: 0.2; pre-transform-rotate2d: -10deg; }
 	80% { opacity: 1; pre-transform-scale2d: 1.1; pre-transform-rotate2d: 2deg; }
 	100% { opacity: 1; pre-transform-scale2d: 1; pre-transform-rotate2d: -3deg; }
 }
 
-@keyframes 'NSStampIcon'
-{
+@keyframes 'NSStampIcon' {
 	0% { opacity: 0; pre-transform-scale2d: 0.2; }
 	70% { opacity: 1; pre-transform-scale2d: 1.15; }
 	100% { opacity: 1; pre-transform-scale2d: 1; }
 }
 
-@keyframes 'NSGroove'
-{
+@keyframes 'NSGroove' {
 	0% { transform: rotateZ( -3deg ); }
 	25% { transform: rotateZ( -3deg ); }
 	26% { transform: rotateZ( 2deg ); }
@@ -1613,21 +1191,130 @@
 	100% { transform: rotateZ( 0deg ); }
 }
 
-@keyframes 'NSInkStroke'
-{
+@keyframes 'NSInkStroke' {
 	0% { transform: scale3d( 0.001, 1, 1 ); }
 	100% { transform: scale3d( 1, 1, 1 ); }
 }
 
-@keyframes 'NSInkSeek'
-{
+@keyframes 'NSInkSeek' {
 	0% { transform: translateX( 0px ) scale3d( 0.001, 1, 1 ); }
 	40% { transform: translateX( 0px ) scale3d( 0.45, 1, 1 ); }
 	100% { transform: translateX( 156px ) scale3d( 0.001, 1, 1 ); }
 }
 
-@keyframes 'NSInkDry'
-{
+@keyframes 'NSInkDry' {
 	0% { opacity: 1; transform: translateY( 0px ); }
 	100% { opacity: 0; transform: translateY( -6px ); }
 }
+
+/* Board switches (pg_board.js setView) */
+
+.NSCtl { align: center top; flow-children: right; margin-top: 4px; }
+
+.NSCtlBtn {
+	font-family: ohFaceBlock;
+	margin: 0px 3px;
+	padding: 3px 7px 2px 7px;
+	font-size: 12px;
+	letter-spacing: 1px;
+	text-transform: uppercase;
+	color: ohOffWhiteA60;
+	background-color: ohOffWhiteA8;
+	border: 1px solid ohOffWhiteA13;
+	border-radius: 2px;
+	transition-property: opacity;
+	transition-duration: 0.15s;
+}
+
+.NSCtlBtn:hover { color: ohOffWhite; background-color: ohOffWhiteA15; }
+
+/* Damage breakdown (pg_board.js fillDamage) */
+
+.NSDmg,
+.NSDmgLabels {
+	visibility: collapse;
+}
+
+.NSColumn.NSDmgOn .NSDmg,
+.NSDamageView .NSDmgLabels {
+	visibility: visible;
+}
+
+.NSColumn.NSDmgOn .NSCells,
+.NSColumn.NSDmgOn .NSSouls,
+.NSColumn.NSDmgOn .NSPaper,
+.NSDamageView .NSRowLabels,
+.NSDamageView .NSSoulsLabel,
+.NSDamageView .NSItemsLabel,
+.NSDamageView .NSBuyNote,
+.NSDamageView .NSRowHint,
+.NSDamageView .NSGraph {
+	visibility: collapse;
+}
+
+.NSDmg { width: 100%; flow-children: down; padding: 6px 0px 4px 0px; }
+.NSColumnTeam2 .NSDmg { background-color: ohSapphirePaperA93; }
+
+.NSDmgCaption { height: 60px; border-bottom: 0px solid ohBlackA0; }
+
+.NSDmgNote {
+	font-family: ohFaceBlock;
+	width: 100%;
+	margin-top: 8px;
+	text-align: center;
+	font-size: 12px;
+	letter-spacing: 1px;
+	color: ohOffWhiteA53;
+}
+
+.NSDmgList { width: 100%; flow-children: down; }
+
+.NSDmgLine {
+	width: 100%;
+	height: 44px;
+	flow-children: down;
+	padding: 3px 3px 0px 3px;
+	border-bottom: 1px solid ohOffBlackA33;
+}
+
+.NSDmgHead { width: 100%; height: 32px; flow-children: right; }
+
+.NSDmgIcon { width: 32px; height: 32px; margin-right: 4px; }
+.NSDmgLine.NSDmgNoIcon .NSDmgIcon { visibility: collapse; }
+
+.NSDmgText { width: fill-parent-flow( 1.0 ); height: 100%; flow-children: down; }
+
+.NSDmgValue {
+	font-family: ohFaceOracle;
+	text-shadow: ohShadow3;
+	width: 100%;
+	text-align: right;
+	font-size: 16px;
+	font-weight: bold;
+	color: ohOffWhite;
+}
+
+.NSDmgName {
+	font-family: ohFaceBlock;
+	width: 100%;
+	text-align: right;
+	white-space: nowrap;
+	text-overflow: shrink;
+	font-size: 12px;
+	text-transform: uppercase;
+	color: ohOffWhiteA80;
+}
+
+.NSDmgTrack {
+	width: 100%;
+	height: 3px;
+	margin-top: 2px;
+	background-color: ohOffWhiteA6;
+}
+
+.NSDmgBar { height: 100%; background-color: ohBoardGrey; }
+.NSDmg_gun .NSDmgBar { background-color: ohSourceOrange; }
+.NSDmg_ability .NSDmgBar { background-color: #A464E8; }
+.NSDmg_melee .NSDmgBar { background-color: ohSourceRed; }
+.NSDmg_item .NSDmgBar { background-color: ohSourceCyan; }
+.NSDmg_other .NSDmgBar { background-color: ohBoardGrey; }

@@ -1,0 +1,72 @@
+/* @define names for the colours and faces the post-game board sheets share: the subset of Observer HUD's oh_tokens.css that
+   pg_board.css uses, under the same names so both boards' sheets stay textually alike. Each board layout includes this sheet
+   before pg_board.css; Panorama resolves a name from any sheet loaded earlier in the layout. A name ending A<n> is the colour at
+   n % opacity. A colour used once stays a literal in pg_board.css. A define inside a define is not proven: the shadows write the
+   colour out. */
+
+/* stock offWhite */
+@define ohOffWhite: #FFEFD7;
+@define ohOffWhiteA80: #FFEFD7CC;
+@define ohOffWhiteA67: #FFEFD7AA;
+@define ohOffWhiteA60: #FFEFD799;
+@define ohOffWhiteA53: #FFEFD788;
+@define ohOffWhiteA40: #FFEFD766;
+@define ohOffWhiteA27: #FFEFD744;
+@define ohOffWhiteA25: #FFEFD740;
+@define ohOffWhiteA20: #FFEFD733;
+@define ohOffWhiteA15: #FFEFD726;
+@define ohOffWhiteA13: #FFEFD722;
+@define ohOffWhiteA8: #FFEFD714;
+@define ohOffWhiteA6: #FFEFD710;
+
+/* stock offBlack */
+@define ohOffBlack: #10130D;
+@define ohOffBlackA87: #10130DDD;
+@define ohOffBlackA60: #10130D99;
+@define ohOffBlackA33: #10130D55;
+@define ohBlackA0: #00000000;
+@define ohWhite: #FFFFFF;
+
+/* stock team1Color */
+@define ohTeam1: #D4860B;
+@define ohTeam1A8: #D4860B14;
+@define ohTeam1A3: #D4860B08;
+
+/* stock team2Color */
+@define ohTeam2: #4D75C3;
+@define ohTeam2A8: #4D75C314;
+@define ohTeam2A3: #4D75C308;
+
+/* stock team1ColorBright */
+@define ohAmberBright: #FBDCA0;
+
+/* stock team2ColorBright */
+@define ohSapphireBright: #BDCBFF;
+@define ohBoardAmber: #E8920C;
+@define ohBoardSapphire: #4D7FE0;
+@define ohBoardMuted: #AEAA94;
+@define ohBoardMutedA67: #AEAA94AA;
+@define ohBoardHead: #1B1915;
+@define ohBoardHeadA93: #1B1915EE;
+@define ohBoardHeadA80: #1B1915CC;
+@define ohBoardInk: #201500;
+@define ohBoardTan: #C6A269;
+@define ohBoardGrey: #9A9A9A;
+
+/* Post-game board */
+@define ohSapphirePaperA93: #191A1FEE;
+@define ohSourceOrange: #F0A21E;
+@define ohSourceRed: #E8302E;
+@define ohSourceCyan: #2CB8D0;
+
+/* The board's text outline (offBlack, N px), with the colour written out: a define inside a define is not
+   proven. */
+@define ohShadow2: 0px 0px 0px 2 #10130D;
+@define ohShadow3: 0px 0px 0px 3 #10130D;
+@define ohShadow4: 0px 0px 0px 4 #10130D;
+@define ohShadow5: 0px 0px 0px 5 #10130D;
+
+/* Faces (stock oracle, block, sans names): the board's layouts do not load citadel_base_styles. */
+@define ohFaceOracle: VALVEOracle, Reaver, sans-serif;
+@define ohFaceSans: Radiance, "Noto Sans", sans-serif;
+@define ohFaceBlock: VALVEPulp, "Noto Sans", sans-serif;

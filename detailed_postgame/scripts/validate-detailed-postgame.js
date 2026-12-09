@@ -166,8 +166,25 @@ MockPanel.prototype.BHasKeyFocus = function () { return !!this.keyFocus; };
 
 const MODULE = path.join(__dirname, "..");
 const REPO = path.join(MODULE, "..");
-const read = (rel) => fs.readFileSync(path.join(MODULE, rel), "utf8").replace(/\r\n/g, "\n");
+const readRaw = (rel) => fs.readFileSync(path.join(MODULE, rel), "utf8").replace(/\r\n/g, "\n");
+// The board's colour and face names (the subset of Observer HUD's oh_tokens.css the board uses). Stylesheets are read with them
+// resolved, so a check sees the drawn value.
+const CSS_TOKENS = Object.fromEntries([...readRaw("panorama/styles/detailed_postgame/pg_tokens.css").matchAll(/@define (\w+): ([^;]+);/g)]
+  .map(([, name, value]) => [name, value]));
+const read = (rel) => /\.css$/.test(rel) && !/pg_tokens\.css$/.test(rel)
+  ? readRaw(rel).replace(/\boh[A-Z]\w*\b/g, (name) => CSS_TOKENS[name] || name)
+  : readRaw(rel);
+const enUS = new Intl.NumberFormat("en-US").format;
+const boardCss = () => read("panorama/styles/detailed_postgame/pg_board.css");
 const script = (name) => read(`panorama/scripts/detailed_postgame/${name}`);
+// Every declaration a stylesheet gives one selector, from its own rules and the grouped rules that list it.
+function cssBody(css, selector) {
+  const bodies = [];
+  for (const [, sels, body] of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+    if (sels.split(",").map((s) => s.trim()).includes(selector)) bodies.push(body);
+  }
+  return bodies.join("\n");
+}
 const results = { checks: [], runs: [], budgets: null };
 
 // (P0 probe, client 6819, 20k-call loops). Raw calls are still printed beside them. GetChildCount
@@ -219,6 +236,8 @@ function invalidStyles() {
   return [...new Set(bad)];
 }
 
+// OH_SHARD=<i>/<n> runs every n-th registered check from the i-th (validate-parallel.js); the shard's artifact lists
+// every registered name so the runner can prove the shards together ran each check once.
 function check(name, fn) {
   if (process.env.DPS_CHECK && !name.includes(process.env.DPS_CHECK)) return;
   WORLDS.length = 0;
@@ -254,6 +273,9 @@ function parseLayout(xml) {
   return stack[0].children[0];
 }
 
+// Stock rules the host's style probes expect (STYLE_PROBES in oh_host.js), read from the tracked extract
+// stock/citadel_hud_top_bar.css (the four rule blocks, verbatim; its header pins the full file's hash): the box an empty panel with that class gets in #TopBar (layout px).
+// The board's two sheets in load order (pg_board_clean.css after pg_board.css).
 const classesOf = (node) => (node.attrs.class || "").split(/\s+/).filter(Boolean);
 function instantiate(node, parent) {
   const panel = new MockPanel(node.type, parent, node.attrs.id || "");
@@ -346,11 +368,12 @@ const weighted = (ops) => Math.round(Object.entries(ops).reduce((sum, [key, valu
 const reset = (w) => { for (const key of Object.keys(w.harness.operationCounts)) w.harness.operationCounts[key] = 0; };
 
 
-check("board: torn paper surfaces use their own full-strength mask at their own size, no faint frame or light border is left", () => {
+check("board: torn paper surfaces use the stock commend plate as a full-strength mask stretched to each surface, no faint frame or light border is left", () => {
   // User 2026-10-26: dark edges around the header plates and the graph, and nothing looked like torn paper.
   // opacity-mask reads alpha (live); the stock rough_edge masks have alpha 255 everywhere and masked nothing.
-  // How it could fail: a partial-strength mask leaves a faint frame; a mask is stretched to another size; a
-  // light rim comes back (user 2026-10-26: "I hate this light brown border"); an image is not shipped.
+  // How it could fail: a partial-strength mask leaves a faint frame; a surface is not stretched to its box; a
+  // light rim comes back (user 2026-10-26: "I hate this light brown border"); an image of our own comes back
+  // (user 2026-12-05: base-game images only; the stock post_game/commend_bg_psd has its rough edge in alpha).
   const css = read("panorama/styles/detailed_postgame/pg_board.css");
   const board = read("panorama/layout/detailed_postgame/pg_board.xml");
   const column = read("panorama/layout/detailed_postgame/pg_column.xml");
@@ -359,56 +382,30 @@ check("board: torn paper surfaces use their own full-strength mask at their own 
     assert.equal(m[2] === undefined ? 1 : Number(m[2]), 1, `${m[1]} is used at full strength`);
   }
   const body = (sel) => {
-    const found = new RegExp(`\\n${sel.replace(/[.#]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css);
+    const found = cssBody(css, sel);
     assert.ok(found, `${sel} has a rule`);
-    return found[1];
+    return found;
   };
-  const px = (sel, prop) => Number(new RegExp(`(?:^|\\n)\\s*${prop}:\\s*(\\d+)px`).exec(body(sel))[1]);
-  const size = (image) => {
-    const png = fs.readFileSync(path.join(MODULE, "panorama", "images", "detailed_postgame", `${image}.png`));
-    return [png.readUInt32BE(16), png.readUInt32BE(20)];
-  };
-  // [surface rule, mask, rule giving the width, rule giving the height]
+  const px = (sel, prop) => Number(new RegExp(`(?:^|[\\s;])${prop}:\\s*(\\d+)px`).exec(body(sel))[1]);
+  // [surface rule, the rule that sets its opacity-mask-scale]
   const surfaces = [
-    [".NSHeadLeft", "torn_head_l", ".NSHeadSide", ".NSHeader"],
-    [".NSHeadRight", "torn_head_r", ".NSHeadSide", ".NSHeader"],
-    [".NSAward", "torn_award", ".NSAward", ".NSAward"],
-    [".NSGraphPlot", "torn_graph", ".NSGraphPlot", ".NSGraphPlot"],
-    [".NSProgressTrack", "torn_track", ".NSProgressTrack", ".NSProgressTrack"]
+    [".NSHeadLeft", ".NSHeadSide"],
+    [".NSHeadRight", ".NSHeadSide"],
+    [".NSAward", ".NSAward"],
+    [".NSGraphPlot", ".NSGraphPlot"],
+    [".NSProgressTrack", ".NSProgressTrack"]
   ];
-  for (const [sel, mask, wSel, hSel] of surfaces) {
-    assert.match(body(sel), new RegExp(`opacity-mask:\\s*url\\("s2r://panorama/images/detailed_postgame/${mask}\\.vtex"\\)\\s*1;`), `${sel} uses ${mask}`);
-    deq(size(mask), [px(wSel, "width"), px(hSel, "height")], `${mask} is drawn at ${sel}'s size`);
+  for (const [sel, scaleSel] of surfaces) {
+    assert.match(body(sel), /opacity-mask:\s*url\("s2r:\/\/panorama\/images\/post_game\/commend_bg_psd\.vtex"\)\s*1;/, `${sel} uses the stock commend plate`);
+    const scaled = new RegExp(`\\n${scaleSel.replace(".", "\\.")}(?:,[^{]*)?\\s*\\{[^}]*opacity-mask-scale:\\s*100% 100%;`).test(css) ||
+      new RegExp(`,\\s*${scaleSel.replace(".", "\\.")}\\s*\\{[^}]*opacity-mask-scale:\\s*100% 100%;`).test(css);
+    assert.ok(scaled, `${sel}: the plate is stretched to the surface (opacity-mask-scale 100% 100% on ${scaleSel})`);
   }
+  assert.doesNotMatch(css, /images\/detailed_postgame\/torn_/, "no torn mask of our own is left");
+  const imageDir = path.join(MODULE, "panorama", "images", "detailed_postgame");
+  assert.ok(!fs.existsSync(imageDir) || !fs.readdirSync(imageDir).some((f) => /^torn_/.test(f)), "no torn mask image is shipped");
   assert.ok(!/opacity-mask/.test(body(".NSPaper")), ".NSPaper (the stat columns) is not torn (user 2026-10-26)");
   for (const [name, text] of [["pg_board.css", css], ["pg_board.xml", board], ["pg_column.xml", column]]) assert.ok(!/TornRim|_rim\.vtex/.test(text), `${name}: no light rim over the tears`);
-  // An RGBA8 PNG's pixels (the generator writes 8-bit RGBA, not interlaced).
-  const pixels = (image) => {
-    const png = fs.readFileSync(path.join(MODULE, "panorama", "images", "detailed_postgame", `${image}.png`));
-    const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)];
-    assert.deepEqual([png[24], png[25], png[28]], [8, 6, 0], `${image}.png is 8-bit RGBA, not interlaced`);
-    const idat = [];
-    for (let at = 8; at < png.length;) {
-      const len = png.readUInt32BE(at);
-      if (png.toString("latin1", at + 4, at + 8) === "IDAT") idat.push(png.subarray(at + 8, at + 8 + len));
-      at += 12 + len;
-    }
-    const raw = require("zlib").inflateSync(Buffer.concat(idat));
-    const out = Buffer.alloc(w * h * 4);
-    for (let y = 0; y < h; y++) {
-      const filter = raw[y * (w * 4 + 1)];
-      for (let i = 0; i < w * 4; i++) {
-        const x = raw[y * (w * 4 + 1) + 1 + i];
-        const a = i >= 4 ? out[y * w * 4 + i - 4] : 0;
-        const b = y > 0 ? out[(y - 1) * w * 4 + i] : 0;
-        const c = i >= 4 && y > 0 ? out[(y - 1) * w * 4 + i - 4] : 0;
-        const p = a + b - c;
-        const paeth = Math.abs(p - a) <= Math.abs(p - b) && Math.abs(p - a) <= Math.abs(p - c) ? a : Math.abs(p - b) <= Math.abs(p - c) ? b : c;
-        out[y * w * 4 + i] = (x + [0, a, b, (a + b) >> 1, paeth][filter]) & 255;
-      }
-    }
-    return { w, h, out };
-  };
   // Objective drop lines: one panel each, outside the paper, ending 4 px into the icons (user 2026-10-29).
   {
     const js = read("panorama/scripts/detailed_postgame/pg_board.js");
@@ -441,26 +438,25 @@ check("board: torn paper surfaces use their own full-strength mask at their own 
     assert.ok(/style\.clip = f >= 1 \? "none" :/.test(js), "the wipe ends with clip none");
     assert.ok(!/f >= 1 \? "rect/.test(js), "no full-box clip is left after the wipe");
   }
-  for (const mask of ["torn_head_l", "torn_head_r", "torn_graph", "torn_track", "torn_award"]) {
-    // The mask is in alpha as well as grey (live: a mask with alpha 255 everywhere masked nothing).
-    const m = pixels(mask);
-    for (let i = 0; i < m.w * m.h; i++) assert.equal(m.out[i * 4 + 3], m.out[i * 4], `${mask}: alpha follows the grey`);
-    assert.ok(m.out[0] < 128 && m.out[(m.w * m.h - 1) * 4] < 128, `${mask}'s corners are torn away (at most a fibre)`);
-  }
 });
 
 check("board: ids the scripts look up exist in their layouts; classes they set have rules", () => {
   const board = read("panorama/layout/detailed_postgame/pg_board.xml");
   const column = read("panorama/layout/detailed_postgame/pg_column.xml");
   const js = read("panorama/scripts/detailed_postgame/pg_board.js");
-  const css = read("panorama/styles/detailed_postgame/pg_board.css");
+  const css = boardCss();
   const idsIn = (xml) => new Set([...xml.matchAll(/id="([^"]+)"/g)].map((m) => m[1]));
   const boardIds = idsIn(board);
   const used = new Set();
-  for (const m of js.matchAll(/ctx\.FindChildTraverse\(`?"?([A-Za-z0-9]+)(\$\{i\})?/g)) {
+  for (const m of js.matchAll(/ctx\.FindChildTraverse\([`"]([A-Za-z0-9]+)(\$\{i\})?/g)) {
     if (m[2]) for (const i of [1, 2]) used.add(`${m[1]}${i}`);
     else used.add(m[1]);
   }
+  // bindUI binds the ids named in the PANEL_IDS / TEAM_IDS tables (team ids take 1 and 2 after them).
+  const tableIds = (name) => [...(js.match(new RegExp(`const ${name} = \\{([^}]*)\\}`)) || [, ""])[1].matchAll(/: "([A-Za-z0-9]+)"/g)].map((m) => m[1]);
+  assert.ok(tableIds("PANEL_IDS").length >= 25 && tableIds("TEAM_IDS").length >= 5, "board id tables not parsed");
+  for (const id of tableIds("PANEL_IDS")) used.add(id);
+  for (const id of tableIds("TEAM_IDS")) for (const i of [1, 2]) used.add(`${id}${i}`);
   assert.ok(used.size >= 12, `only ${used.size} board lookups parsed`);
   for (const id of used) assert.ok(boardIds.has(id), `#${id} missing from pg_board.xml`);
   const columnIds = idsIn(column);
@@ -475,6 +471,7 @@ check("board: ids the scripts look up exist in their layouts; classes they set h
   const set = new Set();
   for (const m of js.matchAll(/class: "([^"$]+)"/g)) m[1].split(/\s+/).forEach((c) => set.add(c));
   for (const m of js.matchAll(/(?:AddClass|SetHasClass|RemoveClass)\("([A-Za-z0-9_]+)"/g)) set.add(m[1]);
+  for (const m of js.matchAll(/teamClass\([^,]+, "([A-Za-z0-9]+)"/g)) set.add(`${m[1]}Team1`).add(`${m[1]}Team2`);
   for (const key of ["souls", "kills", "assists", "pdmg", "odmg", "heal"]) set.add(`NSBest_${key}`);
   for (const key of ["troopers", "neutrals", "breakables", "bonus", "kills", "objectives", "urn", "assists", "denies"]) set.add(`NSSrc_${key}`);
   for (const c of set) assert.ok(rules.has(c), `.${c} has no rule in pg_board.css`);
@@ -525,7 +522,7 @@ function bindAll(label, value) {
       let owner = label.parent;
       while (owner && !(owner.__dialog && key in owner.__dialog)) owner = owner.parent;
       if (!owner) return all;
-      return kind === "i" ? Number(owner.__dialog[key]).toLocaleString("en-US") : String(owner.__dialog[key]);
+      return kind === "i" ? enUS(Number(owner.__dialog[key])) : String(owner.__dialog[key]);
     }),
     set: (next) => { literal = String(next); } });
   return label;
@@ -558,12 +555,15 @@ function boardWorld({ visible = true, graph = null, names = true, disk = null, o
       const index = bus.findIndex((entry) => entry.id === id);
       if (index >= 0) bus.splice(index, 1);
     },
+    // A key registered again replaces its handler (docs/research/shortcut_RE.md, probe 2026-12-04).
+    RegisterKeyBind: (context, key, fn) => { (harness.keys = harness.keys || {})[key] = fn; },
     // Panel event handlers add up (a reloaded script's old handler stays registered).
     RegisterEventHandler: (name, target, fn) => {
       target.__handlers = target.__handlers || {};
       (target.__handlers[name] = target.__handlers[name] || []).push(fn);
     },
     DispatchEvent: (name, ...args) => {
+      if (name === "ClientUI_FireOutput") fired.push(String(args[0]));
       if (name === "DispatchPanelEvent" && args[0] && args[0].paneltype === "CitadelModIcon") { itemTip.hover(args[0], args[1]); return true; }
       if (graph && name === "DispatchPanelEvent" && args[1] === "onmouseover") showTip(args[0]);
       // The native column mouseout hides the tooltip: TooltipVisible off (client.dll 6821 0x181a98620).
@@ -588,7 +588,7 @@ function boardWorld({ visible = true, graph = null, names = true, disk = null, o
     if (file === "file://{resources}/layout/detailed_postgame/pg_board.xml") {
       loadInto(this, PG.board);
       Object.assign(this, { actuallayoutwidth: 1920, actualuiscale_x: 1 }); // a 16:9 page, as the engine reports it (the fit check sets others)
-      runIn(this, [["pg_board.js", script("pg_board.js")]]);
+      runIn(this, [["pg_damage_icons.js", script("pg_damage_icons.js")], ["pg_item_icons.js", script("pg_item_icons.js")], ["pg_board.js", script("pg_board.js")]]);
       return true;
     }
     if (file === "file://{resources}/layout/detailed_postgame/pg_column.xml") {
@@ -662,10 +662,10 @@ function boardWorld({ visible = true, graph = null, names = true, disk = null, o
         // Live (6864 probe2): the row's hero image has no heroid; its colour bar carries the player's colour.
         new MockPanel("Panel", r, "ColorBar").style.backgroundColor = playerColor(x.k);
         new MockPanel("CitadelHeroImage", r, "HeroImage").heroid = graph.rowHeroIds ? x.hero : 0;
-        label(r, "ValueLabel", x.v.toLocaleString("en-US"));
+        label(r, "ValueLabel", enUS(x.v));
         label(r, "PctLabel", `${Math.round(100 * x.v / sum)}%`);
       }
-      label(row(["LabelRow", "TotalRow"]), "ValueLabel", sum.toLocaleString("en-US"));
+      label(row(["LabelRow", "TotalRow"]), "ValueLabel", enUS(sum));
       return;
     }
     const type = gstate.typeOf[gstate.shown.type];
@@ -690,10 +690,10 @@ function boardWorld({ visible = true, graph = null, names = true, disk = null, o
       for (const x of parts.filter((x) => x > 0)) {
         const r = row([]);
         new MockPanel("CitadelHeroImage", r, "HeroImage").heroid = 0;
-        label(r, "ValueLabel", x.toLocaleString("en-US"));
+        label(r, "ValueLabel", enUS(x));
         label(r, "PctLabel", `${Math.round(100 * x / taken)}%`);
       }
-      label(row(["LabelRow", "TotalRow"]), "ValueLabel", taken.toLocaleString("en-US"));
+      label(row(["LabelRow", "TotalRow"]), "ValueLabel", enUS(taken));
       return;
     } else if (type === "Healing by Type") {
       const heal = valueAt(p, f, "heal");
@@ -707,10 +707,10 @@ function boardWorld({ visible = true, graph = null, names = true, disk = null, o
       const r = row(["LabelRow"]);
       new MockPanel("Panel", r, "ColorBar");
       label(r, "ValueName", name);
-      label(r, "ValueLabel", x.toLocaleString("en-US"));
+      label(r, "ValueLabel", enUS(x));
       label(r, "PctLabel", `(${Math.round(100 * x / sum)}%)`);
     }
-    label(row(["LabelRow", "TotalRow"]), "ValueLabel", sum.toLocaleString("en-US"));
+    label(row(["LabelRow", "TotalRow"]), "ValueLabel", enUS(sum));
   };
   const showTip = (col) => {
     const cols = graphCanvas ? graphCanvas.children : [];
@@ -732,10 +732,10 @@ function boardWorld({ visible = true, graph = null, names = true, disk = null, o
     const [n2, n1] = graph.tipNames || ["Archmother", "Hidden King"];
     for (const [name, v] of [[n2, b], [n1, a]]) {
       label(name);
-      label(v.toLocaleString("en-US"));
+      label(enUS(v));
       label(`(${Math.round(100 * v / (a + b))}%)`);
     }
-    label((a + b).toLocaleString("en-US"));
+    label(enUS(a + b));
   };
   // Lane Stats (graph type 12): picking a player shows that player's lane (three lanes, by button);
   // graph.lanes[lane] = [[team 1 tier 1 falls, team 2 tier 1 falls], [tier 2], [barracks]] in seconds, -1 = stands.
@@ -893,7 +893,7 @@ function boardWorld({ visible = true, graph = null, names = true, disk = null, o
     userHover: (c) => showTip(graphCanvas.children[c]),
     userLeave: () => { if (tip) tip.classes.delete("TooltipVisible"); },
     boot: () => runIn(page, [["pg_loader.js", script("pg_loader.js")]]),
-    reload: () => runIn(boardHost(), [["pg_board.js", script("pg_board.js")]]),
+    reload: () => runIn(boardHost(), [["pg_damage_icons.js", script("pg_damage_icons.js")], ["pg_item_icons.js", script("pg_item_icons.js")], ["pg_board.js", script("pg_board.js")]]),
     dash,
     advance: (ms) => harness.scheduler.runFor(ms, 1e6),
     text: (id) => boardHost().FindChildTraverse(id).__text };
@@ -978,7 +978,7 @@ check("board: builds when the match loads, again for the next match on the reuse
   assert.equal(w.columns().length, 12);
   // Exact values through the bound label (stock rows show "21k").
   const first = w.columns()[0].FindChildrenWithClassTraverse("NSCellValue")[0];
-  assert.equal(first.__text, a.teams[0][0].net_worth.toLocaleString("en-US"));
+  assert.equal(first.__text, enUS(a.teams[0][0].net_worth));
   // Live 2026-10-25 (user): items in the 3rd and 4th icon rows could not be hovered. The stock scroll
   // container is drawn translateY(80px) below its box, and the scoreboard's box (fit to the untranslated
   // rows) ends 80 px above the drawn rows, so hover never reaches their bottom 80 px. The rows must be laid
@@ -1119,12 +1119,12 @@ check("board: the scan only steps through the graph buttons that exist, and a ti
   const nSmall = steps(small).n;
   assert.ok(nFull - nSmall >= 12, `6 players take fewer steps than 12 (${nSmall} against ${nFull})`);
   const pill = (w) => w.boardHost().FindChildTraverse("NSGraphEnd");
-  assert.equal(String(pill(steps(full).w).style.visibility), "visible", "a lead shows the pill");
+  assert.equal(pill(steps(full).w).classes.has("NSOff"), false, "a lead shows the pill");
   const tied = pgMatch(121917141);
   tied.teams[1].forEach((p, k) => { p.net_worth = tied.teams[0][k].net_worth; });
   tied.teams[1][5].net_worth += 30; // 30 souls apart at the end (the pairing needs a difference): it prints +0.0K
   const even = steps(tied);
-  assert.equal(String(pill(even.w).style.visibility), "collapse", "a tied end hides the pill");
+  assert.equal(pill(even.w).classes.has("NSOff"), true, "a tied end hides the pill");
 });
 
 check("board: tied totals (Street Brawl 136872372: all 8 players end on 22,400) read in one scan, no retry loop; an unnamed lead is drawn only when flat", () => {
@@ -1165,7 +1165,7 @@ check("board: tied totals (Street Brawl 136872372: all 8 players end on 22,400) 
   assert.equal(flat.graphOn, true, "the graph stays with a lead of 0 everywhere (user 2026-11-14)");
   assert.ok(flat.totalHidden, "every player on 22,400: the total souls row and label are dropped");
   // Dropped by its slot, not its stat: row 1 may show SOULS / MIN (a saved row), which says as little (review 2026-11-23).
-  assert.ok(/\.NSColumn\.NSNoTotal \.NSSlot0\s*[,{]/.test(read("panorama/styles/detailed_postgame/pg_board.css")) && !/NSNoTotal \.NSCell_souls/.test(read("panorama/styles/detailed_postgame/pg_board.css")), "the row-1 cell is hidden by slot");
+  assert.ok(/\.NSColumn\.NSNoTotal \.NSSlot0\s*[,{]/.test(boardCss()) && !/NSNoTotal \.NSCell_souls/.test(boardCss()), "the row-1 cell is hidden by slot");
   assert.deepEqual(flat.align, ["right", "left"], "4 columns a side hug the label column");
   const named = run({ swing: true });
   assert.match(named.done, /: 40 lead points/, named.done);
@@ -1611,7 +1611,7 @@ function timelineWorld(extra = {}, world = {}) {
   const strips = () => w.boardHost().FindChildTraverse("NSGraphStrips").children;
   const timeAt = (c) => Math.round(((c + 1) / 40) * duration);
   const clockOf = (t) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-  const srcNames = (k) => findAll(cols[k], "Panel").filter((p) => p.classes.has("NSSrc") && p.style.visibility !== "collapse")
+  const srcNames = (k) => findAll(cols[k], "Panel").filter((p) => p.classes.has("NSSrc") && !p.classes.has("NSOff"))
     .map((p) => p.children[1].__text);
   return { m, w, players, cols, cell, strips, timeAt, clockOf, srcNames, duration };
 }
@@ -1651,7 +1651,7 @@ check("board: hovering the lead graph shows every column's souls, kills, deaths,
   const finalSrc = cols.map((_, k) => srcNames(k));
   const head = () => ["NSWorth1", "NSKills1", "NSWorth2", "NSKills2", "NSClock"].map((id) => w.text(id));
   const finalHead = head();
-  const fmt = (v) => v.toLocaleString("en-US");
+  const fmt = (v) => enUS(v);
   const fmtK = (v) => `${(v / 1000).toFixed(1)}K`;
 
   // Column 19 of 40 (f = 0.5): every value the graphs gave at that moment.
@@ -1768,9 +1768,9 @@ check("board: on a hovered column the best-of-12 bursts go to that moment's high
   deq(bests("assists"), finals.assists, "assists keep the final bursts");
   assert.ok(!cols.some((c) => findAll(c, "Panel").some((p) => p.classes.has("NSCell_deaths") && p.classes.has("NSBest"))), "deaths never get one");
   // The hovered numbers keep their colours: no rule tints every value at a hovered time over the stat colours.
-  assert.ok(!/\.NSAtTime\s+\.NSCellValue/.test(read("panorama/styles/detailed_postgame/pg_board.css")), "no blanket colour on hovered values");
+  assert.ok(!/\.NSAtTime\s+\.NSCellValue/.test(boardCss()), "no blanket colour on hovered values");
   // Deaths read as bright as every other row (user 2026-11-23: "fix the death numbers being faded").
-  assert.ok(!/\.NSCell_deaths[^{]*\{[^}]*opacity/.test(read("panorama/styles/detailed_postgame/pg_board.css")), "deaths are not dimmed");
+  assert.ok(!/\.NSCell_deaths[^{]*\{[^}]*opacity/.test(boardCss()), "deaths are not dimmed");
   strips()[19].events.onmouseout();
   w.advance(200);
   for (const key of Object.keys(finals)) deq(bests(key), finals[key], `final ${key} bursts back`);
@@ -1913,7 +1913,7 @@ check("board: HEALING is healing + barriers like Statlocker, not the stock numbe
   const top = Math.max(...players.map(heal));
   players.forEach((p, k) => {
     const cell = findAll(w.columns()[k], "Panel").filter((c) => c.classes.has("NSCell"))[6];
-    assert.equal(cell.children[0].__text, heal(p).toLocaleString("en-US"), `healing + barriers ${k}`);
+    assert.equal(cell.children[0].__text, enUS(heal(p)), `healing + barriers ${k}`);
     assert.equal(cell.classes.has("NSBest"), heal(p) === top, `the star on the most healing + barriers ${k}`);
   });
   assert.equal(heal(shiv), top, "the self-damage player heals the most");
@@ -1934,7 +1934,7 @@ check("board: a click on a row name turns that row through the stats of its kind
   const slots = (k) => findAll(cols[k], "Panel").filter((p) => p.classes.has("NSCell"));
   const text = (k, key) => cell(k, key).text;
   const star = (k, key) => cell(k, key).box.classes.has("NSBest");
-  const fmt = (v) => Math.round(v).toLocaleString("en-US");
+  const fmt = (v) => enUS(Math.round(v));
   const num = (s) => Number(String(s).replace(/,/g, ""));
   const team = (k) => (k < 6 ? 0 : 1);
   const teamKills = [0, 1].map((t) => m.teams[t].reduce((s, p) => s + p.player_kills, 0));
@@ -2388,7 +2388,7 @@ check("board: more than 12 final items push the lead graph down (capped), and te
   deq(w.copy.stock.map((p) => p === label), [true], "the header copy does not depend on the stock label");
   const js = read("panorama/scripts/detailed_postgame/pg_board.js");
   assert.match(js, /function stockRestore\(\)[^]*?opacity: "1"[^]*?stockHit\(panel, true\)/, "teardown restores opacity and hit testing");
-  assert.ok(/S\.cols = \[\];\s*stockRestore\(\);/.test(js) && /marginTop: `\$\{GRAPH_GAP_PX\}px`/.test(js), "teardown restores the labels and the graph margin");
+  assert.ok(/board\.cols = \[\];\s*stockRestore\(\);/.test(js) && /marginTop: `\$\{GRAPH_GAP_PX\}px`/.test(js), "teardown restores the labels and the graph margin");
   assert.ok(noBoardErrors(w));
 });
 
@@ -2462,7 +2462,77 @@ check("board: a screen narrower than 1648 px sets one ui-scale on the frame and 
   untouched(w);
   assert.equal(String(w.scoreboard.style.marginTop), "129px", "teardown resets the margin");
   const js = read("panorama/scripts/detailed_postgame/pg_board.js");
-  assert.ok(/S\.fitScale = 1;\s*fitWrite\(1\);/.test(js), "teardown resets the factor");
+  assert.ok(/board\.fitScale = 1;\s*fitWrite\(1\);/.test(js), "teardown resets the factor");
+  assert.ok(noBoardErrors(w));
+});
+
+check("board: the damage breakdown lists each player's Damage Dealt by Type under the PLAYER DAMAGE total (largest first, bars on one scale for all 12, icons by name) in place of the stats; the key is fixed Ctrl+Shift+F8 and the look is Paper only", () => {
+  // Ported from observer_hud's check of the same name, minus its editor-set look and key (this fork has neither).
+  const { w, players, cols } = timelineWorld();
+  const host = w.boardHost();
+  const btn = host.FindChildTraverse("NSViewBtn");
+  const items = (k) => cols[k].parent.FindChildTraverse("ItemsContainer");
+  assert.equal(btn.__text, "DAMAGE BREAKDOWN");
+  assert.ok(!cols[0].classes.has("NSDmgOn") && items(0).style.visibility !== "collapse", "the stats show first");
+  btn.events.onactivate();
+  assert.ok(host.classes.has("NSDamageView") && cols.every((c) => c.classes.has("NSDmgOn")), "the board and every column switch");
+  assert.ok(cols.every((c, k) => items(k).style.visibility === "collapse"), "the stock item grid gives the list its room");
+  assert.equal(btn.__text, "SHOW STATS");
+  const lines = (k) => findAll(cols[k], "Panel").filter((p) => p.classes.has("NSDmgLine") && !p.classes.has("NSOff"));
+  const label = (line, cls) => findAll(line, "Label").find((l) => l.classes.has(cls)).__text;
+  const num = (t) => Number(String(t).replace(/,/g, ""));
+  let top = 0;
+  players.forEach((p, k) => {
+    const ls = lines(k);
+    assert.equal(ls.length, 4, `player ${k}: gun, headshots, melee and one ability`);
+    const values = ls.map((l) => num(label(l, "NSDmgValue")));
+    deq(values, values.slice().sort((x, y) => y - x), `player ${k}: largest first`);
+    assert.equal(values.reduce((a, v) => a + v, 0), p.player_dmg, `player ${k}: the lines add up to PLAYER DAMAGE`);
+    assert.equal(findAll(cols[k], "Label").find((l) => l.id === "NSDmgTotalValue").__text, enUS(p.player_dmg), "the total over the list");
+    top = Math.max(top, ...values);
+  });
+  // One scale: each bar is its line over the board's largest single line.
+  players.forEach((_, k) => lines(k).forEach((l) => {
+    const bar = findAll(l, "Panel").find((x) => x.classes.has("NSDmgBar"));
+    assert.equal(bar.style.width, `${(100 * num(label(l, "NSDmgValue")) / top).toFixed(1)}%`);
+  }));
+  const gun = lines(0).find((l) => label(l, "NSDmgName") === "Gun Damage");
+  assert.ok(gun.classes.has("NSDmg_gun") && findAll(gun, "Image")[0].src === "file://{images}/hud/abilities/weapon_damage.psd", "gun damage: its class and the stock icon");
+  const melee = lines(0).find((l) => label(l, "NSDmgName") === "Melee");
+  assert.ok(melee.classes.has("NSDmg_melee"));
+  const ability = lines(0).find((l) => label(l, "NSDmgName") === "Singularity");
+  assert.ok(ability.classes.has("NSDmg_ability") && !ability.classes.has("NSDmgNoIcon") && findAll(ability, "Image")[0].src === "file://{images}/hud/abilities/sumo/sumo_vacuum.psd", "an ability: its icon by English name");
+  btn.events.onactivate();
+  assert.ok(!host.classes.has("NSDamageView") && cols.every((c, k) => !c.classes.has("NSDmgOn") && items(k).style.visibility === "visible"), "back to the stats");
+
+  // The fixed key: Ctrl+Shift+F8, the only bind, only while the Scoreboard screen of an open page shows.
+  deq(Object.keys(w.harness.keys || {}), ["mod_ctrl+mod_shift+key_f8"], "the one fixed shortcut is bound, no other");
+  assert.ok(w.harness.logs.includes("[DPS] shortcut: Ctrl+Shift+F8 bound"));
+  const key = w.harness.keys["mod_ctrl+mod_shift+key_f8"];
+  w.selectScreen("ScoreboardScreen");
+  key();
+  assert.ok(host.classes.has("NSDamageView") && btn.__text === "SHOW STATS", "the key opens the breakdown");
+  key();
+  assert.ok(!host.classes.has("NSDamageView"), "and closes it");
+  w.selectScreen("GraphsScreen");
+  key();
+  assert.ok(!host.classes.has("NSDamageView"), "another post-game screen: the key does nothing");
+  assert.ok(w.harness.logs.includes("[DPS] shortcut: ignored (not the Scoreboard screen)"), "and says why");
+
+  // Paper only: no look switch, no editor config is read (the HUD's OHPG1:cfg: relay is not here), the Clean look never applies.
+  assert.ok(!host.FindChildTraverse("NSLookBtn"), "no look switch on the board");
+  w.fire("ClientUI_FireOutput", `OHPG1:cfg:${JSON.stringify({ look: "clean", key: "mod_ctrl+key_k" })}`);
+  w.advance(3000);
+  assert.ok(!host.classes.has("NSClean") && cols.every((c) => !c.classes.has("NSClean")), "no Clean look, whatever is sent");
+  deq(Object.keys(w.harness.keys), ["mod_ctrl+mod_shift+key_f8"], "and the key stays fixed");
+  assert.equal(w.scoreboard.FindChildTraverse("Team1").style.width, "702px", "Paper: 105 px columns, 702 px team");
+  // No removed identifier is left in the scripts, styles or layouts.
+  const gone = /setLook|onPgConfig|PG_ASK|PG_HELLO|NSLookBtn|NSClean|OHState|OHPG1|\bcardStore\b|CARD_STORE/;
+  for (const f of SHIPPED.filter((x) => /\.(js|css|xml)$/.test(x))) {
+    const t = read(`panorama/${f}`);
+    const m = t.match(gone);
+    assert.ok(!m, `${f}: ${m && m[0]} is removed`);
+  }
   assert.ok(noBoardErrors(w));
 });
 
@@ -2470,8 +2540,8 @@ check("standalone: only its own detailed_postgame files, every include resolves,
   // How it could fail: a path still points at observer_hud/ (pak10's files would load, or nothing); an
   // include names a file the pak does not ship; the page drifts from stock when Valve changes it.
   const expected = ["layout/post_game/citadel_db_page_post_game_new.xml", "layout/detailed_postgame/pg_board.xml", "layout/detailed_postgame/pg_column.xml",
-    "scripts/detailed_postgame/pg_board.js", "scripts/detailed_postgame/pg_loader.js", "styles/detailed_postgame/pg_board.css"]
-    .concat(["torn_award", "torn_graph", "torn_head_l", "torn_head_r", "torn_track"].flatMap((n) => [`images/detailed_postgame/${n}.png`, `images/detailed_postgame/${n}.vtex`]));
+    "scripts/detailed_postgame/pg_board.js", "scripts/detailed_postgame/pg_damage_icons.js", "scripts/detailed_postgame/pg_item_icons.js",
+    "scripts/detailed_postgame/pg_loader.js", "styles/detailed_postgame/pg_board.css", "styles/detailed_postgame/pg_tokens.css"];
   deq(SHIPPED, expected.sort(), "the source tree is exactly the board");
   const compiled = { vjs_c: "js", vcss_c: "css", vxml_c: "xml", vtex: "vtex" };
   for (const rel of SHIPPED.filter((f) => !f.endsWith(".png"))) {
@@ -2504,7 +2574,7 @@ check("standalone: the credit strip (donate link) sits under the page nav, shows
   const board = read("panorama/layout/detailed_postgame/pg_board.xml");
   const js = read("panorama/scripts/detailed_postgame/pg_board.js");
   const css = read("panorama/styles/detailed_postgame/pg_board.css");
-  assert.match(js, /const MOD_VERSION = "3";/);
+  assert.match(js, /const MOD_VERSION = "4";/);
   assert.match(js, /const CREDIT_TEXT = `DETAILED POSTGAME V\$\{MOD_VERSION\} BY HANTURAYA`;/);
   const strip = board.match(/<Panel id="NSCredit"[\s\S]*?\n\t\t<\/Panel>/);
   assert.ok(strip, "strip in the layout");
@@ -2523,7 +2593,7 @@ check("standalone: the credit strip (donate link) sits under the page nav, shows
   const host = w.boardHost();
   const credit = host.FindChildTraverse("NSCredit");
   const donate = host.FindChildTraverse("NSCreditDonate");
-  assert.equal(w.text("NSCreditText"), "DETAILED POSTGAME V3 BY HANTURAYA");
+  assert.equal(w.text("NSCreditText"), "DETAILED POSTGAME V4 BY HANTURAYA");
   assert.ok(!credit.BHasClass("NSOn") && !credit.BHasClass("NSIntro"), "hidden before the board shows");
   present(w, pgMatch(121685912));
   w.advance(20000);
@@ -2535,7 +2605,7 @@ check("standalone: the credit strip (donate link) sits under the page nav, shows
   assert.ok(credit.BHasClass("NSOn") && credit.BHasClass("NSIntro"), "on the Scoreboard screen: shown, in the same intro as the frame");
   assert.ok(host.FindChildTraverse("NSFrame").BHasClass("NSIntro"));
   assert.equal(typeof donate.events.onactivate, "function", "DONATE takes the click");
-  assert.equal(w.text("NSCreditText"), "DETAILED POSTGAME V3 BY HANTURAYA");
+  assert.equal(w.text("NSCreditText"), "DETAILED POSTGAME V4 BY HANTURAYA");
   donate.events.onactivate();
   deq(w.copy.urls, ["https://ko-fi.com/hantuaraya"], "one ExternalBrowserGoToURL with the Ko-fi page");
   // another post-game screen: the frame loses NSIntro and so does the strip (DONATE collapses with it, so it takes no click)

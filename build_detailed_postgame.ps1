@@ -23,7 +23,14 @@ $vpkOut = Join-Path $dist 'game\citadel\addons\pak11_dir.vpk'
 $versionMatch = [regex]::Match((Get-Content -Raw (Join-Path $module 'panorama\scripts\detailed_postgame\pg_board.js')), 'MOD_VERSION\s*=\s*"([^"]+)"')
 if (-not $versionMatch.Success) { throw 'MOD_VERSION not found in pg_board.js' }
 $archiveOut = Join-Path $root ('dist\Detailed_Postgame_v{0}_{1}.7z' -f $versionMatch.Groups[1].Value, (Get-Date -Format 'yy.MM.dd'))
-$destination = 'G:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons\pak11_dir.vpk'
+# -Install copies pak11 into the first Deadlock found in a usual Steam library folder (as build_observer_hud.ps1).
+$tail = 'steamapps\common\Deadlock\game\citadel\pak01_dir.vpk'
+$gamePak = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Root -match '^[A-Z]:\\$' } | ForEach-Object {
+    foreach ($library in @('SteamLibrary', 'Steam', 'Program Files (x86)\Steam', 'Program Files\Steam', 'Games\Steam')) {
+        Join-Path (Join-Path $_.Root $library) $tail
+    }
+} | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+$destination = if ($gamePak) { Join-Path (Split-Path $gamePak -Parent) 'addons\pak11_dir.vpk' } else { $null }
 $compiler = Join-Path $root 'sr2compiler\New folder.exe'
 $sevenZip = Get-RepoToolPath -ToolName '7z.exe' -Candidates @(
     'C:\Program Files\7-Zip\7z.exe',
@@ -39,15 +46,13 @@ $viewer = Get-RepoToolPath -ToolName 'Source2Viewer-CLI.exe' -Candidates @(
 )
 
 $layouts = @('post_game/citadel_db_page_post_game_new', 'detailed_postgame/pg_board', 'detailed_postgame/pg_column')
-$scripts = @('detailed_postgame/pg_loader', 'detailed_postgame/pg_board')
-$styles = @('detailed_postgame/pg_board')
-# Torn paper masks (copied from observer_hud, made by observer_hud/scripts/make-torn-masks.py), each a PNG + .vtex.
-$images = @('torn_head_l', 'torn_head_r', 'torn_graph', 'torn_track', 'torn_award' | ForEach-Object { "detailed_postgame/$_" })
+$scripts = @('detailed_postgame/pg_loader', 'detailed_postgame/pg_damage_icons', 'detailed_postgame/pg_item_icons', 'detailed_postgame/pg_board')
+$styles = @('detailed_postgame/pg_tokens', 'detailed_postgame/pg_board')
+# No image assets: the paper surfaces mask with the stock post_game/commend_bg (already in the game), so nothing is shipped as .vtex_c.
 $assets = @(
     @($layouts | ForEach-Object { "panorama/layout/$_.vxml_c" }) +
     @($scripts | ForEach-Object { "panorama/scripts/$_.vjs_c" }) +
-    @($styles | ForEach-Object { "panorama/styles/$_.vcss_c" }) +
-    @($images | ForEach-Object { "panorama/images/$_.vtex_c" })
+    @($styles | ForEach-Object { "panorama/styles/$_.vcss_c" })
 ) | Sort-Object
 
 Write-Host "`n[1/4] Validating Detailed Post Scoreboard Menu source..." -ForegroundColor Cyan
@@ -64,6 +69,8 @@ try {
     New-Item -ItemType Directory -Path $source -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $module 'panorama') -Destination $source -Recurse
     $required = @($assets | ForEach-Object { Join-Path $compiled $_ })
+    # The compiler targets .NET 9; on a PC with only .NET 8 or 10 it needs roll-forward (as the Observer HUD build does).
+    if (-not $env:DOTNET_ROLL_FORWARD) { $env:DOTNET_ROLL_FORWARD = 'Major' }
     Invoke-Source2Compiler -CompilerPath $compiler -SourceDir $source -RequiredOutputs $required -HiddenWindow -TimeoutSeconds 300
 
     Write-Host "`n[3/4] Packing pak11 and checking the exact inventory..." -ForegroundColor Cyan
@@ -104,6 +111,7 @@ if ($LASTEXITCODE -ne 0 -or (Compare-Object $files @($releaseEntries | Sort-Obje
 Write-Host "  Release -> $archiveOut (put pak11_dir.vpk in game\citadel\addons)" -ForegroundColor Green
 
 if ($Install) {
+    if (-not $destination) { throw 'Deadlock not found in a Steam library on this PC' }
     $addons = Split-Path $destination -Parent
     if (-not (Test-Path -LiteralPath $addons)) { throw 'Deadlock addons folder missing' }
     # Lower-numbered paks win the page (pak01 DLF, pak10 Observer HUD); say which one hides this board.

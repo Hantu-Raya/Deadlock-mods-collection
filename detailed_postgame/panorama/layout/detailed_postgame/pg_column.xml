@@ -2,6 +2,7 @@
 	<!-- Loaded into each stock scoreboard row. Panels created by script under a stock row take the
 	     scoreboard's stylesheets, not ours, so the board's pieces live in this own layout. -->
 	<styles>
+		<include src="s2r://panorama/styles/detailed_postgame/pg_tokens.vcss_c" />
 		<include src="s2r://panorama/styles/detailed_postgame/pg_board.vcss_c" />
 	</styles>
 	<Panel class="NSColumn" hittest="false">
@@ -19,5 +20,14 @@
 		<Panel id="NSPlate" class="NSPlate" hittest="false" />
 		<Panel id="NSCells" class="NSCells" hittest="false" />
 		<Panel id="NSSouls" class="NSSouls" hittest="false" />
+		<!-- The damage breakdown (column class NSDmgOn): the PLAYER DAMAGE total, a note while there is no list, the
+		     lines (pg_board.js fillDamage). -->
+		<Panel class="NSDmg" hittest="false">
+			<Panel id="NSDmgTotal" class="NSCell NSDmgTotal" hittest="false">
+				<Label id="NSDmgTotalValue" class="NSCellValue" text="" />
+			</Panel>
+			<Label id="NSDmgNote" class="NSDmgNote" text="" />
+			<Panel id="NSDmgList" class="NSDmgList" hittest="false" />
+		</Panel>
 	</Panel>
 </root>

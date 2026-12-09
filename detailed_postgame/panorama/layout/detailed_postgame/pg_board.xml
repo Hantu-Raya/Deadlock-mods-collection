@@ -1,8 +1,12 @@
 <root>
 	<styles>
+		<include src="s2r://panorama/styles/detailed_postgame/pg_tokens.vcss_c" />
 		<include src="s2r://panorama/styles/detailed_postgame/pg_board.vcss_c" />
 	</styles>
 	<scripts>
+		<!-- English name -> icon tables for the damage breakdown (abilities, items); read as globals. -->
+		<include src="s2r://panorama/scripts/detailed_postgame/pg_damage_icons.vjs_c" />
+		<include src="s2r://panorama/scripts/detailed_postgame/pg_item_icons.vjs_c" />
 		<include src="s2r://panorama/scripts/detailed_postgame/pg_board.vjs_c" />
 	</scripts>
 	<Panel class="NSBoard" hittest="false">
@@ -72,6 +76,10 @@
 				<Panel id="NSLabels" class="NSLabels" hittest="false">
 					<!-- Over the portraits: how to change a row (pg_board.js cycleRow). -->
 					<Panel class="NSOrg" hittest="false">
+						<!-- The board's switch (pg_board.js setView): the damage breakdown (Ctrl+Shift+F8 does the same). -->
+						<Panel class="NSCtl" hittest="false">
+							<Label id="NSViewBtn" class="NSCtlBtn" text="" hittest="true" />
+						</Panel>
 						<Label id="NSRowHint" class="NSRowHint" text="CLICK A ROW NAME TO SWAP" hittest="false" />
 					</Panel>
 					<Panel id="NSRowLabels" class="NSRowLabels" hittest="false">
@@ -82,6 +90,11 @@
 						<Label class="NSRowLabel" text="PLAYER DAMAGE" />
 						<Label class="NSRowLabel" text="OBJECTIVE DAMAGE" />
 						<Label id="NSLabelHeal" class="NSRowLabel" text="HEALING" />
+					</Panel>
+					<!-- The damage breakdown's labels (NSDamageView): the total's row, then the list's. -->
+					<Panel class="NSDmgLabels" hittest="false">
+						<Label class="NSRowLabel" text="PLAYER DAMAGE" />
+						<Label class="NSRowLabel NSDmgCaption" text="DAMAGE BREAKDOWN" />
 					</Panel>
 					<Label id="NSSoulsLabel" class="NSRowLabel NSSoulsLabel" text="SOULS BY SOURCE" />
 					<Label class="NSRowLabel NSItemsLabel" text="FINAL ITEMS" />
