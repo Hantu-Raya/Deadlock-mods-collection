@@ -1143,12 +1143,13 @@
       teamClass(UI.end, "NSEnd", lastSide);
       board.endY = pillY; // placeEndTag puts the tag at this height, just past the paper's right edge
     }
-    // The souls axis, like the stock Graphs screen's: plain souls at the guides (full and half scale each way, and the even line), right
+    // The souls axis, like the stock Graphs screen's: souls in K at the guides (full and half scale each way, and the even line; user: "in k like 20k"), right
     // aligned in #NSGraphAxis, a column in the board root's layer just left of the paper (placed with the end tag: placeEndTag).
     if (ok(UI.axis)) {
       UI.axis.RemoveAndDeleteChildren();
       for (const f of [1, 0.5, 0, -0.5, -1]) {
-        const v = String(Math.round(Math.abs(f) * scale)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        const n = Math.round(Math.abs(f) * scale);
+        const v = n === 0 ? "0" : n % 1000 ? `${(n / 1000).toFixed(1)}K` : `${n / 1000}K`;
         const label = $.CreatePanel("Label", UI.axis, "", { class: `NSAxisLabel${f > 0 ? " NSAxisTeam1" : f < 0 ? " NSAxisTeam2" : ""}`, text: v, hittest: "false" });
         label.style.marginTop = `${(zero - f * half - AXIS_LABEL_H / 2).toFixed(1)}px`;
       }

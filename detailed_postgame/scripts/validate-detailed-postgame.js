@@ -1403,9 +1403,9 @@ check("board: the soul lead is one smooth line over a soft area on a canvas, col
   assert.match(read("panorama/scripts/detailed_postgame/pg_board.js"), /board\.endY = pillY;[^]*marginTop: `\$\{\(\(d\.y - r\.y\) \/ s \+ \(\(board\.endY \|\| 11\) - 11\) \* k\)/, "level with the line's end");
   // The souls axis (user 2026-12-10, like the stock Graphs screen): plain souls at the guides, full and half scale each way and 0.
   const axisText = host.FindChildTraverse("NSGraphAxis").Children().map(text);
-  const num = (t) => Number(t.replace(/,/g, ""));
+  const num = (t) => Number(t.replace(/K$/, "")) * 1000;
   assert.ok(axisText.length === 5 && axisText[2] === "0" && axisText[0] === axisText[4] && axisText[1] === axisText[3], `the axis: ${axisText}`);
-  assert.ok(/^\d{1,3}(,\d{3})+$/.test(axisText[0]) && num(axisText[0]) === 2 * num(axisText[1]) && num(axisText[0]) >= Math.abs(last.l), `souls with thousands commas, the full scale on top: ${axisText}`);
+  assert.ok(axisText.slice(0, 2).every((t) => /^\d+(\.\d)?K$/.test(t)) && num(axisText[0]) === 2 * num(axisText[1]) && num(axisText[0]) >= Math.abs(last.l), `souls in K (user: "in k like 20k"), the full scale on top: ${axisText}`);
   // Captions name the header's teams.
   assert.ok(text(host.FindChildTraverse("NSGraphTop")).includes("HIDDEN KING") && text(host.FindChildTraverse("NSGraphBottom")).includes("ARCHMOTHER"), "captions from the header");
   // No match cards here: a forged Observer HUD handoff (OHM1 on ClientUI_FireOutput) changes nothing.
