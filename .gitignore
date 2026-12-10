@@ -113,5 +113,9 @@ citadel_events/
 dlf/
 build_dlf.ps1
 
+# Observer HUD: moving to the hackathon repo, kept local only (user 2026-12-11)
+observer_hud/
+build_observer_hud.ps1
+
 # yabuddy: kept local only (user 2026-11-23)
 yabuddy/
