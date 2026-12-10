@@ -50,7 +50,7 @@ function menu(options = {}) {
 }
 
 test('ticket 36: news.json holds the 3.7.0, 3.6.0, 3.5.0, 3.4.0, 3.3.0 and 3.2.0 items, each with a target row or page', () => {
-  assert.equal(record.release, '3.7.2', 'the one release pin; 3.7.1 and 3.7.2 are fix releases (game 6871 and 6889, QOLLOCK 4.1.0 and 4.1.1) with no news item, so the newest news group is 3.7.0');
+  assert.equal(record.release, '3.7.3', 'the one release pin; 3.7.1, 3.7.2 and 3.7.3 are fix releases (game 6871, 6889 and 6905, QOLLOCK 4.1.0, 4.1.1 and its 10 December hotfix) with no news item, so the newest news group is 3.7.0');
   const v370 = ['status-effect-sizes', 'hp-percent'];
   const v360 = ['kill-bounty', 'deferred-damage-color', 'status-effects'];
   const v350 = ['neutral-hp-number', 'colorblind-saved'];
