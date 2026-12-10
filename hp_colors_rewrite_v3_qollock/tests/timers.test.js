@@ -12,7 +12,7 @@ for(const runtime of runtimes()){
  test('22b QOLLOCK ('+runtime.name+'): composed topbar keeps QOLLOCK panels and runs v3 pickup and ultimate timers',{skip:skipOf(runtime)},()=>{
   const f=setup({load:relative=>bootLayout(relative,runtime),decorateRow}),topRoot=f.top.harness.contextPanel;
   assert.ok(topRoot.BHasClass('HPColorsV3TimersTopBar'));
-  for(const id of ['BuffHUD','RejuvHUD','RejuvBuff','Buff','Rejuv','TeamSPMDisplay_friendly','TeamSPMDisplay_enemy','TeamFriendly','TeamEnemy'])assert.ok(topRoot.FindChildTraverse(id),id);
+  for(const id of ['BuffHUD','RejuvHUD','RejuvBuff','Buff','Rejuv','QOLRankTeamAverages','QOLRankAverageTeamFriendly','QOLRankAverageTeamEnemy','TeamFriendly','TeamEnemy'])assert.ok(topRoot.FindChildTraverse(id),id);
   f.advance(3000);f.border.style.clip='radial(50% 50%, 0deg, -270deg)';f.remote.radial.style.clip='radial(50% 50%, 0deg, 120deg)';f.advance(3000);f.border.style.clip='radial(50% 50%, 0deg, -240deg)';f.advance(3000);
   assert.ok(f.traffic.some(x=>x.magic==='HPV3_PICKUP_SNAPSHOT'&&x.record&&x.record.progress[0].rate>0));
   assert.ok(ring(f),'pickup ring in the QOLLOCK topbar row');const before=ring(f).style.clip;f.advance(1000);assert.notEqual(ring(f).style.clip,before);

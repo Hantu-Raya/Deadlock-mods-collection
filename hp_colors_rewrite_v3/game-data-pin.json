@@ -1,22 +1,22 @@
 {
   "repository": "SteamTracking/GameTracking-Deadlock",
-  "commit": "82735ebcc9c89d1b3f6b3262c23c9580798ad362",
-  "clientVersion": 6861,
+  "commit": "37c2518b18fb51058f81f08dbe153e1a8cfa2e63",
+  "clientVersion": 6905,
   "files": [
     {
       "path": "vendor/unit_status_v2.css",
       "upstream": "game/citadel/pak01_dir/panorama/styles/unit_status_v2.css",
-      "sha256": "6834337faa78af451da697709916cb82d49681bfc68db24e6e71e0f47799ddd7"
+      "sha256": "e2340184718203521ae8cbc5b4b7f9745ff2be64e5133b8388013d855fc74152"
     },
     {
       "path": "vendor/heroes.vdata",
       "upstream": "game/citadel/pak01_dir/scripts/heroes.vdata",
-      "sha256": "96c1a86c247d9137a0031a9386a06c5edbdc9eedabc944afb8b86b47e04cad51"
+      "sha256": "f3fb8c6c42bb14555e22f9bf268eb863324e2b825246c4c4213e6abb43865b90"
     },
     {
       "path": "vendor/abilities.vdata",
       "upstream": "game/citadel/pak01_dir/scripts/abilities.vdata",
-      "sha256": "5f1e89f5c7bcc91429a87f429910e3ddbaf3ddf2b56b0f6830ca7c2a3f026ffe"
+      "sha256": "db66b1dd5b11b1a008c2123ade1281c5399348081b45595de82f9e86b8a165dd"
     },
     {
       "path": "vendor/citadel_gc_hero_names_english.txt",
@@ -26,17 +26,17 @@
     {
       "path": "vendor/hud_escape_menu.xml",
       "upstream": "game/citadel/pak01_dir/panorama/layout/hud_escape_menu.xml",
-      "sha256": "378378848d72bba376520720173661dbd23de42ac112fdd3620eb78d81babd63"
+      "sha256": "31e5e3e1e637979fd2fe3fa3bcceef9d8d5b125193f1ce00a3e13fda3a532eae"
     },
     {
       "path": "vendor/unit_status_overlay_v2.xml",
       "upstream": "game/citadel/pak01_dir/panorama/layout/unit_status_overlay_v2.xml",
-      "sha256": "9d77cae72a080deebd57a0767ebc815dbaeb5dc95216d1ac39a1aeb4ab12e1f4"
+      "sha256": "aa7ad9582612da3cf94ba2309ca9d4faffad22dc08b7202d4ae4dec577f89b77"
     },
     {
       "path": "vendor/citadel_hud_top_bar.xml",
       "upstream": "game/citadel/pak01_dir/panorama/layout/citadel_hud_top_bar.xml",
-      "sha256": "f619d59a36bf8a23d73910af2c22e67ac96d87ee6efeb8b895f842bdd4cc8869"
+      "sha256": "427282d271eb6d239de13794d9f3ffd2d554de879bb3112f07eaf1622f00eff4"
     },
     {
       "path": "vendor/citadel_status_effect.xml",

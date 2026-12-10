@@ -14,26 +14,36 @@ patch `recent_purchase/` instead.
 
 ## Stock Base
 
-Stock files come from SteamTracking/GameTracking-Deadlock commit
-`cc57a5a4117382375d0c1189873474ce4b901260` (2026-09-30), under
-`game/citadel/pak01_dir/`:
+Stock files come from SteamTracking/GameTracking-Deadlock, client **6905** (Dec 10 2026), commit
+`37c2518b18fb51058f81f08dbe153e1a8cfa2e63`, under `game/citadel/pak01_dir/`. 6905 changed only
+`styles/hud_quickbuy.css` (`.gShopOpen .gShopOpen .QuickbuyQueueOuter,.gShopOpen .HudQuickbuyElement`
+`margin-left` 540px -> 90px); the layouts and hero shop CSS are unchanged since the previous base, client
+**6871** (Nov 26 2026, `77b862290ad3050cafd2e9c3f47e0532e9d6dcfd`). Before that the base was the Sep 29-30
+2026 files (6711 layouts and quickbuy CSS, `cc57a5a4117382375d0c1189873474ce4b901260` for the hero shop
+CSS). Verified at 6871: the built VPK decompiled with Source2Viewer-CLI 21.2 differs from the 6871 stock
+only in the mod's own lines and the `.vcss_c` suffix.
 
-- `panorama/layout/hud_quickbuy.xml` and `hud_quickbuy_entry.xml`: stock layout plus the mod additions listed below. Refresh with a three-way merge (old stock, local, new stock).
-- `panorama/styles/hud_quickbuy.css` and `citadel_hud_hero_shop.css`: copied **verbatim** to `panorama/styles/base/`. Replace them wholesale on refresh; never put mod rules there.
+- `panorama/layout/hud_quickbuy.xml` and `hud_quickbuy_entry.xml`: stock layout plus the mod additions listed below. Refresh with a three-way merge (`git merge-file ours base theirs`: local file, old stock, new stock). `hud_quickbuy_entry.xml` was unchanged between 6711 and 6871.
+- `panorama/styles/hud_quickbuy.css` and `citadel_hud_hero_shop.css`: copied **verbatim** to `panorama/styles/base/` (only the imports carry `.vcss_c`). Replace them wholesale on refresh; never put mod rules there. The top-level files with the same names hold the mod's own rules.
 
 Upstream decompiles includes/imports as `.vcss`; local copies keep the compiled `.vcss_c` suffix. Image URLs (`.vtex`, `.vsvg`) stay as upstream writes them.
 
 ## Build
 
-Preferred full build from the repo root:
+Preferred full build from the repo root (no deploy; the packed VPK stays at `pak81_dir.vpk`):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File build_recent_purchase.ps1
+$env:DOTNET_ROLL_FORWARD = 'Major'   # the sr2compiler wrapper needs it on machines without the old runtime
+powershell -ExecutionPolicy Bypass -File build_recent_purchase.ps1 -SkipDeploy
 ```
+
+Parameters: `-SkipDeploy` stops after packing; without it the VPK is copied to `-AddonsDir`
+(default `F:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons`). Pass `-AddonsDir` when the
+game lives elsewhere.
 
 The script compiles the runtime with Closure ADVANCED into `recent_purchase_terser/`,
 compiles that copy to `recent_purchase_terser_compiled/`, syncs `recent_purchase_compiled/`,
-packs `pak81_dir.vpk`, and deploys it to the Deadlock addons folder configured in the script.
+and packs `pak81_dir.vpk`.
 It runs `recent_purchase/scripts/validate-queue-costs.js` on the readable source and again on the
 Closure output, and fails the build if either run fails. The check loads the runtime into a mock
 quickbuy HUD and asserts TOTAL, per-item remaining souls, recipe deduction, sell credit, and
@@ -51,7 +61,7 @@ Manual commands:
 
 # Pack + deploy (single-file VPK)
 & "F:\Users\FoxOS_User\Desktop\Deadlock-mods-collection\passive_items_mod\compiler\vpkeditcli.exe" "F:\Users\FoxOS_User\Desktop\Deadlock-mods-collection\recent_purchase_compiled" -o "F:\Users\FoxOS_User\Desktop\Deadlock-mods-collection\pak81_dir.vpk" -s --no-progress
-cp "F:\Users\FoxOS_User\Desktop\Deadlock-mods-collection\pak81_dir.vpk" "G:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons\pak81_dir.vpk"
+cp "F:\Users\FoxOS_User\Desktop\Deadlock-mods-collection\pak81_dir.vpk" "F:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons\pak81_dir.vpk"
 ```
 
 ## Source Files

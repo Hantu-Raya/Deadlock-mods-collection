@@ -1,41 +1,115 @@
 {
-  "release": "QOLLOCK 4.0.5 13 October hotfix",
+  "release": "QOLLOCK 4.1.1 10 December hotfix (zip ships pak03_dir.vpk)",
   "zip": {
-    "name": "QoLLock_405_13OctoberHotfix.zip",
-    "source": "G:/QoLLock_405_13OctoberHotfix.zip",
-    "sha256": "e37bcf3a62cd1f8c4a221c09d393729ad3e7fddf2c84357fa4b5ef0cd9758c51"
+    "name": "QoLLock_411_10DecemberHOTFIX.zip",
+    "source": ".tmp/qollock-411-10dec/QoLLock_411_10DecemberHOTFIX.zip",
+    "sha256": "915178e0974f6824a5e3d275c3cbab12a9a0f473d2f96caa7eb3b40182a72bc6"
   },
   "pak03": {
-    "path": ".tmp/qollock-405-13oct/pak03_dir.vpk",
-    "sha256": "26fc7d60602e58f42fd5ee90bb3851561eb62f07ec7e3395e8d62d15972baadd"
+    "path": ".tmp/qollock-411-10dec/pak03_dir.vpk",
+    "sha256": "55b3ec400a18a1f52d3c755f60f2ee6dca200dab1b296aa3c37f7bf5934d833b"
   },
   "decompiler": "Source2Viewer-CLI 19.2.0.0 (-d), LF-normalized",
   "files": [
     {
       "path": "vendor/hud_escape_menu.xml",
       "entry": "panorama/layout/hud_escape_menu.vxml_c",
-      "sha256": "7c32d19f7885f9890e12c690a157f76d9f2f1ebd0fc028e9d9e3724ca93c7aa6"
+      "sha256": "1c6b4e6d3fb10db61bdd4ec9efa9d14a65eaf7de59d2ce0ba9f96a6818dfb8b3"
     },
     {
       "path": "vendor/citadel_hud_top_bar.xml",
       "entry": "panorama/layout/citadel_hud_top_bar.vxml_c",
-      "sha256": "8c34d765f4937208bf5056a113e5315317560809778b893652802b43c7715e04"
+      "sha256": "d031816a682a4b00732fa91ea12d43f321cef0690b67975e0d691c90e9cf82a3"
     }
   ],
   "observed": [
-    { "entry": "panorama/layout/hud.vxml_c", "sha256": "6bf4d214dd1d19656a187d1471346bc834f93dd9941ed7a41137b00c25519b07", "why": "QOLLOCK-owned HUD; never shipped in pak02" },
-    { "entry": "panorama/layout/citadel_hud_top_bar_player.vxml_c", "sha256": "9a5c1a3b05e79b016210db005f6e199379f7c539c6c59e5d424624248b2ff52a", "why": "keeps PlayerName, UltimateStatus, UltimateStatusBG, UltimateCooldownTextShown for v3 timers" },
-    { "entry": "panorama/styles/unit_status_v2.vcss_c", "sha256": "66a00fc783069e4ae07603282324815a00a3afbe5afe1aa9d08453a3032b3152", "why": "imports base + flattens active_damage_wiggle/TagGroove1; shadowed by v3's sheet" },
-    { "entry": "panorama/styles/base/unit_status_v2.vcss_c", "sha256": "35794a2d3189b426b0da331ab0b177f309abc47f3b1a81d87b7ea798d2071ff9", "why": "body identical to vendor/unit_status_v2.css (6782 stock)" },
-    { "entry": "panorama/styles/unit_status_icons.vcss_c", "sha256": "5cd613b76f16467e517d63f7d6eaafaf1541a31c3ccd8ac267673ab7a7696f97", "why": "imported by v3's unit_status_v2; base + one #gameplay_hud rule" },
-    { "entry": "panorama/styles/base/unit_status_icons.vcss_c", "sha256": "a99e5ede47f728ea7abc2e42c2f38ad175bf7fc44d76006461ebdd076fc5e360", "why": "body identical to 6782 stock unit_status_icons.css" },
-    { "entry": "panorama/styles/ql_settings.vcss_c", "sha256": "0a587b41fe187cddfb3bb74432bccfcee69466568fce1cdf97b3b33c63c04b9b", "why": "Escape-menu sheet; every selector scoped under QOLLOCK ids/classes" },
-    { "entry": "panorama/styles/hud_escape_menu.vcss_c", "sha256": "5b238f16674d05b05f9aaf4b56288ba5b17826e8831dc202a27bf7213d22de1b", "why": "Escape-menu layout sheet the v3 nav button sits in" },
-    { "entry": "panorama/scripts/manifests/ql_healthbar/manifest.vjs_c", "sha256": "5637cad265630e9d4745eac41c31cb8f0660a54a471de89d93b3d5e0ba9468f7", "why": "local health_and_abilities_container only" },
-    { "entry": "panorama/scripts/manifests/ql_color_warnings/manifest.vjs_c", "sha256": "bf5f34880722f3b856479f9eb24c2a850b50cef0db15cfec324e80e3ea5044be", "why": "washes local hud_health_bars/health_bar and topbar ProgressBarLeft" },
-    { "entry": "panorama/scripts/manifests/ql_ult_cooldowns/manifest.vjs_c", "sha256": "8f98cc7d5f60b698fc3fcc36abbd3c9b73a1cd2e2acdf533745bc0b1e5fc7dfb", "why": "writes UltimateCooldownTextShown text; v3 writes only its horizontalAlign" },
-    { "entry": "panorama/scripts/core/ql_storage_bridge.vjs_c", "sha256": "64771ee36f7f445619076f516a8dfef568e952f37b9a372fb52256cdec28c514", "why": "#QOLStorageBridge on predi-i.github.io; v3 store is a separate panel and origin" },
-    { "entry": "panorama/scripts/ui/window.vjs_c", "sha256": "87081c926499034be7003a94c7010ef472467ab47ef0c2f65a3c975c23d169e9", "why": "$.ToggleSettingsWindow/$.ForceCloseModSettings/$.IsModSettingsOpen wrapped by the window bridge" }
+    {
+      "entry": "panorama/layout/hud.vxml_c",
+      "sha256": "b838faf7d27df49d1a5c7e6f9dbfd52e7f5a07db1072fd8d9cd894b5865dc475",
+      "why": "QOLLOCK-owned HUD; never shipped in pak02"
+    },
+    {
+      "entry": "panorama/layout/citadel_hud_top_bar_player.vxml_c",
+      "sha256": "2d365879b10316bef84fc1c0e777627c21746df0409a22eb97fb2917ee115add",
+      "why": "keeps PlayerName, UltimateStatus, UltimateStatusBG, UltimateCooldownTextShown for v3 timers"
+    },
+    {
+      "entry": "panorama/styles/unit_status_v2.vcss_c",
+      "sha256": "d9eb6c06e393b12d7ee5e6ae38fc2047ce606f0b34dece12766f36f2224dbb90",
+      "why": "imports base + ql_feat_native_unit_status_v2; shadowed by v3's sheet"
+    },
+    {
+      "entry": "panorama/styles/base/unit_status_v2.vcss_c",
+      "sha256": "4b695f2045ea253da63b8c0e851d24be7956ac1dc31be59f9578204125c6b65a",
+      "why": "body identical to 6871 stock unit_status_v2.css (= vendor/unit_status_v2.css)"
+    },
+    {
+      "entry": "panorama/styles/unit_status_icons.vcss_c",
+      "sha256": "62b0719f0244bc8883b30d68401b3526fa02a5c895b2d54f54f7a358858df66a",
+      "why": "imported by v3's unit_status_v2; imports base + ql_feat_native_unit_status_icons"
+    },
+    {
+      "entry": "panorama/styles/base/unit_status_icons.vcss_c",
+      "sha256": "60cb52950c81a195340a2cb4c5441f290ec5981c0495f05a5f310572f064822c",
+      "why": "body identical to 6871 stock unit_status_icons.css"
+    },
+    {
+      "entry": "panorama/styles/ql_settings.vcss_c",
+      "sha256": "7c7aae0cab976a0e0d12b2fd2e5d1d478eb8bedc45830d0ca00124bc0a0fd5e2",
+      "why": "Escape-menu sheet; 4.1.1 only @imports styles/settings/*, ability_property_icons, ql_feat_crosshair_stats; their selector roots touch v3 menu ids/classes only at #SubOptions/.nav_menu_item, as in 4.1.0"
+    },
+    {
+      "entry": "panorama/styles/hud_escape_menu.vcss_c",
+      "sha256": "3f54d332bd8c638ddd3b79441b66eccd1f1122491e17f30ffbe2d3b087cef5da",
+      "why": "Escape-menu layout sheet the v3 nav button sits in; imports base + ql_feat_native_hud_escape_menu"
+    },
+    {
+      "entry": "panorama/scripts/manifests/ql_healthbar/manifest.vjs_c",
+      "sha256": "9196e64ac2f173a7a9e999b33b67a232280fd39c75d15e55500a48436109efd9",
+      "why": "local health_and_abilities_container only"
+    },
+    {
+      "entry": "panorama/scripts/manifests/ql_color_warnings/manifest.vjs_c",
+      "sha256": "63c958b63f2f1cdf6cd046c0c382f99e86ffdafbc299a4afad7a065acae8b363",
+      "why": "washes local hud_health_bars/health_bar_Left (washColor + neutral backgroundColor) and topbar HealthBar_Fill (4.1.1; was ProgressBarLeft)"
+    },
+    {
+      "entry": "panorama/scripts/manifests/ql_ult_cooldowns/manifest.vjs_c",
+      "sha256": "056f94fb6e2bcfa1837fbc84e455c03c4c91e61c016f465f141865ec55ae76c7",
+      "why": "writes UltimateCooldownTextShown text; v3 writes only its horizontalAlign"
+    },
+    {
+      "entry": "panorama/scripts/core/ql_storage_bridge.vjs_c",
+      "sha256": "1b6f9e14bc3e476fa636ece825449e90b060f39a66deed5f301db57bee30ad3f",
+      "why": "#QOLStorageBridge on predi-i.github.io; v3 store is a separate panel and origin"
+    },
+    {
+      "entry": "panorama/scripts/ui/window.vjs_c",
+      "sha256": "66b4d737924e9d9adae9a136c0766aa44e5a893bfb5f80d5a5ff25447e3093be",
+      "why": "$.ToggleSettingsWindow/$.ForceCloseModSettings/$.IsModSettingsOpen wrapped by the window bridge"
+    },
+    {
+      "entry": "panorama/styles/features/ql_feat_native_unit_status_icons.vcss_c",
+      "sha256": "5c6dac79994b0a870cebb646f69ef86813b78725da33e190d4e661561867b1a9",
+      "why": "reaches v3 through unit_status_icons; Minecraft #stacks font + #StatusEffectContainer fit-children (the 4.0.5 inline rule)"
+    },
+    {
+      "entry": "panorama/styles/features/ql_feat_native_unit_status_v2.vcss_c",
+      "sha256": "2130b5fb704343d71c31982a3b6befa8715d9982493e3f03dfa21c6f71d1580e",
+      "why": "4.0.5 inline active_damage_wiggle/TagGroove1 flattening, moved; shadowed with unit_status_v2 by v3's sheet"
+    },
+    {
+      "entry": "panorama/styles/features/ql_feat_native_hud_escape_menu.vcss_c",
+      "sha256": "5b72dd47b32309396b597e1633c6841488ba1d3e1eff989f118ca0ec76e63309",
+      "why": "4.0.5 inline Escape-menu rules, moved; the v3 nav button sits in this layout"
+    },
+    {
+      "entry": "panorama/styles/base/hud_escape_menu.vcss_c",
+      "sha256": "9a03df728d602f8e6dbc24f2ce07d433a4bcf15e339495bc5ff7b0b366a1f96d",
+      "why": "body identical to 6871 stock hud_escape_menu.css"
+    }
   ],
-  "absent": ["panorama/layout/unit_status_overlay_v2.vxml_c"]
+  "absent": [
+    "panorama/layout/unit_status_overlay_v2.vxml_c"
+  ]
 }

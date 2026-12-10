@@ -3,17 +3,33 @@
 	<styles>
 		<include src="s2r://panorama/styles/citadel_base_styles.vcss_c" />
 		<include src="s2r://panorama/styles/hud_escape_menu.vcss_c" />
+		<include src="s2r://panorama/styles/xmas_2026_snow.vcss" />
+		<include src="s2r://panorama/styles/citadel_ui_color_picker.vcss_c" />
 		<include src="s2r://panorama/styles/ql_settings.vcss_c" />
 	</styles>
 	<scripts>
 		<include src="s2r://panorama/scripts/core/ql_namespace.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_utils.vjs_c" />
 		<include src="s2r://panorama/scripts/core/ql_panel_helpers.vjs_c" />
+		<include src="s2r://panorama/scripts/core/ql_hud_state.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_shared_presets.vjs_c" />
+		<include src="s2r://panorama/scripts/ql_settings_contract.vjs_c" />
+		<include src="s2r://panorama/scripts/ql_legacy_compact.vjs_c" />
+		<include src="s2r://panorama/scripts/ql_settings_code.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_bridge.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_config.vjs_c" />
+		<include src="s2r://panorama/scripts/ql_customize_data.vjs_c" />
+		<include src="s2r://panorama/scripts/customize/overlays.vjs_c" />
+		<include src="s2r://panorama/scripts/customize/map_shop.vjs_c" />
+		<include src="s2r://panorama/scripts/customize/hud_details.vjs_c" />
+		<include src="s2r://panorama/scripts/customize/other_contexts.vjs_c" />
+		<include src="s2r://panorama/scripts/core/ql_customize_preview.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_custom_announcer_pack_meta.vjs_c" />
-		<include src="s2r://panorama/scripts/ql_settings_loc/ql_settings_loc_en.vjs_c" />
+		<include src="s2r://panorama/scripts/ql_custom_announcer_slot1_pack_meta.vjs_c" />
+		<include src="s2r://panorama/scripts/ql_custom_announcer_slot2_pack_meta.vjs_c" />
+		<include src="s2r://panorama/scripts/ql_custom_announcer_slot3_pack_meta.vjs_c" />
+		<include src="s2r://panorama/scripts/ql_custom_announcer_slot4_pack_meta.vjs_c" />
+		<include src="s2r://panorama/scripts/ql_custom_announcer_slot5_pack_meta.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_settings_loc/ql_settings_loc_ko.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_settings_loc/ql_settings_loc_it.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_settings_loc/ql_settings_loc_tr.vjs_c" />
@@ -29,10 +45,10 @@
 		<include src="s2r://panorama/scripts/ql_settings_loc/ql_settings_loc_pt_br.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_settings_loc/ql_settings_loc_es.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_arcade_games.vjs_c" />
-		<include src="s2r://panorama/scripts/ql_settings_previews.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_settings_tooltips.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_settings_persistence.vjs_c" />
 		<include src="s2r://panorama/scripts/core/ql_persistence.vjs_c" />
+		<include src="s2r://panorama/scripts/core/ql_storage_transport.vjs_c" />
 		<include src="s2r://panorama/scripts/core/ql_storage_bridge.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_update_checker.vjs_c" />
 		<include src="s2r://panorama/scripts/ui/ql_settings_metadata.vjs_c" />
@@ -44,6 +60,7 @@
 		<include src="s2r://panorama/scripts/ui/drag.vjs_c" />
 		<include src="s2r://panorama/scripts/ui/window.vjs_c" />
 		<include src="s2r://panorama/scripts/ui/presets.vjs_c" />
+		<include src="s2r://panorama/scripts/ui/preset_preview.vjs_c" />
 		<include src="s2r://panorama/scripts/ui/modal.vjs_c" />
 		<include src="s2r://panorama/scripts/ui/config_tab.vjs_c" />
 		<include src="s2r://panorama/scripts/ui/cloud_sync.vjs_c" />
@@ -52,6 +69,12 @@
 		<include src="s2r://panorama/scripts/ui/console_tab.vjs_c" />
 		<include src="s2r://panorama/scripts/ui/arcade_tab.vjs_c" />
 		<include src="s2r://panorama/scripts/ui/visual_check.vjs_c" />
+		<include src="s2r://panorama/scripts/ui/customize/session.vjs_c" />
+		<include src="s2r://panorama/scripts/ui/customize/geometry.vjs_c" />
+		<include src="s2r://panorama/scripts/ui/customize/inspector.vjs_c" />
+		<include src="s2r://panorama/scripts/ui/customize/chrome.vjs_c" />
+		<include src="s2r://panorama/scripts/ui/customize/editor.vjs_c" />
+		<include src="s2r://panorama/scripts/ui/customize/tab.vjs_c" />
 		<include src="s2r://panorama/scripts/ui/dev_tab.vjs_c" />
 		<include src="s2r://panorama/scripts/ui/gameplay_tabs.vjs_c" />
 		<include src="s2r://panorama/scripts/ui/theme.vjs_c" />
@@ -59,8 +82,8 @@
 		<include src="s2r://panorama/scripts/ui/friends.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_settings.vjs_c" />
 	</scripts>
-	<CitadelHudEscapeMenu oncancel="CitadelResumePlaying()">
-		<Panel id="EscapeBackground" onactivate="if ($.IsModSettingsOpen &amp;&amp; $.IsModSettingsOpen()) { $.ForceCloseModSettings(true); } else { CitadelResumePlaying(); }" />
+	<CitadelHudEscapeMenu oncancel="if (!($.HandleCustomizeCancel &amp;&amp; $.HandleCustomizeCancel())) { $.DispatchEvent(&apos;CitadelResumePlaying&apos;, $.GetContextPanel()); }">
+		<Panel id="EscapeBackground" onactivate="if (typeof QOL !== &apos;undefined&apos; &amp;&amp; QOL.ui &amp;&amp; QOL.ui.customize &amp;&amp; QOL.ui.customize.isRunning()) {} else if ($.IsModSettingsOpen &amp;&amp; $.IsModSettingsOpen()) { $.ForceCloseModSettings(true); } else { $.DispatchEvent(&apos;CitadelResumePlaying&apos;, $.GetContextPanel()); }" />
 		<Panel id="SettingsWindow" hittest="true" onactivate="">
 			<Panel id="SettingsHeader">
 				<Label id="SettingsTitle" text="QOL LOCK" />
@@ -73,6 +96,98 @@
 			</Panel>
 		</Panel>
 		<Panel id="LeftStripeBlur" />
+		<Panel class="XmasSnow" hittest="false" hittestchildren="false">
+			<Panel class="XmasSnowLayer XmasSnowFar">
+				<Panel class="XmasSnowTile XmasSnowTileIn">
+					<Panel class="XmasFlake F1" />
+					<Panel class="XmasFlake F2" />
+					<Panel class="XmasFlake F3" />
+					<Panel class="XmasFlake F4" />
+					<Panel class="XmasFlake F5" />
+					<Panel class="XmasFlake F6" />
+					<Panel class="XmasFlake F7" />
+					<Panel class="XmasFlake F8" />
+					<Panel class="XmasFlake F9" />
+					<Panel class="XmasFlake F10" />
+					<Panel class="XmasFlake F11" />
+					<Panel class="XmasFlake F12" />
+					<Panel class="XmasFlake F13" />
+					<Panel class="XmasFlake F14" />
+					<Panel class="XmasFlake F15" />
+					<Panel class="XmasFlake F16" />
+				</Panel>
+				<Panel class="XmasSnowTile XmasSnowTileOut">
+					<Panel class="XmasFlake F1" />
+					<Panel class="XmasFlake F2" />
+					<Panel class="XmasFlake F3" />
+					<Panel class="XmasFlake F4" />
+					<Panel class="XmasFlake F5" />
+					<Panel class="XmasFlake F6" />
+					<Panel class="XmasFlake F7" />
+					<Panel class="XmasFlake F8" />
+					<Panel class="XmasFlake F9" />
+					<Panel class="XmasFlake F10" />
+					<Panel class="XmasFlake F11" />
+					<Panel class="XmasFlake F12" />
+					<Panel class="XmasFlake F13" />
+					<Panel class="XmasFlake F14" />
+					<Panel class="XmasFlake F15" />
+					<Panel class="XmasFlake F16" />
+				</Panel>
+			</Panel>
+			<Panel class="XmasSnowLayer XmasSnowMid">
+				<Panel class="XmasSnowTile XmasSnowTileIn">
+					<Panel class="XmasFlake F1" />
+					<Panel class="XmasFlake F2" />
+					<Panel class="XmasFlake F3" />
+					<Panel class="XmasFlake F4" />
+					<Panel class="XmasFlake F5" />
+					<Panel class="XmasFlake F6" />
+					<Panel class="XmasFlake F7" />
+					<Panel class="XmasFlake F8" />
+					<Panel class="XmasFlake F9" />
+					<Panel class="XmasFlake F10" />
+					<Panel class="XmasFlake F11" />
+					<Panel class="XmasFlake F12" />
+				</Panel>
+				<Panel class="XmasSnowTile XmasSnowTileOut">
+					<Panel class="XmasFlake F1" />
+					<Panel class="XmasFlake F2" />
+					<Panel class="XmasFlake F3" />
+					<Panel class="XmasFlake F4" />
+					<Panel class="XmasFlake F5" />
+					<Panel class="XmasFlake F6" />
+					<Panel class="XmasFlake F7" />
+					<Panel class="XmasFlake F8" />
+					<Panel class="XmasFlake F9" />
+					<Panel class="XmasFlake F10" />
+					<Panel class="XmasFlake F11" />
+					<Panel class="XmasFlake F12" />
+				</Panel>
+			</Panel>
+			<Panel class="XmasSnowLayer XmasSnowNear">
+				<Panel class="XmasSnowTile XmasSnowTileIn">
+					<Panel class="XmasFlake F1" />
+					<Panel class="XmasFlake F2" />
+					<Panel class="XmasFlake F3" />
+					<Panel class="XmasFlake F4" />
+					<Panel class="XmasFlake F5" />
+					<Panel class="XmasFlake F6" />
+					<Panel class="XmasFlake F7" />
+					<Panel class="XmasFlake F8" />
+				</Panel>
+				<Panel class="XmasSnowTile XmasSnowTileOut">
+					<Panel class="XmasFlake F1" />
+					<Panel class="XmasFlake F2" />
+					<Panel class="XmasFlake F3" />
+					<Panel class="XmasFlake F4" />
+					<Panel class="XmasFlake F5" />
+					<Panel class="XmasFlake F6" />
+					<Panel class="XmasFlake F7" />
+					<Panel class="XmasFlake F8" />
+				</Panel>
+			</Panel>
+		</Panel>
 		<Panel id="LeftStripe" hittest="false">
 			<Panel id="Menu" hittest="false">
 				<Panel id="ContextualMenu">
@@ -134,6 +249,19 @@
 						</Button>
 						<Button id="QuickMute" class="nav_menu_item minor" onactivate="CitadelMuteButtonClicked();" onmouseover="CitadelUIShowTextTooltip( &apos;#citadel_mute_game_audio&apos; )" onmouseout="CitadelUIHideTextTooltip()" />
 					</Panel>
+					<Panel class="XmasSnowCapsExit" hittest="false" hittestchildren="false">
+						<Panel class="XmasSnowCap XmasSnowPileM ExitA">
+							<Panel class="XmasSnowLump S1" />
+							<Panel class="XmasSnowLump S2" />
+							<Panel class="XmasSnowLump S3" />
+							<Panel class="XmasSnowLump S4" />
+						</Panel>
+						<Panel class="XmasSnowCap XmasSnowPileS ExitB">
+							<Panel class="XmasSnowLump S1" />
+							<Panel class="XmasSnowLump S2" />
+							<Panel class="XmasSnowLump S3" />
+						</Panel>
+					</Panel>
 					<Button id="quit" onactivate="CitadelQuitConfirm()">
 						<Label text="#menu_exit_deadlock" />
 					</Button>
@@ -141,7 +269,7 @@
 			</Panel>
 		</Panel>
 		<CitadelPrivilegedFeatures id="PrivilegedFeatures" />
-		<CitadelBindingButton id="EscapeButton" action="MenuBack" onactivate="CitadelResumePlaying()" text="#menu_resume" />
+		<CitadelBindingButton id="EscapeButton" action="MenuBack" onactivate="if (!($.HandleCustomizeCancel &amp;&amp; $.HandleCustomizeCancel())) { $.DispatchEvent(&apos;CitadelResumePlaying&apos;, $.GetContextPanel()); }" text="#menu_resume" />
 		<Panel id="RightSideBlur" hittest="false" />
 		<Panel id="RightSide" hittest="false">
 			<Panel id="PartySpacer" />

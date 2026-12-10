@@ -57,10 +57,17 @@
   try { background.SetPanelEvent = wrapped; } catch (error) { /* native panel refused the override */ }
   if (background.SetPanelEvent === wrapped) return;
   // Fallback when the override does not take: after QOLLOCK's boot (0.2 s; the shell is static, so
-  // its first attempt binds) install the same behaviour, QOLLOCK's close included.
+  // its first attempt binds) install the same behaviour, QOLLOCK's close included. QOLLOCK 4.1.0's
+  // handler ignores the click while its customize editor or preset preview runs; so does this one.
+  function qolEditing() {
+    var ui = api && QOL.ui;
+    try { return !!ui && ((!!ui.customize && ui.customize.isRunning() === true) || (!!ui.presetPreview && ui.presetPreview.isRunning() === true)); }
+    catch (error) { return false; }
+  }
   function bind() {
     if (!valid(background)) return;
     background.SetPanelEvent("onactivate", function () {
+      if (qolEditing()) return;
       if (qolOpen()) { $.ForceCloseModSettings(true); return; }
       if (!consume()) $.DispatchEvent("CitadelResumePlaying", context);
     });

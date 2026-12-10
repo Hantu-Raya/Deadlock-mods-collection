@@ -1932,7 +1932,7 @@
     "level": "basic",
     "group": "",
     "id": "HPColorsNeutralEnabledRow",
-    "text": "customize neutral camps recolor neutral camp bars with the neutral fill color and the enemy damage delta color, and use the hp number options below. the bar keeps the game's own size, position and style. off leaves them uncustomized.  neutral camp jungle midboss gate shared"
+    "text": "customize neutral camps recolor neutral camp bars with the neutral fill color and the enemy damage delta color, and use the hp number options below. the bar keeps the game's own size, position and style. off leaves them uncustomized.  neutral camp jungle gate shared"
   },
   {
     "key": "neutralColor",

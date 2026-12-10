@@ -22,7 +22,7 @@ function sheetDir(t, css) {
 }
 
 test('facts file: provenance and the confirmed sets', () => {
-  assert.equal(facts.build.clientVersion, 6861);
+  assert.equal(facts.build.clientVersion, 6905);
   assert.equal(facts.css.properties.values.length, 140);
   assert.equal(facts.css.properties.status, 'CONFIRMED');
   for (const name of ['wash-color', 'pre-transform-scale2d', 'opacity-mask', '-s2-mix-blend-mode', 'x', 'y', 'z']) assert.ok(facts.css.properties.values.includes(name), name);
@@ -70,7 +70,7 @@ test('stylesheets: unknown properties, at-rules and +/~ combinators fail; unknow
 test('engine-facts CLI: --check passes on the three projects; findings in a fake project fail', () => {
   const result = spawnSync(process.execPath, [TOOL, '--check', '--project', 'all'], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /engine facts \(Deadlock 6861\): v3, qollock, showrank: \d+ scripts, 4 stylesheets, 0 error/);
+  assert.match(result.stdout, /engine facts \(Deadlock 6905\): v3, qollock, showrank: \d+ scripts, 4 stylesheets, 0 error/);
   const known = cli.loadFacts();
   const findings = cli.scanScript([
     '$.Msg("x"); $.HPColorsV3Codec.Encode(1); $.Bogus(1);',

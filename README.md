@@ -55,6 +55,7 @@ Always shows passive items and active icons on the HUD. [Download on GameBanana]
 | ShowRank Barebones | [`showrank_barebones`](showrank_barebones) | Predicted rank on profile cards, the top bar and Escape player rows. |
 | Show Rank Merger | [`Show-rank-merger`](Show-rank-merger) | Browser app that merges two GameBanana downloads into one VPK. |
 | Feeder Feed | [`feeder_feed`](feeder_feed) | A tab in the damage report that ranks who fed souls to the other team. |
+| Recent Purchase | [`recent_purchase`](recent_purchase) | Total cost and remaining souls per item in the quick-buy queue. |
 | Mercurial Magnum Notifier | [`mercurial_magnum_notifier`](mercurial_magnum_notifier) | Item-state indicators beside the ammo count. |
 | Passive Items and Actives Icons | [`abilities`](abilities) | Always shows passive items and active icons ([GameBanana](https://gamebanana.com/mods/601444)). |
 | Old Main Menu | [`old_main_menu`](old_main_menu) | The July 2025 main menu on the current client. |
@@ -68,7 +69,6 @@ These have not been updated for months and may not work on the current game buil
 | Mod | Folder | Last change |
 |---|---|---|
 | HP Colors v2 and v1 | `hp_colors_rewrite_v2*`, `hp_colors_rewrite`, `hp_colors*` | Oct 2026 (replaced by v3) |
-| Recent Purchase | `recent_purchase` | Oct 2026 |
 | Soul Timer, Jungle Timer, Combined Timer | `soul_timer`, `jungle_timer`, `combined_timer_v2` | Aug 2026 |
 | Better Map, old color blind | `bettermapmod`, `old_color_blind` | Aug 2026 |
 | Self HP, Shiv sound | `self_hp`, `hp`, `shiv` | May 2026 |
@@ -77,9 +77,9 @@ These have not been updated for months and may not work on the current game buil
 <details>
 <summary>Old screenshots (deprecated mods)</summary>
 
-**Recent Purchase (deprecated)**
+**Recent Purchase**
 
-<img width="315" alt="Recent Purchase (deprecated)" src="https://github.com/user-attachments/assets/1b4d8704-4df8-4bb2-bdcd-c0002bba9266" />
+<img width="315" alt="Recent Purchase" src="https://github.com/user-attachments/assets/1b4d8704-4df8-4bb2-bdcd-c0002bba9266" />
 
 **Soul Timer (deprecated)**
 

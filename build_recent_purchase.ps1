@@ -1,3 +1,8 @@
+param(
+    [string]$AddonsDir = 'F:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons',
+    [switch]$SkipDeploy
+)
+
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -13,7 +18,6 @@ $vpkeditcli = Get-RepoToolPath -ToolName 'vpkeditcli.exe' -Candidates @(
     (Join-Path $root 'passive_items_mod_release\compiler\vpkeditcli.exe')
 )
 $vpkOut = Join-Path $root 'pak81_dir.vpk'
-$vpkDest = 'G:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons\pak81_dir.vpk'
 $scriptRelative = 'panorama\scripts\recent_purchase_queue_costs.js'
 
 function New-RecentPurchaseClosureExterns {
@@ -164,12 +168,16 @@ $vpkSize = (Get-Item -LiteralPath $vpkOut).Length
 Write-Host "  Packed OK -> $vpkOut ($([math]::Round($vpkSize / 1KB, 1)) KB)" -ForegroundColor Green
 
 # -- Step 4: Deploy --------------------------------------------------------------
-Write-Host "`n[4/4] Deploying to Deadlock addons..." -ForegroundColor Cyan
-$destDir = Split-Path $vpkDest -Parent
-if (-not (Test-Path -LiteralPath $destDir)) {
-    throw "Destination folder not found: $destDir"
+if ($SkipDeploy) {
+    Write-Host "`n[4/4] Deploy skipped (-SkipDeploy)." -ForegroundColor Yellow
+} else {
+    Write-Host "`n[4/4] Deploying to Deadlock addons..." -ForegroundColor Cyan
+    if (-not (Test-Path -LiteralPath $AddonsDir)) {
+        throw "Destination folder not found: $AddonsDir"
+    }
+    $vpkDest = Join-Path $AddonsDir 'pak81_dir.vpk'
+    Copy-Item -LiteralPath $vpkOut -Destination $vpkDest -Force
+    Write-Host "  Deployed OK -> $vpkDest" -ForegroundColor Green
 }
-Copy-Item -LiteralPath $vpkOut -Destination $vpkDest -Force
-Write-Host "  Deployed OK -> $vpkDest" -ForegroundColor Green
 
-Write-Host "`nDone! Launch Deadlock to test." -ForegroundColor Yellow
+Write-Host "`nDone!" -ForegroundColor Yellow

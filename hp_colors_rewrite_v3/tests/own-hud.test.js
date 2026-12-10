@@ -237,3 +237,27 @@ test('audit 22: the SHOW BOUNDS switch has plain help', () => {
   assert.ok(help, 'help label in the rail tool');
   assert.equal(help.text, 'Outline the area healthbars can use. Stays on until you turn it off or restart.');
 });
+
+test('QOLLOCK 4.1.0/4.1.1 conflict: a wash another script cleared is painted again within a second; a foreign colour is left alone', () => {
+  const f = launch(profile()), h = hudTree(f, 'team1'); f.run(2000);
+  setMode(f, 'custom'); setHex(f, 'hudHealthColor', '#445566');
+  assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#445566']);
+  const ours = () => h.left.__styleWrites.filter(write => write.property === 'washColor' && write.value === '#445566').length;
+  const before = ours();
+  // Another script's colour (QOLLOCK's Colored Healthbar while on): non-empty, so v3 does not write over it.
+  h.left.style.washColor = 'rgb(225, 0, 0)'; f.run(3000);
+  assert.equal(h.left.style.washColor, 'rgb(225, 0, 0)'); assert.equal(ours(), before, 'no fight while a foreign colour is set');
+  // That script releases with ClearPropertyFromCode: the wash reads empty and v3 paints it on its next check.
+  h.left.style.washColor = null; f.run(1000);
+  assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#445566']); assert.equal(ours(), before + 1);
+  // Steady state: nothing more is written.
+  const writes = h.left.__styleWrites.length; f.run(5000); assert.equal(h.left.__styleWrites.length, writes);
+  // QOLLOCK 4.1.1 also holds a neutral backgroundColor under its wash and clears both on release:
+  // the empty wash repaints v3's backgroundColor as well, still with one style read per check.
+  h.left.style.washColor = 'rgb(225, 0, 0)'; h.left.style.backgroundColor = '#FFEFD7'; f.run(3000);
+  assert.equal(h.left.style.backgroundColor, '#FFEFD7', 'no fight over backgroundColor while the foreign wash is set');
+  h.left.style.washColor = null; h.left.style.backgroundColor = null; f.run(1000);
+  assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#445566']); assert.equal(ours(), before + 2);
+  // HP Colors off still releases everything, and the released bar is not repainted.
+  master(f); f.run(2000); assert.deepEqual(look(h.left), STOCK);
+});

@@ -12,7 +12,7 @@
 	</scripts>
 	<CitadelHudTopBar class="HPColorsV3TimersTopBar HPColorsV3TimersHeroNames" hittest="false">
 		<GlobalClassListener classes="gDetailView gShopOpen gScoreboardOpen gStreetBrawl gPVE" />
-		<Panel id="GradientBacker" />
+		<Panel id="GradientBacker" hittest="false" hittestchildren="false" />
 		<Panel class="GameClock">
 			<Label class="GameTime" id="GameTime" text="{s:game_clock}" />
 			<Label class="Overtime" text="#Citadel_Overtime" />
@@ -21,10 +21,7 @@
 			<Panel id="TeamScoreFriendly" class="TeamScore">
 				<Panel class="ScoreBG" />
 				<Panel class="ScoreContainer">
-					<Panel class="TopBottomFlow">
-						<Label class="ScoreLabel" html="true" text="{s:team_networth}" />
-						<Label id="TeamSPMDisplay_friendly" class="teamSPMDisplay" text="0/m" />
-					</Panel>
+					<Label class="ScoreLabel" html="true" text="{s:team_networth}" />
 					<Panel class="TeamIcon" />
 				</Panel>
 			</Panel>
@@ -32,10 +29,7 @@
 				<Panel class="ScoreBG" />
 				<Panel class="ScoreContainer">
 					<Panel class="TeamIcon" />
-					<Panel class="TopBottomFlow">
-						<Label class="ScoreLabel" html="true" text="{s:team_networth}" />
-						<Label id="TeamSPMDisplay_enemy" class="teamSPMDisplay" text="0/m" />
-					</Panel>
+					<Label class="ScoreLabel" html="true" text="{s:team_networth}" />
 				</Panel>
 			</Panel>
 		</Panel>
@@ -58,33 +52,38 @@
 			<CitadelHudTopBarTeam id="TeamFriendly" team="2" />
 			<CitadelHudTopBarTeam id="TeamEnemy" team="3" />
 		</Panel>
+		<Panel id="QOLRankTeamAverages" hittest="false" hittestchildren="false">
+			<Image id="QOLRankAverageTeamFriendly" scaling="stretch-to-fit-preserve-aspect" />
+			<Image id="QOLRankAverageTeamEnemy" scaling="stretch-to-fit-preserve-aspect" />
+		</Panel>
 		<CitadelObjectivesMap id="ObjectivesMap" liveGame="true" />
-		<Panel id="BuffHUD" class="BuffP" hittest="false">
+		<Panel id="BuffHUD" class="BuffP" hittest="false" hittestchildren="false">
 			<Label id="BuffTimeHUD" text="0:00" />
 			<Image id="BuffImgHUD" src="s2r://panorama/images/hud/modifiers/icon_powerup.svg" />
 		</Panel>
-		<Panel id="RejuvHUD" hittest="false">
+		<Panel id="RejuvHUD" hittest="false" hittestchildren="false">
 			<Label id="RejuvTimeHUD" text="0:00" />
 			<Image id="RejuvImgHUD" src="s2r://panorama/images/hud/modifiers/icon_rejuvenator.svg" />
 			<Label id="RejuvNumHUD" text="1" />
 		</Panel>
-		<Panel id="RejuvBuff" hittest="false">
+		<Panel id="RejuvBuff" hittest="false" hittestchildren="false">
 			<Label id="RejuvTimeBuff" text="0:00" />
 		</Panel>
-		<Panel id="Buff" class="BuffP" hittest="false">
+		<Panel id="Buff" class="BuffP" hittest="false" hittestchildren="false">
 			<Label id="BuffTime" text="0:00" />
 			<Image id="BuffImg" src="s2r://panorama/images/hud/modifiers/icon_powerup.svg" />
 		</Panel>
-		<Panel id="Rejuv" hittest="false">
+		<Panel id="Rejuv" hittest="false" hittestchildren="false">
 			<Label id="RejuvTime" text="0:00" />
 			<Image id="RejuvImg" src="s2r://panorama/images/hud/modifiers/icon_rejuvenator.svg" />
 			<Label id="RejuvNum" text="1" />
 		</Panel>
 		<Panel id="RejuvenatorCharges">
-			<Panel id="RejuvenatorFriendly">
+			<Panel id="RejuvenatorFriendly" onmouseout="UIHideTextTooltip()">
 				<Panel class="rejuvIcon" />
+				<Label class="rejuvTimerLabel" text="{s:rejuv_timer}" />
 			</Panel>
-			<Panel id="RejuvenatorTimer">
+			<Panel id="RejuvenatorTimer" onmouseover="CitadelUIShowTextTooltip( &apos;#citadel_rejuvenator_hud_hint&apos; )" onmouseout="CitadelUIHideTextTooltip()">
 				<Panel class="rejuvTimer">
 					<Panel id="StatusEffectsBorder" />
 					<Panel id="StatusEffectCooldownOverlay" />
@@ -94,13 +93,13 @@
 				</Panel>
 				<Label id="MidbossTimerLabel" class="midbossTimerLabel" text="{s:midboss_timer}" />
 			</Panel>
-			<Panel id="RejuvenatorEnemy">
+			<Panel id="RejuvenatorEnemy" onmouseout="UIHideTextTooltip()">
 				<Panel class="rejuvIcon" />
+				<Label class="rejuvTimerLabel" text="{s:rejuv_timer}" />
 			</Panel>
 		</Panel>
 		<Panel class="KillsAndAbilityPointsContainer">
 			<Panel class="ScoreRow TeamKills LeftRightFlow">
-				<Panel class="ScoreTypeIcon" />
 				<Panel class="ScoreNumbers">
 					<Panel class="ScoreNumber">
 						<Label class="FriendlyKills KillsLabel" text="{i:friendly_kills}" />

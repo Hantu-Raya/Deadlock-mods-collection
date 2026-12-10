@@ -9,9 +9,12 @@ const { patchOnce } = require('./layout-compose');
 // 'stock' (the game's layouts) or 'qollock' (the pinned QOLLOCK layouts already carry `.vcss_c` menu sheets, their
 // own background handler, an empty `<scripts />` in the topbar and their own settings button).
 const step = (label, anchor, replacement) => ({ label, anchor, replacement });
+// A step that applies only while its anchor exists (seasonal stock includes come and go between builds).
+const optionalStep = (label, anchor, replacement) => ({ label, anchor, replacement, optional: true });
 const stockFailure = (matches, { anchor }) => 'Stock layout patch anchor missing or ambiguous (' + matches + ' matches): ' + anchor;
 function runSteps(text, steps, failure = stockFailure) {
-  return steps.reduce((current, item) => patchOnce(current, item.anchor, item.replacement, matches => failure(matches, item)), text);
+  return steps.reduce((current, item) => item.optional && !current.includes(item.anchor) ? current
+    : patchOnce(current, item.anchor, item.replacement, matches => failure(matches, item)), text);
 }
 function patchStock(text, anchor, replacement) {
   return runSteps(text, [step('stock', anchor, replacement)]);
@@ -73,21 +76,33 @@ function inLayout(file, patch) {
 }
 
 // The Escape-menu steps. The bridge script of a lane is its own step after these (v3 scripts run first).
+// QOLLOCK 4.1.0 resumes through $.DispatchEvent and lets its customize editor consume a cancel first
+// ($.HandleCustomizeCancel); v3's close-then-resume runs only when that editor did not take it.
+const QOL_RESUME = '$.DispatchEvent(&apos;CitadelResumePlaying&apos;, $.GetContextPanel());';
+const QOL_CUSTOMIZE_CANCEL = 'if (!($.HandleCustomizeCancel &amp;&amp; $.HandleCustomizeCancel())) { ';
 function menuSteps(profile, menu) {
   const qollock = profile === 'qollock';
   const resume = MENU_RESUME;
   const steps = [];
   if (!qollock) for (const name of ['citadel_base_styles', 'hud_escape_menu']) steps.push(step('menu styles', name + '.vcss', name + '.vcss_c'));
-  if (qollock) steps.push(step('menu styles', '\t</styles>', MENU_STYLES + '\t</styles>'), step('menu scripts', '\t</scripts>', MENU_SCRIPTS + '\t</scripts>'));
+  // Build 6905 added the seasonal snow sheet to the stock menu (and QOLLOCK's 10 Dec hotfix copied it uncompiled);
+  // suffix it while it ships, in both profiles.
+  steps.push(optionalStep('menu seasonal styles', 'xmas_2026_snow.vcss"', 'xmas_2026_snow.vcss_c"'));
+  // QOLLOCK 4.1.0 already includes citadel_ui_color_picker, so its menu gets only v3's own sheets.
+  if (qollock) steps.push(step('menu styles', '\t</styles>', MENU_OWN_STYLES.map(name => styleLine(name)).join('') + '\t</styles>'), step('menu scripts', '\t</scripts>', MENU_SCRIPTS + '\t</scripts>'));
   else steps.push(step('menu styles', '</styles>', MENU_STYLES + '\t</styles>\n\t<scripts>\n' + MENU_SCRIPTS + '\t</scripts>'));
-  steps.push(step('menu root', '<CitadelHudEscapeMenu oncancel="CitadelResumePlaying()">',
+  if (qollock) steps.push(step('menu root', '<CitadelHudEscapeMenu oncancel="' + QOL_CUSTOMIZE_CANCEL + QOL_RESUME + ' }">',
+    '<CitadelHudEscapeMenu onload="$.HPColorsMenuBoot()" oncancel="' + QOL_CUSTOMIZE_CANCEL + resume + '; }">'));
+  else steps.push(step('menu root', '<CitadelHudEscapeMenu oncancel="CitadelResumePlaying()">',
     '<CitadelHudEscapeMenu onload="$.HPColorsMenuBoot()" oncancel="' + resume + '">'));
   // QOLLOCK closes its own window first; otherwise the background runs v3's close-then-resume.
-  if (qollock) steps.push(step('menu background', '{ $.ForceCloseModSettings(true); } else { CitadelResumePlaying(); }" />',
+  if (qollock) steps.push(step('menu background', '{ $.ForceCloseModSettings(true); } else { ' + QOL_RESUME + ' }" />',
     '{ $.ForceCloseModSettings(true); } else { ' + resume + '; }" />'));
   else steps.push(step('menu background', '<Panel id="EscapeBackground" onactivate="CitadelResumePlaying()" />',
     '<Panel id="EscapeBackground" onactivate="' + resume + '" />'));
-  steps.push(step('menu resume button', 'id="EscapeButton" action="MenuBack" onactivate="CitadelResumePlaying()"',
+  if (qollock) steps.push(step('menu resume button', 'id="EscapeButton" action="MenuBack" onactivate="' + QOL_CUSTOMIZE_CANCEL + QOL_RESUME + ' }"',
+    'id="EscapeButton" action="MenuBack" onactivate="' + QOL_CUSTOMIZE_CANCEL + resume + '; }"'));
+  else steps.push(step('menu resume button', 'id="EscapeButton" action="MenuBack" onactivate="CitadelResumePlaying()"',
     'id="EscapeButton" action="MenuBack" onactivate="' + resume + '"'));
   // The entry point sits in the stock nav like v2's, between feedback and settings (QOLLOCK: QOL LOCK, HP COLORS, stock settings).
   const nav = qollock ? '<Panel class="SettingsRow">\n\t\t\t\t\t\t<Button id="settings"' : '<Panel class="SettingsRow">';
@@ -140,8 +155,8 @@ function topbarSteps(profile, rootClass = TOPBAR_CLASS) {
   const steps = ['citadel_base_styles', 'hud_common', 'citadel_hud_top_bar', 'unit_status_icons']
     .map(sheet => step('topbar styles', sheet + '.vcss' + (qollock ? '"' : ''), sheet + '.vcss_c' + (qollock ? '"' : '')));
   const scripts = '<scripts>\n' + TOPBAR_SCRIPTS.map(includeLine).join('') + '\t</scripts>';
-  if (qollock) steps.push(step('topbar scripts', '\t<scripts />', '\t' + scripts));
-  else steps.push(step('topbar scripts', '</styles>', '</styles>\n\t' + scripts));
+  // QOLLOCK 4.1.0 dropped its empty <scripts />, so both profiles add the block after </styles>.
+  steps.push(step('topbar scripts', '</styles>', '</styles>\n\t' + scripts));
   steps.push(step('topbar root', '<CitadelHudTopBar hittest="false">', '<CitadelHudTopBar class="' + rootClass + '" hittest="false">'));
   return steps;
 }

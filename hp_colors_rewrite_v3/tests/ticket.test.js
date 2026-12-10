@@ -92,13 +92,21 @@ test('ticket: --map adds an Added bullet in the top in-development section and -
   const mapLines = map.split('\n');
   const changelog = mapLines.indexOf('## Changelog');
   const top = mapLines.findIndex((line, index) => index > changelog && line.startsWith('### '));
-  const bullet = added(map, fs.readFileSync(path.join(dir, 'MAP.md'), 'utf8'));
-  assert.ok(bullet.line.startsWith('- **Added:** *Kill feed colors*') && bullet.line.includes(link), bullet.line);
+  const after = fs.readFileSync(path.join(dir, 'MAP.md'), 'utf8');
   if (/in development/.test(mapLines[top])) {
+    const bullet = added(map, after);
+    assert.ok(bullet.line.startsWith('- **Added:** *Kill feed colors*') && bullet.line.includes(link), bullet.line);
     const next = mapLines.findIndex((line, index) => index > top && /^#{2,3} /.test(line));
     assert.ok(bullet.index > top && bullet.index < next, 'inside the in-development section');
     const bullets = mapLines.map((line, index) => index > top && index < next && line.startsWith('- **Added:**') ? index : -1).filter(index => index >= 0);
     if (bullets.length) assert.equal(bullet.index, bullets.at(-1) + 1, 'right after the existing Added bullets');
+  } else {
+    // The top section is a shipped release: the tool opens an in-development section above it (heading, blank, bullet, blank).
+    const afterLines = after.split(/\r?\n/), baseLines = map.split(/\r?\n/);
+    assert.deepEqual([...afterLines.slice(0, top), ...afterLines.slice(top + 4)], baseLines, 'nothing else changed');
+    assert.match(afterLines[top], /^### \d+\.\d+\.\d+ \(in development, 2026-11-13\)$/);
+    assert.deepEqual([afterLines[top + 1], afterLines[top + 3]], ['', '']);
+    assert.ok(afterLines[top + 2].startsWith('- **Added:** *Kill feed colors*') && afterLines[top + 2].includes(link), afterLines[top + 2]);
   }
   const story = added(spec, fs.readFileSync(path.join(dir, 'SPEC.md'), 'utf8'));
   const subs = spec.split('\n').filter(line => /^22[a-z]?\. /.test(line));

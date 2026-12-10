@@ -738,6 +738,18 @@
     }
   }
   function releaseHud(owner) { HUD_PROPS.forEach(function (property) { writeHud(owner, property, null); }); }
+  // Another script may clear the wash this menu painted (QOLLOCK 4.1.0's Colored Healthbar releases
+  // health_bar_Left's wash with ClearPropertyFromCode when it turns off; 4.1.1 also writes and clears a
+  // neutral backgroundColor there). A painted wash that now reads empty loses its washColor and
+  // backgroundColor cache entries, so the paint below writes both again. A non-empty read (the other
+  // script's own colour while it is on) is left alone: only an empty one counts, never a differently
+  // spelled value. Only washColor is read (one style read per 1 s check, inside the ticket 22 watch
+  // budget): the other mod clears both together. Called only after resolveHud() found the bar in the same check.
+  function recoverHud(owner) {
+    if (!owner || owner.styles.washColor == null) return;
+    var now = owner.panel.style.washColor;
+    if (now === null || now === undefined || String(now) === "") { delete owner.styles.washColor; delete owner.styles.backgroundColor; }
+  }
   function releasePending(owner) {
     return !!owner && valid(owner.panel) && HUD_PROPS.some(function (property) { return owner.styles[property] !== null; });
   }
@@ -786,6 +798,7 @@
       } else color = HUD_WHITE;
     }
     if (color) {
+      recoverHud(hud.owner);
       writeHud(hud.owner, "backgroundImage", HUD_TEXTURE);
       writeHud(hud.owner, "backgroundColor", HUD_WHITE);
       writeHud(hud.owner, "washColor", color);

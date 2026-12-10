@@ -1,6 +1,6 @@
 'use strict';
 // Ticket 22b: the QOLLOCK pak02 variant. The Escape menu and topbar are composed from the pinned
-// QOLLOCK 4.0.5 (13 Oct) layouts; QOLLOCK keeps hud.xml. Runtime tests run twice: with the real
+// QOLLOCK 4.1.1 layouts (shipped as pak01, installed renamed to pak03); QOLLOCK keeps hud.xml. Runtime tests run twice: with the real
 // QOLLOCK menu scripts from the pinned pak03 ("pinned") and with the window model ("model").
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -22,11 +22,12 @@ const composedMenu = () => read(qollock.OUTPUTS.menu);
 const composedTopbar = () => read(qollock.OUTPUTS.topbar);
 const TOGGLE_DEBOUNCE_MS = 220, OPEN_GUARD_MS = 350; // QOLLOCK ui/window.js
 
-test('22b pin: the 13 Oct hotfix pak03 and zip hashes are pinned and vendored layouts fail closed on edits', t => {
+test('22b pin: the 4.1.1 (10 Dec hotfix) pak03 and zip hashes are pinned and vendored layouts fail closed on edits', t => {
   const { pin, menu, topbar } = qollock.readPin(root);
-  assert.equal(pin.pak03.sha256, '26fc7d60602e58f42fd5ee90bb3851561eb62f07ec7e3395e8d62d15972baadd');
-  assert.equal(pin.zip.sha256, 'e37bcf3a62cd1f8c4a221c09d393729ad3e7fddf2c84357fa4b5ef0cd9758c51');
-  assert.match(menu, /id="QOLStorageBridge"/); assert.match(topbar, /<scripts \/>/);
+  assert.equal(pin.pak03.sha256, '55b3ec400a18a1f52d3c755f60f2ee6dca200dab1b296aa3c37f7bf5934d833b');
+  assert.equal(pin.zip.sha256, '915178e0974f6824a5e3d275c3cbab12a9a0f473d2f96caa7eb3b40182a72bc6');
+  assert.match(menu, /id="QOLStorageBridge"/); assert.doesNotMatch(topbar, /<scripts/);
+  assert.equal(countOf(menu, '$.HandleCustomizeCancel &amp;&amp; $.HandleCustomizeCancel()'), 2, 'QOLLOCK 4.1.1 root cancel and resume button consult its customize editor');
   assert.ok(pin.absent.includes('panorama/layout/unit_status_overlay_v2.vxml_c'), 'QOLLOCK ships no world unit-status layout');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hpv3-qollock-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -39,7 +40,8 @@ test('22b composition: every pinned QOLLOCK include and id survives, every gener
   const { menu: pinnedMenu, topbar: pinnedTopbar } = qollock.readPin(root);
   const menu = composedMenu(), topbar = composedTopbar();
   const have = new Set(refs(menu));
-  for (const ref of refs(pinnedMenu)) assert.ok(have.has(ref), 'pinned menu ' + ref);
+  // The 10 Dec hotfix menu carries 6905's snow sheet uncompiled; the composition compiles it (as the guard expects).
+  for (const ref of refs(pinnedMenu)) assert.ok(have.has(ref.replace(/\.vcss$/, '.vcss_c')), 'pinned menu ' + ref);
   for (const id of require(path.join(v3Root, 'tools/generate.js')).menuParts(v3Root).ids) assert.ok(have.has(id), 'generated ' + id);
   assert.equal(refs(menu).filter(ref => !ref.startsWith('s2r:')).length, new Set(refs(menu).filter(ref => !ref.startsWith('s2r:'))).size, 'ids unique');
   const scripts = [...menu.matchAll(/src="s2r:\/\/panorama\/scripts\/([^"]+)\.vjs_c"/g)].map(match => match[1]);
@@ -54,7 +56,7 @@ test('22b composition: every pinned QOLLOCK include and id survives, every gener
   assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2], 'nav order');
   const topRefs = new Set(refs(topbar));
   for (const ref of refs(pinnedTopbar)) assert.ok(topRefs.has(ref.replace(/\.vcss$/, '.vcss_c')), 'pinned topbar ' + ref);
-  for (const id of ['BuffHUD', 'RejuvHUD', 'RejuvBuff', 'Buff', 'Rejuv', 'TeamSPMDisplay_friendly', 'TeamSPMDisplay_enemy']) assert.ok(topRefs.has(id), id);
+  for (const id of ['BuffHUD', 'RejuvHUD', 'RejuvBuff', 'Buff', 'Rejuv', 'QOLRankTeamAverages', 'QOLRankAverageTeamFriendly', 'QOLRankAverageTeamEnemy']) assert.ok(topRefs.has(id), id);
   assert.match(topbar, /<CitadelHudTopBar class="HPColorsV3TimersTopBar HPColorsV3TimersHeroNames" hittest="false">/);
   assert.match(topbar, /hp_colors_v3_world_settings\.vjs_c[\s\S]*hp_colors_v3_timers_hud\.vjs_c/);
   assert.ok(!/\.vcss"/.test(topbar) && !/\.vcss"/.test(menu), 'every stylesheet include is compiled (.vcss_c)');
@@ -70,11 +72,13 @@ test('22b composition fails closed: lost QOLLOCK refs, missing v3 ids, id collis
   assert.doesNotThrow(() => qollock.compose(pinned, withSteps(parts)));
   assert.throws(() => qollock.compose(pinned, withSteps({ ...parts, ids: [...parts.ids, 'HPColorsMissing'] })), /missing v3 entries: id="HPColorsMissing"/);
   assert.throws(() => qollock.compose(pinned, withSteps({ ...parts, fragment: '\t\t<Panel id="QOLStorageBridge" />\n' })), /repeats ids: QOLStorageBridge|missing v3 entries/);
-  const dropped = pinned.menu.replace(/\n\t\t<CitadelHTMLPanel id="QOLStorageBridge"[^\n]*/, '').replace(/\n\t\t<include src="s2r:\/\/panorama\/scripts\/core\/ql_storage_bridge\.vjs_c" \/>/, '');
+  const dropped = pinned.menu.replace(/\.vcss"/g, '.vcss_c"').replace(/\n\t\t<CitadelHTMLPanel id="QOLStorageBridge"[^\n]*/, '').replace(/\n\t\t<include src="s2r:\/\/panorama\/scripts\/core\/ql_storage_bridge\.vjs_c" \/>/, '');
   assert.throws(() => qollock.guard('Escape menu', pinned.menu, dropped, []), /lost pinned includes\/ids: (src="s2r:\/\/panorama\/scripts\/core\/ql_storage_bridge\.vjs_c", id="QOLStorageBridge"|id="QOLStorageBridge", src=)/);
   assert.throws(() => qollock.compose({ ...pinned, menu: pinned.menu.replace('</CitadelHudEscapeMenu>', '') }, withSteps(parts)), /menu fragment anchor/);
   assert.throws(() => qollock.compose({ ...pinned, menu: pinned.menu.replace('<Button id="settings"', '<Button id="settings2"') }, withSteps(parts)), /menu button anchor/);
-  assert.throws(() => qollock.compose({ ...pinned, topbar: pinned.topbar.replace('\t<scripts />', '') }, withSteps(parts)), /topbar scripts anchor/);
+  assert.throws(() => qollock.compose({ ...pinned, topbar: pinned.topbar.replace('</styles>', '') }, withSteps(parts)), /topbar scripts anchor/);
+  assert.throws(() => qollock.compose({ ...pinned, menu: pinned.menu.replace(/oncancel="if \(!\(\$\.HandleCustomizeCancel/, 'oncancel="if (!($.Other') }, withSteps(parts)), /menu root anchor/);
+  assert.throws(() => qollock.compose({ ...pinned, menu: pinned.menu.replace(/(id="EscapeButton" action="MenuBack" onactivate=")if/, '$1 if') }, withSteps(parts)), /menu resume button anchor/);
 });
 
 test('22b guards (audit P3): ordered includes, anonymous panels and classes are structural, not only src/id sets', () => {
@@ -92,8 +96,8 @@ test('22b guards (audit P3): ordered includes, anonymous panels and classes are 
   // Re-audit P3: same-depth reparenting (ModSettingsBtn moved under a new sibling Panel) must fail.
   mutations['ModSettingsBtn reparented at the same depth'] = once(menu, '<Button id="ModSettingsBtn"', '</Panel>\n\t\t\t\t\t<Panel id="AuditWrongParent">\n\t\t\t\t\t\t<Button id="ModSettingsBtn"');
   for (const [name, text] of Object.entries(mutations)) assert.throws(() => qollock.guard('Escape menu', pinned.menu, text, []), /structure/, name);
-  assert.throws(() => qollock.guard('topbar', pinned.topbar, topbar.replace('<Panel class="TopBottomFlow">', '<Panel>'), []), /structure/, 'topbar anonymous class');
-  assert.throws(() => qollock.guard('topbar', pinned.topbar, once(topbar, '\t\t<Panel id="RejuvBuff" hittest="false">', '\t\t<Panel id="RejuvBuff">'), []), /structure/, 'topbar attribute');
+  assert.throws(() => qollock.guard('topbar', pinned.topbar, once(topbar, '<Panel class="GameClock">', '<Panel>'), []), /structure/, 'topbar anonymous class');
+  assert.throws(() => qollock.guard('topbar', pinned.topbar, once(topbar, '\t\t<Panel id="RejuvBuff" hittest="false" hittestchildren="false">', '\t\t<Panel id="RejuvBuff" hittest="false">'), []), /structure/, 'topbar attribute');
 });
 
 // ---- Runtime: the composed Escape menu with QOLLOCK and v3 scripts ----
@@ -359,22 +363,38 @@ test('22b runtime: the pinned runtime skips only for an absent pak03 and otherwi
 });
 
 // Audit P3 (own HUD): the real pinned QOLLOCK HUD runtime runs ql_color_warnings on the shared HUD.
-// Native Panorama id lookup is case-sensitive (panorama.dll CUIPanel::FindChild compares raw id bytes,
-// rva 0xf84d4-0xf84e5; audit m3), so its FindChild("health_bar_left") does not reach health_bar_Left.
-test('22b own HUD (pinned): the real ql_color_warnings manifest tints the HUD bar parents and never takes v3\'s health_bar_Left', { skip: skipOf(pinnedRuntime()) }, () => {
+// QOLLOCK 4.0.5 looked up "health_bar_left" (case-sensitive native FindChild, audit m3) and never reached
+// v3's health_bar_Left. QOLLOCK 4.1.0 finds health_bar_Left by its real id and washes it too, so while the
+// user turns QOLLOCK's own (default off) Colored Healthbar on, QOLLOCK's colour wins on the HUD fill (v3 sees a
+// non-empty wash and leaves it). Its release is panel.ClearPropertyFromCode("wash-color"), which also drops
+// v3's wash; v3's 1 s HUD watch reads the wash back empty and paints it again (recoverHud).
+// QOLLOCK 4.1.1 tints only render leaves: health_bar_Left (washColor plus a neutral #FFEFD7 backgroundColor,
+// so the native green .healthMid cannot zero the wash) and the current-health label; the hud_health_bars and
+// health_bar wrappers are no longer washed.
+test('22b own HUD (pinned): QOLLOCK 4.1.1 Colored Healthbar takes the HUD fill wash while on; v3 repaints it within a second of the release', { skip: skipOf(pinnedRuntime()) }, () => {
   const runtime = pinnedRuntime();
   const f = menuFixture(runtime).start();
-  const hud = new MockPanel('CitadelHud', f.h.root, 'Hud'), container = new MockPanel('Panel', hud, 'health_and_abilities_container');
+  // QOLLOCK 4.1.1 reads HudCore > gameplay_hud > health_and_abilities_container > HealthBarContent >
+  // hud_health_bars > .health_bar_line > .health_bar_border > health_bar, and the numbers from
+  // HealthRegenAndTotal > .healthContainer (ql_color_warnings readSources).
+  const hud = new MockPanel('CitadelHud', f.h.root, 'Hud'), core = new MockPanel('Panel', hud, '');
+  core.AddClass('HudCore');
+  const gameplay = new MockPanel('Panel', core, 'gameplay_hud'), container = new MockPanel('Panel', gameplay, 'health_and_abilities_container');
   container.AddClass('team1');
-  const bars = new MockPanel('Panel', container, 'hud_health_bars'), bar = new MockPanel('Panel', bars, 'health_bar');
-  const left = new MockPanel('Panel', bar, 'health_bar_Left');
-  const current = new MockPanel('Label', container, 'current_health'), max = new MockPanel('Label', container, 'max_health');
+  const content = new MockPanel('Panel', container, 'HealthBarContent'), bars = new MockPanel('Panel', content, 'hud_health_bars');
+  const line = new MockPanel('Panel', bars, ''); line.AddClass('health_bar_line');
+  const border = new MockPanel('Panel', line, ''); border.AddClass('health_bar_border');
+  const bar = new MockPanel('Panel', border, 'health_bar'), left = new MockPanel('Panel', bar, 'health_bar_Left');
+  const regen = new MockPanel('Panel', content, 'HealthRegenAndTotal'), group = new MockPanel('Panel', regen, '');
+  group.AddClass('healthContainer');
+  const current = new MockPanel('Label', group, 'current_health'), max = new MockPanel('Label', group, 'max_health');
+  current.AddClass('currentHealthLabel'); max.AddClass('totalHealthLabel');
   current.text = '200'; max.text = '1000';
   f.run(3000);
   const row = f.h.$.HPColorsV3Settings.controls.find(r => r.key === 'hudHealthColorMode');
   f.find(row.options.find(o => o.value === 'custom').id).events.onactivate();
   const owned = () => ['backgroundImage', 'backgroundColor', 'washColor'].map(key => left.style[key]);
-  const painted = owned(), v3Writes = left.__styleWrites.length;
+  const painted = owned();
   assert.equal(painted[2], '#FFFF00');
   // QOLLOCK's real HUD context: every hud.xml script, with the HUD as its context panel.
   const hudContext = createVmContext(f.h);
@@ -386,18 +406,28 @@ test('22b own HUD (pinned): the real ql_color_warnings manifest tints the HUD ba
   assert.ok(Q.core.FeatureRegistry.isRegistered('ql_color_warnings'));
   for (const key of ['ENABLE_COLORED_HEALTHBAR', 'ENABLE_COLOR_WARNING_25', 'ENABLE_COLOR_WARNING_65', 'ENABLE_COLOR_WARNING_75'])
     assert.equal(Q.core.ConfigStore.set('ql_color_warnings', key, true), true, key);
+  const v3Paints = () => left.__styleWrites.filter(write => write.property === 'washColor' && write.value === painted[2]).length;
+  const paintsBefore = v3Paints();
   Q.core.FeatureRegistry.enable('ql_color_warnings');
   f.run(3000);
   assert.ok(Q.core.FeatureRegistry.isEnabled('ql_color_warnings'));
-  assert.match(String(bars.style.washColor), /^rgb\(/, 'QOLLOCK tints hud_health_bars');
-  assert.match(String(bar.style.washColor), /^rgb\(/, 'QOLLOCK tints health_bar');
-  assert.deepEqual(owned(), painted, 'v3 keeps health_bar_Left under QOLLOCK warnings');
-  assert.equal(left.__styleWrites.length, v3Writes, 'QOLLOCK never writes health_bar_Left and v3 never rewrites it');
-  // Lower HP pulses; disabling QOLLOCK clears only its own washes.
+  assert.ok(!bars.style.washColor && !bar.style.washColor, 'QOLLOCK 4.1.1 leaves the hud_health_bars and health_bar wrappers alone');
+  assert.match(String(left.style.washColor), /^rgb\(/, 'QOLLOCK 4.1.1 washes health_bar_Left while its Colored Healthbar is on');
+  assert.equal(left.style.backgroundColor, '#FFEFD7', 'QOLLOCK 4.1.1 holds health_bar_Left neutral under its wash');
+  assert.equal(owned()[0], painted[0], 'QOLLOCK leaves v3\'s backgroundImage on health_bar_Left');
+  assert.equal(v3Paints(), paintsBefore, 'v3 does not fight QOLLOCK\'s wash while it is on');
+  // The engine call QOLLOCK releases through (the mock has none): clears the code-set property.
+  for (const panel of [bars, bar, left])
+    panel.ClearPropertyFromCode = name => { panel.style[name.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = null; return true; };
+  // Lower HP pulses; disabling QOLLOCK clears every wash it took, v3's included, and v3's watch repaints it.
   current.text = '100'; f.run(2000);
   Q.core.FeatureRegistry.disable('ql_color_warnings'); f.run(1000);
-  assert.ok(!bars.style.washColor && !bar.style.washColor, 'QOLLOCK reset clears its parent washes');
-  assert.deepEqual(owned(), painted); assert.equal(left.__styleWrites.length, v3Writes);
+  assert.ok(!bars.style.washColor && !bar.style.washColor, 'the wrappers stay unwashed after the QOLLOCK reset');
+  f.run(1100);
+  assert.deepEqual(owned(), painted, 'v3 paints its own wash again after QOLLOCK released it');
+  assert.equal(v3Paints(), paintsBefore + 1, 'exactly one repaint');
+  f.run(5000);
+  assert.equal(v3Paints(), paintsBefore + 1, 'no further writes once the wash is back');
 });
 
 test('22b post-pack guard: a decompiled pak02 layout must match the composed source node for node', t => {
