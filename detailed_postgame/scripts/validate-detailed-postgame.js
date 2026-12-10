@@ -1652,6 +1652,99 @@ check("board: the stock item tooltip is closed the stock way (onmouseout, Toolti
   scenario("stopped", (w) => w.boardHost().NSStop());
 });
 
+// A world whose first item read came back with 3 named items and one item-class slot with no name (a bad read: another is pending).
+function badReadWorld() {
+  const w = boardWorld();
+  w.boot();
+  w.advance(1000);
+  present(w, pgMatch(121685912));
+  const logs = () => w.harness.logs.filter((l) => /^\[DPS\] slots: \d+ items/.test(l));
+  for (let i = 0; i < 80 && !logs().length; i++) w.advance(500);
+  const icons = w.scoreboard.FindChildTraverse("Team1").FindChildTraverse("TeamPlayers").children[0].FindChildTraverse("ItemsContainer").children.slice();
+  ["Restorative Shot", "Healbane", "Close Quarters"].forEach((name, i) => { icons[i].__itemName = name; icons[i].classes.add("isWeapon"); });
+  icons[5].classes.add("isWeapon");
+  const n = logs().length;
+  for (let i = 0; i < 60 && logs().length === n; i++) w.advance(100);
+  assert.equal(logs().length, n + 1, "the bad read is in");
+  return { w, icons, logs };
+}
+
+check("board: a match event while a retry read is pending never strands slot cells: a teardown mid-read still restores every icon, and the tooltip layer comes back", () => {
+  const { w, icons } = badReadWorld();
+  assert.ok(icons.some((icon) => icon.FindChild("NSSlotCell")), "blank cells are painted after the bad read");
+  w.fire("CitadelMatchDetailsUpdated", 121685912); // the forced retry starts at once (the read is in flight)
+  const layer = w.itemTip.layer();
+  assert.equal(layer.style.opacity, "0", "the retry hides the tooltip layer while it reads");
+  w.boardHost().NSStop(); // teardown before the read is done
+  assert.equal(layer.style.opacity, "1", "stop brings the tooltip layer back");
+  w.advance(2000);
+  assert.equal(layer.style.opacity, "1", "and nothing hides it again");
+  for (const icon of icons) {
+    assert.equal(icon.FindChild("modIconContainer").style.opacity, "1", "icon art restored");
+    const cell = icon.FindChild("NSSlotCell");
+    assert.ok(!cell || !cell.IsValid || !cell.IsValid() || cell.deleted, "no slot cell left on the stock icon");
+  }
+  assert.ok(noBoardErrors(w));
+});
+
+check("board: the tooltip layer's delayed restore belongs to its own read: a newer read cancels an older restore", () => {
+  const { w, logs } = badReadWorld();
+  const layer = w.itemTip.layer();
+  const writes = [];
+  let current = layer.style.opacity;
+  Object.defineProperty(layer.style, "opacity", { get: () => current, set: (x) => { current = x; writes.push([w.harness.now, x]); }, configurable: true });
+  w.advance(100);
+  const before = logs().length;
+  w.fire("CitadelMatchDetailsUpdated", 121685912); // the next read starts inside the old read's 0.5 s restore window
+  w.advance(3000);
+  assert.ok(logs().length > before, "the forced read ran");
+  assert.ok(writes.some(([, x]) => x === "0"), "the layer was hidden");
+  let hiddenAt = -1;
+  for (const [t, x] of writes) {
+    if (x === "0") hiddenAt = t;
+    else assert.ok(t >= hiddenAt + 500, `a restore came inside the newest read's 0.5 s tail: ${JSON.stringify(writes)}`);
+  }
+  w.advance(1000);
+  w.boardHost().NSStop();
+  assert.equal(layer.style.opacity, "1", "restored in the end");
+});
+
+check("board: a normal item mouseout leaves the shared tooltip alone (the next icon's mouseover may have opened it); only abnormal exits close it", () => {
+  const w = boardWorld();
+  w.boot();
+  w.advance(1000);
+  present(w, pgMatch(121685912));
+  w.advance(3000);
+  w.selectScreen("ScoreboardScreen");
+  const rows = w.scoreboard.FindChildTraverse("Team1").FindChildTraverse("TeamPlayers").children;
+  const a = rows[0].FindChildTraverse("ItemsContainer");
+  const b = rows[1].FindChildTraverse("ItemsContainer");
+  const outs = [];
+  const hover = w.itemTip.hover;
+  w.itemTip.hover = (icon, event) => { if (event === "onmouseout") outs.push(icon); hover(icon, event); };
+  const tip = w.itemTip.layer().FindChild("CitadelModDetailsTooltip") || new MockPanel("Panel", w.itemTip.layer(), "CitadelModDetailsTooltip");
+  a.children[1].hovered = true;
+  a.hovered = true;
+  a.events.onmouseover();
+  w.advance(100);
+  // The mouse sweeps to the next grid: its mouseover opens the tooltip, then the old grid's mouseout comes.
+  tip.classes.add("TooltipVisible");
+  a.children[1].hovered = false;
+  a.hovered = false;
+  a.events.onmouseout();
+  w.advance(100);
+  assert.equal(outs.length, 0, "no extra onmouseout from the board on a normal mouseout");
+  assert.ok(tip.classes.has("TooltipVisible"), "the new tooltip stays");
+  b.children[0].hovered = true;
+  b.hovered = true;
+  b.events.onmouseover();
+  w.advance(100);
+  w.page.RemoveClass("PageVisible");
+  w.advance(1100);
+  assert.ok(!tip.classes.has("TooltipVisible"), "closed when the page hides");
+  assert.equal(outs.length, 1, "one onmouseout, on the hovered icon");
+});
+
 // ---------------------------------------------------------------- standalone pak (pak11)
 
 const SHIPPED = (() => {

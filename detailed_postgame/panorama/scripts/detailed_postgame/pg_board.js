@@ -181,9 +181,12 @@
     return ok(p) ? p : null;
   }
 
+  let rootCache = null; // the window root outlives a dead context panel: teardown can still reach the tooltip layer
   function windowRoot() {
+    if (!ok(ctx)) return rootCache;
     let p = ctx;
     while (ok(p) && ok(p.GetParent())) p = p.GetParent();
+    if (ok(p)) rootCache = p;
     return p;
   }
 
@@ -768,12 +771,14 @@
   }
   // force: also when no board hover is known (stop, page gone); the hidden-page check stays free (no tree walk) otherwise.
   function itemsLeft(force) {
-    if (HOVER.items) unhoverItems(HOVER.items); else if (force) closeItemTip(null);
+    if (HOVER.items) unhoverItems(HOVER.items, true); else if (force) closeItemTip(null);
   }
-  function unhoverItems(items) {
+  // abnormal: the mouse did not leave through onmouseout (page hide, blur, stop, teardown); a normal mouseout must not touch the shared tooltip
+  // (the next icon's mouseover may already have opened it again).
+  function unhoverItems(items, abnormal) {
     if (!items || HOVER.items !== items) return;
     HOVER.token++;
-    closeItemTip(HOVER.icon);
+    if (abnormal) closeItemTip(HOVER.icon);
     lift(HOVER.icon, false);
     buyLabel(HOVER.icon, false);
     for (const p of HOVER.chain) lift(p, false);
@@ -1449,9 +1454,11 @@
   // own columns; the rows' inline styles stay valid.
   function teardown() {
     board.gen++;
+    LAYER.token++;
+    layerBack();
     board.scanning = 0; // a scan of the old match never reports back, so it must not hold the retry
     if (board.hovered) unhover();
-    unhoverItems(HOVER.items);
+    itemsLeft(false);
     if (ok(UI.frame)) { UI.frame.RemoveClass("NSOn"); UI.frame.RemoveClass("NSIntro"); }
     creditSet(false, false);
     footOff();
@@ -2749,6 +2756,8 @@
     board.namesGen = -1;
     scanItemNames(board.gen);
   }
+  const LAYER = { token: 0, panel: null };
+  function layerBack() { if (ok(LAYER.panel)) LAYER.panel.style.opacity = "1"; }
   const itemIcons = (col) => (ok(col.items) ? col.items.Children().filter((p) => ok(p) && p.paneltype === "CitadelModIcon") : []);
   const emptySlot = (icon) => !icon.BHasClass("isWeapon") && !icon.BHasClass("isArmor") && !icon.BHasClass("isTech");
 
@@ -2776,15 +2785,15 @@
     if (stopped || gen !== board.gen || board.namesGen === gen || ITEMS.busy === gen) return;
     const list = [];
     for (const col of board.cols) {
-      col.iconNames = new Map();
       itemIcons(col).forEach((icon, i) => list.push({ col, icon, first: i === 0, name: "" }));
     }
     if (!list.length) { itemsCheck(gen, true); return; }
     ITEMS.busy = gen;
     let layer = null;
+    const tok = ++LAYER.token; // a newer scan or a teardown cancels this scan's delayed restore
     const hideLayer = () => {
       if (!ok(layer)) layer = windowRoot().FindChildTraverse("TooltipManager");
-      if (ok(layer)) layer.style.opacity = "0";
+      if (ok(layer)) { layer.style.opacity = "0"; LAYER.panel = layer; }
     };
     hideLayer();
     const layerAtStart = ok(layer);
@@ -2795,23 +2804,35 @@
     let prev = "";
     let seen = new Set();
     const out = (e) => { try { $.DispatchEvent("DispatchPanelEvent", e.icon, "onmouseout"); } catch (err) { /* the icon is gone */ } };
+    let finished = false;
     const done = () => {
-      if (ITEMS.busy === gen) ITEMS.busy = -1;
-      // Back to 1, not null: live, opacity 0 then null leaves a panel hidden (observer_hud validator, stuckHidden).
-      $.Schedule(BUY_TAIL_S, () => { if (ok(layer)) layer.style.opacity = "1"; });
+      if (finished) return;
+      finished = true;
+      try { finish(); } finally {
+        if (ITEMS.busy === gen) ITEMS.busy = -1;
+        // Back to 1, not null: live, opacity 0 then null leaves a panel hidden (observer_hud validator, stuckHidden).
+        $.Schedule(BUY_TAIL_S, () => { if (LAYER.token === tok) layerBack(); });
+      }
+    };
+    const finish = () => {
       if (stopped || gen !== board.gen) return;
-      for (const e of list) e.col.iconNames.set(e.icon, e.name);
-      for (const col of board.cols) col.stockOrder = Array.from(col.iconNames.keys()); // put back on teardown
+      // The old maps stay until this read is whole: a teardown during the scan still finds them (slotsClear).
+      const fresh = new Map(board.cols.map((col) => [col, new Map()]));
+      for (const e of list) if (fresh.has(e.col)) fresh.get(e.col).set(e.icon, e.name);
+      for (const [col, map] of fresh) { col.iconNames = map; col.stockOrder = Array.from(map.keys()); } // put back on teardown
       board.namesGen = gen;
       const named = list.filter((e) => e.name).length;
       log(`slots: ${named} items, ${list.length - named} empty, read in ${Date.now() - t0} ms, ${frames} frames` +
         `${layerAtStart ? "" : ok(layer) ? ", tooltip layer found late" : ", no tooltip layer to hide"}`);
-      itemsCheck(gen, named === 0 || list.some((e) => !e.name && !emptySlot(e.icon)));
+      itemsCheck(gen, named === 0 || list.some((e) => ok(e.icon) && !e.name && !emptySlot(e.icon)));
       checkFlex();
       applyBuys();
       paintSlots(board.hoverCol);
     };
     const read = () => {
+      try { readStep(); } catch (err) { logOnce(`items:${err}`, `slots: read failed: ${err}`); done(); }
+    };
+    const readStep = () => {
       if (stopped || gen !== board.gen) { out(list[at]); done(); return; }
       frames++;
       wait++;
@@ -2827,7 +2848,11 @@
       next();
     };
     const next = () => {
+      try { nextStep(); } catch (err) { logOnce(`items:${err}`, `slots: read failed: ${err}`); done(); }
+    };
+    const nextStep = () => {
       if (stopped || gen !== board.gen || at >= list.length) { done(); return; }
+      if (!ok(list[at].icon)) { at++; next(); return; }
       if (list[at].first) seen = new Set();
       if (emptySlot(list[at].icon)) { at++; next(); return; }
       wait = 0;
@@ -2992,7 +3017,7 @@
     if (col.stockOrder) { col.placed = null; placeIcons(col, col.stockOrder.filter(ok)); }
     for (const p of col.buyLabels || []) if (ok(p)) p.DeleteAsync(0);
     col.buyLabels = [];
-    for (const icon of (col.iconNames || new Map()).keys()) {
+    for (const icon of new Set([...(col.iconNames || new Map()).keys(), ...(col.stockOrder || [])])) {
       if (!ok(icon)) continue;
       css(icon.FindChild("modIconContainer"), { opacity: "1" });
       const cell = icon.FindChild("NSSlotCell");
@@ -3139,7 +3164,7 @@
     const focused = UI.screen.BHasClass("Focused");
     if (!focused && board.focused) board.blurAt = Date.now();
     board.focused = focused;
-    if (!focused && HOVER.items) unhoverItems(HOVER.items);
+    if (!focused && HOVER.items) unhoverItems(HOVER.items, true);
     const shown = focused && ok(UI.frame) && UI.frame.BHasClass("NSOn");
     if (shown) footOn(); else footOff();
     endTagOn(shown);
@@ -3158,16 +3183,16 @@
       if (again.gen === board.gen) scan(again.m, again.attempt);
     }
     // Item icons can arrive after the build: one column is recounted per check.
-    if (board.key) { recountItems(); retryItems(); }
+    if (board.key) recountItems();
     // Steady state: the first row's bound label still reads what the board was built from. Rows are reused across matches, so
     // panel identity is not enough.
-    if (board.key && ok(board.bound) && String(board.bound.text) === board.sig) return true;
+    if (board.key && ok(board.bound) && String(board.bound.text) === board.sig) { retryItems(); return true; }
     const match = readMatch();
     if (!match) { loading(); return true; }
     board.bound = match.teams[0].rows[0].row.FindChild("NSBinds").FindChild("NSBind");
     board.sig = String(board.bound.text);
     const key = matchKey(match);
-    if (key === board.key) { if (board.loadingSince) { board.loadingSince = 0; progressHide(); } return true; }
+    if (key === board.key) { if (board.loadingSince) { board.loadingSince = 0; progressHide(); } retryItems(); return true; }
     board.key = key;
     board.loadingSince = 0;
     build(match);
