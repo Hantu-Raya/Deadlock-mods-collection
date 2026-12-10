@@ -1,14 +1,16 @@
-# Detailed Postgame v3
+# Detailed Postgame v4
 Turns the post-game **Scoreboard** screen into a stats board for all 12 players. Every stat of the match on one screen, and the whole board at any moment of the match.
 
 **What it shows**
 - **Exact numbers**, not rounded: souls, kills, deaths, assists, player damage, objective damage and healing (with barriers). The best value in the match is highlighted.
-- **Pick the stat for each row**: click a row name for souls/min, KDA, damage taken, kill participation, damage per minute or per life, bullet, headshot, ability or melee damage, and more. Right click goes back. Your choices are kept.
+- **Pick the stat for each row**: click a row name for souls/min, KDA, damage taken, damage per minute or per life, and more. Right click goes back. Your choices are kept.
+- **Damage breakdown**: press DAMAGE BREAKDOWN (or Ctrl+Shift+F8) for each player's damage by type, largest first, on one scale.
 - **Match timeline**: hover the soul lead graph and the whole board shows that moment, with the highlights on that moment's leaders.
 - **Souls by source** for every player: troopers, neutrals, breakables, team bonus, enemy kills, objectives, urn, assists and denies.
 - **Final items** in buy order, empty slots like the game's, locks on extra slots not unlocked. Hover an item for its buy time.
-- **Soul lead graph** with objectives marked in the colour of the team that took them.
+- **Soul lead graph** with a souls axis, the final lead, and objectives in the colour of the team that took them.
 - Hover a player's card for **commend** and **Create Build**.
+- Page arrows and REPLAY hide until the mouse is near.
 - Game mode and match ID in the header. Click the match ID to copy it.
 - Works in **Street Brawl** and fits **4:3** screens.
 
