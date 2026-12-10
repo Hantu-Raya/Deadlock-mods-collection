@@ -31,6 +31,7 @@
   ctx.NSStop = () => {
     stopped = true;
     try { if (board.hovered) unhover(); } catch (e) { /* page gone */ }
+    try { itemsLeft(true); } catch (e) { /* page gone */ }
     if (matchListener !== null) {
       try { $.UnregisterForUnhandledEvent("CitadelMatchDetailsUpdated", matchListener); } catch (e) { /* already gone */ }
       matchListener = null;
@@ -624,6 +625,8 @@
   function fitBoard() {
     const w = fitWidth();
     if (!(w > 0)) return;
+    // A new page width at the same scale still moves the centred graph: place the tag and the axis again.
+    if (w !== board.fitWidthSeen) { board.fitWidthSeen = w; if (board.tagOn) endTagSoon(); }
     const s = Math.min(1, Math.floor((w / fitNeed()) * 1000) / 1000);
     if (s === board.fitScale) return;
     board.fitScale = s;
@@ -753,9 +756,24 @@
     }
     $.Schedule(HOVER_S, () => pollHover(token));
   }
+  // The stock item tooltip (CitadelModDetailsTooltip) opens on the icon's native onmouseover and closes on its onmouseout. When the page hides,
+  // the screen changes or the dashboard goes away under the mouse no onmouseout comes and it stays up into the next game. Closed the stock way
+  // (the same DispatchPanelEvent the scan's `out` uses), then TooltipVisible dropped as hideTip does for the graph tooltip.
+  function closeItemTip(icon) {
+    try { if (ok(icon)) $.DispatchEvent("DispatchPanelEvent", icon, "onmouseout"); } catch (e) { /* the icon is gone */ }
+    try {
+      const tip = windowRoot().FindChildTraverse("CitadelModDetailsTooltip");
+      if (ok(tip) && tip.BHasClass(TIP_SHOWN)) tip.RemoveClass(TIP_SHOWN);
+    } catch (e) { /* no tooltip layer */ }
+  }
+  // force: also when no board hover is known (stop, page gone); the hidden-page check stays free (no tree walk) otherwise.
+  function itemsLeft(force) {
+    if (HOVER.items) unhoverItems(HOVER.items); else if (force) closeItemTip(null);
+  }
   function unhoverItems(items) {
     if (!items || HOVER.items !== items) return;
     HOVER.token++;
+    closeItemTip(HOVER.icon);
     lift(HOVER.icon, false);
     buyLabel(HOVER.icon, false);
     for (const p of HOVER.chain) lift(p, false);
@@ -1052,7 +1070,13 @@
     if (!ok(UI.graph) || !ok(UI.canvas)) return;
     board.graphArgs = [series, events, duration];
     const pts = series.filter((p) => p.t > 0 && p.t <= duration + 1).sort((p, q) => p.t - q.t);
-    if (pts.length < 5 || duration <= 0) { UI.graph.RemoveClass("NSOn"); return; }
+    if (pts.length < 5 || duration <= 0) {
+      UI.graph.RemoveClass("NSOn");
+      board.graphScale = 0; // no graph: no tag and no axis (showEndTag)
+      if (ok(UI.axis)) UI.axis.RemoveAndDeleteChildren();
+      overOpacity(false);
+      return;
+    }
     const zero = GRAPH_H / 2;
     const half = zero - PAD_Y;
     const scale = graphScale(Math.max(1000, ...pts.map((p) => Math.abs(p.a - p.b))));
@@ -1224,7 +1248,7 @@
   }
   function showEndTag(retry) {
     if (!ok(UI.end)) return;
-    const want = board.tagOn && !board.revealing && board.view !== "damage";
+    const want = board.tagOn && !board.revealing && board.view !== "damage" && board.graphScale > 0;
     const placed = want && placeEndTag();
     overOpacity(placed);
     if (want && !placed && (retry || 0) < 4) {
@@ -2706,6 +2730,25 @@
   const CELL_STYLE = { width: "100%", height: "100%", backgroundColor: "#0000004d", border: "1px solid #FFEFD733", borderRadius: "3px" };
   const LOCK_IMG = { width: "55%", height: "55%", horizontalAlign: "center", verticalAlign: "center", opacity: "0.6" };
   const BUY = { gen: -1, state: "", wait: 0, by: new Map(), failed: "", missing: 0, at: 0, names: new Map(), cache: new Map() };
+  // A read is bad when no slot named an item or a slot with an item class got no name: the stock rows had not filled in yet (or the tooltip
+  // missed). Bounded retries from the existing check loop (retryItems in step), no polling of its own; a CitadelMatchDetailsUpdated resets them.
+  const ITEM_RETRIES = 5;
+  const ITEM_RETRY_MS = 1000;
+  const ITEMS = { gen: -1, tries: 0, at: 0, suspect: false, bad: false, busy: -1 };
+  function itemsCheck(gen, bad) {
+    if (ITEMS.gen !== gen) { ITEMS.gen = gen; ITEMS.tries = 0; }
+    ITEMS.bad = bad;
+    ITEMS.suspect = bad && ITEMS.tries < ITEM_RETRIES;
+    ITEMS.at = Date.now() + ITEM_RETRY_MS;
+  }
+  function retryItems() {
+    if (!ITEMS.suspect || stopped || ITEMS.gen !== board.gen || board.scanning || ITEMS.busy === board.gen || Date.now() < ITEMS.at) return;
+    ITEMS.suspect = false;
+    ITEMS.tries++;
+    log(`slots: item read was empty or incomplete; reading again (${ITEMS.tries}/${ITEM_RETRIES})`);
+    board.namesGen = -1;
+    scanItemNames(board.gen);
+  }
   const itemIcons = (col) => (ok(col.items) ? col.items.Children().filter((p) => ok(p) && p.paneltype === "CitadelModIcon") : []);
   const emptySlot = (icon) => !icon.BHasClass("isWeapon") && !icon.BHasClass("isArmor") && !icon.BHasClass("isTech");
 
@@ -2730,13 +2773,14 @@
     return first;
   }
   function scanItemNames(gen) {
-    if (stopped || gen !== board.gen || board.namesGen === gen) return;
+    if (stopped || gen !== board.gen || board.namesGen === gen || ITEMS.busy === gen) return;
     const list = [];
     for (const col of board.cols) {
       col.iconNames = new Map();
       itemIcons(col).forEach((icon, i) => list.push({ col, icon, first: i === 0, name: "" }));
     }
-    if (!list.length) return;
+    if (!list.length) { itemsCheck(gen, true); return; }
+    ITEMS.busy = gen;
     let layer = null;
     const hideLayer = () => {
       if (!ok(layer)) layer = windowRoot().FindChildTraverse("TooltipManager");
@@ -2752,6 +2796,7 @@
     let seen = new Set();
     const out = (e) => { try { $.DispatchEvent("DispatchPanelEvent", e.icon, "onmouseout"); } catch (err) { /* the icon is gone */ } };
     const done = () => {
+      if (ITEMS.busy === gen) ITEMS.busy = -1;
       // Back to 1, not null: live, opacity 0 then null leaves a panel hidden (observer_hud validator, stuckHidden).
       $.Schedule(BUY_TAIL_S, () => { if (ok(layer)) layer.style.opacity = "1"; });
       if (stopped || gen !== board.gen) return;
@@ -2761,6 +2806,7 @@
       const named = list.filter((e) => e.name).length;
       log(`slots: ${named} items, ${list.length - named} empty, read in ${Date.now() - t0} ms, ${frames} frames` +
         `${layerAtStart ? "" : ok(layer) ? ", tooltip layer found late" : ", no tooltip layer to hide"}`);
+      itemsCheck(gen, named === 0 || list.some((e) => !e.name && !emptySlot(e.icon)));
       checkFlex();
       applyBuys();
       paintSlots(board.hoverCol);
@@ -2820,7 +2866,7 @@
       if (!col.iconNames) continue;
       const cells = Array.from(col.iconNames).filter(([icon]) => ok(icon)).map(([icon, name], i) => {
         const bought = col.buyAt ? col.buyAt.get(icon) : undefined;
-        return { icon, i, t: bought === undefined ? Infinity : bought, on: !!name && !(bought > time) };
+        return { icon, i, t: bought === undefined ? Infinity : bought, on: (!!name || !emptySlot(icon)) && !(bought > time) };
       });
       const shown = cells.filter((e) => e.on).sort((a, b) => a.t - b.t || a.i - b.i);
       const blanks = cells.filter((e) => !e.on).map((e) => e.icon);
@@ -3026,7 +3072,7 @@
 
   function restoreFinal() {
     board.hoverCol = -1;
-    if (board.tagOn) showEndTag(0); // the final-lead tag comes back with the final numbers
+    if (board.tagOn) endTagSoon(); // the final-lead tag comes back with the final numbers
     paintCells(-1);
     paintSlots(-1);
     for (const col of board.cols) {
@@ -3060,6 +3106,7 @@
 
   function step() {
     if (!ok(UI.page)) {
+      if (board.key || HOVER.items) itemsLeft(true);
       UI.page = findPage();
       if (!ok(UI.page)) return false;
       UI.screen = UI.page.FindChildTraverse("ScoreboardScreen");
@@ -3075,6 +3122,7 @@
     if (!UI.page.BHasClass("PageVisible")) {
       footOff();
       endTagOn(false);
+      itemsLeft(); // closed with the mouse on an item: no onmouseout comes
       if (board.loadingSince) { board.loadingSince = 0; progressHide(); }
       // Closed with the mouse on the lead graph: no onmouseout comes, so the final numbers come back here.
       if (board.hoverCol >= 0) restoreFinal();
@@ -3091,6 +3139,7 @@
     const focused = UI.screen.BHasClass("Focused");
     if (!focused && board.focused) board.blurAt = Date.now();
     board.focused = focused;
+    if (!focused && HOVER.items) unhoverItems(HOVER.items);
     const shown = focused && ok(UI.frame) && UI.frame.BHasClass("NSOn");
     if (shown) footOn(); else footOff();
     endTagOn(shown);
@@ -3109,7 +3158,7 @@
       if (again.gen === board.gen) scan(again.m, again.attempt);
     }
     // Item icons can arrive after the build: one column is recounted per check.
-    if (board.key) recountItems();
+    if (board.key) { recountItems(); retryItems(); }
     // Steady state: the first row's bound label still reads what the board was built from. Rows are reused across matches, so
     // panel identity is not enough.
     if (board.key && ok(board.bound) && String(board.bound.text) === board.sig) return true;
@@ -3151,6 +3200,11 @@
   bindBreakdownKey();
   log("board loaded");
   // Arrives about 0.5 s after citadel_match_details, also while the page is hidden (live P4).
-  matchListener = $.RegisterForUnhandledEvent("CitadelMatchDetailsUpdated", () => { if (!stopped) wake(MATCH_WAKE_MS); });
+  matchListener = $.RegisterForUnhandledEvent("CitadelMatchDetailsUpdated", () => {
+    if (stopped) return;
+    // Stock item data can land after the first read: a bad read gets another go at once (retry count reset).
+    if (ITEMS.bad && ITEMS.gen === board.gen) { ITEMS.tries = 0; ITEMS.suspect = true; ITEMS.at = 0; }
+    wake(MATCH_WAKE_MS);
+  });
   wake(MATCH_WAKE_MS); // the page layout loads for a match
 })();

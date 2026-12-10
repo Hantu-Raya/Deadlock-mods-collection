@@ -1193,6 +1193,7 @@ check("board: cheap while hidden, little while shown; a reopen without events, a
   w.advance(300);
   assert.equal(w.shown(), 1, "built within 0.3 s of the page showing after an event");
   w.advance(10000);
+  w.advance(8000); // an item read that found nothing (this world has no items) is read again up to 5 times, 1 s apart: let those pass
   // Shown and built, nothing changing.
   reset(w);
   let stop = counted(w.harness);
@@ -1549,6 +1550,7 @@ check("board: a hovered item is drawn over its neighbours and the next players' 
   w.advance(1000);
   present(w, pgMatch(121685912));
   w.advance(3000);
+  w.selectScreen("ScoreboardScreen"); // the board unhovers items when its screen is not the focused one
   const rows = w.scoreboard.FindChildTraverse("Team1").FindChildTraverse("TeamPlayers").children;
   const items = rows[0].FindChildTraverse("ItemsContainer");
   const icons = items.children;
@@ -1578,6 +1580,76 @@ check("board: a hovered item is drawn over its neighbours and the next players' 
   w.advance(5000);
   assert.equal(reads, after, "nothing is polled once the mouse left");
   assert.ok(noBoardErrors(w));
+});
+
+check("board: an item read that finds the stock icons empty (data not there yet) is read again, bounded, and fills; a slot with an item class and no tooltip name still shows", () => {
+  const slotLogs = (w) => w.harness.logs.filter((l) => /^\[DPS\] slots: \d+ items/.test(l));
+  const first = (w) => w.scoreboard.FindChildTraverse("Team1").FindChildTraverse("TeamPlayers").children[0].FindChildTraverse("ItemsContainer").children;
+  // The stock rows come empty for good: 1 read + 5 retries, then it stops (no polling loop).
+  const empty = boardWorld();
+  empty.boot();
+  empty.advance(1000);
+  present(empty, pgMatch(121685912));
+  empty.advance(60000);
+  const reads = slotLogs(empty).length;
+  assert.ok(reads >= 2 && reads <= 6, `bounded retries, ${reads} reads`);
+  empty.advance(30000);
+  assert.equal(slotLogs(empty).length, reads, "no more reads once the retries are spent");
+  assert.ok(empty.harness.logs.some((l) => /slots: item read was empty or incomplete; reading again \(1\/5\)/.test(l)), "retry logged");
+  assert.ok(noBoardErrors(empty));
+  // The stock data lands after the first read: the next retry fills the slots.
+  const w = boardWorld();
+  w.boot();
+  w.advance(1000);
+  present(w, pgMatch(121685912));
+  for (let i = 0; i < 80 && !slotLogs(w).length; i++) w.advance(500);
+  assert.match(slotLogs(w)[0], /slots: 0 items/, "first read: the stock rows are empty");
+  const icons = first(w).slice(); // the board reorders the live list
+  const named = ["Restorative Shot", "Healbane", "Close Quarters"];
+  named.forEach((name, i) => { icons[i].__itemName = name; icons[i].classes.add("isWeapon"); });
+  icons[5].classes.add("isWeapon"); // an item class but no name in the tooltip
+  w.advance(2500);
+  assert.match(slotLogs(w)[1], /slots: 3 items, 105 empty/, slotLogs(w).join(" / "));
+  const shown = (icon) => icon.FindChild("modIconContainer").style.opacity;
+  assert.ok([0, 1, 2, 5].every((i) => shown(icons[i]) === "1"), "named items and the item-class slot show");
+  assert.ok([3, 4, 6].every((i) => shown(icons[i]) === "0"), "empty slots are blank cells");
+  const n = slotLogs(w).length;
+  w.advance(20000);
+  assert.ok(slotLogs(w).length <= n + 5, "still bounded while a slot stays unnamed");
+  assert.ok(noBoardErrors(w));
+});
+
+check("board: the stock item tooltip is closed the stock way (onmouseout, TooltipVisible off) when the page hides, the screen changes or the board stops with the mouse on an item", () => {
+  const scenario = (name, leave) => {
+    const w = boardWorld();
+    w.boot();
+    w.advance(1000);
+    present(w, pgMatch(121685912));
+    w.advance(3000);
+    w.selectScreen("ScoreboardScreen");
+    const items = w.scoreboard.FindChildTraverse("Team1").FindChildTraverse("TeamPlayers").children[0].FindChildTraverse("ItemsContainer");
+    const icons = items.children;
+    const outs = [];
+    const hover = w.itemTip.hover;
+    w.itemTip.hover = (icon, event) => { if (event === "onmouseout") outs.push(icon); hover(icon, event); };
+    icons[2].hovered = true;
+    items.hovered = true;
+    items.events.onmouseover();
+    w.advance(100);
+    assert.equal(String(icons[2].style.zIndex), "1", `${name}: hovered`);
+    // The stock tooltip is up (the native hover shows it).
+    const tip = w.itemTip.layer().FindChild("CitadelModDetailsTooltip") || new MockPanel("Panel", w.itemTip.layer(), "CitadelModDetailsTooltip");
+    tip.classes.add("TooltipVisible");
+    leave(w);
+    w.advance(1100); // the mouse never leaves in the mock: no onmouseout comes by itself
+    assert.ok(outs.includes(icons[2]), `${name}: onmouseout dispatched on the hovered item`);
+    assert.ok(!tip.classes.has("TooltipVisible"), `${name}: the tooltip is hidden`);
+    assert.notEqual(String(icons[2].style.zIndex), "1", `${name}: the lift is dropped`);
+    assert.ok(noBoardErrors(w), name);
+  };
+  scenario("page hidden", (w) => w.page.RemoveClass("PageVisible"));
+  scenario("screen change", (w) => w.selectScreen("GraphsScreen"));
+  scenario("stopped", (w) => w.boardHost().NSStop());
 });
 
 // ---------------------------------------------------------------- standalone pak (pak11)
@@ -2711,7 +2783,7 @@ check("board: the lead plot spans to the background's right edge (12 px inner pa
   assert.match(js, /marginLeft: `\$\{\(\(d\.x - r\.x\) \/ s \+ geometry\.tagX \* k\)/, "the tag sits outside the background (tagX past the plot, scaled with the frame)");
   // Review 2026-12-10: the layer is outside the frame, so the tag shows only while the board is shown, after the reveal, in the stats
   // view; it is hidden off the board and at teardown, and placed again after a fit change and on the way back from the damage view.
-  assert.match(js, /const want = board\.tagOn && !board\.revealing && board\.view !== "damage";/, "the tag shows only on the shown board, after the reveal, in the stats view");
+  assert.match(js, /const want = board\.tagOn && !board\.revealing && board\.view !== "damage" && board\.graphScale > 0;/, "the tag shows only on the shown board, after the reveal, in the stats view");
   assert.match(js, /if \(!UI\.page\.BHasClass\("PageVisible"\)\) \{\s*footOff\(\);\s*endTagOn\(false\);/, "hidden with the page");
   assert.match(js, /if \(shown\) footOn\(\); else footOff\(\);\s*endTagOn\(shown\);/, "follows the board's shown state");
   assert.match(js, /function teardown\(\) \{[^]*?board\.revealToken\+\+;\s*board\.revealing = false;\s*endTagOn\(false\);/, "teardown hides it and ends the reveal state");
@@ -2719,7 +2791,7 @@ check("board: the lead plot spans to the background's right edge (12 px inner pa
   assert.match(js, /function setView\(view\) \{[^]*?renderDamage\(\);\s*if \(board\.tagOn\) endTagSoon\(\);/, "placed again on the way back from the damage view");
   // User 2026-12-10: hovering the graph hides the final-lead tag (the chip shows the lead at the cursor); leaving brings it back.
   assert.match(js, /if \(ok\(UI\.hover\)\) UI\.hover\.AddClass\("NSHoverOn"\);\s*if \(ok\(UI\.end\)\) UI\.end\.style\.opacity = "0";/, "hover hides the tag");
-  assert.match(js, /function restoreFinal\(\) \{\s*board\.hoverCol = -1;\s*if \(board\.tagOn\) showEndTag\(0\);/, "leaving brings it back");
+  assert.match(js, /function restoreFinal\(\) \{\s*board\.hoverCol = -1;\s*if \(board\.tagOn\) endTagSoon\(\);/, "leaving brings it back");
   assert.match(js, /if \(ok\(UI\.end\)\) UI\.end\.style\.opacity = on && board\.hoverCol < 0 \? "1" : "0";/, "a re-show while hovering keeps it hidden");
   const marks = host.FindChildTraverse("NSGraphMarks").Children();
   const dot = marks.filter((p) => p.BHasClass("NSGraphEndDot"))[0];
