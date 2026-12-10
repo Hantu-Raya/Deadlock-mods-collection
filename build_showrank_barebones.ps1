@@ -4,13 +4,16 @@ param(
     [switch]$NoMissing,
     [switch]$Archive,
     [switch]$KeepStaging,
-    [string]$AddonsPath = "G:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons"
+    # Default: the installed Deadlock's citadel\addons (Get-DeadlockAddonsPath in scripts\source2_package_pipeline.ps1).
+    [string]$AddonsPath = ''
 )
 
 $ErrorActionPreference = 'Stop'
 
 $root = $PSScriptRoot
 . (Join-Path $root 'scripts\source2_package_pipeline.ps1')
+if (-not $AddonsPath) { $AddonsPath = Get-DeadlockAddonsPath }
+if ($Install -and -not $AddonsPath) { throw 'Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder' }
 
 if ($Diagnostics -and $NoMissing) {
     throw '-Diagnostics instruments the missing lane and cannot be combined with -NoMissing.'

@@ -10,7 +10,8 @@ $stage = Join-Path $root '_feeder_feed_build'
 $source = Join-Path $stage 'feeder_feed'
 $compiled = Join-Path $stage 'feeder_feed_compiled'
 $out = Join-Path $root 'pak08_dir.vpk'
-$destination = 'G:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons\pak08_dir.vpk'
+$addonsDir = Get-DeadlockAddonsPath
+$destination = if ($addonsDir) { Join-Path $addonsDir 'pak08_dir.vpk' } else { $null }
 $packer = Get-RepoToolPath -ToolName 'vpkeditcli.exe' -Candidates @(
     (Join-Path $root 'vpk cli\vpkeditcli.exe'),
     (Join-Path $root 'passive_items_mod\compiler\vpkeditcli.exe')
@@ -68,6 +69,7 @@ try {
 }
 
 if (-not $SkipDeploy) {
+    if (-not $destination) { throw 'Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder' }
     if (-not (Test-Path -LiteralPath (Split-Path $destination -Parent))) { throw 'Deadlock addons folder missing' }
     if (Test-Path -LiteralPath $destination) {
         Copy-Item -LiteralPath $destination -Destination "$destination.backup_$(Get-Date -Format 'yyyyMMdd_HHmmssfff')"

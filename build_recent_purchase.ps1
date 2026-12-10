@@ -1,5 +1,6 @@
 param(
-    [string]$AddonsDir = 'F:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons',
+    # Default: the installed Deadlock's citadel\addons (Get-DeadlockAddonsPath in scripts\source2_package_pipeline.ps1).
+    [string]$AddonsDir = '',
     [switch]$SkipDeploy
 )
 
@@ -7,6 +8,8 @@ $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $root 'scripts\source2_package_pipeline.ps1')
+if (-not $AddonsDir) { $AddonsDir = Get-DeadlockAddonsPath }
+if (-not $SkipDeploy -and -not $AddonsDir) { throw 'Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder' }
 $modSrc = Join-Path $root 'recent_purchase'
 $modCompiled = Join-Path $root 'recent_purchase_compiled'
 $stagingSrc = Join-Path $root 'recent_purchase_terser'

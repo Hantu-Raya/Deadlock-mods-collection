@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Static contract for old_main_menu against the INSTALLED client (default G:\SteamLibrary\...\Deadlock\game).
+// Static contract for old_main_menu against the INSTALLED client (OMM_GAME_DIR, else the Deadlock found in a Steam library).
 // Proves: every engine panel class and Citadel* event the layouts use exists in client.dll; every #token exists in
 // the installed English localization; every s2r:// image is either in the game's pak01 or packed by this mod;
 // no removed Jul 2025 engine hook is still referenced; the script budget holds; layouts are balanced XML.
@@ -11,7 +11,31 @@ const path = require("path");
 const assert = require("assert");
 
 const MOD = path.resolve(__dirname, "..");
-const GAME = process.env.OMM_GAME_DIR || "G:\\SteamLibrary\\steamapps\\common\\Deadlock\\game";
+// The installed game dir: OMM_GAME_DIR, then DEADLOCK_ADDONS (citadel\addons -> game), then the Steam libraries in
+// libraryfolders.vdf and <drive>:\SteamLibrary / Program Files (x86)\Steam on every drive. A library counts only when
+// game\citadel\steam.inf exists, as Get-DeadlockAddonsPath in scripts/source2_package_pipeline.ps1 does.
+function findGameDir() {
+  if (process.env.OMM_GAME_DIR) return process.env.OMM_GAME_DIR;
+  if (process.env.DEADLOCK_ADDONS) return path.resolve(process.env.DEADLOCK_ADDONS, "..", "..");
+  const libraries = [];
+  for (const steam of ["C:\\Program Files (x86)\\Steam", "C:\\Program Files\\Steam"]) {
+    libraries.push(steam);
+    try {
+      const vdf = fs.readFileSync(path.join(steam, "steamapps", "libraryfolders.vdf"), "utf8");
+      for (const m of vdf.matchAll(/"path"\s+"([^"]+)"/g)) libraries.push(m[1].replace(/\\\\/g, "\\"));
+    } catch {}
+  }
+  for (let c = 67; c <= 90; c++) {
+    const drive = String.fromCharCode(c) + ":\\";
+    libraries.push(path.join(drive, "SteamLibrary"), path.join(drive, "Program Files (x86)", "Steam"));
+  }
+  for (const library of libraries) {
+    const game = path.join(library, "steamapps", "common", "Deadlock", "game");
+    if (fs.existsSync(path.join(game, "citadel", "steam.inf"))) return game;
+  }
+  throw new Error("Deadlock not found in any Steam library; set OMM_GAME_DIR to its game folder");
+}
+const GAME = findGameDir();
 const CITADEL = path.join(GAME, "citadel");
 const PANORAMA = path.join(MOD, "panorama");
 // Script budget: the dashboard script replaces dashboard_restoremenu.js (4.6 KB) and must stay small; the Heroes page

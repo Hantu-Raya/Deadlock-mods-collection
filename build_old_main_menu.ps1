@@ -16,8 +16,8 @@ $stage = Join-Path $root '_old_main_menu_build'
 $source = Join-Path $stage 'old_main_menu'
 $compiled = Join-Path $stage 'old_main_menu_compiled'
 $out = Join-Path $root 'pak04_dir.vpk'
-$addons = 'G:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons'
-$destination = Join-Path $addons 'pak04_dir.vpk'
+$addons = Get-DeadlockAddonsPath
+$destination = if ($addons) { Join-Path $addons 'pak04_dir.vpk' } else { $null }
 $packer = Get-RepoToolPath -ToolName 'vpkeditcli.exe' -Candidates @(
     (Join-Path $root 'vpk cli\vpkeditcli.exe'),
     (Join-Path $root 'passive_items_mod\compiler\vpkeditcli.exe')
@@ -162,6 +162,7 @@ Write-Host "Built $out ($([math]::Round((Get-Item $out).Length / 1MB, 2)) MB, md
 
 if (-not $SkipDeploy) {
     if (Get-Process -Name deadlock -ErrorAction SilentlyContinue) { throw 'Deadlock is running; close it before deploying pak04.' }
+    if (-not $addons) { throw 'Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder' }
     if (-not (Test-Path -LiteralPath $addons)) { throw 'Deadlock addons folder missing' }
     if (Test-Path -LiteralPath $destination) {
         $old = (Get-FileHash -LiteralPath $destination -Algorithm MD5).Hash.ToLowerInvariant()

@@ -3,7 +3,8 @@ param(
     [ValidateSet('standalone', 'standalone_redesign')]
     [string]$Variant = 'standalone',
     [string]$PakName = 'pak99_dir.vpk',
-    [string]$AddonsPath = 'G:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons',
+    # Default: the installed Deadlock's citadel\addons (Get-DeadlockAddonsPath in scripts\source2_package_pipeline.ps1).
+    [string]$AddonsPath = '',
     [switch]$SkipDeploy
 )
 
@@ -12,6 +13,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 . (Join-Path $root 'scripts\source2_package_pipeline.ps1')
+if (-not $AddonsPath) { $AddonsPath = Get-DeadlockAddonsPath }
+if (-not $AddonsPath) {
+    # Without an installed game a -SkipDeploy build still needs a folder for its .7z archive.
+    if (-not $SkipDeploy) { throw 'Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder' }
+    $AddonsPath = Join-Path $root 'dist'
+    New-Item -ItemType Directory -Force -Path $AddonsPath | Out-Null
+}
 
 $moduleSrc = Join-Path $root 'mercurial_magnum_notifier'
 $variantStyles = Join-Path $root "$Variant\panorama\styles"

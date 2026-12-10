@@ -64,6 +64,39 @@ function Remove-TreeUnderRoot {
 }
 
 
+# The installed Deadlock's citadel\addons folder, or $null. Order: $env:DEADLOCK_ADDONS, the Steam
+# libraries in Steam's libraryfolders.vdf, then <drive>:\SteamLibrary and <drive>:\Program Files (x86)\Steam
+# on every drive. A library only counts when game\citadel\steam.inf exists (a leftover Deadlock folder
+# with only addons\ in it is skipped), so wrappers never default to a stale hard-coded drive.
+function Get-DeadlockAddonsPath {
+    if ($env:DEADLOCK_ADDONS) { return $env:DEADLOCK_ADDONS }
+    $libraries = [System.Collections.Generic.List[string]]::new()
+    $steamRoots = @()
+    foreach ($key in 'HKCU:\Software\Valve\Steam', 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam') {
+        $item = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
+        if ($item.SteamPath) { $steamRoots += $item.SteamPath }
+        if ($item.InstallPath) { $steamRoots += $item.InstallPath }
+    }
+    foreach ($steamRoot in $steamRoots) {
+        $libraries.Add($steamRoot)
+        $vdf = Join-Path $steamRoot 'steamapps\libraryfolders.vdf'
+        if (Test-Path -LiteralPath $vdf) {
+            foreach ($match in [regex]::Matches((Get-Content -LiteralPath $vdf -Raw), '"path"\s+"([^"]+)"')) {
+                $libraries.Add($match.Groups[1].Value.Replace('\\', '\'))
+            }
+        }
+    }
+    foreach ($drive in (Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | Where-Object { $_.Root -match '^[A-Z]:\\$' })) {
+        $libraries.Add((Join-Path $drive.Root 'SteamLibrary'))
+        $libraries.Add((Join-Path $drive.Root 'Program Files (x86)\Steam'))
+    }
+    foreach ($library in $libraries) {
+        $citadel = Join-Path $library 'steamapps\common\Deadlock\game\citadel'
+        if (Test-Path -LiteralPath (Join-Path $citadel 'steam.inf')) { return (Join-Path $citadel 'addons') }
+    }
+    return $null
+}
+
 function Invoke-Source2Compiler {
     param(
         [Parameter(Mandatory=$true)][string]$CompilerPath,
@@ -79,7 +112,14 @@ function Invoke-Source2Compiler {
         PassThru = $true
     }
     if ($HiddenWindow) { $startProcessArgs.WindowStyle = 'Hidden' }
-    $proc = Start-Process @startProcessArgs
+    # The compiler targets .NET 9. With only a newer runtime installed it exits at once and writes nothing;
+    # DOTNET_ROLL_FORWARD=Major lets it run on the newer major and still uses .NET 9 when that is installed.
+    # Set it for the compiler process only (Start-Process inherits this process's environment) unless the
+    # caller already chose a policy.
+    $rollForwardSet = $false
+    if (-not $env:DOTNET_ROLL_FORWARD) { $env:DOTNET_ROLL_FORWARD = 'Major'; $rollForwardSet = $true }
+    try { $proc = Start-Process @startProcessArgs }
+    finally { if ($rollForwardSet) { Remove-Item Env:DOTNET_ROLL_FORWARD -ErrorAction SilentlyContinue } }
     $compileDeadline = (Get-Date).AddSeconds($TimeoutSeconds)
 
     while (-not $proc.HasExited -and (Get-Date) -lt $compileDeadline) {
@@ -110,7 +150,7 @@ function Invoke-Source2Compiler {
 
     $missingOutputs = @($RequiredOutputs | Where-Object { -not (Test-Path -LiteralPath $_) })
     if ($missingOutputs.Count -gt 0) {
-        throw "Compiler did not create required output: $($missingOutputs -join ', ')"
+        throw "Compiler did not create required output: $($missingOutputs -join ', ') (if the compiler wrote nothing at all, check 'dotnet --list-runtimes' for Microsoft.NETCore.App 9 or newer)"
     }
     if ($proc.ExitCode -ne 0) {
         Write-Host "[WARN] Compiler exited $($proc.ExitCode) but output exists; continuing." -ForegroundColor Yellow
