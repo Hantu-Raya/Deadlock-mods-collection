@@ -4,7 +4,7 @@
 const { chromium } = require('D:/web/hp-colors-preset-builder/node_modules/playwright');
 const path = require('path');
 const fs = require('fs');
-const JOBS = [['d1', '1_cover'], ['d2', '2_row_stats'], ['d3', '3_items'], ['d4', '4_exact_numbers'], ['d5', '5_soul_lead_graph'], ['d6', '6_install']];
+const JOBS = [['d1', '1_cover'], ['d2', '2_damage_breakdown'], ['d3', '3_row_stats'], ['d4', '4_items'], ['d5', '5_exact_numbers'], ['d6', '6_soul_lead_graph'], ['d7', '7_install']];
 const OUT = path.join(__dirname, 'out');
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });

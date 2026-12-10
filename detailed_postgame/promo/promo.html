@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <!-- Detailed Postgame promo (GameBanana gallery, 1920x1080). Same family as the Observer HUD promo:
      blurred in-game backdrop, Reaver headlines, Retail Demo body, orange tags, askew cream-framed photos.
-     Pick a design with ?p=d1 .. d6 (?p=sheet is the contact sheet). Render: node detailed_postgame/promo/render.cjs [dN]
+     Pick a design with ?p=d1 .. d7 (?p=sheet is the contact sheet). Render: node detailed_postgame/promo/render.cjs [dN]
 
-     Screenshots (v3, pak11 9403ca1b, client 6864): 1600x900 window captures of match 137998268, the real mouse moved
-     with SetCursorPos for the hovers. src/board_v3_final.png (end, after the first hover: items in buy order),
-     board_v3_hover.png (graph hovered at 17:19), board_v3_rows.png (SOULS / MIN, KDA, DAMAGE / LIFE, HEALING ONLY,
-     the mouse on DAMAGE / LIFE), board_v3_item.png (the mouse on an item: its buy time). The top-left 2 % is the
-     AMD performance overlay: crop it out.
+     Screenshots (v4, pak11 db5f490f, 2026-12-10): 1920x1080 screen grabs of match 121880956 (44:27), the real
+     mouse moved with SetCursorPos for the hovers. src/board_v4_final.png (end, mouse off the board: footer hidden),
+     board_v4_hover.png (graph hovered at 18:53), board_v4_rows.png (SOULS / MIN, KDA, DAMAGE / LIFE, HEALING ONLY,
+     the mouse on DAMAGE / LIFE), board_v4_item.png (the mouse on an item: its buy time 11:06 and the stock tooltip),
+     board_v4_breakdown.png (DAMAGE BREAKDOWN view), board_v4_foot.png (mouse near the footer: page buttons shown).
+     The v3 shots (src/board_v3_*.png, match 137998268) are kept for reference only.
      Every crop is a box in PERCENT of the whole image: data-box="x,y,w,h".
      To change a crop, edit its data-box. -->
 <style>
@@ -54,86 +55,97 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
 .route { position: absolute; top: 390px; height: 0; border-top: 4px dashed #D6B06A90; }
 .note { position: absolute; font-family: RetailS; font-size: 31px; line-height: 1.32; color: var(--dim); }
 .note b { font-family: RetailB; font-weight: normal; color: var(--text); }
-.sheet { display: grid; grid-template-columns: repeat(3, 600px); grid-template-rows: repeat(2, 337px); gap: 30px; padding: 54px 45px; background: #14110C; width: 1920px; height: 1080px; justify-content: center; align-content: center; }
-.sheet img { width: 600px; height: 337px; display: block; }
+.sheet { display: grid; grid-template-columns: repeat(4, 440px); grid-template-rows: repeat(2, 248px); gap: 24px; padding: 54px 45px; background: #14110C; width: 1920px; height: 1080px; justify-content: center; align-content: center; }
+.sheet img { width: 440px; height: 248px; display: block; }
 </style>
 </head>
 <body>
 
-<!-- 1. Cover (v3): the board while the mouse is on the soul graph at 17:19 of match 137998268 -->
+<!-- 1. Cover (v4): the whole board at the end of match 121880956 -->
 <section class="d" id="d1">
-  <div class="bg" data-bg="v3"></div><div class="vig"></div>
-  <div class="tag" style="left:96px;top:196px;transform:rotate(-2deg)">v3 by hanturaya</div>
+  <div class="bg" data-bg="final"></div><div class="vig"></div>
+  <div class="tag" style="left:96px;top:196px;transform:rotate(-2deg)">v4 by hanturaya</div>
   <div class="abs h1" style="left:96px;top:258px;width:620px">Detailed<br><em>Postgame</em></div>
   <div class="abs body" style="left:96px;top:470px;width:560px">Every stat of the match on one screen, right on the post-game scoreboard.</div>
   <div class="abs new" style="left:96px;top:640px;width:580px">
-    <div class="chip o">New in v3</div>
-    <div class="body" style="margin-top:18px"><b>Hover the soul graph</b> and the whole board shows that moment. <b>Click a row name</b> to pick its stat. Items in <b>buy order</b>, with buy times.</div>
+    <div class="chip o">New in v4</div>
+    <div class="body" style="margin-top:18px"><b>Damage breakdown</b> by gun, melee, ability and item. A <b>souls axis</b> on the lead graph. Page buttons <b>stay out of the way</b>.</div>
   </div>
-  <!-- the board at 17:19 (the top 2 % is a performance overlay, cut) -->
-  <div class="crop photo" data-img="v3" data-box="0,2.2,100,97.8" data-w="1120" style="left:722px;top:150px;--r:1.2deg"></div>
-  <!-- the cursor and its time chip on the graph -->
-  <div class="crop photo" data-img="v3" data-box="46,75.5,18,14" data-w="480" style="left:880px;top:806px;--r:-2.4deg"></div>
-  <div class="tag" style="left:900px;top:768px;transform:rotate(-3deg)">Hover the graph</div>
-  <!-- the header clock follows the hovered time -->
-  <div class="crop photo" data-img="v3" data-box="44.6,1.8,10.4,9.8" data-w="280" style="left:1440px;top:820px;--r:2.4deg"></div>
-  <div class="tag" style="left:1470px;top:786px;transform:rotate(2deg)">The clock follows</div>
-  <div class="foot">Detailed Postgame v3 · hanturaya</div>
+  <div class="crop photo" data-img="final" data-box="0,0,100,100" data-w="1120" style="left:722px;top:150px;--r:1.2deg"></div>
+  <!-- the top of two breakdown columns -->
+  <div class="crop photo" data-img="breakdown" data-box="55.2,24,24,30" data-w="300" style="left:900px;top:846px;--r:-2.4deg"></div>
+  <div class="tag" style="left:890px;top:810px;transform:rotate(-3deg)">Damage by type</div>
+  <!-- the right end of the graph with the final lead tag -->
+  <div class="crop photo" data-img="final" data-box="76,76.4,20,9" data-w="400" style="left:1370px;top:890px;--r:2deg"></div>
+  <div class="tag" style="left:1400px;top:852px;transform:rotate(2deg)">Final lead</div>
+  <div class="foot">Detailed Postgame v4 · hanturaya</div>
 </section>
 
-<!-- 2. Row stats: rows.png, match 137998268 with four rows swapped and the mouse on DAMAGE / LIFE -->
+<!-- 2. Damage breakdown (new in v4): breakdown.png, and the button under the clock from final.png -->
 <section class="d" id="d2">
-  <div class="bg" data-bg="v3rows"></div><div class="vig"></div>
-  <div class="abs kicker" style="left:96px;top:88px">New in v3: row stats</div>
+  <div class="bg" data-bg="breakdown"></div><div class="vig"></div>
+  <div class="abs kicker" style="left:96px;top:88px">New in v4: damage breakdown</div>
+  <div class="abs h1" style="left:96px;top:136px;width:1200px;font-size:86px">Who did the damage,<br><span class="hl">and with what</span></div>
+  <div class="abs body" style="left:96px;top:352px;width:1200px">Press <b>DAMAGE BREAKDOWN</b> and every column shows that player's damage by type: gun, melee, each ability and item, largest first. The bars share one scale across all 12 players. <b>Ctrl+Shift+F8</b> works too.</div>
+  <div class="crop photo" data-img="final" data-box="43.5,1.2,13,14.8" data-w="340" style="left:1440px;top:96px;--r:1.6deg"></div>
+  <div class="tag" style="left:1420px;top:58px;transform:rotate(-2deg)">Under the game time</div>
+  <div class="crop photo" data-img="breakdown" data-box="8.3,25,83.4,37" data-w="1600" style="left:160px;top:600px;--r:-.3deg"></div>
+  <div class="foot">Detailed Postgame v4 · hanturaya</div>
+</section>
+
+<!-- 3. Row stats: rows.png, four rows swapped and the mouse on DAMAGE / LIFE -->
+<section class="d" id="d3">
+  <div class="bg" data-bg="rows"></div><div class="vig"></div>
+  <div class="abs kicker" style="left:96px;top:88px">Row stats</div>
   <div class="abs h1" style="left:96px;top:136px;width:1200px;font-size:86px">Pick the stat<br><span class="hl">for each row</span></div>
   <div class="abs body" style="left:96px;top:352px;width:1150px"><b>Click a row name</b> to swap it: souls/min, KDA, damage taken, kill participation, damage per minute or per life, bullet, headshot, ability or melee damage, healing only, barriers. Right click goes back. Your choices are kept.</div>
-  <div class="crop photo" data-img="v3rows" data-box="44.6,27.6,10.8,26" data-w="330" style="left:1420px;top:64px;--r:1.6deg"></div>
+  <div class="crop photo" data-img="rows" data-box="44.6,27.6,10.8,26" data-w="330" style="left:1420px;top:64px;--r:1.6deg"></div>
   <div class="tag" style="left:1380px;top:30px;transform:rotate(-2deg)">A bar per stat</div>
-  <div class="crop photo" data-img="v3rows" data-box="8.3,27.6,83.4,26" data-w="1728" style="left:96px;top:640px;--r:-.3deg"></div>
-  <div class="foot">Detailed Postgame v3 · hanturaya</div>
+  <div class="crop photo" data-img="rows" data-box="8.3,27.6,83.4,26" data-w="1728" style="left:96px;top:640px;--r:-.3deg"></div>
+  <div class="foot">Detailed Postgame v4 · hanturaya</div>
 </section>
 
-<!-- 3. Items: final.png (after the first hover: buy order), hover.png (17:19), item.png (the mouse on an item) -->
-<section class="d" id="d3">
-  <div class="bg" data-bg="v3final"></div><div class="vig"></div>
-  <div class="abs kicker" style="left:96px;top:88px">New in v3: items</div>
+<!-- 4. Items: final.png (buy order), hover.png (18:53), item.png (the mouse on an item) -->
+<section class="d" id="d4">
+  <div class="bg" data-bg="final"></div><div class="vig"></div>
+  <div class="abs kicker" style="left:96px;top:88px">Items</div>
   <div class="abs h1" style="left:96px;top:136px;width:1100px;font-size:86px">In the order<br><span class="hl">they were bought</span></div>
   <div class="abs body" style="left:96px;top:352px;width:1060px">Empty slots look like the game's own. A lock sits on each extra slot the team did not unlock with a Walker kill. <b>Hover an item</b> for its buy time.</div>
-  <div class="crop photo" data-img="v3item" data-box="54.4,46.1,25,26.7" data-w="540" style="left:1270px;top:96px;--r:1.8deg"></div>
-  <div class="tag" style="left:1270px;top:58px;transform:rotate(-2deg)">Bought at 1:04</div>
-  <div class="crop photo" data-img="v3final" data-box="8.3,61.9,83.4,13.6" data-w="1728" style="left:96px;top:560px;--r:-.3deg"></div>
+  <div class="crop photo" data-img="item" data-box="52.6,40.7,28.7,43.5" data-w="440" style="left:1330px;top:84px;--r:1.8deg"></div>
+  <div class="tag" style="left:1320px;top:46px;transform:rotate(-2deg)">Bought at 11:06</div>
+  <div class="crop photo" data-img="final" data-box="8.3,61.9,83.4,13.6" data-w="1728" style="left:96px;top:560px;--r:-.3deg"></div>
   <div class="tag" style="left:96px;top:524px;transform:rotate(-2deg)">End of the match</div>
-  <div class="crop photo" data-img="v3" data-box="8.3,61.9,83.4,13.6" data-w="1728" style="left:96px;top:808px;--r:.3deg"></div>
-  <div class="tag" style="left:96px;top:772px;transform:rotate(-2deg)">At 17:19, no Walker down yet</div>
-  <div class="foot">Detailed Postgame v3 · hanturaya</div>
+  <div class="crop photo" data-img="hover" data-box="8.3,61.9,83.4,13.6" data-w="1728" style="left:96px;top:808px;--r:.3deg"></div>
+  <div class="tag" style="left:96px;top:772px;transform:rotate(-2deg)">At 18:53, no Walker down yet</div>
+  <div class="foot">Detailed Postgame v4 · hanturaya</div>
 </section>
 
-<!-- 4. Exact numbers and souls by source: final.png -->
-<section class="d" id="d4">
-  <div class="bg" data-bg="v3final"></div><div class="vig"></div>
+<!-- 5. Exact numbers and souls by source: final.png -->
+<section class="d" id="d5">
+  <div class="bg" data-bg="final"></div><div class="vig"></div>
   <div class="abs kicker" style="left:96px;top:88px">Exact numbers</div>
   <div class="abs h1" style="left:96px;top:136px;width:900px;font-size:86px">Every stat,<br><span class="hl">not rounded</span></div>
   <div class="abs body" style="left:1000px;top:150px;width:820px">Souls, kills, deaths, assists, damage and healing with barriers. The <b>best value in the match</b> is highlighted. <b>Souls by source</b> for every player: troopers, neutrals, breakables, team bonus, enemy kills, objectives, urn, assists and denies.</div>
-  <div class="crop photo" data-img="v3final" data-box="8.3,11.8,83.4,50.6" data-w="1500" style="left:210px;top:440px;--r:-.4deg"></div>
-  <div class="foot">Detailed Postgame v3 · hanturaya</div>
+  <div class="crop photo" data-img="final" data-box="8.3,11.8,83.4,50.6" data-w="1500" style="left:210px;top:440px;--r:-.4deg"></div>
+  <div class="foot">Detailed Postgame v4 · hanturaya</div>
 </section>
 
-<!-- 5. Soul lead graph: final.png, and the hovered cursor from hover.png -->
-<section class="d" id="d5">
-  <div class="bg" data-bg="v3final"></div><div class="vig"></div>
+<!-- 6. Soul lead graph: final.png (axis, end tag), and the hovered cursor from hover.png -->
+<section class="d" id="d6">
+  <div class="bg" data-bg="final"></div><div class="vig"></div>
   <div class="abs kicker" style="left:96px;top:88px">Soul lead graph</div>
   <div class="abs h1" style="left:96px;top:136px;width:1100px;font-size:86px">Who was ahead,<br><span class="hl">and by how much</span></div>
-  <div class="abs body" style="left:96px;top:352px;width:1000px">Objectives are marked in the colour of the team that took them. <b>Hover the graph</b> and the whole board shows that moment, with the time and the lead on the cursor.</div>
-  <div class="crop photo" data-img="v3" data-box="46,75.5,18,14" data-w="520" style="left:1260px;top:110px;--r:1.6deg"></div>
-  <div class="tag" style="left:1280px;top:72px;transform:rotate(-2deg)">17:19, +10.7K</div>
-  <div class="crop photo" data-img="v3final" data-box="8.3,76.4,83.4,15.6" data-w="1728" style="left:96px;top:600px;--r:-.3deg"></div>
-  <div class="tag" style="left:96px;top:562px;transform:rotate(-2deg)">Objectives, by team</div>
-  <div class="foot">Detailed Postgame v3 · hanturaya</div>
+  <div class="abs body" style="left:96px;top:352px;width:1060px">A <b>souls axis</b> on the left and the <b>final lead</b> just past the end. Objectives in the colour of the team that took them. <b>Hover the graph</b> and the whole board shows that moment.</div>
+  <div class="crop photo" data-img="hover" data-box="34,76,24,14" data-w="520" style="left:1280px;top:110px;--r:1.6deg"></div>
+  <div class="tag" style="left:1300px;top:72px;transform:rotate(-2deg)">18:53, +9.8K</div>
+  <div class="crop photo" data-img="final" data-box="5.5,76.4,90.5,15.6" data-w="1728" style="left:96px;top:620px;--r:-.3deg"></div>
+  <div class="tag" style="left:96px;top:582px;transform:rotate(-2deg)">Axis in K, lead at the end</div>
+  <div class="foot">Detailed Postgame v4 · hanturaya</div>
 </section>
 
-<!-- 6. Install / notes -->
-<section class="d" id="d6">
-  <div class="bg" data-bg="v3final"></div><div class="vig"></div>
+<!-- 7. Install / notes -->
+<section class="d" id="d7">
+  <div class="bg" data-bg="final"></div><div class="vig"></div>
   <div class="abs kicker" style="left:96px;top:88px">Install and notes</div>
   <div class="abs h1" style="left:96px;top:136px;width:1400px;font-size:86px">One file, <span class="hl">then restart</span></div>
   <div class="route" style="left:300px;width:1300px"></div>
@@ -144,9 +156,9 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
   <div class="note" style="left:1000px;top:560px;width:820px"><b>Web.</b> Row choices are saved by a small page from the mod's GitHub, kept on your PC. Buy times come from deadlock-api.com, once per match.</div>
   <div class="abs" style="left:96px;top:830px"><span class="chip o">FREE</span></div>
   <div class="abs" style="left:292px;top:826px"><span class="chip">Donate: ko-fi.com/hantuaraya</span></div>
-  <div class="crop photo" data-img="v3final" data-box="29,93.2,42,6.8" data-w="920" style="left:900px;top:860px;--r:-.8deg"></div>
-  <div class="tag" style="left:900px;top:806px;transform:rotate(-1.5deg);font-size:22px">Donate button on the board. Opens ko-fi.com/hantuaraya.</div>
-  <div class="foot">Detailed Postgame v3 · hanturaya</div>
+  <div class="crop photo" data-img="foot" data-box="38,93.5,24,6.5" data-w="700" style="left:1060px;top:860px;--r:-.8deg"></div>
+  <div class="tag" style="left:1060px;top:808px;transform:rotate(-1.5deg);font-size:22px">Page buttons pop up near the mouse. Donate opens Ko-fi.</div>
+  <div class="foot">Detailed Postgame v4 · hanturaya</div>
 </section>
 
 <!-- contact sheet -->
@@ -155,7 +167,7 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
 </section>
 
 <script>
-const SRC = { 'v3': 'src/board_v3_hover.png', 'v3final': 'src/board_v3_final.png', 'v3rows': 'src/board_v3_rows.png', 'v3item': 'src/board_v3_item.png' };
+const SRC = { 'final': 'src/board_v4_final.png', 'hover': 'src/board_v4_hover.png', 'rows': 'src/board_v4_rows.png', 'item': 'src/board_v4_item.png', 'breakdown': 'src/board_v4_breakdown.png', 'foot': 'src/board_v4_foot.png' };
 const p = new URLSearchParams(location.search).get('p') || 'd1';
 const imgs = {};
 function load(k) { return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = SRC[k]; }); }
@@ -173,7 +185,7 @@ function place(el, k, box, W) {
 (async () => {
   if (p === 'sheet') {
     const g = document.getElementById('sheetgrid');
-    ['1_cover', '2_row_stats', '3_items', '4_exact_numbers', '5_soul_lead_graph', '6_install'].forEach(n => { const i = document.createElement('img'); i.src = `out/${n}.png`; g.appendChild(i); });
+    ['1_cover', '2_damage_breakdown', '3_row_stats', '4_items', '5_exact_numbers', '6_soul_lead_graph', '7_install'].forEach(n => { const i = document.createElement('img'); i.src = `out/${n}.png`; g.appendChild(i); });
     document.getElementById('sheet').classList.add('on');
     await Promise.all([...g.children].map(i => i.decode().catch(() => 0)));
     window.__ready = true; return;
