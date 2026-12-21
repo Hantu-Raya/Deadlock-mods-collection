@@ -100,7 +100,7 @@
 	height: 40px;
 	border-radius: 50%;
 	border: 3px solid ohBoardAmber;
-	background-color: #0b0d12ee;
+	background-color: #10130Dee;
 }
 
 .RPHero.RPTeam1 .RPHeroRing { border: 3px solid ohBoardSapphire; }
@@ -108,8 +108,8 @@
    all to be filled"); a dead hero's fill greys with his face */
 .RPHero.RPTeam0 .RPHeroRing { background-color: ohBoardAmber; }
 .RPHero.RPTeam1 .RPHeroRing { background-color: ohBoardSapphire; }
-.RPHero.RPDying .RPHeroRing { background-color: #3a3a3a; }
-.RPHero.RPFollow .RPHeroRing { border: 3px solid ohWhite; }
+.RPHero.RPDying .RPHeroRing { background-color: #3b392f; }
+.RPHero.RPFollow .RPHeroRing { border: 3px solid ohOffWhite; }
 
 .RPHeroImg {
 	width: 100%;
@@ -128,7 +128,7 @@
 .RPHeroHpFill {
 	height: 100%;
 	width: 100%;
-	background-color: #5ed15a;
+	background-color: #69E799;
 }
 
 /* A dead hero's button stays where he fell for SKULL_S, greyed under a skull, fading (pg_replay.js writeMarks). */
@@ -139,7 +139,7 @@
 	vertical-align: center;
 	background-image: url("s2r://panorama/images/hud/icons/skull.vsvg");
 	background-size: 100% 100%;
-	wash-color: #f2ece0;
+	wash-color: ohOffWhite;
 	visibility: collapse;
 }
 
@@ -223,7 +223,7 @@
 	font-size: 13px;
 	font-weight: bold;
 	color: ohOffWhite;
-	text-shadow: 0px 0px 3px 3.0 #10130D;
+	text-shadow: ohShadow3;
 }
 
 /* a time on the map: the stock HUD chip (.GameClock: #00000090, 5 px padding), cream digits */
@@ -237,7 +237,7 @@
 	font-size: 13px;
 	font-weight: bold;
 	color: ohOffWhite;
-	text-shadow: 0px 0px 3px 3.0 #10130D;
+	text-shadow: ohShadow3;
 }
 
 .RPMapTimer.RPEmpty { visibility: collapse; }
@@ -284,7 +284,6 @@
 	border-radius: 50%;
 	background-image: url("s2r://panorama/images/minimap/soul_jar_marker_psd.vtex");
 	background-size: 100% 100%;
-	box-shadow: 0px 0px 8px 3px #d8f6ffaa;
 	visibility: collapse;
 }
 
@@ -343,7 +342,7 @@
 	margin-left: -7px;
 	margin-top: 25px;
 	border-radius: 50%;
-	border: 1px solid #ffffff;
+	border: 1px solid ohOffWhite;
 	background-color: #10130DE6;
 	background-size: 10px 10px;
 	background-position: 50% 50%;
@@ -359,7 +358,7 @@
 	margin-right: -10px;
 	margin-top: -8px;
 	border-radius: 50%;
-	border: 2px solid #8a8f9c;
+	border: 2px solid #FFEFD777;
 	background-color: #10130Dee;
 	visibility: collapse;
 }
@@ -417,8 +416,8 @@
 	font-family: ohFaceBlock;
 	font-size: 16px;
 	font-weight: bold;
-	color: #ffffff;
-	text-shadow: 0px 0px 3px 3.0 #000000;
+	color: ohOffWhite;
+	text-shadow: ohShadow3;
 	visibility: collapse;
 }
 
@@ -463,7 +462,7 @@
 	vertical-align: top;
 	border-radius: 2px;
 	transform-origin: 50% 50%;
-	box-shadow: 0px 0px 3px 0px #000000b0;
+	box-shadow: 0px 0px 0px 1px #10130Dcc;
 }
 /* troopers (pg_replay.js writeTroopers): a circle each in its team's colour, as on the game's minimap */
 .RPTrooper {
@@ -472,10 +471,10 @@
 	horizontal-align: left;
 	vertical-align: top;
 	border-radius: 50%;
-	border: 2px solid #0b0d12; /* dark ring: the Amber dot reads on the tan streets */
-	background-color: #F2B33D;
+	border: 2px solid ohOffBlack; /* dark ring: the Amber dot reads on the tan streets */
+	background-color: ohBoardAmber;
 }
-.RPTrooper.RPTeam1 { background-color: #4F7BFF; }
+.RPTrooper.RPTeam1 { background-color: ohBoardSapphire; }
 
 /* ---------- top ---------- */
 
@@ -510,14 +509,15 @@
 	margin-right: 3px;
 	background-image: url("s2r://panorama/images/hud/icons/icon_soul.vsvg");
 	background-size: 100% 100%;
-	wash-color: #7fe0b4;
+	wash-color: #99FFD6;
 }
 
 .RPNetText {
 	vertical-align: center;
 	font-family: ohFaceBlock;
 	font-size: 22px;
-	color: #7fe0b4;
+	color: #99FFD6;
+	text-shadow: ohShadow3;
 }
 
 .RPNet.RPEmpty { visibility: collapse; }
@@ -542,6 +542,7 @@
 	font-size: 44px;
 	vertical-align: center;
 	color: ohOffWhite;
+	text-shadow: ohShadow4;
 }
 
 .RPTitleBox {
@@ -552,10 +553,13 @@
 
 .RPTitle {
 	horizontal-align: center;
+	padding: 2px 12px 1px 12px;
 	font-family: ohFaceBlock;
 	font-size: 15px;
 	letter-spacing: 3px;
-	color: ohOffWhiteA60;
+	color: ohOffBlack;
+	background-color: #EC9719;
+	transform: skew( -3deg );
 }
 
 .RPClock {
@@ -563,6 +567,7 @@
 	font-family: ohFaceBlock;
 	font-size: 40px;
 	color: ohOffWhite;
+	text-shadow: ohShadow4;
 }
 
 .RPMatchId {
@@ -598,13 +603,8 @@
 	width: 100%;
 	height: 22px;
 	vertical-align: center;
-	background-color: #0b1a18e0;
-	border: 1px solid #3ce6c855;
-	border-radius: 11px;
+	background-color: #10130D90;
 }
-
-.RPKothSide0 .RPKothBar { border-radius: 11px 0px 0px 11px; }
-.RPKothSide1 .RPKothBar { border-radius: 0px 11px 11px 0px; }
 
 .RPKothFill {
 	height: 100%;
@@ -612,8 +612,8 @@
 }
 
 /* each fill grows away from the icon */
-.RPKothSide0 .RPKothFill { horizontal-align: right; background-color: gradient( linear, 100% 0%, 0% 0%, from( #F0A23Add ), to( #b8741aaa ) ); }
-.RPKothSide1 .RPKothFill { horizontal-align: left; background-color: gradient( linear, 0% 0%, 100% 0%, from( #6A98F0dd ), to( #3b62b8aa ) ); }
+.RPKothSide0 .RPKothFill { horizontal-align: right; background-color: ohBoardAmber; }
+.RPKothSide1 .RPKothFill { horizontal-align: left; background-color: ohBoardSapphire; }
 .RPKothSide.RPKothBlocked .RPKothFill { saturation: 0.15; opacity: 0.6; }
 
 .RPKothPct {
@@ -621,11 +621,11 @@
 	vertical-align: center;
 	font-family: ohFaceBlock;
 	font-size: 17px;
-	color: ohOffWhite;
-	text-shadow: 0px 0px 3px 2.0 #000000;
+	color: ohOffWhiteA67;
+	text-shadow: ohShadow3;
 }
 
-.RPKothSide.RPKothActive .RPKothPct { color: #ffffff; }
+.RPKothSide.RPKothActive .RPKothPct { color: ohOffWhite; }
 
 .RPKothIcon {
 	width: 34px;
@@ -648,14 +648,15 @@
 	margin-right: 3px;
 	background-image: url("s2r://panorama/images/hud/icons/icon_soul.vsvg");
 	background-size: 100% 100%;
-	wash-color: #7fe0b4;
+	wash-color: #99FFD6;
 }
 
 .RPKothSouls {
 	vertical-align: center;
 	font-family: ohFaceBlock;
 	font-size: 17px;
-	color: #7fe0b4;
+	color: #99FFD6;
+	text-shadow: ohShadow3;
 }
 
 .RPKothState {
@@ -663,13 +664,14 @@
 	font-family: ohFaceBlock;
 	font-size: 13px;
 	letter-spacing: 2px;
-	color: #5cf2d8;
+	color: #99FFD6;
+	text-shadow: ohShadow3;
 	text-transform: uppercase;
 }
 
 .RPKothState.RPEmpty { visibility: collapse; }
-.RPKoth.RPKothWon0 .RPKothState { color: #F0A23A; }
-.RPKoth.RPKothWon1 .RPKothState { color: #6A98F0; }
+.RPKoth.RPKothWon0 .RPKothState { color: ohBoardAmber; }
+.RPKoth.RPKothWon1 .RPKothState { color: ohBoardSapphire; }
 
 /* the rift on the map (writeRift): the stock minimap icon, dim until it opens, in the scorer's colour once secured */
 .RPRift {
@@ -685,8 +687,8 @@
 }
 
 .RPRift.RPRiftWarn .RPRiftIcon { opacity: 0.55; saturation: 0.4; }
-.RPRift.RPRiftWon0 .RPRiftIcon { wash-color: #F0A23A; }
-.RPRift.RPRiftWon1 .RPRiftIcon { wash-color: #6A98F0; }
+.RPRift.RPRiftWon0 .RPRiftIcon { wash-color: ohBoardAmber; }
+.RPRift.RPRiftWon1 .RPRiftIcon { wash-color: ohBoardSapphire; }
 
 /* ---------- loading / errors ---------- */
 
@@ -696,9 +698,8 @@
 	margin-top: 118px;
 	flow-children: down;
 	padding: 10px 16px;
-	background-color: #0b0d12dd;
-	border: 1px solid ohOffWhiteA13;
-	border-radius: 3px;
+	background-color: #10130Dee;
+	world-blur: gaussian(2,2,2);
 	visibility: collapse;
 }
 
@@ -712,6 +713,7 @@
 	font-size: 14px;
 	letter-spacing: 1px;
 	color: ohOffWhiteA80;
+	text-shadow: ohShadow3;
 }
 
 .RPStatusTrack {
@@ -724,7 +726,7 @@
 .RPStatusFill {
 	height: 100%;
 	width: 0%;
-	background-color: ohBoardTan;
+	background-color: #EC9719;
 }
 
 .RPRoot.RPFailed .RPStatusTrack { visibility: collapse; }
@@ -741,7 +743,7 @@
 	horizontal-align: center;
 	margin-top: 10px;
 	color: ohOffBlack;
-	background-color: ohBoardTan;
+	background-color: #EC9719;
 	visibility: collapse;
 }
 
@@ -768,15 +770,15 @@
 	height: 88px;
 	margin-bottom: 5px;
 	flow-children: right;
-	background-color: #0b0d12cc;
-	border-radius: 2px;
+	background-color: #10130Daa;
 	transition-property: opacity, background-color;
 	transition-duration: 0.2s;
 }
 
 .RPTeamRight .RPRow { flow-children: left; }
-.RPRow:hover { background-color: #1b1f2acc; }
-.RPRow.RPFollow { background-color: #2a2f3dee; }
+.RPRow:hover { background-color: #10130Dee; }
+.RPRow.RPFollow { background-color: #10130Dee; }
+.RPRow.RPFollow .RPRowName Label { color: #EC9719; }
 .RPRow.RPDead .RPRowFace, .RPRow.RPDead .RPRowBody { opacity: 0.55; }
 
 /* the player's trail colour: dim while his trail is off */
@@ -810,7 +812,7 @@
 	font-size: 20px;
 	font-weight: bold;
 	color: ohOffWhite;
-	text-shadow: 0px 0px 3px 4.0 #10130D;
+	text-shadow: ohShadow4;
 }
 
 .RPRowBody {
@@ -839,6 +841,7 @@
 	font-size: 16px;
 	color: ohOffWhite;
 	text-overflow: ellipsis;
+	text-shadow: ohShadow3;
 }
 
 .RPTeamRight .RPRowName Label { horizontal-align: right; text-align: right; }
@@ -860,7 +863,7 @@
 .RPRowHpFill {
 	height: 100%;
 	width: 100%;
-	background-color: #5ed15a;
+	background-color: #69E799;
 }
 
 .RPTeamRight .RPRowHpFill { horizontal-align: right; }
@@ -896,9 +899,9 @@
 	margin-right: 4px;
 	vertical-align: center;
 	flow-children: right;
-	border-radius: 3px;
-	border: 2px solid #6b7080;
-	background-color: #0b0d12ee;
+	border-radius: 2px;
+	border: 2px solid #FFEFD777;
+	background-color: #10130Dee;
 	padding: 0px 3px 0px 1px;
 	visibility: collapse;
 }
@@ -925,7 +928,7 @@
 .RPStChip.RPStSilence .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_emp.vsvg"); wash-color: #ff6fd8; }
 .RPStChip.RPStMove .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_immobilized.vsvg"); wash-color: #3de0c8; }
 .RPStChip.RPStCube .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_freeze.vsvg"); wash-color: #cfeeff; }
-.RPStChip.RPStCube { border-radius: 1px; }
+.RPStChip.RPStCube { border-radius: 0px; }
 .RPStChip.RPStCurse .RPStGlyph { background-image: url("s2r://panorama/images/icons/properties/condition_curse.vsvg"); wash-color: #c04bff; }
 .RPStChip.RPStRoot .RPStGlyph { background-image: url("s2r://panorama/images/icons/properties/condition_immobilize.vsvg"); wash-color: #8fd14f; }
 .RPStChip.RPStHex .RPStGlyph { background-image: url("s2r://panorama/images/icons/properties/condition_knockdown.vsvg"); wash-color: #ffe14a; }
@@ -976,6 +979,7 @@
 	transition-duration: 0.2s;
 }
 
+.RPAbil.RPTier1 .RPAbilFrame { background-image: url("s2r://panorama/images/hud/core/ability_frame_1.vsvg"); }
 .RPAbil.RPTier2 .RPAbilFrame { background-image: url("s2r://panorama/images/hud/core/ability_frame_2.vsvg"); }
 .RPAbil.RPTier3 .RPAbilFrame { background-image: url("s2r://panorama/images/hud/core/ability_frame_3.vsvg"); }
 .RPAbil.RPLearned .RPAbilFrame { opacity: 1; saturation: 1; }
@@ -985,7 +989,7 @@
 	height: 16px;
 	margin-top: 8px;
 	horizontal-align: center;
-	wash-color: #ffffff;
+	wash-color: ohOffWhite;
 	opacity: 0.2;
 	transition-property: opacity, wash-color;
 	transition-duration: 0.2s;
@@ -1039,7 +1043,7 @@
 	font-size: 13px;
 	font-weight: bold;
 	color: ohOffWhite;
-	text-shadow: 0px 0px 3px 3.0 #10130D;
+	text-shadow: ohShadow3;
 }
 
 .RPAbil.RPEst .RPAbilCdN { color: ohOffWhiteA80; }
@@ -1050,9 +1054,8 @@
 	horizontal-align: right;
 	margin-top: 21px;
 	padding: 0px 2px 0px 2px;
-	border-radius: 6px;
-	background-color: #000000d8;
-	border: 1px solid #ffffff40;
+	border-radius: 2px;
+	background-color: #10130Dee;
 	text-align: center;
 	font-family: ohFaceBlock;
 	font-size: 10px;
@@ -1061,7 +1064,7 @@
 	visibility: collapse;
 }
 .RPAbil.RPHasChg .RPAbilChg { visibility: visible; }
-.RPAbil.RPChgEmpty .RPAbilChg { color: #e0453a; }
+.RPAbil.RPChgEmpty .RPAbilChg { color: #FF410D; }
 .RPTeamRight .RPAbilChg { horizontal-align: right; }
 
 /* a cast flashes the frame, cast or channelling (pg_replay.js cooldownAt: the cast delay, a channel whose end starts the
@@ -1120,12 +1123,11 @@
 	font-size: 10px;
 	font-weight: bold;
 	color: ohOffWhite;
-	text-shadow: 0px 0px 2px 3.0 #10130D;
+	text-shadow: ohShadow3;
 }
 .RPItem.RPEst .RPItemCdN { color: ohOffWhiteA80; }
 /* used: a short wash, as on the abilities */
-.RPItem.RPCast .RPItemImg { brightness: 1.8; }
-.RPItem.RPCast { box-shadow: 0px 0px 5px 1px #ffffffaa; }
+.RPItem.RPCast .RPItemImg { brightness: 2.2; }
 
 /* ---------- transport bar ---------- */
 
@@ -1136,6 +1138,7 @@
 	font-size: 13px;
 	letter-spacing: 1px;
 	color: ohOffWhiteA40;
+	text-shadow: ohShadow3;
 }
 
 .RPBar {
@@ -1146,9 +1149,8 @@
 	margin-bottom: 84px;
 	flow-children: right;
 	padding: 0px 12px;
-	background-color: #0b0d12dd;
-	border: 1px solid ohOffWhiteA13;
-	border-radius: 3px;
+	background-color: #10130Dee;
+	world-blur: gaussian(2,2,2);
 }
 
 .RPBtn {
@@ -1160,21 +1162,19 @@
 	letter-spacing: 1px;
 	color: ohOffWhiteA67;
 	background-color: ohOffWhiteA8;
-	border: 1px solid ohOffWhiteA13;
 	border-radius: 2px;
 }
 
 .RPBtn:hover { color: ohOffWhite; background-color: ohOffWhiteA15; }
-.RPSegBtn.RPOn { color: ohOffBlack; background-color: ohOffWhiteA80; }
+.RPSegBtn.RPOn { color: ohOffBlack; background-color: #EC9719; }
 
 .RPIconBtn {
 	width: 38px;
 	height: 38px;
 	vertical-align: center;
 	margin-right: 6px;
-	border-radius: 50%;
+	border-radius: 3px;
 	background-color: ohOffWhiteA8;
-	border: 1px solid ohOffWhiteA13;
 }
 
 .RPIconBtn:hover { background-color: ohOffWhiteA20; }
@@ -1201,6 +1201,7 @@
 	font-family: ohFaceBlock;
 	font-size: 16px;
 	color: ohOffWhite;
+	text-shadow: ohShadow3;
 }
 
 .RPTrack {
@@ -1215,15 +1216,13 @@
 	height: 6px;
 	vertical-align: center;
 	background-color: ohOffWhiteA13;
-	border-radius: 3px;
 }
 
 .RPTrackFill {
 	width: 0%;
 	height: 6px;
 	vertical-align: center;
-	background-color: ohBoardTan;
-	border-radius: 3px;
+	background-color: #EC9719;
 }
 
 .RPTicks {
@@ -1263,7 +1262,7 @@
 	height: 15px;
 	margin-left: -7px;
 	border-radius: 50%;
-	background-color: #0b0d12;
+	background-color: ohOffBlack;
 	background-size: cover;
 	background-position: 50% 50%;
 	background-repeat: no-repeat;
@@ -1322,7 +1321,7 @@
 	letter-spacing: 1px;
 	color: ohOffWhiteA67;
 }
-.RPLegendKill { width: 11px; height: 11px; border-radius: 50%; border: 2px solid ohOffWhite; background-color: #0b0d12; }
+.RPLegendKill { width: 11px; height: 11px; border-radius: 50%; border: 2px solid ohOffWhite; background-color: ohOffBlack; }
 .RPLegendObj {
 	width: 13px;
 	height: 13px;
@@ -1380,8 +1379,7 @@
 	margin-bottom: 4px;
 	padding: 0px 6px 0px 0px;
 	flow-children: right;
-	background-color: #10130Ddd;
-	border-radius: 2px;
+	background-color: #10130Daa;
 	opacity: 1;
 	transition-property: opacity;
 	transition-duration: 0.2s;
@@ -1402,8 +1400,8 @@
 	background-image: url("s2r://panorama/images/hud/kill_feed/feed_killer_bg.vsvg");
 }
 
-.RPFeedChip.RPTeam0 .RPFeedPlate { wash-color: #D6880Ccc; }
-.RPFeedChip.RPTeam1 .RPFeedPlate { wash-color: #4F74C3cc; }
+.RPFeedChip.RPTeam0 .RPFeedPlate { wash-color: #D4860Bcc; }
+.RPFeedChip.RPTeam1 .RPFeedPlate { wash-color: #4D75C3cc; }
 
 .RPFeedChipIn {
 	height: 100%;
@@ -1430,11 +1428,11 @@
 	font-weight: bold;
 	color: ohOffWhite;
 	text-overflow: ellipsis;
-	text-shadow: 0px 0px 3px 3.0 #10130D;
+	text-shadow: ohShadow3;
 }
 
-.RPFeedTeamOnly.RPTeam0 { color: #E8920C; }
-.RPFeedTeamOnly.RPTeam1 { color: #6F95E6; }
+.RPFeedTeamOnly.RPTeam0 { color: ohBoardAmber; }
+.RPFeedTeamOnly.RPTeam1 { color: ohBoardSapphire; }
 
 .RPFeedTeamOnly {
 	padding: 0px 10px 0px 10px;
@@ -1536,13 +1534,13 @@
 	height: 26px;
 	vertical-align: center;
 	border-radius: 50%;
-	background-color: #0b0d12;
+	background-color: ohOffBlack;
 	background-size: cover;
 	background-position: 50% 50%;
 }
 
-.RPFeedObj.RPTeam0 .RPFeedObjIcon { border: 2px solid #F0A030; }
-.RPFeedObj.RPTeam1 .RPFeedObjIcon { border: 2px solid #6F95E6; }
+.RPFeedObj.RPTeam0 .RPFeedObjIcon { border: 2px solid ohBoardAmber; }
+.RPFeedObj.RPTeam1 .RPFeedObjIcon { border: 2px solid ohBoardSapphire; }
 .RPT1.RPFeedObjIcon, .RPBase.RPFeedObjIcon, .RPTick.RPTickObj.RPT1, .RPTick.RPTickObj.RPBase { background-image: url("s2r://panorama/images/npcs/tier_1_boss_psd.vtex"); }
 .RPT2.RPFeedObjIcon, .RPTick.RPTickObj.RPT2 { background-image: url("s2r://panorama/images/npcs/tier_2_boss_psd.vtex"); }
 .RPShrine.RPFeedObjIcon, .RPTick.RPTickObj.RPShrine { background-image: url("s2r://panorama/images/npcs/tier_3_boss_psd.vtex"); }
@@ -1571,7 +1569,7 @@
 .RPEvStatus {
 	vertical-align: center;
 	padding: 3px 8px 2px 8px;
-	background-color: #10130Dcc;
+	background-color: #10130D90;
 	font-family: ohFaceBlock;
 	font-size: 12px;
 	letter-spacing: 1px;
@@ -1630,24 +1628,26 @@
 	vertical-align: bottom;
 	flow-children: down;
 	padding: 6px 12px 8px 12px;
-	background-color: #0b0d12f0;
-	border: 1px solid ohOffWhiteA13;
-	border-radius: 3px;
-	box-shadow: 0px 4px 16px 0px #000000a0;
+	background-color: #10130Dee;
+	world-blur: gaussian(2,2,2);
 	visibility: collapse;
 }
 .RPRoot.RPMenuOpen .RPMenu { visibility: visible; }
 .RPRoot.RPMenuOpen .RPHint { opacity: 0; } /* the menu sits where the hint is */
 .RPMenuTitle {
-	margin: 2px 0px 4px 0px;
+	horizontal-align: left;
+	margin: 2px 0px 6px 0px;
+	padding: 2px 10px 1px 10px;
 	font-family: ohFaceBlock;
 	font-size: 12px;
 	letter-spacing: 2px;
-	color: ohOffWhiteA40;
+	color: ohOffBlack;
+	background-color: #EC9719;
+	transform: skew( -3deg );
 }
 .RPMenuLabel { width: 96px; }
 .RPMenuBtn { margin-left: 8px; margin-right: 0px; }
-.RPRoot.RPMenuOpen .RPMenuBtn { background-color: ohOffWhiteA80; }
+.RPRoot.RPMenuOpen .RPMenuBtn { background-color: #EC9719; }
 .RPBurger {
 	width: 18px;
 	height: 14px;
@@ -1708,7 +1708,41 @@
 	horizontal-align: center;
 	vertical-align: center;
 	border-radius: 50%;
-	border: 1px solid #000000c0;
-	background-color: #FFFFFF;
+	background-color: ohOffWhite;
 }
+
+/* ---------- snow ---------- */
+/* The stock xmas_2026_snow structure (the ESC menu's): two layers of flakes, one behind the map and one over the whole
+   overlay, and piles on top of panels. The rules for .XmasSnow* are pg_snow.css, our copy of the stock sheet (the hosting
+   page's sheet did not reach this layout, live 2026-12-22); the layers and piles show unless the SNOW setting is off. */
+.RPSnow {
+	width: 100%;
+	height: 100%;
+	visibility: collapse;
+}
+
+.RPRoot.RPSnowShow .RPSnow { visibility: visible; }
+
+.RPSnowProbe {
+	width: 12px;
+	height: 12px;
+	opacity: 0;
+}
+
+/* piles on a panel's top edge, as on the ESC menu's QUIT button */
+.RPSnowCaps {
+	ignore-parent-flow: true;
+	width: 100%;
+	height: 13px;
+	margin-top: -12px;
+	visibility: collapse;
+}
+
+.RPRoot.RPSnowShow .RPSnowCaps { visibility: visible; }
+.RPCapA { x: 3%; }
+.RPCapB { x: 36%; }
+.RPCapC { x: 62%; }
+.RPCapD { x: 86%; }
+
+#RPSnowSet.RPHidden { visibility: collapse; }
 

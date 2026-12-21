@@ -35,6 +35,7 @@ Documented counts: 4 layouts + 6 scripts + 3 styles + 32 textures = 45 compiled 
 | `pg_tokens.css` | 73 | `@define oh*` colours and faces shared by the board's sheets (subset of Observer HUD's tokens). Included before `pg_board.css`. |
 | `pg_board.css` | 1,345 | The board's sheet (CRLF with some LF lines). |
 | `pg_replay.css` | 1,045 | The replay page's sheet. |
+| `pg_snow.css` | 738 | A verbatim copy of the game's winter snow sheet (`xmas_2026_snow.vcss`, build 6916): the replay's falling snow and snow piles. Included by `pg_replay.xml`. |
 
 ### Images (`panorama/images/detailed_postgame/replay/`)
 

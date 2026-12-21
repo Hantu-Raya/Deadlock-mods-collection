@@ -47,7 +47,7 @@ $viewer = Get-RepoToolPath -ToolName 'Source2Viewer-CLI.exe' -Candidates @(
 
 $layouts = @('post_game/citadel_db_page_post_game_new', 'detailed_postgame/pg_board', 'detailed_postgame/pg_column', 'detailed_postgame/pg_replay')
 $scripts = @('detailed_postgame/pg_loader', 'detailed_postgame/pg_damage_icons', 'detailed_postgame/pg_item_icons', 'detailed_postgame/pg_board', 'detailed_postgame/pg_replay_tables', 'detailed_postgame/pg_replay')
-$styles = @('detailed_postgame/pg_tokens', 'detailed_postgame/pg_board', 'detailed_postgame/pg_replay')
+$styles = @('detailed_postgame/pg_tokens', 'detailed_postgame/pg_board', 'detailed_postgame/pg_replay', 'detailed_postgame/pg_snow')
 # Images: only the MATCH REPLAY page's map and its nav icon: gen-replay-map.py's ground, ziplines and 11 wall and 11 roof
 # levels (LAYERS), gen-replay-volume.py's rp_vol_0..46 (SHADER: dl_midtown's layers with interiors, one a texture:
 # its outline as a distance, its heights and a hillshade). The board's paper surfaces mask with the stock post_game/commend_bg (already in the game).

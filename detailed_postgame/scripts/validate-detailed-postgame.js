@@ -3421,6 +3421,85 @@ check("replay: Z keeps the camera's tilt; the burger button opens TRAILS, BUILDI
   assert.ok(noBoardErrors(w));
 });
 
+check("replay: the chrome is the stock flat look: near-black grounds, no hairline box or soft shadow on the panels, orange title tags, cream text", () => {
+  // How it could fail: a navy ground, a hairline border or a blurred box shadow comes back on the play bar, the menu, the status line,
+  // the side rows, the feed or the rift bar; a pure white or neutral grey text colour; a title loses its orange tag (user 2026-12-22:
+  // "overhaul the ui first to fit the theme of the base game style").
+  const css = read("panorama/styles/detailed_postgame/pg_replay.css");
+  const flat = [".RPBar", ".RPMenu", ".RPStatus", ".RPRow", ".RPFeedRow", ".RPKothBar", ".RPBtn", ".RPIconBtn", ".RPAbilChg"];
+  for (const sel of flat) {
+    const body = cssBody(css, sel);
+    assert.ok(body, `${sel} is styled`);
+    assert.ok(!/(^|\n)\s*border\s*:/.test(body), `${sel} has no hairline box`);
+    assert.ok(!/box-shadow/.test(body), `${sel} has no shadow`);
+    for (const [, px] of body.matchAll(/border-radius:\s*(\d+)px/g)) assert.ok(Number(px) <= 5, `${sel}: a square corner, not ${px}px`);
+  }
+  for (const sel of [".RPBar", ".RPMenu", ".RPStatus", ".RPRow", ".RPFeedRow", ".RPKothBar", ".RPAbilChg"]) {
+    assert.match(cssBody(css, sel), /background-color: #10130D[0-9a-fA-F]{2};/, `${sel}: a flat offBlack ground`);
+  }
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "");
+  assert.ok(!/#0b0d12|#0b1a18/i.test(rules), "no navy ground");
+  assert.ok(!/(^|[;{\s])color:\s*(#fff(fff)?|ohWhite)\s*;/i.test(rules), "no pure white text");
+  assert.ok(!/text-shadow:\s*0px 0px [1-9]\d*px/.test(rules), "text outlines are hard (ohShadow tokens), not blurred");
+  const shadows = [...rules.matchAll(/([^{}]+)\{[^}]*box-shadow:\s*([^;]+);/g)].map((m) => `${m[1].trim()} => ${m[2].trim()}`);
+  deq(shadows, [".RPDrawSeg => 0px 0px 0px 1px #10130Dcc"], "the only box shadow is the drawing line's hard 1 px outline");
+  for (const sel of [".RPTitle", ".RPMenuTitle"]) {
+    const body = cssBody(css, sel);
+    assert.match(body, /background-color: #EC9719;/, `${sel}: an orange tag`);
+    assert.match(body, /color: #10130D;/, `${sel}: near-black caps`);
+    assert.match(body, /transform: skew\( -3deg \);/, `${sel}: tilted`);
+  }
+  assert.match(cssBody(css, ".RPSegBtn.RPOn"), /background-color: #EC9719;/, "the chosen button is the stock orange");
+});
+
+check("replay: snow in the stock xmas_2026_snow structure behind the map and over the overlay, piles on the panels, a setting that is kept, the sheet shipped as pg_snow.css", () => {
+  // How it could fail: the layout includes the stock sheet itself (once the winter event is over the include fails and the whole replay
+  // with it); a snow layer takes the mouse; snow shows without the sheet or with the setting off; the setting is not kept for the game
+  // session or is not on by default (user 2026-12-22: snow behind the map, over the whole overlay, piles on panels, "a setting to turn
+  // the snow off").
+  const xml = read("panorama/layout/detailed_postgame/pg_replay.xml");
+  const css = read("panorama/styles/detailed_postgame/pg_replay.css");
+  assert.ok(xml.includes('<include src="s2r://panorama/styles/detailed_postgame/pg_snow.vcss_c" />'), "the layout loads our copy of the stock snow sheet");
+  const snowCss = read("panorama/styles/detailed_postgame/pg_snow.css");
+  for (const sel of [".XmasSnow", ".XmasSnowLayer", ".XmasSnowTileIn", ".XmasSnowTileOut", ".XmasSnowFar .XmasFlake", ".XmasSnowMid .XmasFlake", ".XmasSnowNear .XmasFlake"]) assert.ok(cssBody(snowCss, sel), `pg_snow.css has ${sel}`);
+  assert.match(snowCss, /@keyframes 'XmasSnowFallIn'/, "the stock fall");
+  assert.equal((xml.match(/<Panel (?:id="RPSnow(?:Back|Front)" )class="RPSnow" hittest="false" hittestchildren="false">/g) || []).length, 2, "two layers, neither takes the mouse");
+  assert.ok(xml.indexOf('id="RPSnowBack"') > 0 && xml.indexOf('id="RPSnowBack"') < xml.indexOf('id="RPView"'), "one behind the map");
+  assert.ok(xml.indexOf('id="RPSnowFront"') > xml.indexOf('id="RPMenu"'), "one after the menu, over everything");
+  assert.ok(xml.indexOf('id="RPSnowFront"') > xml.lastIndexOf('class="RPBar"'));
+  assert.equal((xml.match(/<Panel class="XmasSnow" hittest="false" hittestchildren="false">/g) || []).length, 2, "the stock root, twice");
+  for (const layer of ["Far", "Mid", "Near"]) {
+    assert.equal((xml.match(new RegExp(`class="XmasSnowLayer XmasSnow${layer}"`, "g")) || []).length, 2, `${layer} layer, twice`);
+  }
+  for (const tile of ["In", "Out"]) assert.equal((xml.match(new RegExp(`class="XmasSnowTile XmasSnowTile${tile}"`, "g")) || []).length, 6, `${tile} tiles`);
+  assert.equal((xml.match(/class="XmasFlake F\d+"/g) || []).length, 2 * 2 * (16 + 12 + 8) + 1, "every flake, and the probe");
+  const caps = (xml.match(/<Panel class="RPSnowCaps" hittest="false" hittestchildren="false">/g) || []).length;
+  assert.equal(caps, 5, "piles on the play bar, the menu, the status line and both teams");
+  assert.ok((xml.match(/class="XmasSnowCap XmasSnowPile[LMS] RPCap[ABCD]"/g) || []).length >= 10, "piles, as on the ESC menu's QUIT button");
+  assert.ok((xml.match(/class="XmasSnowLump S\d"/g) || []).length >= 40, "each made of lumps");
+  assert.match(cssBody(css, ".RPSnow"), /visibility: collapse;/, "hidden while the SNOW setting is off");
+  assert.match(cssBody(css, ".RPRoot.RPSnowShow .RPSnow"), /visibility: visible;/);
+  assert.match(cssBody(css, ".RPSnowCaps"), /ignore-parent-flow: true;[\s\S]*margin-top: -12px;/, "piles sit on the panel's top edge");
+  assert.match(cssBody(css, ".RPRoot.RPSnowShow .RPSnowCaps"), /visibility: visible;/);
+  assert.ok(!/xmas|XmasSnow/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\.RPSnowCaps[\s\S]*$/, "")), "the sheet restyles no stock snow panel");
+  // on by default, with no wait for the probe (the sheet ships with the page)
+  const v = replayWorld();
+  v.f("RPSnowProbe").actuallayoutwidth = 3;
+  v.show();
+  v.advance(1000);
+  const vroot = v.f("RPView").GetParent();
+  assert.ok(vroot.classes.has("RPSnowShow"), "snow on by default");
+  assert.ok(!v.f("RPSnowSet").classes.has("RPHidden") && v.f("RPSnowOn").classes.has("RPOn") && !v.f("RPSnowOff").classes.has("RPOn"));
+  v.f("RPSnowOff").events.onactivate();
+  assert.ok(!vroot.classes.has("RPSnowShow"), "OFF turns the layers and the piles off");
+  assert.equal(v.harness.shared.pgReplaySnow, false, "the choice outlives the page");
+  assert.ok(v.f("RPSnowOff").classes.has("RPOn") && !v.f("RPSnowOn").classes.has("RPOn"));
+  v.f("RPSnowOn").events.onactivate();
+  assert.ok(vroot.classes.has("RPSnowShow"));
+  assert.equal(v.harness.shared.pgReplaySnow, true);
+  assert.ok(noBoardErrors(v));
+});
+
 check("replay: the play bar marks buildings destroyed and rejuvenators taken with their stock icons, urns delivered, and the dead heroes' faces only while hovered (it grows)", () => {
   // How it could fail: only deaths and objectives are marked (user 2026-12-21: "the playbar markers should also [show]
   // player died, rejuv claimed, buildings destroyed and urn deposited"); a mark in the wrong team's colour or place.
@@ -3626,9 +3705,11 @@ check("replay: side panels show learned abilities with their upgrades, the items
   const css = read("panorama/styles/detailed_postgame/pg_replay.css");
   assert.match(cssBody(css, ".RPAbilFrame"), /ability_frame_0\.vsvg[\s\S]*wash-color: #e8e4ea;/, "the stock frame in keybindBGColor");
   assert.match(cssBody(css, ".RPAbil.RPLearned .RPAbilImg"), /wash-color: #10130D;/, "the art in offBlack");
-  assert.ok(!abil[0].classes.has("RPTier2") && !abil[0].classes.has("RPTier3"), "plain rim before the upgrades");
+  assert.ok(!abil[0].classes.has("RPTier1") && !abil[0].classes.has("RPTier2") && !abil[0].classes.has("RPTier3"), "plain rim before the upgrades");
+  // one upgrade shows the first notch, ability_frame_1 (user 2026-12-22: "where's the t1 level ability ring?")
+  assert.match(cssBody(css, ".RPAbil.RPTier1 .RPAbilFrame"), /ability_frame_1\.vsvg/, "the one-upgrade rim");
   rpSeek(w, 65);
-  assert.ok(abil[0].classes.has("RPTier2") && !abil[0].classes.has("RPTier3"), "the notched rim with two upgrades");
+  assert.ok(abil[0].classes.has("RPTier2") && !abil[0].classes.has("RPTier1") && !abil[0].classes.has("RPTier3"), "the notched rim with two upgrades");
   assert.ok(abil[3].classes.has("RPLearned"), "the ultimate at 60 s");
   rpSeek(w, 210);
   assert.equal(tiles().length, 0, "sold at 200 s");
@@ -4997,7 +5078,7 @@ check("standalone: only its own detailed_postgame files, every include resolves,
     "layout/detailed_postgame/pg_replay.xml",
     "scripts/detailed_postgame/pg_board.js", "scripts/detailed_postgame/pg_damage_icons.js", "scripts/detailed_postgame/pg_item_icons.js",
     "scripts/detailed_postgame/pg_loader.js", "scripts/detailed_postgame/pg_replay.js", "scripts/detailed_postgame/pg_replay_tables.js", "styles/detailed_postgame/pg_board.css",
-    "styles/detailed_postgame/pg_replay.css", "styles/detailed_postgame/pg_tokens.css"].concat(REPLAY_IMAGES.flatMap((name) =>
+    "styles/detailed_postgame/pg_replay.css", "styles/detailed_postgame/pg_snow.css", "styles/detailed_postgame/pg_tokens.css"].concat(REPLAY_IMAGES.flatMap((name) =>
     [`images/detailed_postgame/replay/${name}.png`, `images/detailed_postgame/replay/${name}.vtex`]));
   deq(SHIPPED, expected.sort(), "the source tree is exactly the board and the replay page");
   const compiled = { vjs_c: "js", vcss_c: "css", vxml_c: "xml", vtex: "vtex" };

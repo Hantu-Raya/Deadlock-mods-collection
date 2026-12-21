@@ -98,6 +98,7 @@
   const FIRST_CHUNK_S = 25; // the first chunk waits for the page's deadlock-api request (15 s timeout there)
   const CHUNK_S = 8;
   const WATCH_S = 0.25;
+  const SNOW_TRIES = 40; // watch ticks (10 s) the probe flake gets to show the stock sheet's size
   // Buildings on the map, where the game puts them: the first create of each CNPC_TrooperBoss (Guardian),
   // CNPC_Boss_Tier2 (Walker), CNPC_BarrackBoss (Base Guardian, two per lane), CCitadel_Destroyable_Building (Shrine)
   // and CNPC_Boss_Tier3 (Patron) in match 151652821's demo (world = cell * 512 + vec - 32768; u = 0.5 + x / WORLD,
@@ -194,6 +195,8 @@
   const marks = { heroes: [], objs: [], stems: null, zips: null, rift: null, rows: [], feed: [], feedKey: "", mid: null, bridges: [], urn: null };
   // trails: the players whose trail is on (slots), the lifetime step, and the segment panels per slot
   const trail = { on: new Set(), step: TRAIL_START, segs: new Map(), key: "" };
+  // snow: the setting (default on), and whether the stock sheet's flake has its size (the layers show only then)
+  const snow = { on: (shared() || {}).pgReplaySnow !== false, ready: false, tries: 0 };
   // drawing: on, the colour index, the strokes ({ color, pts: [[u, v], ...] } on the street), the segment panels, the
   // stroke being drawn, the last point's view px
   const draw = { on: false, color: 0, strokes: [], segs: [], cur: null, lastPx: null, key: "" };
@@ -254,7 +257,8 @@
       trailLabel: f("RPTrailLife"), trailMinus: f("RPTrailMinus"), trailPlus: f("RPTrailPlus"),
       shaderOn: f("RPShaderOn"), shaderOff: f("RPShaderOff"), cut: f("RPCut"), cutKnob: f("RPCutKnob"),
       cutText: f("RPCutText"), draw: f("RPDraw"), drawBtn: f("RPDrawBtn"), drawColor: f("RPDrawColor"), drawSwatch: f("RPDrawSwatch"),
-      drawClear: f("RPDrawClear"), troopers: f("RPTroopers"), menuBtn: f("RPMenuBtn") });
+      drawClear: f("RPDrawClear"), troopers: f("RPTroopers"), menuBtn: f("RPMenuBtn"),
+      snowProbe: f("RPSnowProbe"), snowOn: f("RPSnowOn"), snowOff: f("RPSnowOff"), snowSet: f("RPSnowSet") });
     UI.team = [f("RPTeam1"), f("RPTeam2")];
     UI.teamName = [f("RPTeamName1"), f("RPTeamName2")];
     UI.kills = [f("RPKills1"), f("RPKills2")];
@@ -279,6 +283,9 @@
     if (ok(UI.reset)) UI.reset.SetPanelEvent("onactivate", resetView);
     if (ok(UI.shaderOn)) UI.shaderOn.SetPanelEvent("onactivate", () => setShader(true));
     if (ok(UI.shaderOff)) UI.shaderOff.SetPanelEvent("onactivate", () => setShader(false));
+    if (ok(UI.snowOn)) UI.snowOn.SetPanelEvent("onactivate", () => setSnow(true));
+    if (ok(UI.snowOff)) UI.snowOff.SetPanelEvent("onactivate", () => setSnow(false));
+    applySnow();
     if (ok(UI.menuBtn)) UI.menuBtn.SetPanelEvent("onactivate", () => setMenu(!menuOpen));
     if (ok(UI.drawBtn)) UI.drawBtn.SetPanelEvent("onactivate", () => setDrawing(!draw.on));
     if (ok(UI.drawColor)) UI.drawColor.SetPanelEvent("onactivate", nextDrawColor);
@@ -1731,6 +1738,27 @@
       writeLeaves();
     }
   }
+  // SNOW: the stock layers and piles (pg_snow.css, our copy of the stock sheet), on unless the setting is off
+  function setSnow(on) {
+    snow.on = !!on;
+    const s = shared();
+    if (s) s.pgReplaySnow = snow.on;
+    applySnow();
+  }
+  function applySnow() {
+    if (ok(UI.root)) UI.root.SetHasClass("RPSnowShow", snow.on && snow.ready);
+    if (ok(UI.snowOn)) UI.snowOn.SetHasClass("RPOn", snow.on);
+    if (ok(UI.snowOff)) UI.snowOff.SetHasClass("RPOn", !snow.on);
+    if (ok(UI.snowSet)) UI.snowSet.SetHasClass("RPHidden", !snow.ready);
+  }
+  // pg_snow.css (our copy of the stock sheet) ships with the page, so the snow is always ready; the probe flake only logs its
+  // size once, as evidence that the sheet applies (live 2026-12-22: gating on it kept the snow away although the sheet loaded)
+  function probeSnow() {
+    if (!snow.ready) { snow.ready = true; applySnow(); }
+    if (snow.tries >= SNOW_TRIES || !ok(UI.snowProbe)) return;
+    const w = UI.snowProbe.actuallayoutwidth / (UI.snowProbe.actualuiscale_x || 1);
+    if (w > 0 || ++snow.tries === SNOW_TRIES) { snow.tries = SNOW_TRIES; log(`snow: on (${snow.on ? "setting on" : "setting off"}), probe flake ${w.toFixed(1)} px`); }
+  }
   // map (u, v, height in world units) -> view px from the centre and the perspective scale; null behind the eye
   function project(u, v, h) {
     const M = view.M, z = cam.z;
@@ -2425,7 +2453,9 @@
       const lv = levelAt(x.a, t);
       if (lv !== x.lv) {
         x.box.SetHasClass("RPLearned", lv > 0);
-        // the stock frame's notched rim: ability_frame_2 with two upgrades, _3 with three
+        // the stock frame's notched rim: ability_frame_1 with one upgrade, _2 with two, _3 with three (the first was missing,
+        // user 2026-12-22: "where's the t1 level ability ring?")
+        x.box.SetHasClass("RPTier1", lv === 2);
         x.box.SetHasClass("RPTier2", lv === 3);
         x.box.SetHasClass("RPTier3", lv >= 4);
         x.lv = lv;
@@ -3427,6 +3457,7 @@
         if (id !== R.id) { log(`match ${id || "none"}`); reset(id); }
         try { navIcon(); } catch (e) { log(`nav icon: ${e}`); }
         const on = active();
+        if (on) probeSnow();
         // the wheel scrolls the input panel; paused and still, nothing else wakes the loop to read it (live 2026-12-20:
         // the wheel did not zoom a paused replay)
         if (on && !loopOn && ok(UI.input) && input.off !== null && UI.input.scrolloffset_y !== input.off) wakeLoop();
