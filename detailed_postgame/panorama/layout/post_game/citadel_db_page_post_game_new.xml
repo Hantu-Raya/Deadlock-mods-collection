@@ -415,6 +415,9 @@
 						<Label id="MatchID" text="#Citadel_MatchDetails_MatchID" onmouseover="UIShowTextTooltip( #Citadel_PostGame_CopyMatchID )" onmouseout="UIHideTextTooltip()" onactivate="CitadelPostGameCopyMatchID()" />
 						<MatchDetailsGraphs id="Graphs" class="DontShowSwitchPage" acceptsfocus="true" />
 					</Panel>
+					<Panel id="ReplayScreen" class="PostGameScreen Replay" acceptsfocus="true" navclass="MatchReplay" navtooltip="Match Replay">
+						<Panel class="ScoreboardBackground" />
+					</Panel>
 				</Carousel>
 				<Panel class="FooterBar" hittest="false">
 					<Panel class="FooterBarBL">

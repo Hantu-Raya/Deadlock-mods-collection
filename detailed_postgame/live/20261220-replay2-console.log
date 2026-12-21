@@ -1,0 +1,11 @@
+12/20 14:52:46 [PanoramaScript] [DPS] replay: loaded
+12/20 14:52:46 [PanoramaScript] [DPS] replay: match 151652821
+12/20 14:52:48 [PanoramaScript] [DPS] replay: shown
+12/20 14:52:48 [PanoramaScript] [DPS] replay: asking for match 151652821
+12/20 14:52:48 [PanoramaScript] [DPS] replay: map built: 109 panels, map 929 px in 1920 x 1080
+12/20 14:52:48 [PanoramaScript] [DPS] replay: wheel panel at -3333 after 1 try
+12/20 14:52:49 [PanoramaScript] [DPS] replay: loaded match 151652821: 12 players, 28934 samples, 53 deaths, 26 objectives, 46 chunks in 832 ms
+12/20 14:52:49 [PanoramaScript] [DPS] data replay {"match":"151652821","dur":2365,"iv":1,"chunks":46,"chars":158431,"ms":832,"players":[[1,52,0,2398],[2,79,0,2416],[3,6,0,2454],[4,10,0,2388],[5,4,0,2388],[6,50,0,2536],[7,77,1,2366],[8,80,1,2398],[9,14,1,2372],[10,11,1,2412],[11,2,1,2370],[12,25,1,2436]],"deaths":53,"objs":[[1,0,622],[5,0,2229],[12,0,2245],[10,0,2128],[9,0,2248],[0,0,2365],[1,1,416],[5,1,952],[12,1,1343],[3,0,449],[7,0,1542],[14,0,1567],[11,0,1917],[3,1,775],[4,0,512],[8,0,945],[15,0,1903],[4,1,811],[8,1,1215],[15,1,1319]]}
+12/20 14:52:49 [PanoramaScript] [DPS] replay: derived: 75 feed rows, 3 mid-boss kills, 7+7 bridge buffs taken, 0 urn spans, abilities known for 12/12 heroes
+12/20 14:52:52 [PanoramaScript] [DPS] replay: demo events for 151652821 in 2607 ms: 53 kills, 13 soul bags, 25 rejuvenator rows, 27 bosses, 21 urn rows, 2730 casts, 224 ult cooldowns (calib 0.53.0)
+12/20 14:52:52 [PanoramaScript] [DPS] replay: derived: 112 feed rows, 3 mid-boss kills, 7+7 bridge buffs taken, 15 urn spans, abilities known for 12/12 heroes

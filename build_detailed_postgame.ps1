@@ -45,14 +45,22 @@ $viewer = Get-RepoToolPath -ToolName 'Source2Viewer-CLI.exe' -Candidates @(
     (Join-Path $root '.tmp\source2viewer-cli\Source2Viewer-CLI.exe')
 )
 
-$layouts = @('post_game/citadel_db_page_post_game_new', 'detailed_postgame/pg_board', 'detailed_postgame/pg_column')
-$scripts = @('detailed_postgame/pg_loader', 'detailed_postgame/pg_damage_icons', 'detailed_postgame/pg_item_icons', 'detailed_postgame/pg_board')
-$styles = @('detailed_postgame/pg_tokens', 'detailed_postgame/pg_board')
-# No image assets: the paper surfaces mask with the stock post_game/commend_bg (already in the game), so nothing is shipped as .vtex_c.
+$layouts = @('post_game/citadel_db_page_post_game_new', 'detailed_postgame/pg_board', 'detailed_postgame/pg_column', 'detailed_postgame/pg_replay')
+$scripts = @('detailed_postgame/pg_loader', 'detailed_postgame/pg_damage_icons', 'detailed_postgame/pg_item_icons', 'detailed_postgame/pg_board', 'detailed_postgame/pg_replay_tables', 'detailed_postgame/pg_replay')
+$styles = @('detailed_postgame/pg_tokens', 'detailed_postgame/pg_board', 'detailed_postgame/pg_replay')
+# Images: only the MATCH REPLAY page's map and its nav icon: gen-replay-map.py's ground, ziplines and 11 wall and 11 roof
+# levels (LAYERS), gen-replay-volume.py's rp_vol_0..6 (SHADER: dl_midtown's layers with interiors, one alpha bit each). The
+# board's paper surfaces mask with the stock post_game/commend_bg (already in the game).
+$images = @('rp_ground', 'rp_lanes', 'rp_nav', 'rp_vol_0', 'rp_vol_1', 'rp_vol_2', 'rp_vol_3', 'rp_vol_4', 'rp_vol_5', 'rp_vol_6') + @(1..11 | ForEach-Object { 'rp_roof_{0:D2}' -f $_; 'rp_wall_{0:D2}' -f $_ })
+# raw/ ships as it is: the game's Panorama pixel shader with the replay's building shader in its `hue` slots
+# (scripts/gen-replay-shader.py; replaces the stock file for every Panorama draw, so it must match the game's build).
+$raw = @('shaders/vfx/panorama_pc_50_ps.vcs')
 $assets = @(
     @($layouts | ForEach-Object { "panorama/layout/$_.vxml_c" }) +
     @($scripts | ForEach-Object { "panorama/scripts/$_.vjs_c" }) +
-    @($styles | ForEach-Object { "panorama/styles/$_.vcss_c" })
+    @($styles | ForEach-Object { "panorama/styles/$_.vcss_c" }) +
+    @($images | ForEach-Object { "panorama/images/detailed_postgame/replay/$_.vtex_c" }) +
+    $raw
 ) | Sort-Object
 
 Write-Host "`n[1/4] Validating Detailed Post Scoreboard Menu source..." -ForegroundColor Cyan
@@ -71,7 +79,14 @@ try {
     $required = @($assets | ForEach-Object { Join-Path $compiled $_ })
     # The compiler targets .NET 9; on a PC with only .NET 8 or 10 it needs roll-forward (as the Observer HUD build does).
     if (-not $env:DOTNET_ROLL_FORWARD) { $env:DOTNET_ROLL_FORWARD = 'Major' }
-    Invoke-Source2Compiler -CompilerPath $compiler -SourceDir $source -RequiredOutputs $required -HiddenWindow -TimeoutSeconds 300
+    Invoke-Source2Compiler -CompilerPath $compiler -SourceDir $source -RequiredOutputs ($required | Where-Object { $_ -notmatch '\.vcs$' }) -HiddenWindow -TimeoutSeconds 300
+    foreach ($rel in $raw) {
+        $from = Join-Path (Join-Path $module 'raw') $rel
+        if (-not (Test-Path -LiteralPath $from)) { throw "Missing raw/$rel (run detailed_postgame/scripts/gen-replay-shader.py)" }
+        $to = Join-Path $compiled $rel
+        New-Item -ItemType Directory -Path (Split-Path $to -Parent) -Force | Out-Null
+        Copy-Item -LiteralPath $from -Destination $to
+    }
 
     Write-Host "`n[3/4] Packing pak11 and checking the exact inventory..." -ForegroundColor Cyan
     if (Test-Path -LiteralPath $dist) { Remove-TreeUnderRoot -Path $dist -RootPath $root -ExpectedLeaf 'detailed_postgame' }

@@ -1,0 +1,180 @@
+<root>
+	<styles>
+		<include src="s2r://panorama/styles/detailed_postgame/pg_tokens.vcss_c" />
+		<include src="s2r://panorama/styles/detailed_postgame/pg_replay.vcss_c" />
+	</styles>
+	<scripts>
+		<include src="s2r://panorama/scripts/detailed_postgame/pg_replay_tables.vjs_c" />
+		<include src="s2r://panorama/scripts/detailed_postgame/pg_replay.vjs_c" />
+	</scripts>
+	<!-- MATCH REPLAY (pg_replay.js): loaded into the page's own #ReplayScreen by pg_loader.js. -->
+	<Panel class="RPRoot" hittest="false">
+		<!-- The page's match id, read by the script (never shown). -->
+		<Label id="RPBind" class="RPBind" text="{s:match_id}" hittest="false" />
+		<!-- The map: every piece is its own 3D panel under this perspective (pg_replay.js writeLeaves). -->
+		<Panel id="RPView" class="RPView" hittest="false" />
+		<!-- Player trails on the street, under the markers (pg_replay.js writeTrails). -->
+		<Panel id="RPTrails" class="RPMarks" hittest="false" />
+		<!-- Troopers as the game's minimap has them, a dot each in its team's colour (pg_replay.js writeTroopers). -->
+		<Panel id="RPTroopers" class="RPMarks" hittest="false" />
+		<!-- Upright markers placed from the script's projection: buildings, mid-boss, bridge buffs, urn, deaths, heroes. -->
+		<Panel id="RPMarks" class="RPMarks" hittest="false" />
+		<!-- The coach's drawing, over the markers, kept on the map (pg_replay.js writeDrawing). -->
+		<Panel id="RPDraw" class="RPMarks" hittest="false" />
+		<!-- Mouse input: the wheel scrolls this panel (read as zoom); the pad inside takes drags, clicks and keys. -->
+		<Panel id="RPInput" class="RPInput" hittest="true">
+			<Panel id="RPTall" class="RPTall" hittest="false">
+				<Panel id="RPPad" class="RPPad" hittest="true" />
+				<Panel id="RPMid" class="RPMid" hittest="false" />
+			</Panel>
+		</Panel>
+		<Panel class="RPTop" hittest="false">
+			<Panel class="RPScore RPScore1" hittest="false">
+				<Panel id="RPNet1" class="RPNet RPEmpty" hittest="false">
+					<Panel class="RPNetIcon" hittest="false" />
+					<Label id="RPNetText1" class="RPNetText" text="" />
+				</Panel>
+				<Label id="RPKills1" class="RPKills" text="" />
+				<Label id="RPTeamName1" class="RPTeamName" text="" />
+			</Panel>
+			<Panel class="RPTitleBox" hittest="false">
+				<Label class="RPTitle" text="MATCH REPLAY" />
+				<Label id="RPClock" class="RPClock" text="" />
+				<Label id="RPMatchId" class="RPMatchId" text="" />
+			</Panel>
+			<Panel class="RPScore RPScore2" hittest="false">
+				<Panel id="RPNet2" class="RPNet RPEmpty" hittest="false">
+					<Panel class="RPNetIcon" hittest="false" />
+					<Label id="RPNetText2" class="RPNetText" text="" />
+				</Panel>
+				<Label id="RPKills2" class="RPKills" text="" />
+				<Label id="RPTeamName2" class="RPTeamName" text="" />
+			</Panel>
+		</Panel>
+		<!-- The rift's capture meter under the clock (pg_replay.js writeKoth, the demo's EV3): each team's progress either side
+		     of the stock rift icon, the reward under it, the result after it. -->
+		<Panel id="RPKoth" class="RPKoth RPHidden" hittest="false">
+			<Panel class="RPKothRow" hittest="false">
+				<Panel class="RPKothSide RPKothSide0" hittest="false">
+					<Panel class="RPKothBar" hittest="false">
+						<Panel id="RPKothFill0" class="RPKothFill" hittest="false" />
+					</Panel>
+					<Label id="RPKothPct0" class="RPKothPct" text="" />
+				</Panel>
+				<Panel class="RPKothIcon" hittest="false" />
+				<Panel class="RPKothSide RPKothSide1" hittest="false">
+					<Panel class="RPKothBar" hittest="false">
+						<Panel id="RPKothFill1" class="RPKothFill" hittest="false" />
+					</Panel>
+					<Label id="RPKothPct1" class="RPKothPct" text="" />
+				</Panel>
+			</Panel>
+			<Panel class="RPKothReward" hittest="false">
+				<Panel class="RPKothSoul" hittest="false" />
+				<Label id="RPKothSouls" class="RPKothSouls" text="" />
+			</Panel>
+			<Label id="RPKothState" class="RPKothState" text="" />
+		</Panel>
+		<Panel id="RPStatus" class="RPStatus" hittest="false">
+			<Label id="RPStatusText" class="RPStatusText" text="" />
+			<Panel class="RPStatusTrack" hittest="false">
+				<Panel id="RPStatusFill" class="RPStatusFill" hittest="false" />
+			</Panel>
+			<Label id="RPRetry" class="RPBtn RPRetry" text="TRY AGAIN" hittest="true" />
+		</Panel>
+		<!-- The kill feed (pg_replay.js writeFeed) and the demo events' state under it. -->
+		<Panel id="RPFeed" class="RPFeed" hittest="false" />
+		<Panel class="RPEvLine" hittest="false">
+			<Label id="RPEvStatus" class="RPEvStatus" text="" hittest="false" />
+			<!-- Ask deadlock-api for the demo events again (pg_replay.js evRetryNow): shown while they are not reached. -->
+			<Label id="RPEvRetry" class="RPBtn RPEvRetry" text="RETRY" hittest="true" />
+		</Panel>
+		<Panel id="RPTeam1" class="RPTeam RPTeamLeft" hittest="false" />
+		<Panel id="RPTeam2" class="RPTeam RPTeamRight" hittest="false" />
+		<Label id="RPHint" class="RPHint" text="" hittest="false" />
+		<Panel class="RPBar" hittest="false">
+			<Button id="RPPlay" class="RPIconBtn RPPlay" hittest="true">
+				<Panel class="RPPlayIcon" hittest="false" />
+			</Button>
+			<Label id="RPSpeed" class="RPBtn RPSpeed" text="" hittest="true" />
+			<Label id="RPTime" class="RPTime" text="" hittest="false" />
+			<Panel id="RPTrack" class="RPTrack" hittest="true">
+				<Panel class="RPTrackBase" hittest="false" />
+				<Panel id="RPTrackFill" class="RPTrackFill" hittest="false" />
+				<Panel id="RPTicks" class="RPTicks" hittest="false" />
+				<Panel id="RPKnob" class="RPKnob" hittest="false" />
+			</Panel>
+			<Panel class="RPSeg" hittest="false">
+				<Label id="RPMode2D" class="RPBtn RPSegBtn" text="2D" hittest="true" />
+				<Label id="RPMode3D" class="RPBtn RPSegBtn" text="3D" hittest="true" />
+			</Panel>
+			<Label id="RPReset" class="RPBtn" text="RESET VIEW" hittest="true" />
+			<!-- SETTINGS: the burger button opens the menu above it (RPMenu). -->
+			<Button id="RPMenuBtn" class="RPIconBtn RPMenuBtn" hittest="true">
+				<Panel class="RPBurger" hittest="false">
+					<Panel class="RPBurgerLine" hittest="false" />
+					<Panel class="RPBurgerLine" hittest="false" />
+					<Panel class="RPBurgerLine" hittest="false" />
+				</Panel>
+			</Button>
+		</Panel>
+		<!-- The settings menu, over the bar's right end while open (pg_replay.js setMenu; RPMenuOpen on the root); the wrap
+		     has the bar's width and place, so the menu lines up with the bar's right edge at any window width. -->
+		<Panel class="RPMenuWrap" hittest="false">
+		<Panel id="RPMenu" class="RPMenu" hittest="true">
+			<Label class="RPMenuTitle" text="SETTINGS" hittest="false" />
+			<!-- TRAILS: how long a chosen player's trail lasts (click a player's colour bar to show his) -->
+			<Panel class="RPTrailSet RPToolRow" hittest="false">
+				<Label class="RPTrailTitle RPMenuLabel" text="TRAILS" hittest="false" />
+				<Label id="RPTrailMinus" class="RPBtn RPTrailStep" text="-" hittest="true" />
+				<Label id="RPTrailLife" class="RPTrailLife" text="" hittest="false" />
+				<Label id="RPTrailPlus" class="RPBtn RPTrailStep" text="+" hittest="true" />
+			</Panel>
+			<!-- BUILDINGS: SHADER (pak11's pixel shader, DirectX 11: the map with interiors) or LAYERS (stacked images, any
+			     renderer). -->
+			<Panel class="RPTrailSet RPToolRow" hittest="false">
+				<Label class="RPTrailTitle RPMenuLabel" text="BUILDINGS" hittest="false" />
+				<Panel class="RPSeg" hittest="false">
+					<Label id="RPShaderOn" class="RPBtn RPSegBtn" text="SHADER" hittest="true" />
+					<Label id="RPShaderOff" class="RPBtn RPSegBtn" text="LAYERS" hittest="true" />
+				</Panel>
+			</Panel>
+			<!-- HEIGHT (SHADER mode): the map cut at a height; ALL at the right end (following a hero cuts above him). -->
+			<Panel id="RPCutSet" class="RPTrailSet RPToolRow" hittest="false">
+				<Label class="RPTrailTitle RPMenuLabel" text="HEIGHT" hittest="false" />
+				<Panel id="RPCut" class="RPCutTrack" hittest="true">
+					<Panel class="RPTrackBase" hittest="false" />
+					<Panel id="RPCutKnob" class="RPCutKnob" hittest="false" />
+				</Panel>
+				<Label id="RPCutText" class="RPTrailLife" text="ALL" hittest="false" />
+			</Panel>
+			<!-- DRAW: Z drawing on / off (a drag draws on the map, a middle drag turns it, W A S D move it), X the next
+			     colour, C takes the last stroke away, CLEAR all of them. -->
+			<Panel class="RPTrailSet RPToolRow" hittest="false">
+				<Label class="RPTrailTitle RPMenuLabel" text="DRAW" hittest="false" />
+				<Panel class="RPSeg" hittest="false">
+					<Label id="RPDrawBtn" class="RPBtn RPSegBtn" text="OFF (Z)" hittest="true" />
+					<Panel id="RPDrawColor" class="RPBtn RPSegBtn RPDrawColor" hittest="true">
+						<Panel id="RPDrawSwatch" class="RPDrawSwatch" hittest="false" />
+					</Panel>
+					<Label id="RPDrawClear" class="RPBtn RPSegBtn" text="CLEAR" hittest="true" />
+				</Panel>
+			</Panel>
+			<!-- MARKERS: what the play bar's marks are (pg_replay.js buildTicks), in the colour of the team they count for -->
+			<Panel class="RPTrailSet RPToolRow" hittest="false">
+				<Label class="RPTrailTitle RPMenuLabel" text="MARKERS" hittest="false" />
+				<Panel class="RPLegend" hittest="false">
+					<Panel class="RPLegendMark RPLegendKill" hittest="false" />
+					<Label class="RPLegendText" text="KILL" hittest="false" />
+					<Panel class="RPLegendMark RPLegendObj" hittest="false" />
+					<Label class="RPLegendText" text="BUILDING" hittest="false" />
+					<Panel class="RPLegendMark RPLegendRejuv" hittest="false" />
+					<Label class="RPLegendText" text="REJUV" hittest="false" />
+					<Panel class="RPLegendMark RPLegendUrn" hittest="false" />
+					<Label class="RPLegendText" text="URN" hittest="false" />
+				</Panel>
+			</Panel>
+		</Panel>
+		</Panel>
+	</Panel>
+</root>

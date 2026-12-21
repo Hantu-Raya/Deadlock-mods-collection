@@ -1,0 +1,97 @@
+# Detailed Postgame spec
+
+Status: v4 is built and installed as pak11; MATCH REPLAY (with the building shader, v3) is in development on top of it (`MOD_VERSION` is still 4). This file describes what the current source does. [MAP.md](../reference/MAP.md) lists status, limits and the changelog; [CATALOG.md](../reference/CATALOG.md) lists the files. Terms are in [CONTEXT.md](CONTEXT.md). Reasons, dates and live evidence per function are in [SCRIPT-DECISIONS.md](SCRIPT-DECISIONS.md) (each section below links its notes).
+
+## Purpose
+
+A standalone post-game stats board on the stock post-game page, for any player: exact stats per player, souls by source, final items, MVP / Key Player slips and the soul lead graph; and a MATCH REPLAY page that replays the whole match on a 3D map. It ships no VData. It overrides only `post_game/citadel_db_page_post_game_new.xml`. Everything the board shows is read from the stock page, except what the [relay](#the-relay) fetches.
+
+## When the board shows
+
+- The board is loaded into `#ScoreboardScreen` by `pg_loader.js`. It is shown while the page is visible and the Scoreboard screen is focused (frame `NSOn`).
+- It wakes on `CitadelMatchDetailsUpdated` and `CitadelPostGameSelectScreenIndex`, plus one check a second that reads only `PageVisible` while hidden.
+- Closing the page mid-hover restores the final board; closing it while the graphs are read drops the board so the next show reads them again.
+- Another post-game board (pak01 DLF or pak10 Observer HUD) wins when installed: the lower pak number owns the page. See [INSTALL.md](../INSTALL.md#pak-numbering).
+
+## Header
+
+Stock team names (no aliases, no match cards), results, team net worth, kills, game time, game mode and the match id. A click on the match id (`#NSMatch`) copies it with the stock `CitadelPostGameCopyMatchID()`; if that throws, the laid-out `#NSCopyEntry` TextEntry is the fallback. Credit strip `DETAILED POSTGAME V4 BY HANTURAYA | DONATE` at the bottom centre (Ko-fi donate link; only the donate part is hittable). Notes: [pg_board.js](SCRIPT-DECISIONS.md#stock-panel-rules).
+
+## Columns and plates
+
+One column per player (six per team) with the hero art, a name plate (Steam name), the MVP / Key Player slips, the stock commend button (top left, only when the viewer played the match) and the stock Create Build button (top right) while the card is hovered. Stock rows are restyled in place; no stock child is reparented. Notes: [Card buttons, items and slots](SCRIPT-DECISIONS.md#card-buttons-items-and-slots).
+
+## Rows and row stats
+
+Seven rows: TOTAL SOULS, KILLS, DEATHS, ASSISTS, PLAYER DAMAGE, OBJECTIVE DAMAGE, HEALING (healing plus barriers). Exact numbers, with a star on the best of 12.
+
+- A click on a row name turns the row through the stats of its kind; right click goes back:
+
+| Row | Family (in click order) |
+|---|---|
+| TOTAL SOULS | SOULS / MIN |
+| KILLS | KDA |
+| DEATHS | DAMAGE TAKEN, TAKEN / LIFE |
+| ASSISTS | KILL PARTICIPATION |
+| PLAYER DAMAGE | DAMAGE / MIN, DAMAGE / LIFE, BULLET, HEADSHOT, ABILITY, MELEE DAMAGE |
+| OBJECTIVE DAMAGE | OBJ. DAMAGE / MIN |
+| HEALING | HEALING ONLY, BARRIERS |
+
+- No stat is in two kinds. Per life divides by max(deaths, 1). Damage taken comes from the Damage from Players graph. Heal prevented, accuracy, last hits and the like are not readable in the client.
+- The choices are saved through the relay (`prefs`), so they are kept across games. A save holding an old preset layout falls back, per row, to the row's scoreboard stat.
+- Row hint `CLICK A ROW NAME TO SWAP` until the first click; row pips on hover; a stat the graphs never give reads `-` once no read is pending (`...` while one is); Street Brawl hides row 1 by slot.
+- Notes: [Row stats](SCRIPT-DECISIONS.md#row-stats).
+
+## Souls by source
+
+Per player: Troopers, Neutrals, Breakables, Team Bonus, Enemy Kills, Objectives, Urn, Assists, Denies, read from the stock tooltip.
+
+## Final items
+
+- The stock 12 item slots per player, shown in buy order (stock order until the times are known), blank cells for empty slots, locks on the slots the team did not unlock. 9 slots are open, one more per enemy Walker killed. Slot unlocks are trusted only if nobody ends with more items than their team's slots, no Walker falls in the first minute and the mode is not Street Brawl.
+- Buy times come from the relay's op `it`, asked on the first hover of the lead graph or of a player's items, cached per match for the session and retried after a minute on failure. `#NSBuyNote` says when the match is too new or deadlock-api was not reached.
+- The item hover uses the stock tooltip; a first read that ran before names were filled is retried up to 5 times, 1 s apart.
+- Notes: [Card buttons, items and slots](SCRIPT-DECISIONS.md#card-buttons-items-and-slots).
+
+## Lead graph
+
+The soul lead graph with objective markers, both teams' peak leads and the final lead. The plot spans the whole 1600 px background; the end tag hangs outside the right edge at the last point's height. The souls axis (labels in K: `20K`, `2.5K`, `0`) stands left of the paper. Hovering the graph shows a chip with the lead at the cursor and hides the end tag; it comes back with the final numbers. Notes: [Footer toaster and lead graph](SCRIPT-DECISIONS.md#footer-toaster-and-lead-graph).
+
+## Stat timeline
+
+Hovering the graph shows the whole board at that moment: souls, kills, deaths, damage and healing from the 40 stock graph columns, with the stars moved to that column's highest players. Assists have no graph: they stay final and dimmed while hovering. Healing over time has no barrier, so its row reads HEALING (NO BARRIER) while hovering. Leaving restores the final board. Notes: [Stat timeline](SCRIPT-DECISIONS.md#stat-timeline). End-to-end check: `verify-timeline-live.js` ([BUILD.md](../BUILD.md#live-checks)).
+
+## Damage breakdown
+
+The DAMAGE BREAKDOWN button, or Ctrl+Shift+F8 (fixed, only on the Scoreboard screen), switches to a view that lists each player's damage dealt by type under PLAYER DAMAGE: gun, headshots, melee and each ability with its icon, largest first, bars on one scale for all 12 players. The ability and item icons are copies of Observer HUD's generated tables. Look rules: [DESIGN.md](DESIGN.md#damage-breakdown).
+
+## Footer toaster
+
+While the board is shown, the stock footer's arrows and dots and the REPLAY button hide and pop in like a toast when the mouse comes to the bottom of the board (slide up 28 px with an overshoot, fade in; slide down and fade out after a 0.5 s grace). They show for 5 s when the board first appears. Off the board the footer is stock again. `#PlayAgainButton` and `#NSCredit` are not touched. Notes: [Footer toaster](SCRIPT-DECISIONS.md#footer-toaster-and-lead-graph).
+
+## The relay
+
+All network goes through one hidden `CitadelHTMLPanel`: the hpv2-store page `dps/v1`. Ops: `hello`, `r`, `w`, `it`, `mp`, `ev` (see [CONTEXT.md](CONTEXT.md#the-relay-save-page)). Replies come back in the page title in chunks. deadlock-api is asked for match metadata only when a feature needs it (first hover of the graph or a player's items; opening MATCH REPLAY for a match), once per match per session. A failed or missing answer degrades to a message, never to a broken board. Architecture: [ARCHITECTURE.md](../ARCHITECTURE.md#the-relay-and-deadlock-api).
+
+## MATCH REPLAY
+
+A new carousel screen `#ReplayScreen` after Graphs, with its own nav item (replay icon, tooltip "Match Replay").
+
+- **Map**: every player moves on the dl_midtown blockout for the whole match, in 3D (tilted, real building heights) or 2D (flat, north up). Heroes stand at their world height (from the demo's player positions) on a map with real interiors. Hero icons with team rings and health; skulls where players died; Guardians, Walkers, Base Guardians, Shrines and Patrons that grey out when destroyed; ziplines (at their real height in SHADER mode); the mid-boss pit with rejuvenator crystals and the time until it is back; both bridge buffs with the time to the next one.
+- **Buildings**: the BUILDINGS switch in the settings menu (the burger button at the play bar's right end), SHADER (default, DirectX 11: the collision mesh as 47 layers, with interiors, no outlines, roofs lighter with height, a drop shadow) or LAYERS (for Vulkan: the level images, with the rooms open so the jungle shows); the choice is kept for the game session. HEIGHT, in the same menu, cuts the map at a world height (ALL at the right end cuts nothing); following a hero cuts it 230 units above his feet. SHADER mode only. Building marks are the size of the stock minimap's buttons and keep their size when zooming.
+- **Camera**: drag with left or right button to turn and tilt (from overhead down to near the street; in 2D it moves), wheel to zoom at the cursor, middle drag or W A S D to move, Q / E to turn 30 degrees, R to reset.
+- **Settings menu**: the burger button at the play bar's right end opens a menu above it with TRAILS, BUILDINGS, HEIGHT, DRAW and a key to the play bar's markers; the button or a press on the map closes it.
+- **Drawing** (for coaching): Z turns it on or off (the camera stays as it is), X picks the next of six colours, C takes the last stroke away, CLEAR (in the menu) removes all. While drawing, a left or right drag draws, a middle drag turns and tilts (moves in 2D), and W A S D, the wheel and Q / E work as usual. Strokes stay on the map where they were drawn when the camera moves or the replay seeks, and they are cleared when another match opens.
+- **Troopers**: every trooper as a circle in its team's colour where the game's minimap has it, a sample every 33 ticks, moving smoothly between samples (from the second demo job; none without it).
+- **Playback**: plays by itself at 8x once loaded; SPACE plays or pauses; speed 1x to 64x; the clock and both teams' kills and net worth at that moment (each team's name on one line). A new match starts from the whole map.
+- **Play bar markers**, each in the colour of the team it counts for: a kill as a short tick (the team that got it: Amber's on top, Sapphire's below), a building destroyed as a line across with a diamond, a rejuvenator taken as a ringed circle and an urn delivered as a ringed square (on top for Amber, below for Sapphire). Rejuvenators and urns come from the demo events.
+- **Side panels**: both teams' players with kills / deaths / assists, health, respawn time (DEAD with the respawn time while dead), the four abilities as the game draws them (dim until learned, upgrade pips, the cooldown sweep and seconds: exact from the demo's cooldown tables when the second job has them, else estimated from the casts, the level, the cooldown and duration items and the cast and channel time, marked `~`; while casting or channelling the icon is lit with no sweep), the charges left on a charge ability (bottom right, red at 0, `~` when estimated), and the items owned at that moment, an active item with its cooldown sweep and seconds and a flash when used. A click follows the player. The stock low-health flash shows below 30 % health.
+- **Trails**: a click on a player's colour bar draws his path (twelve team-shaded colours) through his marker, at his height; TRAILS - / + in the settings menu sets how long it stays (5 s to 5 min, or the whole match; 20 s default).
+- **The feed**: kills with assists, the killing ability and souls, first blood, buildings, the mid-boss, rejuvenators (stolen ones marked), soul bags (stolen or recovered), the urn picked up and returned. It comes from the demo events; the replay plays meanwhile and a quiet line under the feed says what is missing without them (a match whose demo Valve no longer keeps has none).
+- **Lifetime**: the map is built on the first show of the screen and dropped when the page closes; the decoded match stays until another match opens.
+- **Errors** (each with TRY AGAIN): "DEADLOCK-API DOES NOT HAVE THIS MATCH'S POSITIONS YET" (x 0), "DEADLOCK-API NOT REACHED" (network, timeout), "THE REPLAY PAGE IS OUT OF DATE" (hello lists no `mp`).
+- Data, facts and engine limits: [SCRIPT-DECISIONS.md](SCRIPT-DECISIONS.md#pg_replayjs). Look: [DESIGN.md](DESIGN.md#match-replay-look).
+
+## Logging
+
+Every line starts with `[DPS]`. `[DPS] data` lines are the end-to-end artifact: `data timeline` (the board's timeline read) and `data replay {match, dur, chunks, ms, players, deaths, objs}`.

@@ -19,6 +19,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const zlib = require("node:zlib");
 const { MockPanel, createPanoramaHarness, createVmContext, runInVm } =
   require("../../scripts/hp-colors-panorama-test-adapter.js");
 // UICanvas (client.dll 6819, ui_canvas.cpp, static RE): ClearJS(color) and
@@ -41,7 +42,8 @@ MockPanel.prototype.SetURL = function (url) {
   if (!web) return true;
   (web.urls = web.urls || []).push(String(url));
   const base = String(url).split("#")[0];
-  if (!PAGE_SCRIPTS[base]) { this.__page = null; return true; }
+  // (a query string is the client's cache key, the same page)
+  if (!PAGE_SCRIPTS[base.split("?")[0]]) { this.__page = null; return true; }
   const panel = this;
   if (panel.__page && panel.__page.base !== base) panel.__page = null;
   if (panel.__page && panel.__page.dead) return true;
@@ -57,11 +59,20 @@ MockPanel.prototype.SetURL = function (url) {
         setItem: (key, value) => { web.disk[key] = String(value); },
         removeItem: (key) => { delete web.disk[key]; }
       },
-      JSON, Math, Error, String, Array, Object, decodeURIComponent, XMLHttpRequest: pageXhr(web)
+      JSON, Math, Error, String, Array, Object, decodeURIComponent, XMLHttpRequest: pageXhr(web),
+      // op ev: its polls (setTimeout) run on the harness clock; its downloads (fetch) answer at once, with
+      // promise-like objects that call back synchronously (the harness never yields to Node's microtasks)
+      setTimeout: (fn, ms) => web.harness.scheduler.schedule((Number(ms) || 0) / 1000, () => {
+        web.inXhr = true;
+        try { fn(); } finally { web.inXhr = false; }
+      }),
+      fetch: (url) => syncThen(demoDownload(web, String(url))),
+      // the page's clock is the harness's too (its 30 s hold on a failed demo job, its job timeouts)
+      Date: class extends Date { static now() { return web.harness.now; } }
     };
     page.hash = url.includes("#") ? url.slice(url.indexOf("#")) : "";
     panel.__page = page;
-    vm.runInNewContext(PAGE_SCRIPTS[base], page.sandbox);
+    vm.runInNewContext(PAGE_SCRIPTS[base.split("?")[0]], page.sandbox);
     emitTitle(panel, web);
     return true;
   }
@@ -71,19 +82,99 @@ MockPanel.prototype.SetURL = function (url) {
   emitTitle(panel, web);
   return true;
 };
+// A then-able that runs its callbacks at once (a throw goes to the next rejection handler).
+function syncThen(value, failed) {
+  return {
+    then(ok, bad) {
+      try {
+        if (failed) return bad ? syncThen(bad(value)) : syncThen(value, true);
+        const next = ok ? ok(value) : value;
+        return next && typeof next.then === "function" && next.__sync ? next : syncThen(next);
+      } catch (error) {
+        return syncThen(error, true);
+      }
+    },
+    __sync: true
+  };
+}
+// deadlock-api's demo jobs (op ev): web.demo = [rows of query 0, ..., rows of query 10] (the page's EV_QUERIES order)
+// for the match; without it a POST is the 404 "No demo available". Every job is done at its first poll; each result
+// is its rows as zstd ndjson.
+const DEMO_URL = "https://api.deadlock-api.com/v1/matches/demo/query";
+function demoApi(web, method, url) {
+  if (method === "POST" && url === DEMO_URL) {
+    // deadlock-api's cap (live 2026-12-20: 17 queries were a 400)
+    if (web.lastPost && web.lastPost.queries.length > 16) return [400, { status: 400, error: "At most 16 queries per job" }];
+    // the cooldown job (op ev version 5): its own job, j2, answered from web.cdJob (none: no demo for it)
+    if (web.lastPost && isCdJob(web.lastPost)) {
+      web.cdPost = web.lastPost;
+      return web.cdJob ? [200, { job_id: "j2", status: "queued" }] : [404, { status: 404, error: "No demo available for match" }];
+    }
+    web.evPost = web.lastPost;
+    return web.demo ? [200, { job_id: "j1", status: "queued" }] : [404, { status: 404, error: "No demo available for match" }];
+  }
+  if (method === "GET" && url === `${DEMO_URL}/j1` && web.demo) {
+    return [200, { job_id: "j1", status: "done", format: "ndjson", cost_units: 10,
+      result_urls: web.evPost.queries.map((q, i) => `https://demo-extracts.test/j1-${i}.ndjson.zst`) }];
+  }
+  if (method === "GET" && url === `${DEMO_URL}/j2` && web.cdJob) {
+    return [200, { job_id: "j2", status: "done", format: "ndjson", cost_units: 10,
+      result_urls: web.cdPost.queries.map((q, i) => `https://demo-extracts.test/j2-${i}.ndjson.zst`) }];
+  }
+  return null;
+}
+// the page's cooldown job (op ev version 5): every query reads the ability tables' cooldown end with the f flag;
+// version 6 adds the trooper query (the game's minimap entity), answered from web.cdJob.tr
+const isTrQuery = (q) => /CCitadelTrooperMinimap/.test(q);
+const isCdJob = (post) => post.queries.some((q) => /m_flCooldownEnd/.test(q)) &&
+  post.queries.every((q) => isTrQuery(q) || (/m_flCooldownEnd/.test(q) && /LEAD\("f"\)/.test(q)));
+function demoDownload(web, url) {
+  (web.downloads = web.downloads || []).push(url);
+  const j2 = /j2-(\d+)\.ndjson\.zst$/.exec(url);
+  if (j2) {
+    const q = web.cdPost && web.cdPost.queries[Number(j2[1])];
+    const rows = web.cdJob && (q && isTrQuery(q) ? web.cdJob.tr || [] : web.cdJob[Number(j2[1])]);
+    if (!rows) return { ok: false, status: 404 };
+    const bytes = zlib.zstdCompressSync(Buffer.from(rows.map((r) => JSON.stringify(r)).join("\n") + "\n"));
+    return { ok: true, status: 200, arrayBuffer: () => syncThen(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) };
+  }
+  const i = Number((/j1-(\d+)\.ndjson\.zst$/.exec(url) || [])[1]);
+  // web.demo holds the rows in EV_QUERIES, EV3_QUERIES, EV4_QUERIES order; a version 4 job posts EV3's 13 and 14 as
+  // one UNION ALL with a column k (0 the spawner, 1 the announcement)
+  const qs = web.evPost ? web.evPost.queries : [];
+  const merged = qs.length === 16 && /UNION ALL/.test(qs[13] || "");
+  const rows = !web.demo ? null : merged && i === 13
+    ? web.demo[13].map((r) => ({ tick: r.tick, e: r.e, dt: r.dt, k: 0 })).concat(web.demo[14].map((r) => ({ tick: r.tick, e: -1, dt: "", k: 1 })))
+    : web.demo[merged && i > 13 ? i + 1 : i];
+  if (!rows) return { ok: false, status: 404 };
+  const bytes = zlib.zstdCompressSync(Buffer.from(rows.map((r) => JSON.stringify(r)).join("\n") + "\n"));
+  return { ok: true, status: 200, arrayBuffer: () => syncThen(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) };
+}
 // The save page's deadlock-api request (op "it", XMLHttpRequest): web.api = { [match id]: metadata } answers after
 // web.apiDelay ms (default 800); a match not in it is a 404; web.apiDown: a network error. web.apiCalls lists the
 // fetches. A title the page sets from a reply reaches the panel's HTMLTitle as any other (CEF reports each change).
 function pageXhr(web) {
   return function XMLHttpRequest() {
     const x = this;
-    x.open = (method, url) => { x.url = String(url); };
-    x.send = () => {
-      (web.apiCalls = web.apiCalls || []).push(x.url);
+    x.open = (method, url) => { x.method = String(method); x.url = String(url); };
+    x.setRequestHeader = () => {};
+    x.send = (body) => {
+      if (x.url === DEMO_URL && x.method === "POST") { web.lastPost = JSON.parse(body); (web.posts = web.posts || []).push(web.lastPost); }
+      if (x.url.startsWith(DEMO_URL)) (web.demoCalls = web.demoCalls || []).push(`${x.method} ${x.url}`);
+      else (web.apiCalls = web.apiCalls || []).push(x.url);
       web.harness.scheduler.schedule((web.apiDelay === undefined ? 800 : web.apiDelay) / 1000, () => {
         web.inXhr = true;
         try {
           if (web.apiDown) { if (x.onerror) x.onerror(); return; }
+          // web.demoPostDown: that many demo job POSTs fail as a network error (live 2026-12-20: "post network")
+          if (x.method === "POST" && x.url === DEMO_URL && web.demoPostDown > 0) { web.demoPostDown--; if (x.onerror) x.onerror(); return; }
+          const demo = demoApi(web, x.method, x.url);
+          if (demo || x.url.startsWith(DEMO_URL)) {
+            x.status = demo ? demo[0] : 404;
+            x.responseText = JSON.stringify(demo ? demo[1] : { status: 404, error: "not found" });
+            if (x.onload) x.onload();
+            return;
+          }
           const id = (/matches\/(\d+)\/metadata$/.exec(x.url) || [])[1];
           const data = web.api && id ? web.api[id] : null;
           x.status = data ? 200 : 404;
@@ -1745,7 +1836,1356 @@ check("board: a normal item mouseout leaves the shared tooltip alone (the next i
   assert.equal(outs.length, 1, "one onmouseout, on the hovered icon");
 });
 
+// ---------------------------------------------------------------- MATCH REPLAY page (pg_replay.js)
+// The replay runs in the same synthetic page as the board: pg_replay.xml loaded into #ReplayScreen of a mock
+// CitadelPostGameNew, the real dps/v1 page behind the fake CEF panel (op "mp") and deadlock-api metadata made here.
+// Engine facts from the live probe (2026-12-20, build 6913): $.MousePosition gives window px; a left or right drag
+// raises DragStart, a middle drag never does; the wheel only scrolls a scroll panel; a key bind on a panel fires
+// while it has the key focus (the adapter's SetFocus sets .focused). $.Schedule(0) runs on the next frame (1/60 s
+// here, or the loop would spin in place).
+// One panel has the key focus at a time, as in the engine (the shared adapter's SetFocus only sets .focused): the
+// drawing's RPKeys takes it from the pad and gives it back.
+{
+  let focusedPanel = null;
+  MockPanel.prototype.SetFocus = function () {
+    if (focusedPanel && focusedPanel !== this) focusedPanel.focused = false;
+    this.focused = true;
+    focusedPanel = this;
+  };
+}
+for (const [name, fn] of [["SetDraggable", function (on) { this.draggable = !!on; }],
+  ["SetAcceptsFocus", function (on) { this.acceptsFocus = !!on; }],
+  ["ScrollParentToMakePanelFit", function () { const p = this.GetParent() && this.GetParent().GetParent(); if (p) p.scrolloffset_y = -3333; }]]) {
+  if (typeof MockPanel.prototype[name] !== "function") MockPanel.prototype[name] = fn;
+}
+// A short match made here: 12 players on circles (one turn per 120 s), slot 1 dead from 100 s to 119 s (killed
+// by slot 7 at 99 s), Amber's lane-1 Guardian (objective 1) down at 150 s. Positions are in deadlock-api's
+// format (each path its own box, 0..16383).
+function replayMeta() {
+  const dur = 240, n = dur + 1;
+  const players = [], paths = [];
+  for (let i = 0; i < 12; i++) {
+    const slot = i + 1, team = i < 6 ? 0 : 1;
+    const xs = [], ys = [], health = [];
+    for (let s = 0; s < n; s++) {
+      const a = 2 * Math.PI * s / 120 + i;
+      xs.push(-3000 + i * 500 + 1500 * Math.cos(a));
+      ys.push((team ? 4000 : -4000) + 1500 * Math.sin(a));
+      health.push(slot === 1 && s >= 100 && s < 120 ? 0 : slot === 2 && s >= 50 && s < 60 ? 20 : 100 - (s % 50));
+    }
+    const box = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    paths.push({ player_slot: slot, x_min: box[0], x_max: box[1], y_min: box[2], y_max: box[3],
+      x_pos: xs.map((x) => Math.round((x - box[0]) / (box[1] - box[0]) * 16383)),
+      y_pos: ys.map((y) => Math.round((y - box[2]) / (box[3] - box[2]) * 16383)), health, combat_type: [], move_type: [] });
+    players.push({ player_slot: slot, hero_id: [1, 2, 3, 4, 6, 7, 8, 10, 11, 12, 13, 14][i], team, account_id: 1000 + slot,
+      items: slot === 5 ? REPLAY_SLOT5_ITEMS : [],
+      death_details: slot === 1 ? [{ game_time_s: 99, killer_player_slot: 7, death_pos: { x: xs[99], y: ys[99], z: 0 } }] : [] });
+  }
+  return { match_info: { duration_s: dur, players, objectives: [{ team_objective_id: 1, team: 0, destroyed_time_s: 150 },
+    { team_objective_id: 3, team: 1, destroyed_time_s: 0 }], mid_boss: [{ team_killed: 0, team_claimed: 0, destroyed_time_s: 128 }],
+  match_paths: { version: 1, interval_s: 1, x_resolution: 16383, y_resolution: 16383, paths } } };
+}
+// Slot 5 is Abrams (hero 6; RP_TABLES heroes 6 = Siphon Life 4072270083, Shoulder Charge, Infernal Resilience,
+// Seismic Impact 509856396): Siphon Life unlocked at 10 s and at level 3 from 40 s (upgrade_info >> 16 = the mask
+// (1 << level) - 1; the level-2 row is missing, as real metadata sometimes has), Seismic Impact at 60 s; Cold Front (1976391348, spirit) bought at 20 s and sold at 200 s.
+const REPLAY_SLOT5_ITEMS = [
+  { game_time_s: 10, item_id: 4072270083, upgrade_id: 0, sold_time_s: 0, flags: 0, imbued_ability_id: 0, upgrade_info: 1 << 16 },
+  { game_time_s: 40, item_id: 4072270083, upgrade_id: 77, sold_time_s: 0, flags: 0, imbued_ability_id: 0, upgrade_info: 7 << 16 },
+  { game_time_s: 60, item_id: 509856396, upgrade_id: 0, sold_time_s: 0, flags: 0, imbued_ability_id: 0, upgrade_info: 1 << 16 },
+  { game_time_s: 20, item_id: 1976391348, upgrade_id: 1, sold_time_s: 200, flags: 0, imbued_ability_id: 0, upgrade_info: 0 }];
+// The synthetic match's world position of a slot at s seconds (replayMeta's circles).
+function replayWorldPos(slot, s) {
+  const i = slot - 1, a = 2 * Math.PI * s / 120 + i;
+  return [-3000 + i * 500 + 1500 * Math.cos(a), (i < 6 ? -4000 : 4000) + 1500 * Math.sin(a)];
+}
+// The synthetic match's rift and team net worth, as the rows of the page's EV3_QUERIES 11..15 (EV3): one rift at the
+// east site, spawner at 60 s, warning at 120 s, open at 140 s; Amber captures from 150 s (25 % at 155 s, 75 % at
+// 165 s), Sapphire to 30 % and blocked from 165 s; Amber scores at 170 s (1482 souls), the zone goes at 173 s. Net
+// worth per 5 s bucket b: Amber 600 + 40 b, Sapphire 500 + 30 b.
+const EV3_TICK = 64;
+const EV3_GIVEUP = 3.4e38;
+
+function replayDemoEv3(GST, durationSeconds) {
+  if (typeof GST !== "number" || !isFinite(GST)) throw new Error("replayDemoEv3: GST must be a number");
+  const duration = typeof durationSeconds === "number" ? durationSeconds : 1800;
+  const clamp01 = (x) => Math.max(0, Math.min(1, x));
+  const f7 = (x) => Math.round(x * 1e7) / 1e7; // float32-like precision as in the real rows
+
+  // 11: game rules, one row per second of the open window
+  const q11 = [];
+  for (let s = 140; s <= 173; s++) {
+    const scored = s >= 170;
+    q11.push({
+      s,
+      p0: f7(clamp01((s - 150) / 20)),
+      p1: f7(0.3 * clamp01((s - 155) / 10)),
+      c0: s >= 150 && s <= 170 ? 2 : 0,
+      c1: s >= 155 && s <= 170 ? 1 : 0,
+      b0: 0,
+      b1: s >= 165 ? 1 : 0,
+      sc: scored ? 2 : -1,
+      ts: scored ? GST + 170 : 0,
+      tc: s >= 150 ? GST + 150 : GST + 140,
+      tg: s >= 150 ? GST + 210 : EV3_GIVEUP,
+      tt: 3,
+      tb: 34,
+      ag: 1482
+    });
+  }
+
+  // 12: the capture zone entity: create (open), the update that disables it, delete
+  const zoneAt = (tick, dt, dis) => ({ tick, e: 3205, dt, cx: 78, cy: 64, cz: 64, vx: 480, vy: 0, vz: 420, dis });
+  const q12 = [
+    zoneAt(140 * EV3_TICK, "create", false),
+    zoneAt(170 * EV3_TICK, "update", true),
+    { tick: 173 * EV3_TICK, e: 3205, dt: "delete" }
+  ];
+  // 13: the spawner (created 60 s, deleted when the zone opens)
+  const q13 = [
+    { tick: 60 * EV3_TICK, e: 3570, dt: "create" },
+    { tick: 140 * EV3_TICK, e: 3570, dt: "delete" }
+  ];
+  // 14: the HUD announcement
+  const q14 = [{ tick: 120 * EV3_TICK }];
+
+  // 15: team net worth per 5 s bucket (tick / 320), summed over a team's six controllers
+  const q15 = [];
+  const buckets = Math.floor(duration / 5);
+  const split = (total, n) => { const a = []; for (let i = 0; i < n; i++) a.push(Math.floor(total / n) + (i < total % n ? 1 : 0)); return a; };
+  for (let b = 0; b < buckets; b++) {
+    const sum = (a) => a.reduce((x, y) => x + y, 0);
+    q15.push({ b, tm: 2, nw: sum(split(600 + 40 * b, 6)), n: 6 });
+    q15.push({ b, tm: 3, nw: sum(split(500 + 30 * b, 6)), n: 6 });
+    q15.push({ b, tm: 1, nw: 0, n: 4 });
+  }
+  return [q11, q12, q13, q14, q15];
+}
+// The synthetic match's zipline nodes, as the rows of the page's query 16 (EV4 ZN): four nodes per lane at the cable's
+// points 0, 1/3, 2/3 and the end; lane 1: Amber, Amber, nobody, Sapphire from 0 s, node 2 Amber at 120 s, node 3 at
+// 180 s; lanes 4 and 6: Amber, Amber, Sapphire, Sapphire throughout.
+const EV4_TICK = 64;
+// ZIPS point index and [u, v, z] per lane, then the world position the page sees (rounded): see check-replay-demo-ev4.js
+const EV4_POINTS = {
+  1: [[0, 0.55664, -0.00149, 1524, 1218, 10784], [64, 0.23988, 0.27687, 1022, -5594, 4798], [128, 0.17144, 0.64378, 946, -7065, -3092], [192, 0.43155, 1.00177, 1472, -1472, -10790]],
+  4: [[0, 0.44048, 1.00102, 1472, -1280, -10774], [38, 0.46637, 0.63969, 1030, -723, -3004], [76, 0.52495, 0.36424, 1025, 537, 2919], [114, 0.55952, -0.00149, 1524, 1280, 10784]],
+  6: [[0, 0.4494, 1.00177, 1472, -1088, -10790], [65, 0.76623, 0.68184, 903, 5725, -3910], [131, 0.81845, 0.29762, 960, 6848, 4352], [196, 0.56203, -0.00223, 1520, 1334, 10800]]
+};
+const EV4_FIRST_ENTITY = { 1: 2701, 4: 2721, 6: 2741 }; // ascending along the cable
+// m_iTeamNum of each node at the start, per lane; lane 1 changes: [second, node, m_iTeamNum]
+const EV4_START = { 1: [2, 2, 0, 3], 4: [2, 2, 3, 3], 6: [2, 2, 3, 3] };
+const EV4_CHANGES = [[120, 2, 2], [180, 3, 2]];
+
+function replayDemoEv4(GST) {
+  if (typeof GST !== "number" || !isFinite(GST)) throw new Error("replayDemoEv4: GST must be a number");
+  const rows = [];
+  for (const lane of [1, 4, 6]) {
+    EV4_POINTS[lane].forEach((p, k) => rows.push({ tick: 0, e: EV4_FIRST_ENTITY[lane] + k, tm: EV4_START[lane][k], ln: lane, x: p[4] + 0.0, y: p[5] + 0.0, z: p[3] + 0.0 }));
+  }
+  for (const [sec, node, tm] of EV4_CHANGES) {
+    const p = EV4_POINTS[1][node];
+    rows.push({ tick: sec * EV4_TICK, e: EV4_FIRST_ENTITY[1] + node, tm, ln: 1, x: p[4] + 0.0, y: p[5] + 0.0, z: p[3] + 0.0 });
+  }
+  return rows;
+}
+
+// The synthetic match's cooldown job (op ev version 5, the page's CD query; all rows in its first result): slot 5's
+// Siphon Life 90-104 s, rescaled at 95 s to 90.5-105 s (one window, 90-105 s), and 150-170 s; its ultimate 100-160 s;
+// Cold Front (an active item) 30-62 s. Slot 12's Explosive Barrel (2 charges, 7.5 s between them, 28 s each): 2 from
+// 60 s, cast at 100 s (1 left, recharging to 128 s) and 110 s (none), 1 back at 128 s (the next to 156 s), 2 at 156 s.
+// Classes from the page's own id -> table map. (.tmp/re/cooldowns/replay-demo-cd.js)
+function replayCdJob() {
+  const GST = 47.671875;
+  const d = vm.runInNewContext(/var CD_CLASSES[\s\S]*?var CD_IDS = "[^"]*";/.exec(PAGE_SCRIPTS[PREFS_URL])[0] + "; ({ CD_CLASSES, CD_IDS })");
+  const cls = {};
+  for (const p of d.CD_IDS.split(",")) { const q = p.split("."); cls[parseInt(q[0], 36)] = d.CD_CLASSES[parseInt(q[1], 36)]; }
+  const hex = (id) => { const b = Buffer.alloc(4); b.writeUInt32LE(id); return `${b.toString("hex")}00000000`; };
+  const rows = [];
+  const emit = (e, id, list) => list.forEach(([t, s, x, f]) => rows.push({ c: cls[id], tick: Math.round(t * 64), e, o: (5 << 14) | 105,
+    u: hex(id), s: GST + s, x: GST + x, rs: 0, rx: 0, f }));
+  emit(3001, 4072270083, [[90, 90, 104, 1], [95, 90.5, 105, 1], [150, 150, 170, 1]]);
+  emit(3002, 509856396, [[100, 100, 159, 1], [101, 100.5, 160, 1]]);
+  emit(3003, 1976391348, [[30, 30, 62, 1]]);
+  const keg = 1235098866;
+  for (const [t, n, s, x, rs, rx, f] of [[60, 2, 0, 0, 0, 0, 1], [100, 1, 100, 107.5, 100, 128, 1], [110, 0, 110, 117.5, 100, 128, 1],
+    [128, 1, 110, 117.5, 128, 156, 0], [156, 2, 110, 117.5, 128, 156, 0]]) {
+    rows.push({ c: cls[keg] || "CCitadel_Ability_ExplosiveBarrel", tick: Math.round(t * 64), e: 3004, o: (5 << 14) | 112, u: hex(keg),
+      s: s ? GST + s : 0, x: x ? GST + x : 0, n, rs: rs ? GST + rs : 0, rx: rx ? GST + rx : 0, f });
+  }
+  rows.sort((a, b) => a.tick - b.tick);
+  const job = Array.from({ length: 8 }, (_, i) => (i === 0 ? rows : []));
+  job.tr = replayTroopers();
+  return job;
+}
+// The minimap's troopers (CCitadelTrooperMinimap, the page's trooper query: a row every 33 ticks, 192 slots of x, y,
+// flags; bit 2 in use, bit 0 Amber; a byte at the square's edge is parked): an Amber trooper (slot 0) walking east
+// from byte 60, 100 a byte a sample from 50 s to 80 s; a Sapphire one (slot 1) standing at 150, 150 from 60 s to 70 s;
+// slot 2 parked at 110, 2 the whole time (never shown).
+function replayTroopers() {
+  const out = [];
+  for (let tick = 32; tick < 240 * 64; tick += 33) {
+    const t = tick / 64, x = new Array(192).fill(0), y = new Array(192).fill(0), f = new Array(192).fill(0);
+    if (t >= 50 && t < 80) { x[0] = 60 + Math.floor((tick - 50 * 64) / 33); y[0] = 100; f[0] = 5; }
+    if (t >= 60 && t < 70) { x[1] = 150; y[1] = 150; f[1] = 4; }
+    x[2] = 110; y[2] = 2; f[2] = 5;
+    out.push({ tick, x, y, f });
+  }
+  return out;
+}
+// Its demo, as the rows of the page's ten EV_QUERIES: controller of slot s = entity 20 + s, account 1000 + s; pawn =
+// entity 100 + s, handle (5 << 14) | (100 + s). Game start (curtime at tick 0) 47.671875 s, no pause.
+// Kill: slot 1 by slot 7 at 99.4 s (the metadata says 99), slot 8 assists, 500 souls, first blood, slot 7's first
+// ability. Soul bags: slot 2 recovers slot 1's at 120 s; slot 8 steals slot 1's at 125 s. Mid-boss: slot 3 at 128 s;
+// rejuvenators: slot 3 at 130 s, slot 9 steals one at 131 s. Guardian (Amber lane 1) by slot 9 at 150 s. Urn: spawns
+// at 140 s where slot 2 is at 145 s, gone at 145 s (slot 2 picks it up), Amber delivers it at 200 s (247 each).
+// Casts: slot 5's Siphon Life at 90 s. Slot 5's ultimate cooldown 100 s to 160 s. Heights (EV2, half-second buckets):
+// everyone at the street (256) for 240 s, slot 3 up at 1500 from 100 s to 140 s.
+function replayDemo() {
+  const GST = 47.671875;
+  const h = (s) => (5 << 14) | (100 + s);
+  const tk = (t) => Math.round(t * 64);
+  const urn = replayWorldPos(2, 145);
+  const cell = (x) => Math.floor((x + 32768) / 512);
+  const urnRow = { e: 900, tm: 4, cx: cell(urn[0]), cy: cell(urn[1]), vx: urn[0] + 32768 - cell(urn[0]) * 512, vy: urn[1] + 32768 - cell(urn[1]) * 512 };
+  return [
+    [{ tick: tk(99.4), v: 101, a: 107, s: [108], ab: 3133377790, g: 500, fb: true }],
+    [{ tick: tk(120), p: h(2), o: h(1), g: 300 }, { tick: tk(125), p: h(8), o: h(1), g: 450 }],
+    [{ tick: tk(130), p: h(3), ty: 4, ut: 2, kt: 2 }, { tick: tk(131), p: h(9), ty: 4, ut: 3, kt: 2 }],
+    [{ tick: tk(128), tm: 4, mk: null, c: 8, k: 103, g: 0 }, { tick: tk(150), tm: 2, mk: 1, c: 5, k: 109, g: 1375 }],
+    [Object.assign({ tick: tk(140), dt: "create" }, urnRow), { tick: tk(145), e: 900, dt: "delete" }],
+    [1, 2, 3, 4, 5, 6].map((s) => ({ tick: tk(200), u: 20 + s - 1, d: 247 })),
+    [{ tick: tk(90), p: h(5), c: h(5), n: "citadel_ability_bull_heal" }],
+    Array.from({ length: 12 }, (_, i) => ({ e: 21 + i, acc: 1001 + i, hp: h(i + 1) })),
+    [{ tick: tk(100), e: 25, s: GST + 100, en: GST + 160 }],
+    [{ tick: 0, pa: false, pt: 0, gst: GST }],
+    Array.from({ length: 12 * 480 }, (_, i) => {
+      const s = 1 + Math.floor(i / 480), b = i % 480;
+      return { e: 100 + s, b, z: s === 3 && b >= 200 && b < 280 ? 1500 : 256 };
+    }),
+    ...replayDemoEv3(GST, 240),
+    replayDemoEv4(GST)
+  ];
+}
+const REPLAY_ID = "200000001";
+function replayWorld({ api = { [REPLAY_ID]: replayMeta() }, apiDown = false, demo = null, cdJob = null } = {}) {
+  const harness = createPanoramaHarness({ rootWidth: 1920, rootHeight: 1080 });
+  WORLDS.push(harness.root);
+  const web = { disk: {}, api, apiDown, harness, apiDelay: 300, demo, cdJob };
+  harness.root.__web = web;
+  const pg = new MockPanel("CitadelPostGameNew", harness.root, "PostGamePage");
+  pg.AddClass("PageVisible");
+  const nav = new MockPanel("Panel", pg, "CarouselNavItems");
+  const navItem = new MockPanel("Panel", nav, "");
+  navItem.AddClass("CarouselNavItem");
+  navItem.AddClass("MatchReplay");
+  const navIcon = new MockPanel("Panel", navItem, "");
+  navIcon.AddClass("Icon");
+  const screen = new MockPanel("Panel", pg, "ReplayScreen");
+  const host = new MockPanel("Panel", screen, "RPHost");
+  loadInto(host, parseLayout(read("panorama/layout/detailed_postgame/pg_replay.xml")));
+  const f = (id) => host.FindChildTraverse(id);
+  f("RPView").actuallayoutwidth = 1920;
+  f("RPView").actuallayoutheight = 1080;
+  f("RPTrack").actuallayoutwidth = 800;
+  f("RPBind").__text = REPLAY_ID;
+  harness.contextPanel = host;
+  const keys = {};
+  const mouse = { x: 960, y: 540 };
+  const schedule = harness.$.Schedule;
+  harness.$.Schedule = (delay, fn) => schedule(Number(delay) > 0 ? delay : 1 / 60, fn);
+  harness.$.MousePosition = () => ({ x: mouse.x, y: mouse.y });
+  harness.$.RegisterKeyBind = (panel, key, fn) => { (keys[key] = keys[key] || []).push({ panel, fn }); };
+  harness.$.Localize = (token) => ({ "#Citadel_Team1_Name": "The Hidden King", "#Citadel_Team2_Name": "The Archmother" })[token] || token;
+  // pg_replay.xml includes the generated tables first, in the same context
+  const vmContext = createVmContext(harness);
+  runInVm(script("pg_replay_tables.js"), vmContext, "pg_replay_tables.js");
+  runInVm(script("pg_replay.js"), vmContext, "pg_replay.js");
+  lastLogs = harness.logs;
+  const advance = (ms) => harness.scheduler.runFor(ms, 100000);
+  const show = () => { screen.AddClass("Focused"); advance(3000); };
+  const leaves = () => f("RPView").children;
+  // the camera, read back from the ground leaf's transform (Panorama applies the list left to right)
+  const camera = () => {
+    const m = /^translate3d\( (-?[\d.]+)px, (-?[\d.]+)px, (-?[\d.]+)px \) scale3d\( ([\d.]+), [\d.]+, [\d.]+ \) rotateZ\( (-?[\d.]+)deg \) rotateX\( ([\d.]+)deg \)$/
+      .exec(String(leaves()[0].style.transform));
+    assert.ok(m, `ground transform: ${leaves()[0].style.transform}`);
+    // a leaf laid out k times the map (texel for pixel) moves k times as far and is scaled by zoom / k
+    const k = Math.max(1, (parseFloat(leaves()[0].style.width) || RP_M) / RP_M);
+    return { tx: +(m[1] / k).toFixed(2), ty: +(m[2] / k).toFixed(2), z: +(m[4] * k).toFixed(4), yaw: +m[5], pitch: +m[6] };
+  };
+  const press = (key) => { for (const { panel, fn } of keys[key] || []) if (panel.focused) { fn(); return; } assert.fail(`no focused panel took ${key}`); };
+  return { harness, web, pg, screen, host, f, keys, mouse, advance, show, leaves, camera, press, navIcon, logs: harness.logs };
+}
+// the map side and centre the script uses (MAP_FILL 0.86 of the shorter side of a 1920 x 1080 view)
+const RP_M = 1080 * 0.86;
+const rpMarker = (panel) => ({ x: parseFloat(panel.style.x), y: parseFloat(panel.style.y), shown: panel.style.visibility !== "collapse" });
+
+// SHADER map leaves (pg_replay.js volPanel): one bare Image per layer (47, bottom to top)
+const RP_VOL_PANELS = 47;
+
+check("replay: the page sends the match in chunks, the map is built and the players move on it as deadlock-api says", () => {
+  // How it could fail: a chunk is skipped or asked twice; the text decodes wrong (a player's position off, or the
+  // wrong player); a dead player still shows; the kills, the objective or the clock do not follow the time.
+  const w = replayWorld();
+  w.advance(1000);
+  assert.ok(w.logs.includes(`[DPS] replay: match ${REPLAY_ID}`), "the page's match id is read");
+  assert.equal(w.leaves().length, 0, "nothing is built while the screen is not shown");
+  w.show();
+  const asks = (w.web.urls || []).filter((u) => u.includes("%22o%22%3A%22mp%22")).map((u) => JSON.parse(decodeURIComponent(u.split("#")[1])));
+  const data = w.logs.find((l) => l.startsWith("[DPS] data replay "));
+  assert.ok(data, `loaded: ${w.logs.filter((l) => l.includes("replay")).slice(-4).join(" / ")}`);
+  const info = JSON.parse(data.slice("[DPS] data replay ".length));
+  deq(asks.map((a) => a.k), Array.from({ length: info.chunks }, (_, k) => k), "every chunk once, in order");
+  assert.ok(info.chunks > 1, "more than one chunk");
+  assert.equal(info.players.length, 12);
+  assert.equal(info.deaths, 1);
+  deq(info.objs, [[1, 0, 150]], "the destroyed objective");
+  assert.equal(w.web.apiCalls.length, 1, `one deadlock-api request for all chunks: ${w.web.apiCalls.join(" ")}`);
+  // the map (SHADER, the default): dl_midtown's 47 world-height layers, one bare Image each (no wrapping Panel: a
+  // transformed Panel with children is rasterised at its layout size and stretched, blurry when zoomed), bottom to
+  // top, every leaf with the same chain. The lane cables at their real height (user 2026-12-20: "make the ziplines
+  // also have elevation"), on top of the map ("the lane should also render on top of the 3d map": between the layers,
+  // stretches behind taller blocks went missing): one canvas, the first child of RPMarks, under every marker.
+  let leaves = w.leaves();
+  assert.equal(leaves.length, RP_VOL_PANELS, "47 layer panels, nothing else in the 3D map");
+  const vols = leaves.filter((l) => l.paneltype === "Image");
+  assert.equal(vols.length, RP_VOL_PANELS);
+  const zipCanvas = w.f("RPMarks").children[0];
+  assert.ok(zipCanvas.paneltype === "UICanvas" && zipCanvas.classes.has("RPZipCanvas") && !zipCanvas.children.length,
+    "the cables' canvas is the bottom of RPMarks");
+  assert.equal(w.f("RPMarks").children.filter((c) => c.classes.has("RPZipCanvas")).length, 1, "one cables' canvas");
+  const zipDraws = zipCanvas.__draws || [];
+  assert.ok(zipDraws.length > 0, "the cables are drawn");
+  // lane control: the core is the team that holds the stretch (no Guardian down yet: both teams' sides and the
+  // neutral middle), the glow the lane's colour
+  for (const col of ["#F0A23AFF", "#6A98F0FF", "#F4CE3155", "#2DB9D655", "#5DB84A55"]) {
+    assert.ok(zipDraws.some((d) => d.color === col), `a cable stroke in ${col}`);
+  }
+  // nobody's stretch is hollow (user 2026-12-20: "make it empty rather [than a] white fill"): two thin edges, no core
+  assert.ok(!zipDraws.some((d) => d.color === "#E8E2D4FF"), "no white core");
+  const edges = zipDraws.filter((d) => d.color === "#E8E2D4DD");
+  assert.ok(edges.length >= 2 && edges.length % 2 === 0 && edges.every((d) => d.thickness < 1.5), `hollow edges: ${edges.length}`);
+  // and has no glow ("both teams cannot even use the zip line so the glow of the zip line should be removed"): one
+  // pair of glows per team-coloured core, none for the hollow stretches
+  const cores = zipDraws.filter((d) => d.color === "#F0A23AFF" || d.color === "#6A98F0FF");
+  deq([zipDraws.filter((d) => d.color.endsWith("22")).length, zipDraws.filter((d) => d.color.endsWith("55")).length],
+    [cores.length, cores.length], "a glow only round a stretch a team can ride");
+  assert.ok(vols.every((l, G) => l.paneltype === "Image" && !l.children.length && l.classes.has("RPCityImg") &&
+    l.src.endsWith(`replay/rp_vol_${Math.min(Math.floor(G / 7), 6)}.vtex`)), "each layer a bare Image of the texture that holds it");
+  // texel for pixel (live 2026-12-20: Panorama keeps an Image's texture at the panel's pixel size; rp_vol_t, 2048 px,
+  // came out about 800 px wide in a map-sized panel at 1600 x 900): laid out k = texture px / (map px x ui scale) times
+  // larger, and the transform scales it back by k, so every leaf ends at the same zoom
+  const kVol = Math.max(1, 2048 / RP_M);
+  assert.ok(vols.every((l) => Math.abs(parseFloat(l.style.width) - RP_M * kVol) < 0.01), "layer panels laid out texel for pixel");
+  const zoomOf = (l, k) => parseFloat(String(l.style.transform).match(/scale3d\( ([\d.]+)/)[1]) * k;
+  assert.ok(vols.every((l) => Math.abs(zoomOf(l, kVol) - zoomOf(vols[0], kVol)) < 1e-3), "scaled back by k: one zoom for all");
+  const imgs = vols;
+  // wash-color: green the shade (0 up to layer 11, the street, 1 at the top), blue (bit + 0.5) / 8, the layer's bit in
+  // its texture's alpha (layer 7 t + bit; bit + 1 is the layer above)
+  assert.equal(imgs[0].style.washColor, "#000047", "layer 0: texture 0, bit 0");
+  assert.equal(imgs[11].style.washColor, "#0000c6", "layer 11 (the street): street colour, texture 1, bit 4");
+  assert.equal(imgs[12].style.washColor, "#002fd8", "layer 12: the first roof colour, bit 5");
+  assert.equal(imgs[imgs.length - 1].style.washColor, "#00ffc6", "layer 46: the top colour, texture 6, bit 4");
+  assert.ok(w.f("RPShaderOn").classes.has("RPOn") && !w.f("RPShaderOff").classes.has("RPOn"));
+  for (const leaf of vols) assert.match(String(leaf.style.transform), /^translate3d\(.*\) scale3d\(.*\) rotateZ\(.*\) rotateX\(.*\)$/);
+  // LAYERS (Vulkan): each level's wall and roof images instead, remembered for the game session
+  w.f("RPShaderOff").events.onactivate();
+  leaves = w.leaves();
+  assert.equal(leaves.length, 2 + 96 + 11, "ground, lanes, 96 wall copies, 11 roofs");
+  assert.ok(leaves.every((l) => !findAll(l, "Image").length), "no shader panels");
+  assert.match(leaves[0].style.backgroundImage, /replay\/rp_ground\.vtex/);
+  assert.match(leaves[leaves.length - 1].style.backgroundImage, /replay\/rp_roof_11\.vtex/);
+  for (const leaf of leaves) assert.match(String(leaf.style.transform), /^translate3d\(.*\) scale3d\(.*\) rotateZ\(.*\) rotateX\(.*\)$/);
+  assert.equal(w.harness.shared.pgReplayLayers, true, "the choice outlives the page");
+  assert.ok(w.f("RPCutSet").classes.has("RPHidden"), "no HEIGHT for the layered map");
+  w.f("RPShaderOn").events.onactivate();
+  assert.equal(findAll(w.leaves()[0], "Image").length, 1, "back to the shader");
+  assert.ok(!w.f("RPCutSet").classes.has("RPHidden"));
+  w.f("RPShaderOff").events.onactivate();
+  // 2D, paused at 30 s: each hero marker sits on its deadlock-api position (top-down, no height)
+  w.f("RPMode2D").events.onactivate();
+  assert.ok(w.f("RPPlay").classes.has("RPPlaying"), "it plays on its own once loaded");
+  w.f("RPPlay").events.onactivate();
+  assert.ok(!w.f("RPPlay").classes.has("RPPlaying"), "paused");
+  const meta = replayMeta().match_info;
+  const markers = () => findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHero"));
+  const seek = (t) => { w.mouse.x = 800 * t / meta.duration_s; w.f("RPTrack").events.onmousedown(); w.f("RPTrack").events.onmouseup(); w.advance(2000); };
+  seek(30);
+  assert.equal(w.f("RPClock").text, "0:30");
+  const order = meta.players.slice().sort((a, b) => a.team - b.team || a.player_slot - b.player_slot);
+  markers().forEach((panel, i) => {
+    const p = meta.match_paths.paths.find((q) => q.player_slot === order[i].player_slot);
+    const wx = p.x_min + p.x_pos[30] / 16383 * (p.x_max - p.x_min), wy = p.y_min + p.y_pos[30] / 16383 * (p.y_max - p.y_min);
+    const u = Math.round((wx + 10752) / 21504 * 4095) / 4095, v = 1 - Math.round((wy + 10752) / 21504 * 4095) / 4095;
+    const at = rpMarker(panel);
+    assert.ok(at.shown, `slot ${order[i].player_slot} shown`);
+    assert.ok(Math.abs(at.x - (960 + (u - 0.5) * RP_M - 20)) < 1 && Math.abs(at.y - (540 + (v - 0.5) * RP_M - 23)) < 1,
+      `slot ${order[i].player_slot} at ${at.x},${at.y}`);
+  });
+  // slot 1 is dead from 100 s to 119 s; its button stays where it fell with a skull, fading, for 8 s (user 2026-12-20:
+  // "the player button will have it linger and goes fade away same as the skull"), then hides; its roster row says
+  // so and slot 7 has the kill
+  seek(104);
+  assert.ok(rpMarker(markers()[0]).shown && markers()[0].classes.has("RPDying"), "the fallen hero's button lingers");
+  assert.ok(+markers()[0].style.opacity > 0.3 && +markers()[0].style.opacity < 0.7, `fading: ${markers()[0].style.opacity}`);
+  assert.equal(findAll(markers()[0], "Panel").filter((p) => p.classes.has("RPHeroSkull")).length, 1, "a skull over the face");
+  seek(110);
+  assert.equal(rpMarker(markers()[0]).shown, false, "a dead player's marker hides");
+  const rows = findAll(w.f("RPTeam1"), "Button").filter((b) => b.classes.has("RPRow"));
+  assert.equal(rows.length, 6, "six rows");
+  assert.ok(rows[0].classes.has("RPDead"), "the dead player's row is dimmed");
+  assert.equal(findAll(rows[0], "Label").find((c) => c.classes.has("RPRowStat")).text, "0 / 1", "K / D");
+  assert.match(findAll(rows[0], "Label").find((c) => c.classes.has("RPRowWait")).text, /^\d+$/, "respawn seconds over the face");
+  assert.equal(w.f("RPKills2").text, "1", "The Archmother has the kill");
+  assert.equal(w.f("RPKills1").text, "0");
+  const guardian = findAll(w.f("RPMarks"), "Panel").find((p) => p.classes.has("RPT1") && p.classes.has("RPTeam0"));
+  assert.ok(!guardian.classes.has("RPDown"), "the Guardian stands at 110 s");
+  seek(160);
+  assert.ok(rpMarker(markers()[0]).shown, "back after the respawn");
+  assert.ok(guardian.classes.has("RPDown"), "the Guardian is down at 160 s");
+  // our icon is a panel of our own inside the stock icon; the stock icon's style is never written (Panorama throws on
+  // putting back a background alias: live 2026-12-20, every watch failed and a new match never loaded)
+  const ourIcon = () => w.navIcon.children.find((c) => c.id === "RPNavIconImg" && c.valid !== false);
+  assert.ok(ourIcon() && /replay\/rp_nav\.vtex/.test(ourIcon().style.backgroundImage), "the nav item has the replay icon");
+  assert.ok(!w.navIcon.style.backgroundImage, "the stock icon itself is untouched");
+  // C++ reuses the nav item panels for another match's nav: the item that held our icon becomes Graphs (live
+  // 2026-12-20: the stock Graphs button showed the replay icon)
+  const navItem = w.navIcon.GetParent();
+  navItem.RemoveClass("MatchReplay");
+  navItem.AddClass("Graphs");
+  w.advance(1000);
+  assert.ok(!ourIcon(), "a reused item drops our icon");
+  assert.ok(!w.navIcon.style.backgroundImage, "and its stock icon was never written");
+  navItem.RemoveClass("Graphs");
+  navItem.AddClass("MatchReplay");
+  w.advance(1000);
+  assert.ok(ourIcon(), "and the replay item gets it back");
+  // the header mirrors about the clock: the Archmother's kills next to the clock like the Hidden King's (user
+  // 2026-12-20), each side's net worth between its kills and the clock
+  deq(w.f("RPNet1").GetParent().children.map((p) => p.id), ["RPNet1", "RPKills1", "RPTeamName1"],
+    "Hidden King side, laid out right to left from the clock");
+  deq(w.f("RPNet2").GetParent().children.map((p) => p.id), ["RPNet2", "RPKills2", "RPTeamName2"],
+    "Archmother side, left to right from the clock");
+});
+
+check("replay: a left or right drag turns and tilts, a middle drag and W A S D move, the wheel zooms at the cursor, Q E SPACE R", () => {
+  // How it could fail: drags do nothing or the wrong thing (no button on mouse events); a scroll during a drag
+  // zooms; keys fire without the focus; the wheel zooms about the centre instead of the cursor.
+  const w = replayWorld();
+  w.show();
+  const pad = w.f("RPPad");
+  const start = w.camera();
+  assert.equal(start.yaw, 0);
+  assert.equal(start.pitch, 50);
+  // a right drag (DragStart comes): 100 px right turns by -30 degrees, 50 px up tilts by +11
+  pad.events.onmousedown();
+  w.advance(100);
+  pad.events.DragStart(pad, {});
+  for (let i = 0; i < 10; i++) { w.mouse.x += 10; w.mouse.y -= 5; w.advance(17); }
+  pad.events.DragEnd(pad);
+  w.advance(1500);
+  let cam = w.camera();
+  assert.ok(Math.abs(cam.yaw + 30) < 0.05, `yaw ${cam.yaw}`);
+  assert.ok(Math.abs(cam.pitch - 61) < 0.05, `pitch ${cam.pitch}`);
+  assert.equal(cam.tx, 0, "an orbit does not move the focus");
+  // a middle drag (no DragStart): moves the map after 240 ms, no turn
+  pad.events.onmousedown();
+  for (let i = 0; i < 20; i++) { w.mouse.x -= 6; w.advance(17); }
+  pad.events.onmouseup();
+  w.advance(1500);
+  cam = w.camera();
+  assert.ok(Math.abs(cam.yaw + 30) < 0.05, "no turn");
+  assert.ok(cam.tx !== 0 || cam.ty !== 0, "the map moved");
+  // the wheel: the wheel panel scrolls (offsets grow upwards); zoom in by e^(0.0028 x 80) per notch
+  const input = w.f("RPInput");
+  const z0 = cam.z;
+  input.scrolloffset_y += 80;
+  w.advance(1200);
+  cam = w.camera();
+  assert.ok(Math.abs(cam.z / z0 - Math.exp(0.0028 * 80)) < 0.002, `zoom ${z0} -> ${cam.z}`);
+  // a scroll while the mouse is down is a drag-scroll, not a zoom
+  pad.events.onmousedown();
+  w.advance(50);
+  input.scrolloffset_y -= 80;
+  w.advance(100);
+  pad.events.onmouseup();
+  w.advance(1200);
+  assert.equal(w.camera().z, cam.z, "no zoom while pressed");
+  // keys: only the focused panel (a press focused the pad)
+  assert.ok(pad.focused, "a press gives the pad the key focus");
+  w.press("key_q");
+  w.advance(1500);
+  assert.ok(Math.abs(w.camera().yaw - 0) < 0.05, `Q turns +30: ${w.camera().yaw}`);
+  w.press("key_r");
+  w.advance(2000);
+  cam = w.camera();
+  deq([cam.yaw, cam.pitch, cam.z, cam.tx, cam.ty], [0, 50, 1, 0, 0], "R resets");
+  w.press("key_w");
+  w.advance(1500);
+  assert.ok(w.camera().ty > 0, "W moves the view north (the map down)");
+  const playing = () => w.f("RPPlay").classes.has("RPPlaying");
+  const was = playing();
+  w.press("key_space");
+  assert.equal(playing(), !was, "SPACE plays or pauses");
+  for (const l of w.logs.filter((l) => /^\[DPS\] replay: (drag|key|wheel)/.test(l))) assert.doesNotMatch(l, /NaN|Infinity/);
+});
+
+check("replay: no match on deadlock-api, deadlock-api down, or an old page without op mp: the screen says which, and TRY AGAIN asks again", () => {
+  // How it could fail: a failure leaves the loading bar up forever; the old page (no "mp") looks like a network
+  // error; TRY AGAIN does nothing.
+  const missing = replayWorld({ api: {} });
+  missing.show();
+  missing.advance(3000);
+  assert.match(missing.f("RPStatusText").text, /DOES NOT HAVE THIS MATCH'S POSITIONS YET/);
+  const down = replayWorld({ apiDown: true });
+  down.show();
+  down.advance(3000);
+  assert.match(down.f("RPStatusText").text, /DEADLOCK-API NOT REACHED/);
+  const root = down.f("RPView").GetParent();
+  assert.ok(root.classes.has("RPFailed") && !root.classes.has("RPBusy"), "failed, not loading");
+  down.web.apiDown = false;
+  down.web.api = { [REPLAY_ID]: replayMeta() };
+  down.f("RPRetry").events.onactivate();
+  down.advance(4000);
+  assert.ok(down.logs.some((l) => l.startsWith("[DPS] data replay ")), "TRY AGAIN loads it");
+  assert.ok(!root.classes.has("RPFailed"), "the message goes");
+  // the page as it was before op mp: its hello lists no "mp"
+  const saved = PAGE_SCRIPTS[PREFS_URL];
+  PAGE_SCRIPTS[PREFS_URL] = saved.replace(/ops: "r,w,it,mp[^"]*"/, 'ops: "r,w,it"');
+  assert.notEqual(PAGE_SCRIPTS[PREFS_URL], saved, "the page's hello ops were found");
+  try {
+    const old = replayWorld();
+    old.show();
+    old.advance(3000);
+    assert.match(old.f("RPStatusText").text, /THE REPLAY PAGE IS OUT OF DATE/);
+    assert.equal((old.web.urls || []).filter((u) => u.includes("%22o%22%3A%22mp%22")).length, 0, "an old page is not asked for chunks");
+  } finally {
+    PAGE_SCRIPTS[PREFS_URL] = saved;
+  }
+});
+
+check("replay: the page re-laying out (a new match) jumps the wheel panel: no zoom; another match starts from the whole map and loads its own data", () => {
+  // How it could fail (live 2026-12-20): opening another match moved the wheel panel 3,333 px at once, read as
+  // the wheel: zoom to the limit at the map's edge.
+  const w = replayWorld({ api: { [REPLAY_ID]: replayMeta(), 200000002: replayMeta() } });
+  w.show();
+  const input = w.f("RPInput");
+  input.scrolloffset_y = 0;
+  w.advance(2000);
+  let cam = w.camera();
+  deq([cam.z, cam.tx, cam.ty], [1, 0, 0], "no zoom, no move");
+  input.scrolloffset_y -= 80; // the wheel still works after the jump (centred again)
+  w.advance(1500);
+  assert.ok(w.camera().z < 1, "the wheel zooms out after the jump");
+  w.press("key_q");
+  w.advance(1500);
+  w.f("RPBind").__text = "200000002";
+  w.advance(4000);
+  cam = w.camera();
+  deq([cam.yaw, cam.z, cam.tx, cam.ty], [0, 1, 0, 0], "the whole map again");
+  assert.ok(w.logs.some((l) => l.startsWith('[DPS] data replay {"match":"200000002"')), "the other match loaded");
+});
+
+check("replay: closing the page drops the map (its textures) and pauses; the next show builds it again without asking deadlock-api again", () => {
+  const w = replayWorld();
+  w.show();
+  assert.equal(w.leaves().length, RP_VOL_PANELS);
+  assert.ok(w.f("RPPlay").classes.has("RPPlaying"), "plays on its own once loaded");
+  w.pg.RemoveClass("PageVisible");
+  w.advance(1000);
+  assert.equal(w.leaves().length, 0, "map dropped");
+  assert.ok(!w.f("RPPlay").classes.has("RPPlaying"), "paused");
+  w.pg.AddClass("PageVisible");
+  w.advance(1000);
+  assert.equal(w.leaves().length, RP_VOL_PANELS, "built again");
+  assert.equal(w.web.apiCalls.length, 1, "the replay data is kept for the match");
+});
+
+// helpers for the side panels, the feed and the map marks of a replay world
+const rpRows = (w, team) => findAll(w.f(team ? "RPTeam2" : "RPTeam1"), "Button").filter((b) => b.classes.has("RPRow"));
+const rpRow = (w, slot) => {
+  const meta = replayMeta().match_info.players.find((p) => p.player_slot === slot);
+  return rpRows(w, meta.team)[(slot - 1) % 6];
+};
+const rpLabels = (panel, cls) => findAll(panel, "Label").filter((l) => l.classes.has(cls));
+const rpPanels = (panel, cls) => findAll(panel, "Panel").filter((p) => p.classes.has(cls));
+const rpFeed = (w) => w.f("RPFeed").children.filter((c) => c.classes.has("RPFeedRow"));
+// the map times: the mid-boss pit's, then the two bridges' (their own marks, over the heroes)
+// the map's timers: the mid-boss, the two bridge buffs, the rift (pg_replay.js timerMark order)
+const rpTimers = (w) => rpPanels(w.f("RPMarks"), "RPTimerMark").map((p) => findAll(p, "Label")[0].text);
+const rpSeek = (w, t, dur = 240) => { w.mouse.x = 800 * t / dur; w.f("RPTrack").events.onmousedown(); w.f("RPTrack").events.onmouseup(); w.advance(500); };
+
+check("replay: heroes stand at their height from the demo; following one cuts the map above his floor, HEIGHT cuts it anywhere", () => {
+  // How it could fail: EV2 is not asked (no heights: everyone on the street) or decodes off by a second; the cut hides
+  // the wrong layers or none, or keeps cutting after unfollowing; the slider's ALL end still cuts.
+  const w = replayWorld({ demo: replayDemo() });
+  w.show();
+  w.advance(9000);
+  w.f("RPPlay").events.onactivate(); // pause
+  const leaves = () => w.leaves().filter((l) => l.classes.has("RPCityImg"));
+  const shownTop = () => leaves().filter((l) => l.style.visibility !== "collapse").length - 1;   // the highest layer
+  const heroY = (slot) => rpMarker(findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHero"))[slot - 1]).y;
+  // slot 3 goes up 1244 units at 100 s (about 40 px at this tilt); slot 4 stays on the street (it moves a few px)
+  rpSeek(w, 99);
+  const before = [heroY(3), heroY(4)];
+  rpSeek(w, 101);
+  assert.ok(heroY(3) < before[0] - 25, `slot 3 on the roof draws higher: ${heroY(3)} vs ${before[0]}`);
+  assert.ok(Math.abs(heroY(4) - before[1]) < 8, `slot 4 on the street does not: ${heroY(4)} vs ${before[1]}`);
+  // a hero in mid air gets a drop line to the surface under him, one on the ground none (user 2026-12-20: "don't make
+  // the hero buttons hover on the ground, rather when mid air you should have that line [to the] ground"): at 110 s
+  // slot 3 is at 1500 over a roof near 490 (GROUND), everyone else stands (or is off the map's surfaces)
+  {
+    const stemDraws = () => (w.f("RPMarks").children.find((c) => c.classes.has("RPStems")).__draws || [])
+      .filter((d) => /^#(6A98F0|F0A23A)/.test(d.color));
+    rpSeek(w, 60);
+    assert.equal(stemDraws().length, 0, "no drop lines with everyone on the ground");
+    rpSeek(w, 110);
+    const lines = stemDraws().filter((d) => d.n === 2), rings = stemDraws().filter((d) => d.n === 21);
+    assert.equal(lines.length, 1, "one drop line");
+    assert.equal(rings.length, 1, "one ring where it lands");
+    const b3 = rpMarker(findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHero"))[2]);
+    const [x0, y0, x1, y1] = lines[0].pts;
+    assert.ok(Math.abs(x1 - (b3.x + 20)) < 1 && Math.abs(y1 - (b3.y + 23)) < 1, "from slot 3's button");
+    assert.ok(y0 - y1 > 25 && lines[0].color.startsWith("#F0A23A"), `down to the roof under him, in his team's colour: ${(y0 - y1).toFixed(1)} px`);
+    const ringY = rings[0].pts.filter((_, i) => i % 2 === 1);
+    assert.ok(Math.min(...ringY) < y0 && Math.max(...ringY) > y0, "the ring is round the line's foot");
+  }
+  rpSeek(w, 120);
+  assert.equal(shownTop(), 46, "nothing cut");
+  const allCablePts = (w.f("RPMarks").children[0].__draws || []).filter((d) => /FF$/.test(d.color) || d.color === "#E8E2D4DD")
+    .reduce((s, d) => s + d.n, 0);
+  assert.ok(allCablePts > 100, `cables drawn: ${allCablePts}`);
+  assert.equal(w.f("RPCutText").text, "ALL");
+  // following slot 3 at 1500: cut at 1500 + 230 = 1730, in layer floor((1730 + 1066) / 115) = 24, the highest shown
+  rpRow(w, 3).events.onactivate();
+  w.advance(500);
+  assert.equal(shownTop(), 24, "the layers above slot 3's floor are hidden");
+  assert.equal(w.f("RPCutText").text, "FOLLOW");
+  // the lane cables are never cut (user 2026-12-20: "lanes should not get cut on the height follow"): every stretch
+  // still drawn, the higher ones too
+  const cablePts = () => ((w.f("RPMarks").children[0].__draws || []).filter((d) => /FF$/.test(d.color) || d.color === "#E8E2D4DD")
+    .reduce((s, d) => s + d.n, 0));
+  assert.ok(cablePts() >= allCablePts, `cables uncut while following: ${cablePts()} of ${allCablePts} points`);
+  rpSeek(w, 60);
+  assert.equal(shownTop(), 13, "back on the street (256 + 230 = 486: layer 13)");
+  rpRow(w, 3).events.onactivate(); // unfollow
+  w.advance(500);
+  assert.equal(shownTop(), 46, "unfollowed: nothing cut");
+  // HEIGHT: the left end cuts at layer 0's top (layer 1), the right end is ALL
+  const cut = w.f("RPCut");
+  cut.actuallayoutwidth = 100;
+  w.mouse.x = 0;
+  cut.events.onmousedown(); cut.events.onmouseup(); w.advance(300);
+  assert.equal(shownTop(), 1, "cut at the bottom");
+  w.advance(200);
+  const cutPts = (w.f("RPMarks").children[0].__draws || []).filter((d) => /FF$/.test(d.color) || d.color === "#E8E2D4DD")
+    .reduce((s, d) => s + d.n, 0);
+  assert.ok(cutPts >= allCablePts, `cables uncut by HEIGHT: ${cutPts} of ${allCablePts} points`);
+  const vol = JSON.parse(script("pg_replay.js").match(/const VOL = (\{.*\});/)[1]);
+  assert.equal(w.f("RPCutText").text, String(Math.round(vol.z0 + vol.dz)), "the cut's world height");
+  w.mouse.x = 99;
+  cut.events.onmousedown(); cut.events.onmouseup(); w.advance(300);
+  assert.equal(shownTop(), 46, "ALL");
+  assert.equal(w.f("RPCutText").text, "ALL");
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: the lane cables follow the troopers' push from the demo's zipline nodes (EV4), not only the Guardians", () => {
+  // How it could fail: EV4 is not asked or ZN decodes off; the stretches keep the Guardian rule (user 2026-12-20: "the
+  // zip line did not get updated when the minion is pushed"); a stretch takes a far node's owner; the cable is not
+  // redrawn when a node changes hands while paused.
+  const w = replayWorld({ demo: replayDemo() });
+  w.show();
+  w.advance(9000);
+  w.f("RPPlay").events.onactivate(); // pause
+  const draws = () => w.f("RPMarks").children[0].__draws || [];
+  const pts = (col) => draws().filter((d) => d.color === col).reduce((s, d) => s + d.n, 0);
+  // lane 1's third node is nobody's until 120 s: a hollow stretch (two edges) there, none on lanes 4 and 6
+  rpSeek(w, 100);
+  const hollow100 = pts("#E8E2D4DD"), sap100 = pts("#6A98F0FF"), amb100 = pts("#F0A23AFF");
+  assert.ok(hollow100 > 0, `a stretch nobody can ride at 100 s: ${hollow100}`);
+  rpSeek(w, 130);
+  assert.equal(pts("#E8E2D4DD"), 0, "the troopers pushed it: Amber's at 130 s");
+  assert.ok(pts("#F0A23AFF") > amb100, `more Amber: ${pts("#F0A23AFF")} vs ${amb100}`);
+  rpSeek(w, 190);
+  assert.ok(pts("#6A98F0FF") < sap100, `lane 1's Sapphire end pushed to Amber at 180 s: ${pts("#6A98F0FF")} vs ${sap100}`);
+  // (the Guardian rule alone would have kept lane 1 as it was until a Guardian fell, and then flipped a whole zone)
+  assert.ok(w.logs.some((l) => /12 zipline nodes/.test(l)), "the twelve nodes decoded");
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: a demo job that fails on the way is asked again on its own (32 s, 60 s, 120 s), then RETRY asks on a click", () => {
+  // How it could fail: one network error leaves the replay without its demo events (live 2026-12-20, "post network";
+  // user: "you need a refresher"); a retry comes before the page's 30 s hold is over and gets the same failure; the
+  // countdown does not move; RETRY does nothing.
+  const w = replayWorld({ demo: replayDemo() });
+  w.web.demoPostDown = 1;
+  w.show();
+  w.advance(9000);
+  const status = () => w.f("RPEvStatus").text;
+  const retryShown = () => w.f("RPEvRetry").classes.has("RPEvRetryOn");
+  assert.match(status(), /^DEMO EVENTS NOT REACHED · ASKING AGAIN IN 0:2\d \(1 \/ 3\)$/, status());
+  assert.ok(!retryShown(), "no RETRY while it asks again on its own");
+  w.advance(5000);
+  assert.match(status(), /IN 0:(1\d|2[0-3]) /, `the countdown moves: ${status()}`);
+  w.advance(30000);
+  assert.equal(status(), "", `reached on the second try: ${status()}`);
+  assert.ok(!retryShown());
+  deq(w.web.posts.filter((p) => !isCdJob(p)).length, 2, "two event job POSTs");
+  rpSeek(w, 160);
+  assert.ok(!w.f("RPKoth").classes.has("RPHidden"), "the demo's rift is there");
+  // every try fails: after the third RETRY shows, and a click starts again
+  const w2 = replayWorld({ demo: replayDemo() });
+  w2.web.demoPostDown = 4;
+  w2.show();
+  w2.advance(9000 + 33000 + 61000 + 121000);
+  assert.equal(w2.f("RPEvStatus").text, "DEMO EVENTS NOT REACHED: NO SOUL BAGS, URN, REJUVENATORS OR COOLDOWNS");
+  assert.ok(w2.f("RPEvRetry").classes.has("RPEvRetryOn"), "RETRY after the last try");
+  deq(w2.web.posts.filter((p) => !isCdJob(p)).length, 4, "the first ask and three more");
+  w2.advance(31000);   // (past the page's 30 s hold on the last failure)
+  w2.f("RPEvRetry").events.onactivate();
+  w2.advance(9000);
+  assert.equal(w2.f("RPEvStatus").text, "", "RETRY reached them");
+  assert.ok(!w2.f("RPEvRetry").classes.has("RPEvRetryOn"));
+  assert.ok(noBoardErrors(w) && noBoardErrors(w2));
+});
+
+check("replay: the demo's rift shows on the map with its capture ring and under the clock with each team's progress; each team's net worth beside the clock (EV3)", () => {
+  // How it could fail: EV3 is not asked or decodes off (no rift, wrong second, teams swapped); the meter or the icon
+  // stays after the rift; a blocked team is not greyed; the net worth is the wrong team's or a bucket off.
+  // (user 2026-12-20: "the rift icon ... with the circle halo radius of the rift", "the progress koth meter showing at
+  // the bottom [of the] timer", "the pink box is the team net worth")
+  const w = replayWorld({ demo: replayDemo() });
+  w.show();
+  w.advance(9000);
+  w.f("RPPlay").events.onactivate(); // pause
+  const koth = () => !w.f("RPKoth").classes.has("RPHidden");
+  const pcts = () => [0, 1].map((k) => w.f(`RPKothPct${k}`).text);
+  const rift = w.f("RPMarks").children.find((c) => c.classes.has("RPRift"));
+  const ring = () => (w.f("RPMarks").children[0].__draws || []).filter((d) => d.color === "#5CF2D8EE" && d.n === 65);
+  rpSeek(w, 100);
+  assert.ok(!koth() && !rpMarker(rift).shown, "no rift before its warning (120 s)");
+  // net worth: bucket 20 = Amber 600 + 40 x 20, Sapphire 500 + 30 x 20
+  deq([w.f("RPNetText1").text, w.f("RPNetText2").text], ["1.4K", "1.1K"], "each team's net worth at 100 s");
+  assert.ok(!w.f("RPNet1").classes.has("RPEmpty") && !w.f("RPNet2").classes.has("RPEmpty"));
+  rpSeek(w, 130);
+  assert.ok(koth(), "the meter from the warning");
+  assert.equal(w.f("RPKothState").text, "RIFT OPENS IN 0:10");
+  deq(pcts(), ["", ""], "no percent before it opens");
+  assert.ok(rpMarker(rift).shown && rift.classes.has("RPRiftWarn"), "the icon at the site, dim");
+  assert.equal(rpTimers(w)[3], "0:10", "the time to its opening under it");
+  assert.equal(ring().length, 0, "no ring before it opens");
+  // east site (x 7648): right of the map's centre
+  assert.ok(rpMarker(rift).x > 960, `east: ${rpMarker(rift).x}`);
+  rpSeek(w, 160);
+  deq(pcts().map((s) => Math.abs(parseFloat(s) - [50, 15][pcts().indexOf(s)]) <= 2), [true, true], `50 % and 15 %: ${pcts()}`);
+  assert.equal(w.f("RPKothFill0").style.width, pcts()[0], "the bar is its percent");
+  assert.equal(w.f("RPKothSouls").text, "1482", "the reward");
+  assert.ok(!rift.classes.has("RPRiftWarn"), "bright once open");
+  assert.ok(w.f("RPKothFill0").GetParent().GetParent().classes.has("RPKothActive"), "Amber is capturing");
+  assert.equal(ring().length, 1, "the capture radius drawn on the ground");
+  const arcs = (w.f("RPMarks").children[0].__draws || []).filter((d) => d.thickness > 3 && d.n < 65 && d.n > 5 &&
+    (d.color === "#F0A23AFF" || d.color === "#6A98F0FF") && d.softness === 1 && d.pts.length / 2 <= 34);
+  assert.ok(arcs.length >= 2, `each team's progress arc: ${arcs.length}`);
+  rpSeek(w, 167);
+  assert.ok(w.f("RPKothFill1").GetParent().GetParent().classes.has("RPKothBlocked"), "Sapphire blocked from 165 s");
+  rpSeek(w, 171);
+  assert.equal(w.f("RPKothState").text, "RIFT SECURED BY THE HIDDEN KING");
+  assert.ok(w.f("RPKoth").classes.has("RPKothWon0") && rift.classes.has("RPRiftWon0"), "in the scorer's colour");
+  assert.equal(w.f("RPKothFill0").style.width, "100%");
+  rpSeek(w, 185);
+  assert.ok(!koth() && !rpMarker(rift).shown, "gone 5 s after its zone (173 s)");
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: the demo events reach the feed, the side panels and the map (deadlock-api demo job via op ev)", () => {
+  // How it could fail: op ev is never asked, or asked on a fresh page (a second 1 MB metadata download); a handle or
+  // a controller maps to the wrong slot; the tick -> clock calibration is off; a feed row is missing or shows the
+  // wrong players; assists, the exact ultimate cooldown, the urn carrier or the rejuvenator crystals do not follow.
+  const w = replayWorld({ demo: replayDemo() });
+  w.show();
+  w.advance(9000);
+  const got = w.logs.find((l) => l.startsWith("[DPS] replay: demo events for 200000001"));
+  assert.ok(got, `demo events: ${w.logs.filter((l) => l.includes("demo")).slice(-3).join(" / ")}`);
+  assert.match(got, /1 kills, 2 soul bags, 2 rejuvenator rows, 2 bosses, 3 urn rows, 1 casts, 1 ult cooldowns, heights for 12 heroes/);
+  assert.equal(w.web.apiCalls.length, 1, "op ev reuses the page's metadata");
+  assert.deepEqual(w.web.demoCalls.slice(0, 2), [`POST ${DEMO_URL}`, `GET ${DEMO_URL}/j1`], "one job, polled");
+  assert.equal(w.web.downloads.filter((u) => /j1-/.test(u)).length, 16, "every result once (EV4: deadlock-api's cap of 16 queries a job)");
+  assert.equal(w.web.evPost.queries.length, 16, "one job of 16 queries");
+  w.f("RPPlay").events.onactivate(); // pause
+  // the kill at 99.4 s: killer chip, slot 8's head (assist), slot 7's ability, the souls, FIRST BLOOD
+  rpSeek(w, 100);
+  const kill = rpFeed(w).find((r) => r.classes.has("RPFeed_kill"));
+  assert.ok(kill, "a kill row");
+  assert.equal(rpPanels(kill, "RPFeedChip").length, 2, "killer and victim");
+  assert.equal(findAll(kill, "CitadelHeroImage").filter((p) => p.classes.has("RPFeedSmallHero")).length, 1, "one assist");
+  assert.ok(findAll(kill, "Image").some((p) => p.classes.has("RPFeedAbility")), "the killing ability's icon");
+  assert.equal(rpLabels(kill, "RPFeedGoldN")[0].text, "500");
+  assert.ok(rpLabels(kill, "RPFeedTag").some((l) => l.text === "FIRST BLOOD"));
+  assert.equal(rpLabels(rpRow(w, 8), "RPRowStat")[0].text, "0 / 0 / 1", "slot 8's assist");
+  assert.equal(rpLabels(rpRow(w, 7), "RPRowStat")[0].text, "1 / 0 / 0");
+  // soul bags: recovered (no tag), stolen (STOLEN)
+  rpSeek(w, 126);
+  const bags = rpFeed(w).filter((r) => r.classes.has("RPFeed_bag"));
+  assert.equal(bags.length, 2);
+  assert.deepEqual(bags.map((b) => rpLabels(b, "RPFeedTag").map((l) => l.text).join()), ["STOLEN", ""], "newest on top");
+  // mid-boss down at 128 s: crystals until both are claimed, back 420 s after the kill
+  rpSeek(w, 129);
+  const pit = rpPanels(w.f("RPMarks"), "RPPit")[0];
+  assert.ok(pit.classes.has("RPPitDown") && pit.classes.has("RPPitCrystal"), "down, crystals on the ground");
+  assert.equal(rpTimers(w)[0], "6:59");
+  assert.ok(rpFeed(w).some((r) => r.classes.has("RPFeed_mid")), "the mid-boss row");
+  rpSeek(w, 132);
+  assert.ok(pit.classes.has("RPPitDown") && !pit.classes.has("RPPitCrystal"), "both crystals claimed");
+  const rejuv = rpFeed(w).filter((r) => r.classes.has("RPFeed_rejuv"));
+  assert.equal(rejuv.length, 2);
+  assert.equal(rpLabels(rejuv[0], "RPFeedTag")[0].text, "STOLEN", "slot 9 took Amber's crystal");
+  // the urn: slot 2 stands on it at 145 s; Amber delivers at 200 s
+  rpSeek(w, 146);
+  assert.ok(rpFeed(w).some((r) => r.classes.has("RPFeed_urnTake")), "picked up");
+  const heroes = findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHero"));
+  assert.ok(heroes[1].classes.has("RPCarry"), "slot 2 carries the urn");
+  assert.ok(!heroes[0].classes.has("RPCarry"));
+  rpSeek(w, 201);
+  const back = rpFeed(w).find((r) => r.classes.has("RPFeed_urnReturn"));
+  assert.ok(back, "delivered");
+  assert.equal(rpLabels(back, "RPFeedGoldN")[0].text, "247");
+  assert.ok(!heroes[1].classes.has("RPCarry"), "no carrier after the delivery");
+  // slot 5: Siphon Life cast at 90 s (an estimate from the game file's cooldown), the ultimate's own cooldown 100-160 s
+  const abil = (i) => rpPanels(rpRow(w, 5), "RPAbil")[i];
+  rpSeek(w, 92);
+  assert.ok(abil(0).classes.has("RPCooling") && abil(0).classes.has("RPEst"), "estimated cooldown");
+  assert.match(rpLabels(abil(0), "RPAbilCdN")[0].text, /^~\d+$/);
+  rpSeek(w, 110);
+  assert.ok(abil(3).classes.has("RPCooling") && !abil(3).classes.has("RPEst"), "the ultimate's exact cooldown");
+  assert.equal(rpLabels(abil(3), "RPAbilCdN")[0].text, "50");
+  assert.match(String(rpPanels(abil(3), "RPAbilCd")[0].style.clip), /^radial\(50% 50%, 0deg, 300deg\)$/);
+  rpSeek(w, 170);
+  assert.ok(!abil(3).classes.has("RPCooling"), "ready again");
+  assert.equal(w.f("RPEvStatus").text, "", "nothing missing");
+});
+
+check("replay: the exact cooldowns come from a second demo job (op ev version 5) once the events are in, and replace the estimates", () => {
+  // How it could fail: the cooldown job is never asked, or asked before the events (the page builds on their job); its
+  // windows decode off (base 36 gaps and lengths) or land on the wrong slot or ability; an active item's cooldown is
+  // missing; a page without it (no op cd) is asked anyway.
+  const w = replayWorld({ demo: replayDemo(), cdJob: replayCdJob() });
+  w.show();
+  w.advance(12000);
+  w.f("RPPlay").events.onactivate(); // pause
+  assert.ok(w.web.cdPost && isCdJob(w.web.cdPost), "the cooldown job was posted");
+  assert.ok(w.web.posts.indexOf(w.web.cdPost) > w.web.posts.indexOf(w.web.evPost), "after the events' job");
+  assert.ok(w.logs.some((l) => /exact cooldowns for 200000001 in \d+ ms: \d+ ability \/ item records/.test(l)), "decoded");
+  const ab = (i) => rpPanels(rpRow(w, 5), "RPAbil")[i];
+  const n = (i) => rpLabels(ab(i), "RPAbilCdN")[0].text;
+  rpSeek(w, 92);
+  assert.ok(ab(0).classes.has("RPCooling") && !ab(0).classes.has("RPEst"), "Siphon Life's exact cooldown");
+  assert.match(n(0), /^1[34]$/, `to 105 s (rescaled at 95 s, one window): ${n(0)}`);
+  rpSeek(w, 160);
+  assert.match(n(0), /^1[01]$/, `the second window to 170 s: ${n(0)}`);
+  // Cold Front (no cast in the events: no estimate) is cooling from the demo alone
+  rpSeek(w, 40);
+  const tile = rpPanels(rpRow(w, 5), "RPItem").find((p) => findAll(p, "Image").some((i) => /cold_front/.test(i.src || "")));
+  assert.ok(tile && tile.classes.has("RPCooling") && !tile.classes.has("RPEst"), "the active item's exact cooldown");
+  assert.match(rpLabels(tile, "RPItemCdN")[0].text, /^2[23]$/, `its seconds left (to 62 s), no ~: ${rpLabels(tile, "RPItemCdN")[0].text}`);
+  rpSeek(w, 70);
+  assert.ok(!tile.classes.has("RPCooling") && rpLabels(tile, "RPItemCdN")[0].text === "", "over at 62 s");
+  assert.equal(w.f("RPEvStatus").text, "", "nothing missing");
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: exact charges count on the icon and the recharge shows only with none left; the ultimate is read with the rows' ticks", () => {
+  // How it could fail: no counter on a charge ability (user 2026-12-21: "show the charges count on the ability icon"),
+  // or a guessed one (~) while the demo has the count; the recharge sweeps while a charge is left; an ultimate whose start
+  // the engine dates back or holds near ready (Ivy's Air Drop: start and end moved together while she takes damage)
+  // merges into one long window (user: "the ivy ultimate is 400+s when it's just 100s").
+  const meta = replayMeta();
+  const learn = (slot, id) => meta.match_info.players.find((p) => p.player_slot === slot).items.push({ game_time_s: 10, item_id: id,
+    upgrade_id: 0, sold_time_s: 0, flags: 0, imbued_ability_id: 0, upgrade_info: 1 << 16 });
+  learn(12, 1235098866);
+  learn(7, 3503044146); // slot 7 = hero 8: Heavy Barrage
+  const demo = replayDemo();
+  const GST = 47.671875, tk = (t) => Math.round(t * 64);
+  // slot 7's ultimate (controller entity 27; the match is 240 s): cast at 60 s with its start dated back to 30 s (ends
+  // 130 s); held 3.5 s from ready from 139.5 s to 146.5 s (start and end + 1 s a row); cast again at 160 s (to 260 s)
+  demo[8].push({ tick: tk(60), e: 27, s: GST + 30, en: GST + 130 });
+  for (let k = 0; k <= 7; k++) demo[8].push({ tick: tk(139.5 + k), e: 27, s: GST + 43 + k, en: GST + 143 + k });
+  demo[8].push({ tick: tk(160), e: 27, s: GST + 160, en: GST + 260 });
+  const w = replayWorld({ api: { [REPLAY_ID]: meta }, demo, cdJob: replayCdJob() });
+  w.show();
+  w.advance(12000);
+  w.f("RPPlay").events.onactivate(); // pause
+  const ab = (slot, i) => rpPanels(rpRow(w, slot), "RPAbil")[i];
+  const n = (slot, i) => rpLabels(ab(slot, i), "RPAbilCdN")[0].text;
+  const chg = (slot, i) => rpLabels(ab(slot, i), "RPAbilChg")[0].text;
+  rpSeek(w, 80);
+  assert.equal(chg(12, 0), "2", "both charges, exact (no ~)");
+  rpSeek(w, 105);
+  assert.equal(chg(12, 0), "1");
+  assert.ok(ab(12, 0).classes.has("RPCooling") && !ab(12, 0).classes.has("RPEst"), "the lockout between charges");
+  assert.match(n(12, 0), /^[23]$/, `to 107.5 s, not the recharge to 128 s: ${n(12, 0)}`);
+  rpSeek(w, 112);
+  assert.ok(!ab(12, 0).classes.has("RPChgEmpty") || chg(12, 0) === "0", "none left");
+  assert.equal(chg(12, 0), "0");
+  rpSeek(w, 120);
+  assert.match(n(12, 0), /^[89]$/, `none left: the recharge to 128 s: ${n(12, 0)}`);
+  rpSeek(w, 130);
+  assert.equal(chg(12, 0), "1");
+  assert.ok(!ab(12, 0).classes.has("RPCooling"), "a charge left, its recharge to 156 s not swept");
+  rpSeek(w, 160);
+  assert.equal(chg(12, 0), "2");
+  assert.ok(!ab(5, 0).classes.has("RPHasChg"), "no counter without charges");
+  // slot 7's ultimate: ready before its cast, 70 s from it, the hold as its own few seconds, then the next cast
+  rpSeek(w, 50);
+  assert.ok(!ab(7, 3).classes.has("RPCooling"), "ready at 50 s: the start dated back to 30 s is not shown before the cast");
+  rpSeek(w, 90);
+  assert.ok(ab(7, 3).classes.has("RPCooling") && !ab(7, 3).classes.has("RPEst"));
+  assert.match(n(7, 3), /^(39|40|41)$/, `to 130 s: ${n(7, 3)}`);
+  rpSeek(w, 135);
+  assert.ok(!ab(7, 3).classes.has("RPCooling"), "ready between 130 s and the hold");
+  rpSeek(w, 143);
+  assert.match(n(7, 3), /^[5-8]$/, `held to 150 s: ${n(7, 3)}`);
+  rpSeek(w, 200);
+  assert.match(n(7, 3), /^(59|60|61)$/, `the next cast, to 260 s (not one window from 30 s): ${n(7, 3)}`);
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: troopers show as circles in their team's colour where the game's minimap has them, between its samples", () => {
+  // How it could fail: no troopers (user 2026-12-21: "we need the minion to be shown as a circle"); a parked slot
+  // shows at the map's edge; the teams swap; a trooper jumps from sample to sample instead of walking; the page is asked
+  // for version 6 without its op tr.
+  const w = replayWorld({ demo: replayDemo(), cdJob: replayCdJob() });
+  w.show();
+  w.advance(12000);
+  w.f("RPPlay").events.onactivate(); // pause
+  assert.ok(w.web.cdPost.queries.some(isTrQuery), "the trooper query rides on the cooldown job (version 6)");
+  assert.ok(w.logs.some((l) => /troopers: \d+ tracks over \d+ samples/.test(l)), "decoded");
+  const dots = () => findAll(w.f("RPTroopers"), "Panel").filter((p) => p.classes.has("RPTrooper") && p.style.visibility !== "collapse");
+  rpSeek(w, 40);
+  assert.equal(dots().length, 0, "none yet (the parked slot is not shown)");
+  rpSeek(w, 55);
+  assert.equal(dots().length, 1);
+  assert.ok(dots()[0].classes.has("RPTeam0"), "Amber's");
+  const x55 = parseFloat(dots()[0].style.x);
+  rpSeek(w, 65);
+  assert.equal(dots().length, 2);
+  assert.equal(dots().filter((d) => d.classes.has("RPTeam1")).length, 1, "and Sapphire's");
+  const amber = () => dots().find((d) => d.classes.has("RPTeam0"));
+  const x65 = parseFloat(amber().style.x);
+  assert.ok(x65 > x55 + 5, `walking east: ${x55} -> ${x65}`);
+  rpSeek(w, 65.25);
+  const mid = parseFloat(amber().style.x);
+  rpSeek(w, 65.5);
+  assert.ok(mid > x65 && mid < parseFloat(amber().style.x), "smooth between samples");
+  rpSeek(w, 90);
+  assert.equal(dots().length, 0, "gone after 80 s");
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: Z draws with the mouse while a middle drag turns and W A S D move, X changes the colour, C takes a stroke away, CLEAR and a new match clear", () => {
+  // How it could fail: Z or X do nothing (user 2026-12-21: "Z and X to toggle the drawing and colors"); drawing locks
+  // the camera ("I don't want [that] when drawing it will limit your camera into a fix position"); the roles are not
+  // "middle to move the camera and the move keys to pan and the mouse to draw": a left or right drag (DragStart) must
+  // draw, a middle drag (none) turn and tilt, W A S D move; a stroke stays on the screen instead of on the map when the
+  // camera moves; strokes carry over to another match.
+  const w = replayWorld();
+  w.show();
+  w.advance(2000);
+  const pad = w.f("RPPad");
+  const segs = () => findAll(w.f("RPDraw"), "Panel").filter((p) => p.classes.has("RPDrawSeg") && p.style.visibility !== "collapse");
+  // a left or right drag: DragStart ~150 ms in
+  const mouseDrag = (steps, ddx, ddy) => {
+    pad.events.onmousedown();
+    w.advance(150);
+    pad.events.DragStart(pad, {});
+    for (let i = 0; i < steps; i++) { w.mouse.x += ddx; w.mouse.y += ddy; w.advance(17); }
+    pad.events.DragEnd(pad);
+    w.advance(600);
+  };
+  // a middle drag: onmousedown, the moves, onmouseup, no DragStart
+  const middle = (steps, ddx, ddy) => {
+    pad.events.onmousedown();
+    for (let i = 0; i < steps; i++) { w.mouse.x += ddx; w.mouse.y += ddy; w.advance(17); }
+    pad.events.onmouseup();
+    w.advance(600);
+  };
+  pad.events.onmousedown();
+  pad.events.onmouseup();
+  w.advance(100);
+  w.press("key_z");
+  assert.equal(w.f("RPDrawBtn").text, "ON (Z)");
+  assert.match(w.f("RPHint").text, /DRAWING: DRAG TO DRAW .*MIDDLE DRAG: TURN AND TILT .*W A S D: MOVE/);
+  const swatch = () => w.f("RPDrawSwatch").style.backgroundColor;
+  const c0 = swatch();
+  w.press("key_x");
+  assert.notEqual(swatch(), c0, "X: the next colour");
+  const cam0 = w.camera();
+  // a left or right drag draws: a stroke from the press point, the map not turned
+  mouseDrag(20, 8, 3);
+  w.advance(1500);
+  deq([w.camera().yaw, w.camera().pitch, w.camera().tx, w.camera().ty], [cam0.yaw, cam0.pitch, cam0.tx, cam0.ty], "drawing does not move the map");
+  const n1 = segs().length;
+  assert.ok(n1 >= 15, `a stroke of segments: ${n1}`);
+  assert.equal(segs()[0].style.backgroundColor, swatch(), "in the chosen colour");
+  // a middle drag while drawing turns and tilts (after the 320 ms wait for a DragStart), draws nothing
+  const before = segs()[0].style.x + segs()[0].style.y;
+  const yaw0 = w.camera().yaw;
+  middle(40, 4, 0);
+  w.advance(1500);
+  assert.ok(w.camera().yaw < yaw0 - 5, `a middle drag turns while drawing: ${yaw0} -> ${w.camera().yaw}`);
+  assert.equal(segs().length, n1, "and draws nothing");
+  assert.notEqual(segs()[0].style.x + segs()[0].style.y, before, "the stroke turned with the map");
+  // W moves the map while drawing
+  const ty0 = w.camera().ty;
+  w.press("key_w");
+  w.advance(1500);
+  assert.ok(w.camera().ty !== ty0, "W moves the map while drawing");
+  assert.equal(segs().length, n1, "the stroke stays");
+  // a DragStart that comes late (after the middle-button wait began a turn) draws, the turn undone
+  const yaw1 = w.camera().yaw;
+  pad.events.onmousedown();
+  for (let i = 0; i < 22; i++) { w.mouse.x += 3; w.advance(17); }
+  pad.events.DragStart(pad, {});
+  for (let i = 0; i < 10; i++) { w.mouse.x += 5; w.advance(17); }
+  pad.events.DragEnd(pad);
+  w.advance(1500);
+  assert.ok(Math.abs(w.camera().yaw - yaw1) < 0.05, `a late DragStart: the turn undone (${yaw1} -> ${w.camera().yaw})`);
+  assert.ok(segs().length > n1, "and it draws");
+  // C takes it away
+  w.press("key_c");
+  w.advance(300);
+  assert.equal(segs().length, n1, "C: the last stroke away");
+  // drawing off: a left or right drag turns again, a middle drag moves the map
+  w.press("key_z");
+  const yaw2 = w.camera().yaw;
+  mouseDrag(10, 10, 0);
+  w.advance(1500);
+  assert.ok(Math.abs(w.camera().yaw - (yaw2 - 30)) < 0.05, `off: a drag turns: ${yaw2} -> ${w.camera().yaw}`);
+  const t0 = w.camera();
+  middle(30, -4, 0);
+  w.advance(1500);
+  assert.ok(w.camera().tx !== t0.tx || w.camera().ty !== t0.ty, "off: a middle drag moves the map");
+  assert.equal(segs().length, n1);
+  w.press("key_z");
+  w.f("RPDrawClear").events.onactivate();
+  w.advance(300);
+  assert.equal(segs().length, 0, "CLEAR");
+  // a stroke, then another match: gone
+  mouseDrag(10, -10, 0);
+  assert.ok(segs().length > 0);
+  w.f("RPBind").__text = "200000002";
+  w.advance(3000);
+  assert.equal(segs().length, 0, "another match: the drawing is gone");
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: Z keeps the camera's tilt; the burger button opens TRAILS, BUILDINGS, HEIGHT, DRAW and the markers' key, a press on the map closes it", () => {
+  // How it could fail: Z puts the tilt back to 50 degrees (user 2026-12-21: "I dislike the camera change ... when on or
+  // off the drawing"); the settings are not in the menu ("the settings button should open a burger menu and it will
+  // have the trails building type and the drawing setting there"); the menu does not open or close.
+  const w = replayWorld();
+  w.show();
+  w.advance(2000);
+  const pad = w.f("RPPad"), root = w.f("RPView").GetParent();
+  // tilt by a drag (50 px up: +11 degrees), then Z twice
+  pad.events.onmousedown();
+  w.advance(100);
+  pad.events.DragStart(pad, {});
+  for (let i = 0; i < 10; i++) { w.mouse.y -= 5; w.advance(17); }
+  pad.events.DragEnd(pad);
+  w.advance(1500);
+  const tilt = w.camera().pitch;
+  assert.ok(Math.abs(tilt - 61) < 0.05, `tilted: ${tilt}`);
+  w.press("key_z");
+  w.advance(1500);
+  assert.equal(w.camera().pitch, tilt, "Z on: the tilt stays");
+  w.press("key_z");
+  w.advance(1500);
+  assert.equal(w.camera().pitch, tilt, "Z off: the tilt stays");
+  // the menu
+  const menu = w.f("RPMenu");
+  assert.ok(!root.classes.has("RPMenuOpen"), "closed at first");
+  for (const id of ["RPTrailMinus", "RPTrailLife", "RPTrailPlus", "RPShaderOn", "RPShaderOff", "RPCut", "RPDrawBtn", "RPDrawColor", "RPDrawClear"]) {
+    assert.ok(menu.FindChildTraverse(id), `${id} is in the menu`);
+  }
+  assert.ok(!w.f("RPView").GetParent().FindChildTraverse("RPMapTools"), "no tools panel over the right team any more");
+  w.f("RPMenuBtn").events.onactivate();
+  assert.ok(root.classes.has("RPMenuOpen"), "the burger button opens it");
+  w.f("RPMenuBtn").events.onactivate();
+  assert.ok(!root.classes.has("RPMenuOpen"), "and closes it");
+  w.f("RPMenuBtn").events.onactivate();
+  w.f("RPDrawBtn").events.onactivate();
+  assert.equal(w.f("RPDrawBtn").text, "ON (Z)", "the menu's DRAW button");
+  assert.ok(root.classes.has("RPMenuOpen"), "using the menu keeps it open");
+  pad.events.onmousedown();
+  pad.events.onmouseup();
+  w.advance(100);
+  assert.ok(!root.classes.has("RPMenuOpen"), "a press on the map closes it");
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: the play bar marks kills, buildings destroyed, rejuvenators taken and urns delivered in the team's colour", () => {
+  // How it could fail: only deaths and objectives are marked (user 2026-12-21: "the playbar markers should also [show]
+  // player died, rejuv claimed, buildings destroyed and urn deposited"); a mark in the wrong team's colour or place.
+  // The synthetic demo: slot 1 (Amber) killed at 99.4 s; rejuvenators taken by slot 3 (Amber) at 130 s and slot 9
+  // (Sapphire) at 131 s; Amber's lane-1 Guardian down at 150 s; Amber delivers the urn at 200 s (the match is 240 s).
+  const w = replayWorld({ demo: replayDemo() });
+  w.show();
+  w.advance(12000);
+  const marks = (cls) => findAll(w.f("RPTicks"), "Panel").filter((p) => p.classes.has(cls));
+  const at = (p) => parseFloat(p.style.x);
+  const kills = marks("RPTickKill");
+  assert.equal(kills.length, 1);
+  assert.ok(kills[0].classes.has("RPTeam1") && Math.abs(at(kills[0]) - 99.4 / 2.4) < 0.3, `Sapphire's kill at 99.4 s: ${kills[0].style.x}`);
+  const objs = marks("RPTickObj"), gems = marks("RPTickGem");
+  assert.ok(objs.length >= 1 && gems.length === objs.length, `buildings: ${objs.length} lines, ${gems.length} diamonds`);
+  const guardian = objs.find((p) => Math.abs(at(p) - 150 / 2.4) < 0.3);
+  assert.ok(guardian && guardian.classes.has("RPTeam1"), "the Guardian at 150 s, Sapphire's");
+  const rejuv = marks("RPTickRejuv");
+  assert.equal(rejuv.length, 2, "two rejuvenators");
+  assert.ok(rejuv.some((p) => p.classes.has("RPTeam0") && Math.abs(at(p) - 130 / 2.4) < 0.3), "Amber's at 130 s");
+  assert.ok(rejuv.some((p) => p.classes.has("RPTeam1") && Math.abs(at(p) - 131 / 2.4) < 0.3), "Sapphire's at 131 s");
+  const urn = marks("RPTickUrn");
+  assert.equal(urn.length, 1);
+  assert.ok(urn[0].classes.has("RPTeam0") && Math.abs(at(urn[0]) - 200 / 2.4) < 0.3, `Amber's urn at 200 s: ${urn[0].style.x}`);
+  assert.ok(w.logs.some((l) => /markers: 1 kills, \d+ buildings, 2 rejuvenators, 1 urns/.test(l)), "logged");
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: a trail runs through its player's button, at his height (a player up on a roof)", () => {
+  // How it could fail: the trail stays at street level while the button stands at the player's height, so in the 3D
+  // view it drifts away from him (user 2026-12-21: "the trails should also follow the player buttons").
+  // Slot 3 is up at 1500 from 100 s to 140 s (the demo's heights; the street is 256).
+  const w = replayWorld({ demo: replayDemo() });
+  w.show();
+  w.advance(12000);
+  w.f("RPPlay").events.onactivate(); // pause
+  rpSeek(w, 120);
+  findAll(rpRow(w, 3), "Button").find((b) => b.classes.has("RPRowBar")).events.onactivate();
+  w.advance(300);
+  const segs = findAll(w.f("RPTrails"), "Panel").filter((p) => p.classes.has("RPTrailSeg") && p.style.visibility !== "collapse");
+  assert.ok(segs.length > 5, `slot 3's trail: ${segs.length} segments`);
+  // the newest segment's far end (its centre + half its length along its angle) is the button's centre
+  const end = (sg) => {
+    const w0 = parseFloat(sg.style.width), a = Number(/rotateZ\((-?[\d.]+)deg\)/.exec(sg.style.transform)[1]) * Math.PI / 180;
+    const cx = parseFloat(sg.style.x) + w0 / 2, cy = parseFloat(sg.style.y) + 3, half = (w0 - 2) / 2;
+    return [[cx + half * Math.cos(a), cy + half * Math.sin(a)], [cx - half * Math.cos(a), cy - half * Math.sin(a)]];
+  };
+  const hero = findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHero"))[2];
+  const hc = [parseFloat(hero.style.x) + 20, parseFloat(hero.style.y) + 23];
+  const best = Math.min(...segs.flatMap((sg) => end(sg).map(([x, y]) => Math.hypot(x - hc[0], y - hc[1]))));
+  assert.ok(best < 3, `the trail reaches the button (${best.toFixed(1)} px off)`);
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: without the exact windows an ultimate's merged rows never outgrow its cooldown", () => {
+  // How it could fail: the EV rows (no ticks) of a held ultimate chain into one window of several hundred seconds
+  // (Ivy's Air Drop read 676.6 .. 1149.8 in 150434964).
+  const demo = replayDemo();
+  const GST = 47.671875, tk = (t) => Math.round(t * 64);
+  // slot 7 (hero 8, Heavy Barrage learned at 10 s: 200 s): rows every 20 s, each a full cooldown from its start, so
+  // each starts inside the one before (the old merge: one window 20 .. 320 s)
+  const meta = replayMeta();
+  meta.match_info.players.find((p) => p.player_slot === 7).items.push({ game_time_s: 10, item_id: 3503044146, upgrade_id: 0,
+    sold_time_s: 0, flags: 0, imbued_ability_id: 0, upgrade_info: 1 << 16 });
+  for (let k = 0; k < 6; k++) demo[8].push({ tick: tk(20 + 20 * k), e: 27, s: GST + 20 + 20 * k, en: GST + 220 + 20 * k });
+  const w = replayWorld({ api: { [REPLAY_ID]: meta }, demo });
+  w.show();
+  w.advance(12000);
+  w.f("RPPlay").events.onactivate();
+  const ult = rpPanels(rpRow(w, 7), "RPAbil")[3];
+  const T = vm.runInNewContext(read("panorama/scripts/detailed_postgame/pg_replay_tables.js") + "; RP_TABLES");
+  const longest = Math.max(...T.abilities[T.heroes["8"][3]][1]);
+  let most = 0;
+  for (let t = 20; t <= 235; t += 5) {
+    rpSeek(w, t);
+    const v = Number(rpLabels(ult, "RPAbilCdN")[0].text.replace("~", "")) || 0;
+    if (v > most) most = v;
+  }
+  assert.ok(most > 0 && most <= longest + 5, `the longest countdown ${most} s, the cooldown ${longest} s`);
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: estimated cooldowns apply the items' cooldown reduction and duration, start when the channel ends, and count charges", () => {
+  // How it could fail: an item's cooldown reduction or duration is ignored (user 2026-12-20: "if the player has a
+  // cooldown or duration increase the ability cooldown should be applied"); the sweep starts at the cast of an ability
+  // whose cooldown waits for its channel ("the cooldown does not start [at the cast], only when casting is done"); a
+  // charge ability shows a cooldown while it still has a charge, or none once it has none.
+  const meta = replayMeta();
+  const pl = (slot) => meta.match_info.players.find((p) => p.player_slot === slot);
+  const buy = (slot, t, id, info) => pl(slot).items.push({ game_time_s: t, item_id: id, upgrade_id: 0, sold_time_s: 0, flags: 0,
+    imbued_ability_id: 0, upgrade_info: info || 0 });
+  // slot 6 plays hero 88 (Hexing Brew 2003165630: cooldown 28 s, 1 s channel, the cooldown from the channel's end,
+  // the channel x the ability duration items); Improved Cooldown (20 %) and Superior Duration (+28 %) from 50 s
+  pl(6).hero_id = 88;
+  pl(6).items = [];
+  buy(6, 10, 2003165630, 1 << 16);
+  buy(6, 50, 3261353684);
+  buy(6, 50, 2717651715);
+  // slot 12 (hero 14): Explosive Barrel (1235098866: 2 charges at levels 1 and 2, 3 from the second upgrade, 28 s each,
+  // 7.5 s between charges); slot 6 also uses Cold Front (an active item, 25 s) at 140 s
+  buy(12, 10, 1235098866, 1 << 16);
+  buy(6, 20, 1976391348);
+  const demo = replayDemo();
+  const h = (s) => (5 << 14) | (100 + s);
+  demo[6].push({ tick: 100 * 64, p: h(6), c: h(6), n: "ability_baba_hexing_brew" },
+    { tick: 100 * 64, p: h(12), c: h(12), n: "ability_explosive_barrel" }, { tick: 102 * 64, p: h(12), c: h(12), n: "ability_explosive_barrel" },
+    { tick: 140 * 64, p: h(6), c: h(6), n: "upgrade_cold_front" });
+  const w = replayWorld({ api: { [REPLAY_ID]: meta }, demo });
+  w.show();
+  w.advance(9000);
+  w.f("RPPlay").events.onactivate(); // pause
+  const ab = (slot, i) => rpPanels(rpRow(w, slot), "RPAbil")[i];
+  const n = (slot, i) => rpLabels(ab(slot, i), "RPAbilCdN")[0].text;
+  // Hexing Brew: channelling from 100 s, the cooldown from 101 + 1 x 1.28 = 101.28 s for 28 x 0.8 = 22.4 s (to 123.68)
+  rpSeek(w, 100.5);
+  assert.ok(ab(6, 2).classes.has("RPActive") && !ab(6, 2).classes.has("RPCooling"), "channelling: lit, no sweep yet");
+  assert.equal(n(6, 2), "");
+  rpSeek(w, 110);
+  assert.ok(ab(6, 2).classes.has("RPCooling") && ab(6, 2).classes.has("RPEst"), "then its cooldown");
+  // (the demo's clock is calibrated on the kill, about half a second off the ticks: a second either way)
+  assert.match(n(6, 2), /^~1[45]$/, `28 s less 20 %, from the channel's end (13.68 s left): ${n(6, 2)}`);
+  rpSeek(w, 125);
+  assert.ok(!ab(6, 2).classes.has("RPCooling"), "ready at 123.7 s, not 128 s or 129 s");
+  // Explosive Barrel: used at 100 s and 102 s; between charges 7.5 s; no charge left until 128 s, the second at 156 s.
+  // The counter (user 2026-12-21: "show the charges count on the ability icon"), ~ as estimated
+  const chg = (slot, i) => rpLabels(ab(slot, i), "RPAbilChg")[0];
+  rpSeek(w, 99);
+  assert.ok(ab(12, 0).classes.has("RPHasChg") && chg(12, 0).text === "~2", `both charges: ${chg(12, 0).text}`);
+  assert.ok(!ab(6, 2).classes.has("RPHasChg") && chg(6, 2).text === "", "no counter on an ability without charges");
+  rpSeek(w, 105);
+  assert.ok(ab(12, 0).classes.has("RPCooling"), "the lockout between charges");
+  assert.match(n(12, 0), /^~[56]$/, n(12, 0));
+  assert.equal(chg(12, 0).text, "~0");
+  assert.ok(ab(12, 0).classes.has("RPChgEmpty"), "none left: the counter in red");
+  rpSeek(w, 115);
+  assert.match(n(12, 0), /^~1[34]$/, `no charge left: the first is back at 128 s: ${n(12, 0)}`);
+  rpSeek(w, 130);
+  assert.ok(!ab(12, 0).classes.has("RPCooling"), "a charge is back");
+  assert.equal(chg(12, 0).text, "~1");
+  rpSeek(w, 160);
+  assert.equal(chg(12, 0).text, "~2", "the second at 156 s");
+  // Cold Front at 140 s, no exact windows: the estimate (25 s) with its seconds left on the tile, and a flash when used
+  const cold = () => rpPanels(rpRow(w, 6), "RPItem").find((p) => findAll(p, "Image").some((i) => /cold_front/.test(i.src || "")));
+  rpSeek(w, 140.2);
+  assert.ok(cold().classes.has("RPCast"), "used: the tile flashes");
+  rpSeek(w, 150);
+  assert.ok(cold().classes.has("RPCooling") && cold().classes.has("RPEst") && !cold().classes.has("RPCast"), "cooling, estimated");
+  assert.match(rpLabels(cold(), "RPItemCdN")[0].text, /^~1[56]$/, `25 s from 140 s: ${rpLabels(cold(), "RPItemCdN")[0].text}`);
+  rpSeek(w, 170);
+  assert.ok(!cold().classes.has("RPCooling") && rpLabels(cold(), "RPItemCdN")[0].text === "", "ready at 165 s");
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: side panels show learned abilities with their upgrades, the items owned, low health, and the trail colour bar", () => {
+  // How it could fail: an ability shows learned before its buy or keeps the wrong level (upgrade_info is a mask, not
+  // a count); a sold item stays; the low-health flash misses the map icon or the face; a trail draws for a player who
+  // did not ask for one, ignores the lifetime, or does not go away.
+  const w = replayWorld();
+  w.show();
+  w.advance(2000);
+  w.f("RPPlay").events.onactivate();
+  const row = rpRow(w, 5);
+  const abil = rpPanels(row, "RPAbil");
+  assert.equal(abil.length, 4, "four abilities");
+  rpSeek(w, 5);
+  assert.ok(abil.every((a) => !a.classes.has("RPLearned")), "nothing learned at 5 s");
+  rpSeek(w, 30);
+  assert.ok(abil[0].classes.has("RPLearned") && !abil[3].classes.has("RPLearned"));
+  assert.equal(rpPanels(abil[0], "RPPip").filter((p) => p.classes.has("RPPipOn")).length, 0, "no upgrade yet");
+  const tiles = () => rpPanels(row, "RPItem").filter((p) => p.style.visibility !== "collapse");
+  assert.equal(tiles().length, 1, "Cold Front owned");
+  assert.ok(tiles()[0].classes.has("RPCatSpirit"));
+  assert.equal(findAll(tiles()[0], "Image")[0].src, "file://{images}/items/spirit/cold_front.psd");
+  rpSeek(w, 65);
+  assert.equal(rpPanels(abil[0], "RPPip").filter((p) => p.classes.has("RPPipOn")).length, 2, "two upgrades (the mask, not a count of rows)");
+  assert.ok(abil[3].classes.has("RPLearned"), "the ultimate at 60 s");
+  rpSeek(w, 210);
+  assert.equal(tiles().length, 0, "sold at 200 s");
+  // low health (slot 2 at 20 % from 50 s to 59 s): the stock flash on the map icon and the face
+  const heroes = findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHero"));
+  rpSeek(w, 55);
+  assert.ok(heroes[1].classes.has("RPLowHp") && rpRow(w, 2).classes.has("RPLowHp"), "low at 55 s");
+  assert.ok(!heroes[0].classes.has("RPLowHp"));
+  rpSeek(w, 65);
+  assert.ok(!heroes[1].classes.has("RPLowHp") && !rpRow(w, 2).classes.has("RPLowHp"), "fine at 65 s");
+  // trails: slot 1's colour bar turns his trail on, 20 s of path; 15 s is shorter; off again
+  const segs = () => findAll(w.f("RPTrails"), "Panel").filter((p) => p.classes.has("RPTrailSeg") && p.style.visibility !== "collapse");
+  rpSeek(w, 60);
+  assert.equal(segs().length, 0, "no trail until asked");
+  const bar = findAll(rpRow(w, 1), "Button").find((b) => b.classes.has("RPRowBar"));
+  assert.equal(bar.style.backgroundColor, "#FF410D", "slot 1's colour");
+  assert.equal(findAll(rpRow(w, 7), "Button").find((b) => b.classes.has("RPRowBar")).style.backgroundColor, "#1A9FFF");
+  bar.events.onactivate();
+  w.advance(200);
+  assert.ok(rpRow(w, 1).classes.has("RPTrailOn"));
+  const n20 = segs().length;
+  assert.ok(n20 >= 18 && n20 <= 21, `20 s of trail: ${n20} segments`);
+  const dots = findAll(w.f("RPTrails"), "Panel").filter((p) => p.classes.has("RPTrailDot") && p.style.visibility !== "collapse");
+  assert.equal(dots.length, n20, "a dot on each second");
+  assert.equal(dots[0].style.backgroundColor, "#FF410D");
+  assert.match(String(segs()[0].style.backgroundColor), /^gradient\(linear, 0% 0%, 0% 100%, from\(#FF410D00\), color-stop\(0\.5, #FF410D\), to\(#FF410D00\)\)$/);
+  assert.match(String(segs()[0].style.transform), /^rotateZ\(-?[\d.]+deg\)$/);
+  assert.equal(w.f("RPTrailLife").text, "20 S");
+  w.f("RPTrailMinus").events.onactivate();
+  w.advance(200);
+  assert.equal(w.f("RPTrailLife").text, "15 S");
+  assert.ok(segs().length < n20 && segs().length >= 13, `15 s: ${segs().length}`);
+  for (let i = 0; i < 12; i++) w.f("RPTrailPlus").events.onactivate();
+  w.advance(200);
+  assert.equal(w.f("RPTrailLife").text, "ALL");
+  assert.ok(segs().length >= 55, `the whole path so far: ${segs().length}`);
+  bar.events.onactivate();
+  w.advance(200);
+  assert.equal(segs().length, 0, "off again");
+});
+
+check("replay: the map shows every building where the game has it, the mid-boss pit and the bridge buff timers; no demo is said", () => {
+  // How it could fail: a building kind or position is lost (30 of them, from the demo's entities); the bridge timer
+  // counts from the wrong clock; a match without a demo leaves the feed silently short.
+  // 400 s long (the paths stop at 240 s), so the first bridge buffs (5:00) fall inside it
+  const meta = replayMeta();
+  meta.match_info.duration_s = 400;
+  const w = replayWorld({ api: { [REPLAY_ID]: meta } });
+  w.show();
+  w.advance(3000);
+  const objs = findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPObj"));
+  assert.equal(objs.length, 30, "6 Guardians, 6 Walkers, 12 Base Guardians, 4 Shrines, 2 Patrons");
+  // sized like the stock minimap's buttons (40, 64, 40, 32, 80 px beside its 807 px map) on this map
+  for (const [cls, n, px] of [["RPT1", 6, 40], ["RPT2", 6, 64], ["RPBase", 12, 40], ["RPShrine", 4, 32], ["RPTitan", 2, 80]]) {
+    const some = objs.filter((p) => p.classes.has(cls));
+    assert.equal(some.length, n, cls);
+    for (const p of some) assert.equal(p.style.width, `${Math.round(px * RP_M / 807)}px`, `${cls} size`);
+  }
+  assert.equal(rpPanels(w.f("RPMarks"), "RPPit")[0].style.height, `${Math.round(64 * RP_M / 807)}px`, "the mid-boss pit's size");
+  w.f("RPPlay").events.onactivate();
+  rpSeek(w, 100, 400);
+  const bridges = rpPanels(w.f("RPMarks"), "RPBridge");
+  assert.equal(bridges.length, 2);
+  assert.deepEqual(rpTimers(w).slice(1, 3), ["3:20", "3:20"], "first buffs at 5:00");
+  assert.ok(bridges.every((b) => !b.classes.has("RPBridgeUp")));
+  rpSeek(w, 310, 400);
+  assert.ok(bridges.every((b) => b.classes.has("RPBridgeUp")), "waiting at 5:10 (nobody near)");
+  assert.deepEqual(rpTimers(w).slice(1, 3), ["", ""]);
+  // the metadata's mid-boss kill (no demo): down with its respawn time
+  rpSeek(w, 130, 400);
+  const pit = rpPanels(w.f("RPMarks"), "RPPit")[0];
+  assert.ok(pit.classes.has("RPPitDown"));
+  assert.equal(rpTimers(w)[0], "6:58");
+  assert.match(w.f("RPEvStatus").text, /^NO DEMO FOR THIS MATCH/);
+  // the feed without the demo: the kill and the objective from the metadata
+  rpSeek(w, 100, 400);
+  assert.ok(rpFeed(w).some((r) => r.classes.has("RPFeed_kill")));
+  rpSeek(w, 151, 400);
+  assert.ok(rpFeed(w).some((r) => r.classes.has("RPFeed_obj")), "the Guardian's row");
+});
+
 // ---------------------------------------------------------------- standalone pak (pak11)
+
+// The MATCH REPLAY page's images (gen-replay-map.py) and its carousel screen in the page override (the last screen).
+const REPLAY_IMAGES = ["rp_ground", "rp_lanes", "rp_nav", "rp_vol_0", "rp_vol_1", "rp_vol_2", "rp_vol_3", "rp_vol_4", "rp_vol_5", "rp_vol_6"].concat(...Array.from({ length: 11 }, (_, i) =>
+  [`rp_roof_${String(i + 1).padStart(2, "0")}`, `rp_wall_${String(i + 1).padStart(2, "0")}`]));
+const REPLAY_SCREEN = '\t\t\t\t\t<Panel id="ReplayScreen" class="PostGameScreen Replay" acceptsfocus="true" navclass="MatchReplay" navtooltip="Match Replay">\n' +
+  '\t\t\t\t\t\t<Panel class="ScoreboardBackground" />\n\t\t\t\t\t</Panel>\n';
 
 const SHIPPED = (() => {
   const out = [];
@@ -2902,13 +4342,65 @@ check("board: the lead plot spans to the background's right edge (12 px inner pa
   assert.ok(noBoardErrors(w));
 });
 
-check("standalone: only its own detailed_postgame files, every include resolves, the page is the pinned stock page plus the loader", () => {
+check("replay shader: pak11 ships the patched Panorama pixel shader, and the script, the layer textures and the shader agree on their layout", () => {
+  // How it could fail: the build forgets raw/ (the SHADER switch draws the stock `hue` blend: grey squares); the layer
+  // packing, the texture size or the layer count change on one side only (a panel reads another layer's bit: floors
+  // in the air); the Image loses its `hue` blend mode (no shader runs).
+  const files = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (!e.name.startsWith(".")) files.push(path.relative(path.join(MODULE, "raw"), full).replace(/\\/g, "/"));
+    }
+  };
+  walk(path.join(MODULE, "raw"));
+  deq(files, ["shaders/vfx/panorama_pc_50_ps.vcs"], "raw/ is the shader file only");
+  assert.ok(fs.statSync(path.join(MODULE, "raw", files[0])).size > 10000, "a whole shader file");
+  const build = fs.readFileSync(path.join(REPO, "build_detailed_postgame.ps1"), "utf8");
+  assert.match(build, /\$raw = @\('shaders\/vfx\/panorama_pc_50_ps\.vcs'\)/, "the build ships it");
+  assert.match(build, /\$images = @\('rp_ground', 'rp_lanes', 'rp_nav', 'rp_vol_0', 'rp_vol_1', 'rp_vol_2', 'rp_vol_3', 'rp_vol_4', 'rp_vol_5', 'rp_vol_6'\)/, "the build compiles the layers");
+  const gen = readRaw("scripts/gen-replay-shader.py");
+  const [, tex, layers, pt] = gen.match(/^VOL_TEX, LAYERS, PT, GS = (\d+), (\d+), (\d+), \d+$/m) || [];
+  assert.ok(tex, "gen-replay-shader.py: VOL_TEX, LAYERS, PT, GS");
+  assert.match(gen, /^STOCK_MD5 = "9f68f36bcb6cfe792c50a3de8a9cb59c"/m, "made from the stock file of builds 6913-6915");
+  const js = script("pg_replay.js");
+  const vol = JSON.parse(js.match(/const VOL = (\{.*\});/)[1]);
+  const volGen = readRaw("scripts/gen-replay-volume.py");
+  assert.deepEqual([vol.tex, vol.layers, vol.perTex], [+tex, +layers, +pt], "the script's VOL = the shader's constants");
+  assert.match(volGen, new RegExp(`^PER_TEX = ${pt}\\b`, "m"), "gen-replay-volume.py packs the same way");
+  assert.ok(vol.perTex * vol.textures >= vol.layers && vol.perTex < 8, "every layer has its texture, one alpha bit each, and the layer above");
+  assert.equal(vol.roof, Math.floor((256 - vol.z0) / vol.dz) + 1, "roof colours start above the street's layer");
+  const hlsl = readRaw("scripts/shader/buildings.hlsl");
+  assert.match(hlsl, /uint L = \(uint\)\(v1\.b \* 8\);/, "the layer's bit rides in wash blue");
+  assert.match(hlsl, /t0\.GatherAlpha\(s0, /, "the bits are in alpha (Panorama decodes RGB as sRGB, not alpha)");
+  assert.match(hlsl, /\[loop\] while \(c <= 0\.5 && i < n\)/, "the slab is ray-marched (walls solid from any tilt)");
+  // the march has no cap of its own: the tilt cap keeps a slab under 48 texels (tan(PITCH_MAX) x layer height in texels)
+  const pitchMax = +js.match(/const PITCH_MAX = (\d+);/)[1];
+  assert.ok(Math.tan(pitchMax * Math.PI / 180) * vol.dz / 21504 * vol.tex <= 48, `the march is bounded at PITCH_MAX ${pitchMax}`);
+  // the march length is never the root of a negative number: in perspective |ddy| / |ddx| falls under 1 below the
+  // screen's centre with the camera nearly top-down, and NaN missed every layer there (live 2026-12-20: the lower
+  // screen black at tilt 1.6, zoom 2; user: "when looking at a certain angle down there doesn't render")
+  assert.match(hlsl, /float n = sqrt\(abs\(b2 \/ dot\(dx, dx\) \* \(SPP \* SPP\) - SPP \* SPP\)\);/, "the march length's root takes abs");
+  assert.ok(!/\bsqrt\((?!abs\()/.test(hlsl.replace(/\/\/.*$/gm, "")), "no other root of a possibly negative number");
+  assert.match(cssBody(read("panorama/styles/detailed_postgame/pg_replay.css"), ".RPCityImg"), /-s2-mix-blend-mode: hue;/, "the Image runs the hue slot");
+  for (let t = 0; t < vol.textures; t++) {
+    assert.match(readRaw(`panorama/images/detailed_postgame/replay/rp_vol_${t}.vtex`), /"m_colorSpace" "string" "srgb"/, "tagged as the engine reads it");
+    const png = fs.readFileSync(path.join(MODULE, `panorama/images/detailed_postgame/replay/rp_vol_${t}.png`));
+    assert.equal(png.readUInt32BE(16), vol.tex, `rp_vol_${t} is ${vol.tex} px`);
+  }
+});
+
+check("standalone: only its own detailed_postgame files, every include resolves, the page is the pinned stock page plus the loader and the replay screen", () => {
   // How it could fail: a path still points at observer_hud/ (pak10's files would load, or nothing); an
   // include names a file the pak does not ship; the page drifts from stock when Valve changes it.
   const expected = ["layout/post_game/citadel_db_page_post_game_new.xml", "layout/detailed_postgame/pg_board.xml", "layout/detailed_postgame/pg_column.xml",
+    "layout/detailed_postgame/pg_replay.xml",
     "scripts/detailed_postgame/pg_board.js", "scripts/detailed_postgame/pg_damage_icons.js", "scripts/detailed_postgame/pg_item_icons.js",
-    "scripts/detailed_postgame/pg_loader.js", "styles/detailed_postgame/pg_board.css", "styles/detailed_postgame/pg_tokens.css"];
-  deq(SHIPPED, expected.sort(), "the source tree is exactly the board");
+    "scripts/detailed_postgame/pg_loader.js", "scripts/detailed_postgame/pg_replay.js", "scripts/detailed_postgame/pg_replay_tables.js", "styles/detailed_postgame/pg_board.css",
+    "styles/detailed_postgame/pg_replay.css", "styles/detailed_postgame/pg_tokens.css"].concat(REPLAY_IMAGES.flatMap((name) =>
+    [`images/detailed_postgame/replay/${name}.png`, `images/detailed_postgame/replay/${name}.vtex`]));
+  deq(SHIPPED, expected.sort(), "the source tree is exactly the board and the replay page");
   const compiled = { vjs_c: "js", vcss_c: "css", vxml_c: "xml", vtex: "vtex" };
   for (const rel of SHIPPED.filter((f) => !f.endsWith(".png"))) {
     const text = read(`panorama/${rel}`);
@@ -2920,13 +4412,16 @@ check("standalone: only its own detailed_postgame files, every include resolves,
     for (const [, file] of text.matchAll(/file:\/\/\{resources\}\/(layout\/detailed_postgame\/[\w/]+\.xml)/g)) assert.ok(SHIPPED.includes(file), `${rel}: ${file} is shipped`);
   }
   for (const rel of SHIPPED.filter((f) => f.endsWith(".vtex"))) assert.ok(read(`panorama/${rel}`).includes(`"panorama/${rel.replace(/\.vtex$/, ".png")}"`), `${rel} reads its own png`);
-  // The page: the stock page pinned by Observer HUD (the same GameTracking pin) plus our include, minus the flame src.
+  // The page: the stock page pinned by Observer HUD (the same GameTracking pin) plus our include and our own carousel
+  // screen (#ReplayScreen, last), minus the flame src.
   const pin = JSON.parse(fs.readFileSync(path.join(REPO, "observer_hud", "stock-pin.json"), "utf8"));
   const flame = ' src="file://{resources}/videos/pick_screen/play_btn_grn_flame.webm"';
   const page = read("panorama/layout/post_game/citadel_db_page_post_game_new.xml");
   assert.ok(!page.includes(flame), "flame src dropped");
   assert.equal(page.split("detailed_postgame/pg_loader.vjs_c").length, 2, "one loader include");
+  assert.equal(page.split(REPLAY_SCREEN).length, 2, "the replay screen once, after the Graphs screen");
   const restored = page.replace('\t\t<include src="s2r://panorama/scripts/detailed_postgame/pg_loader.vjs_c" />\n', "")
+    .replace(REPLAY_SCREEN, "")
     .replace('<MoviePanel id="PlayButtonFX" class="btn_fx"', `<MoviePanel id="PlayButtonFX" class="btn_fx"${flame}`);
   assert.equal(crypto.createHash("sha256").update(restored).digest("hex"),
     pin.files["game/citadel/pak01_dir/panorama/layout/post_game/citadel_db_page_post_game_new.xml"], "post-game page = stock + loader - flame src");
