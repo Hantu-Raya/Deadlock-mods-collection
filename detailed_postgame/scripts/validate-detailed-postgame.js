@@ -3707,7 +3707,9 @@ check("replay: side panels show learned abilities with their upgrades, the items
   assert.match(cssBody(css, ".RPAbil.RPLearned .RPAbilImg"), /wash-color: #10130D;/, "the art in offBlack");
   assert.ok(!abil[0].classes.has("RPTier1") && !abil[0].classes.has("RPTier2") && !abil[0].classes.has("RPTier3"), "plain rim before the upgrades");
   // one upgrade shows the first notch, ability_frame_1 (user 2026-12-22: "where's the t1 level ability ring?")
-  assert.match(cssBody(css, ".RPAbil.RPTier1 .RPAbilFrame"), /ability_frame_1\.vsvg/, "the one-upgrade rim");
+  assert.match(cssBody(css, ".RPAbilRing"), /ability_static_frame_border\.vsvg[\s\S]*visibility: collapse;/, "the stock dashed ring, hidden before the upgrades");
+  assert.match(css, /\.RPAbil\.RPTier1 \.RPAbilRing, \.RPAbil\.RPTier2 \.RPAbilRing, \.RPAbil\.RPTier3 \.RPAbilRing \{ visibility: visible; \}/, "the ring from one upgrade on, stacked with the notches");
+  deq(abil.map((a) => rpPanels(a, "RPAbilRing").length), [1, 1, 1, 1], "a ring each");
   rpSeek(w, 65);
   assert.ok(abil[0].classes.has("RPTier2") && !abil[0].classes.has("RPTier1") && !abil[0].classes.has("RPTier3"), "the notched rim with two upgrades");
   assert.ok(abil[3].classes.has("RPLearned"), "the ultimate at 60 s");

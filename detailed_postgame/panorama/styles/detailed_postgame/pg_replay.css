@@ -979,7 +979,21 @@
 	transition-duration: 0.2s;
 }
 
-.RPAbil.RPTier1 .RPAbilFrame { background-image: url("s2r://panorama/images/hud/core/ability_frame_1.vsvg"); }
+/* the stock .ability_ring: ability_static_frame_border washed keybindBGColor at 0.8, hidden at Tier0, shown from one upgrade and
+   stacked with ability_frame_2's notches and _3's teeth (stock .Tier1 .ability_bg keeps ability_frame_0) */
+.RPAbilRing {
+	width: 32px;
+	height: 32px;
+	background-image: url("s2r://panorama/images/hud/core/ability_static_frame_border.vsvg");
+	background-size: contain;
+	background-repeat: no-repeat;
+	background-position: center;
+	wash-color: #e8e4ea;
+	opacity: 0.8;
+	visibility: collapse;
+}
+
+.RPAbil.RPTier1 .RPAbilRing, .RPAbil.RPTier2 .RPAbilRing, .RPAbil.RPTier3 .RPAbilRing { visibility: visible; }
 .RPAbil.RPTier2 .RPAbilFrame { background-image: url("s2r://panorama/images/hud/core/ability_frame_2.vsvg"); }
 .RPAbil.RPTier3 .RPAbilFrame { background-image: url("s2r://panorama/images/hud/core/ability_frame_3.vsvg"); }
 .RPAbil.RPLearned .RPAbilFrame { opacity: 1; saturation: 1; }

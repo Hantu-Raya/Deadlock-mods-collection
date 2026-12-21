@@ -2192,6 +2192,7 @@
       const ab = (pl.abil || []).map((a, i) => {
         const box = mk("Panel", abils, "", `RPAbil${i === 3 ? " RPUlt" : ""}`, {});
         mk("Panel", box, "", "RPAbilFrame", {});
+        mk("Panel", box, "", "RPAbilRing", {}); // the stock dashed ring from the first upgrade on, under the tier's notches
         const img = mk("Image", box, "", "RPAbilImg", { scaling: "stretch-to-fit-preserve-aspect" });
         if (a.img) img.SetImage(`file://{images}/${a.img}`);
         const cd = mk("Panel", box, "", "RPAbilCd", {});
@@ -2453,8 +2454,9 @@
       const lv = levelAt(x.a, t);
       if (lv !== x.lv) {
         x.box.SetHasClass("RPLearned", lv > 0);
-        // the stock frame's notched rim: ability_frame_1 with one upgrade, _2 with two, _3 with three (the first was missing,
-        // user 2026-12-22: "where's the t1 level ability ring?")
+        // as the stock HUD (hud_abilities.css): from one upgrade the dashed ring (.ability_ring, ability_static_frame_border),
+        // stacked with the frame's notches at two (ability_frame_2) and its teeth at three (_3); one upgrade keeps the plain
+        // frame (user 2026-12-22: "where's the t1 level ability ring?", "those rings stacks")
         x.box.SetHasClass("RPTier1", lv === 2);
         x.box.SetHasClass("RPTier2", lv === 3);
         x.box.SetHasClass("RPTier3", lv >= 4);
