@@ -2044,7 +2044,7 @@ function replayDemo() {
   const GST = 47.671875;
   const h = (s) => (5 << 14) | (100 + s);
   const tk = (t) => Math.round(t * 64);
-  const urn = replayWorldPos(2, 145);
+  const urn = replayWorldPos(2, 145), back = replayWorldPos(2, 200);
   const cell = (x) => Math.floor((x + 32768) / 512);
   const urnRow = { e: 900, tm: 4, cx: cell(urn[0]), cy: cell(urn[1]), vx: urn[0] + 32768 - cell(urn[0]) * 512, vy: urn[1] + 32768 - cell(urn[1]) * 512 };
   const rows = [
@@ -2053,7 +2053,9 @@ function replayDemo() {
     [{ tick: tk(130), p: h(3), ty: 4, ut: 2, kt: 2 }, { tick: tk(131), p: h(9), ty: 4, ut: 3, kt: 2 }],
     [{ tick: tk(128), tm: 4, mk: null, c: 8, k: 103, g: 0 }, { tick: tk(150), tm: 2, mk: 1, c: 5, k: 109, g: 1375 }],
     [Object.assign({ tick: tk(140), dt: "create" }, urnRow), { tick: tk(145), e: 900, dt: "delete" }],
-    [1, 2, 3, 4, 5, 6].map((s) => ({ tick: tk(200), u: 20 + s - 1, d: 247 })),
+    // 5: slot 2's pawn (102) carries the urn from its pickup at 145 s to 200 s, where it stands on a return point
+    [{ tick: 0, e: 1927, c: -1, x: back[0], y: back[1] }, { tick: tk(145), e: 102, c: 1, x: urn[0], y: urn[1] },
+      { tick: tk(200), e: 102, c: 0, x: back[0], y: back[1] }],
     [{ tick: tk(90), p: h(5), c: h(5), n: "citadel_ability_bull_heal" }],
     Array.from({ length: 12 }, (_, i) => ({ e: 21 + i, acc: 1001 + i, hp: h(i + 1) })),
     [{ tick: tk(100), e: 25, s: GST + 100, en: GST + 160 }],
@@ -2733,7 +2735,7 @@ check("replay: the demo events reach the feed, the side panels and the map (dead
   w.advance(9000);
   const got = w.logs.find((l) => l.startsWith("[DPS] replay: demo events for 200000001"));
   assert.ok(got, `demo events: ${w.logs.filter((l) => l.includes("demo")).slice(-3).join(" / ")}`);
-  assert.match(got, /1 kills, 2 soul bags, 2 rejuvenator rows, 2 bosses, 3 urn rows, 1 casts, 1 ult cooldowns, heights for 12 heroes/);
+  assert.match(got, /1 kills, 2 soul bags, 2 rejuvenator rows, 2 bosses, 5 urn rows, 1 casts, 1 ult cooldowns, heights for 12 heroes/);
   assert.equal(w.web.apiCalls.length, 1, "op ev reuses the page's metadata");
   assert.deepEqual(w.web.demoCalls.slice(0, 2), [`POST ${DEMO_URL}`, `GET ${DEMO_URL}/j1`], "one job, polled");
   assert.equal(w.web.downloads.filter((u) => /j1-/.test(u)).length, 16, "every result once (EV4: deadlock-api's cap of 16 queries a job)");
@@ -2766,7 +2768,7 @@ check("replay: the demo events reach the feed, the side panels and the map (dead
   const rejuv = rpFeed(w).filter((r) => r.classes.has("RPFeed_rejuv"));
   assert.equal(rejuv.length, 2);
   assert.equal(rpLabels(rejuv[0], "RPFeedTag")[0].text, "STOLEN", "slot 9 took Amber's crystal");
-  // the urn: slot 2 stands on it at 145 s; Amber delivers at 200 s
+  // the urn: slot 2's own pawn flag says he carries it from 145 s, he returns it at 200 s (on a return point)
   rpSeek(w, 146);
   assert.ok(rpFeed(w).some((r) => r.classes.has("RPFeed_urnTake")), "picked up");
   // the markers by slot (the carrier moves to the end of RPMarks), slot 1 is hero 1, slot 2 hero 2
@@ -2789,7 +2791,7 @@ check("replay: the demo events reach the feed, the side panels and the map (dead
   rpSeek(w, 201);
   const back = rpFeed(w).find((r) => r.classes.has("RPFeed_urnReturn"));
   assert.ok(back, "delivered");
-  assert.equal(rpLabels(back, "RPFeedGoldN")[0].text, "247");
+  assert.equal(rpLabels(back, "RPFeedGoldN").length, 0, "no souls claimed: the demo does not give a return's souls");
   assert.ok(!heroes[1].classes.has("RPCarry"), "no carrier after the delivery");
   // at most five rows, top left (user 2026-12-21: "move kill feed at the top left ... limit the kill feed to 5 bars")
   rpSeek(w, 239);

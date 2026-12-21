@@ -33,7 +33,7 @@
   // (the query names the page version this script needs: GitHub Pages lets CEF keep a page 10 minutes, and a cached
   // page from before EV4 answered the new request with a 400 from deadlock-api, live 2026-12-20; a new version, a new
   // URL, fetched fresh)
-  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=7";
+  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=8";
   const PAGE_PREFIX = "DPS1:";
   const WORLD = 21504; // the minimap square's side, world units
   const H_EXAG = 1.0; // building heights x true scale
@@ -140,7 +140,7 @@
   const MIDBOSS_RESPAWN = (k) => Math.max(300, 420 - 60 * k); // k = kills before this one
   const BRIDGE_FIRST = 300, BRIDGE_EVERY = 300;
   const BRIDGE_TAKE = 260 / WORLD; // a hero this close to a waiting buff takes it (metadata has no pickup times)
-  const URN_TAKE = 400 / WORLD;
+  const BRIDGE_DEMO = 400 / WORLD; // a demo powerup this close to a bridge spawner is its buff (they sit 1-10 units apart)
   // Twelve trail colours, team-shaded (stock tokens): Amber colorEnemy, courageBrightColor, laneYellowColor, shivColor,
   // lanePurpleColor, werewolfColor; Sapphire steamBlue, blueAPTextColor, deadlockGreen, laneGreenColor,
   // spiritBrightColor, atlasColor. A player's colour is his place in his team (slot order).
@@ -1062,7 +1062,7 @@
     }
     data.feed = buildFeed(data, ev);
     data.mid = midbossTimeline(data, ev);
-    data.bridges = BRIDGES.map((uv) => bridgeTimeline(data, uv));
+    data.bridges = BRIDGES.map((uv) => bridgeTimeline(data, uv, ev));
     data.urn = urnTimeline(data, ev);
     data.bdown = buildingDowns(data, ev);
     log(`derived: ${data.feed.length} feed rows, ${data.mid.kills.length} mid-boss kills, ` +
@@ -1092,18 +1092,6 @@
     let lv = 0;
     for (const [at, l] of a.steps) { if (at > t) break; if (l > lv) lv = l; }
     return Math.min(lv, 4);
-  }
-  // the alive hero nearest (u, v) at t within r (map sides), or 0
-  function nearestHero(data, u, v, t, r, team) {
-    let best = 0, bd = r;
-    for (const p of data.players) {
-      if (team >= 0 && p.team !== team) continue;
-      const s = sampleAt(p, t);
-      if (!s) continue;
-      const d = Math.hypot(s.u - u, s.v - v);
-      if (d < bd) { bd = d; best = p.slot; }
-    }
-    return best;
   }
   function buildFeed(data, ev) {
     const rows = [];
@@ -1141,10 +1129,22 @@
     const claims = kills.map((t, k) => (ev ? ev.rejuv.filter((j) => j.type === 4 && j.t >= t && j.t < back[k]).map((j) => j.t) : []));
     return { kills, back, claims };
   }
-  // A buff waits on each bridge from 5:00, every 5:00 (citadel_item_powerup_spawner); the metadata has no pickup times,
-  // so a buff is taken when a hero's path first passes within BRIDGE_TAKE of the spawner after it spawned.
-  function bridgeTimeline(data, uv) {
+  // A buff waits on each bridge from 5:00, every 5:00 (citadel_item_powerup_spawner). With the demo: exactly while its
+  // powerup is active ("b1" / "b0" rows within BRIDGE_DEMO of the spawner; who took it is not shown, the demo does not
+  // say). Without the demo (the metadata has no pickup times) it is a guess: taken when a hero's path first passes
+  // within BRIDGE_TAKE of the spawner after it spawned.
+  function bridgeTimeline(data, uv, ev) {
     const takes = []; // [spawn, taken, slot]
+    if (ev) {
+      let on = -1;
+      for (const e of ev.urn) {
+        if ((e.kind !== "b1" && e.kind !== "b0") || Math.hypot(e.u - uv[0], e.v - uv[1]) > BRIDGE_DEMO) continue;
+        if (e.kind === "b1" && on < 0) on = e.t;
+        else if (e.kind === "b0" && on >= 0) { takes.push([on, e.t, 0]); on = -1; }
+      }
+      if (on >= 0) takes.push([on, Infinity, 0]);
+      if (takes.length) return { uv, takes, demo: true };
+    }
     for (let T = BRIDGE_FIRST; T < data.dur; T += BRIDGE_EVERY) {
       if (takes.length && takes[takes.length - 1][1] > T) continue; // still waiting from an earlier spawn
       let best = Infinity, who = 0;
@@ -1167,37 +1167,42 @@
     }
     return { uv, takes };
   }
-  // The urn (demo only): on the ground from a spawn or a drop until it is gone; gone without a delivery at that moment
-  // means picked up, by the nearest hero. -> [{ from, to, u, v, carrier }] (carrier 0 = on the ground)
+  // The urn (demo only): on the ground from a spawn ("s") or a drop ("d0" / "d1") until its entity is deleted ("p"); carried
+  // from "c<slot>" (the carrier's own pawn flag, set on the delete's tick) to "e<slot>.<how>" (how 1 returned, 2 dropped,
+  // 0 ended for a reason the demo does not give). Nothing is inferred: without "c" rows nobody is shown carrying it, and a
+  // return names its carrier only from "e" (the older "r" row is ignored). -> [{ from, to, u, v, carrier }] (0 = ground)
   function urnTimeline(data, ev) {
     const spans = [];
     if (!ev) return spans;
     let ground = null, carried = null;
-    const close = (t) => {
-      if (ground) { spans.push(Object.assign(ground, { to: t })); ground = null; }
-      if (carried) { spans.push(Object.assign(carried, { to: t })); carried = null; }
-    };
+    const endGround = (t) => { if (ground) { spans.push(Object.assign(ground, { to: t })); ground = null; } };
+    const endCarry = (t) => { if (carried) { spans.push(Object.assign(carried, { to: t })); carried = null; } };
+    const slotIn = (k) => { const s = Number(k.slice(1)); return s >= 1 && s <= 12 ? s : 0; };
     for (const e of ev.urn) {
-      if (e.kind === "s" || e.kind[0] === "d") {
-        close(e.t);
+      const k = e.kind || "";
+      if (k === "s" || k === "d0" || k === "d1") {
+        endGround(e.t);
+        endCarry(e.t);
         ground = { from: e.t, u: e.u, v: e.v, carrier: 0 };
-      } else if (e.kind === "p") {
-        const delivered = ev.urn.some((x) => x.kind[0] === "r" && Math.abs(x.t - e.t) < 3);
-        const at = ground;
-        close(e.t);
-        if (!delivered && at) {
-          const who = nearestHero(data, at.u, at.v, e.t, URN_TAKE, -1);
-          carried = { from: e.t, u: at.u, v: at.v, carrier: who };
+      } else if (k === "p") {
+        endGround(e.t);
+      } else if (/^c\d+$/.test(k)) {
+        const who = slotIn(k);
+        endGround(e.t);
+        endCarry(e.t);
+        if (who) {
+          carried = { from: e.t, u: e.u, v: e.v, carrier: who };
           data.feed.push({ t: e.t, kind: "urnTake", slot: who });
         }
-      } else if (e.kind[0] === "r") {
-        const team = Number(e.kind[1]);
-        const who = carried && carried.carrier && teamOf(data, carried.carrier) === team ? carried.carrier : 0;
-        close(e.t);
-        data.feed.push({ t: e.t, kind: "urnReturn", slot: who, team, gold: e.x });
+      } else if (/^e\d+$/.test(k)) {
+        const who = slotIn(k);
+        if (carried && carried.carrier === who) endCarry(e.t);
+        if (who && e.x === 1) data.feed.push({ t: e.t, kind: "urnReturn", slot: who, team: teamOf(data, who), gold: 0 });
+        else if (who && e.x === 2) data.feed.push({ t: e.t, kind: "urnDrop", slot: who });
       }
     }
-    close(Infinity);
+    endGround(Infinity);
+    endCarry(Infinity);
     data.feed.sort((a, b) => a.t - b.t);
     return spans;
   }
@@ -2464,6 +2469,10 @@
       feedIcon(row, "RPFeedUrn");
       feedText(row, "RETURNED THE URN", "");
       feedGold(row, e.gold);
+    } else if (e.kind === "urnDrop") {
+      feedChip(row, e.slot, teamOf(data, e.slot));
+      feedIcon(row, "RPFeedUrn");
+      feedText(row, "DROPPED THE URN", "");
     }
     return row;
   }

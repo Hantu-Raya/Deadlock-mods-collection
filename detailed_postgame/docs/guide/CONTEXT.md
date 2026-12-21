@@ -105,7 +105,7 @@ _Avoid_: the server, the store, hosted store page (Observer HUD's card store), b
 **RP3**: RP2 with each path cut to its samples on the 1 s grid: the metadata inserts pairs of Ability samples off the grid (op `mp` with `v: 3`).
 **EV5**: EV4 plus PT, every hero's **path** (op `ev` with `v: 7`).
 **Path**: A hero's positions from the demo's pawn rows, 8 a second, kept as the keys a straight line between keys needs (within 8 units), drawn as a smooth curve through the keys; a cut key is a teleport or a gap (dead). The replay draws heroes on it once it is in, on the metadata's seconds before.
-**EV1**: The decoded demo events of op `ev`: kills with assists, soul bags, rejuvenator rows, bosses, urn spawns / drops / pickups / deliveries, the cast dictionary and casts, ultimate cooldowns; times in match deciseconds. Contract text: `.tmp/replay_v2/CONTRACT.md`, kept in the page's comments.
+**EV1**: The decoded demo events of op `ev`: kills with assists, soul bags, rejuvenator rows, bosses, urn spawns / drops / pickups / carriers / returns, the bridge buffs' powerups, the cast dictionary and casts, ultimate cooldowns; times in match deciseconds. Contract text: `.tmp/replay_v2/CONTRACT.md`, kept in the page's comments.
 
 **CD1 / CD2**: The replies of op `ev` versions 5 and 6, from a second deadlock-api job the page posts once the events are in. CD1 is the exact cooldown windows read with their ticks (`slot.kind.id.gap.len...`, base 36 deciseconds; kinds 0-3 abilities and the ultimate, 4-7 recharges, 9 active items, 13 item recharges) and the charges left (kinds 20-23). CD2 is `CD2|CD1 records|troopers` (op `tr`).
 
@@ -179,9 +179,9 @@ _Avoid_: icons, sprites
 
 **Rejuvenator**: The mid-boss reward crystals and the time until the pit's boss is back. Stolen ones are marked in the feed.
 
-**Bridge buffs**: The two `CCitadel_PickupItemSpawner` buffs on the bridges: first at 5:00 and then every 5:00 (misc.vdata). The metadata has no pickup times, so a buff counts as taken when a player's path passes within 260 units of it. The spawners are `citadel_item_powerup_spawner` map entities at (-3936, 136, 912) and (3936, -128, 912) (`.tmp/re/midtown/FINDINGS.md`); the marker is drawn on the bridge deck (`BRIDGE_Z` [912, 895]).
+**Bridge buffs**: The two `CCitadel_PickupItemSpawner` buffs on the bridges: first at 5:00 and then every 5:00 (misc.vdata). With the demo, a buff waits exactly while its `CCitadel_Pickup_Modifier` is `m_bActive` (relay query 5, rows `b1` / `b0` in the urn part; on 151652821 on at 300, 600, ... s, off when taken, 0.1 s to 72 s later); who took it is not shown (the demo does not say). Without the demo (the metadata has no pickup times) a buff counts as taken when a player's path passes within 260 units of it, a guess. The spawners are `citadel_item_powerup_spawner` map entities at (-3936, 136, 912) and (3936, -128, 912) (`.tmp/re/midtown/FINDINGS.md`); the marker is drawn on the bridge deck (`BRIDGE_Z` [912, 895]).
 
-**Urn**: The carried objective. A delete of `CCitadelItemPickupIdol` is a pickup (the carrier is the nearest hero); a team-wide `CurrencyChangedEvent` source 3 burst is a delivery.
+**Urn**: The carried objective. A delete of `CCitadelItemPickupIdol` is a pickup; the carrier is the pawn whose `m_pModifierProp.m_bvEnabledStateMask` word 4 (1-based) bit 18 is set (relay query 5, `c<slot>` / `e<slot>.<how>`): set on the delete's tick, cleared on a drop (the urn is created again with team 2 / 3), at a `CCitadelIdolReturnTrigger` (a return, within 150 units; relay threshold 300) or, rarely, for no reason the demo gives. Never the nearest hero, and no souls for a return: the team-wide `CurrencyChangedEvent` source 3 bursts are NOT the urn (151652821: returned 654.7 s, first burst 799.5 s).
 
 **Soul bag**: A hero's dropped souls, in the feed (stolen or recovered marked).
 
