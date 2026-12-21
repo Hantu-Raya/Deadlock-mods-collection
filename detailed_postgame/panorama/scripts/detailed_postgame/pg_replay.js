@@ -33,7 +33,7 @@
   // (the query names the page version this script needs: GitHub Pages lets CEF keep a page 10 minutes, and a cached
   // page from before EV4 answered the new request with a 400 from deadlock-api, live 2026-12-20; a new version, a new
   // URL, fetched fresh)
-  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=10";
+  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=11";
   const PAGE_PREFIX = "DPS1:";
   const WORLD = 21504; // the minimap square's side, world units
   const H_EXAG = 1.0; // building heights x true scale
@@ -166,6 +166,7 @@
   // again this long after each failure (the page keeps a failure 30 s); after the last, the status line offers RETRY
   // (user 2026-12-20: "you need a refresher": one "post network" failure left a whole replay without its demo events)
   const EV_RETRY_S = [32, 60, 120];
+  const CD_RETRY_S = [32, 60];
   const ITEM_CATS = ["RPCatWeapon", "RPCatVitality", "RPCatSpirit"];
   const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   const B64V = new Int8Array(128).fill(-1);
@@ -362,7 +363,10 @@
     relay.cur = op;
     relay.id = `${op.o}${++relay.seq}`;
     try {
-      relaySend({ i: relay.id, o: op.o, m: op.m, k: op.k, v: op.o === "ev" ? op.v || (hasOp("pt") ? 7 : 4) : op.o === "st" ? op.v || 1 : hasOp("pt") ? 3 : 2 });
+      const msg = { i: relay.id, o: op.o, m: op.m, k: op.k, v: op.o === "ev" ? op.v || (hasOp("pt") ? 7 : 4) : op.o === "st" ? op.v || 1 : hasOp("pt") ? 3 : 2 };
+      // (the events' request on a page with op cdd: version 9 follows, so the page reads the demo's cooldown tables beside the events' job)
+      if (op.o === "ev" && !op.v && hasOp("cdd")) msg.d = 1;
+      relaySend(msg);
     } catch (e) {
       relayFail(`the replay page could not be asked (${e})`);
       return;
@@ -406,7 +410,7 @@
         relayDone();
         if (op && op.gen === R.gen) {
           if (op.o === "st") stFailed("the replay page has no status op");
-          else if (cdOp(op)) cdFailed("the replay page has no cooldowns");
+          else if (cdOp(op)) cdFailed("the replay page has no cooldowns", true);
           else if (want === "ev") evFailed("fail", "the replay page has no demo events yet", true);
           else loadFailed("the replay page is out of date (no positions op)", "old");
         }
@@ -501,7 +505,9 @@
   }
   function jobStage(prev, s) { return prev && prev.s === s ? prev : { s, at: Date.now(), k: 0, n: 0 }; }
   const evSettled = () => R.evState === "done" || R.evState === "nodemo" || R.evState === "fail" || R.evState === "retry";
-  const cdSettled = () => R.evState !== "done" || R.cdState === "done" || R.cdState === "none" || R.cdState === "fail";
+  const cdSettled = () => R.evState !== "done" || R.cdState === "done" || R.cdState === "none" || R.cdState === "fail" || R.cdState === "retry";
+  // the exact cooldowns are still coming (asked, running, or asked again): no ability, charge counter or item shows an estimate
+  const cdPending = () => R.evState === "done" && (!R.cdState || R.cdState === "wait" || R.cdState === "retry");
   function gateUpdate() {
     if (!R.gate || !R.data) return;
     if (evSettled() && cdSettled()) { openGate("all loaded"); return; }
@@ -610,15 +616,15 @@
     R.cdN = 0;
     R.cdAskedAt = Date.now();
     evStatus();
-    // version 6 (CD2) adds the troopers, version 8 is CD2 on the positions' job (version 7); a page without op tr makes
-    // version 5 (CD1) only
-    const op = { o: "ev", v: hasOp("pt") ? 8 : hasOp("tr") ? 6 : 5, m: R.id, k: 0, gen: R.gen };
+    // version 6 (CD2) adds the troopers, version 8 is CD2 on the positions' job (version 7), version 9 reads the tables the
+    // demo has (op cdd); a page without op tr makes version 5 (CD1) only
+    const op = { o: "ev", v: hasOp("cdd") ? 9 : hasOp("pt") ? 8 : hasOp("tr") ? 6 : 5, m: R.id, k: 0, gen: R.gen };
     if (chain && relay.phase === "op") relayOp(op);
     else { if (chain) relayDone(); relayStart(op); }
   }
   function onCdReply(op, reply) {
     if (op.gen !== R.gen) { relayDone(); return; }
-    if (reply.ok !== true) { relayDone(); cdFailed(String(reply.e || "?")); return; }
+    if (reply.ok !== true) { relayDone(); cdFailed(String(reply.e || "?"), reply.e === "nodemo"); return; }
     if (reply.x !== 1) {
       R.cdProg = jobStage(R.cdProg, reply.s);
       R.cdInfo = EV_STAGE[reply.s] || "WORKING";
@@ -644,10 +650,11 @@
       R.cdState = "none"; R.cdInfo = ""; log("no exact cooldowns: the replay page is from before them"); evStatus(); stStart(true); return;
     }
     const cd = decodeCd(`CD1|${parts[1]}`);
-    if (!cd) { cdFailed("did not decode"); stStart(true); return; }
+    if (!cd) { cdFailed("did not decode", true); stStart(true); return; }
     R.cd = cd;
     R.cdState = "done";
     R.cdInfo = "";
+    R.cdTries = 0;
     troops.data = parts.length === 3 ? decodeTroopers(parts[2]) : null;
     troops.key = "";
     log(`exact cooldowns for ${R.id} in ${Date.now() - R.cdAskedAt} ms: ${cd.size} ability / item records` +
@@ -779,10 +786,32 @@
   // an ability or item icon path of the generated tables, "" when there is none
   const stIcon = (id) => { const rec = id ? TABLES.abilities[id] || TABLES.items[id] : null; return rec && rec[0] ? rec[0] : ""; };
 
-  function cdFailed(why) {
-    R.cdState = "fail";
+  // a failed job is asked again CD_RETRY_S later (the page holds a failure 30 s) like the events' job; the abilities stay empty until
+  // it is settled (cdPending); "nodemo" and a page without cooldowns are final
+  function cdFailed(why, final) {
     R.cdInfo = "";
     log(`no exact cooldowns: ${why}`);
+    const n = R.cdTries || 0;
+    if (!final && why !== "nodemo" && n < CD_RETRY_S.length && R.evState === "done") {
+      R.cdState = "retry";
+      R.cdTries = n + 1;
+      R.cdRetryAt = Date.now() + CD_RETRY_S[n] * 1000;
+      const gen = R.gen;
+      const again = () => {
+        if (gen !== R.gen || R.cdState !== "retry") return;
+        if (stopped) { R.cdState = "fail"; evStatus(); return; }
+        if (relay.phase !== "idle") { $.Schedule(5, again); return; }
+        log(`exact cooldowns: asking again (${R.cdTries} / ${CD_RETRY_S.length})`);
+        R.cdState = "";
+        cdStart(false);
+      };
+      $.Schedule(CD_RETRY_S[n], again);
+      const tick = () => { if (gen === R.gen && R.cdState === "retry") { evStatus(); $.Schedule(1, tick); } };
+      $.Schedule(1, tick);
+    } else {
+      R.cdState = "fail";
+      if (R.data) estimateCount(R.data);
+    }
     evStatus();
   }
   // CD1|slot.kind.id.d0.l0.d1.l1...: per record the windows in match deciseconds, base 36, d the gap from the window
@@ -861,12 +890,17 @@
   // the quiet line under the feed: what the feed is missing and why
   function evStatus() {
     const left = R.evState === "retry" ? Math.max(0, Math.ceil((R.evRetryAt - Date.now()) / 1000)) : 0;
+    const cdLeft = R.cdState === "retry" ? Math.max(0, Math.ceil((R.cdRetryAt - Date.now()) / 1000)) : 0;
     const text = !R.data ? "" : R.evState === "done" && R.cdState === "wait" ? `EXACT COOLDOWNS: ${R.cdInfo}`
+      : R.evState === "done" && R.cdState === "retry" ? `EXACT COOLDOWNS NOT REACHED · ASKING AGAIN IN ${clock(cdLeft)} (${R.cdTries} / ${CD_RETRY_S.length})`
       : R.evState === "done" && R.stState === "wait" ? `HERO STATUSES: ${R.stInfo}`
       : R.evState === "wait" ? `DEMO EVENTS: ${R.evInfo}`
       : R.evState === "nodemo" ? "NO DEMO FOR THIS MATCH: NO SOUL BAGS, URN, REJUVENATORS OR COOLDOWNS"
         : R.evState === "retry" ? `DEMO EVENTS NOT REACHED · ASKING AGAIN IN ${clock(left)} (${R.evTries} / ${EV_RETRY_S.length})`
-          : R.evState === "fail" ? "DEMO EVENTS NOT REACHED: NO SOUL BAGS, URN, REJUVENATORS OR COOLDOWNS" : "";
+          : R.evState === "fail" ? "DEMO EVENTS NOT REACHED: NO SOUL BAGS, URN, REJUVENATORS OR COOLDOWNS"
+            : R.evState === "done" && R.estN > 0 && R.cdState === "fail" ? "EXACT COOLDOWNS NOT REACHED: ~ MARKS AN ESTIMATE"
+              : R.evState === "done" && R.estN > 0 && R.cdState === "none" ? "THE REPLAY PAGE HAS NO EXACT COOLDOWNS: ~ MARKS AN ESTIMATE"
+                : R.evState === "done" && R.estN > 0 && R.cdState === "done" ? `NO COOLDOWN DATA IN THIS DEMO FOR ${R.estN} ABILITIES OR ITEMS: ~ MARKS AN ESTIMATE` : "";
     setText(UI.evStatus, R.gate ? "" : text);
     if (ok(UI.evStatus)) UI.evStatus.SetHasClass("RPEvOn", !!text && !R.gate);
     gateUpdate();
@@ -1193,6 +1227,7 @@
         for (const it of p.items) { const w = cd.get(`${p.slot}.9.${it.id}`); it.cdw = w || null; }
       }
     }
+    estimateCount(data);
     data.feed = buildFeed(data, ev);
     data.mid = midbossTimeline(data, ev);
     data.bridges = BRIDGES.map((uv) => bridgeTimeline(data, uv, ev));
@@ -1201,6 +1236,16 @@
     log(`derived: ${data.feed.length} feed rows, ${data.mid.kills.length} mid-boss kills, ` +
       `${data.bridges.map((b) => b.takes.length).join("+")} bridge buffs taken, ${data.urn.length} urn spans` +
       `, abilities known for ${data.players.filter((p) => p.abil.some((a) => a.img)).length}/12 heroes`);
+  }
+  // the abilities and active items that were cast but have no exact cooldown (the demo has no table for them, or no cooldown job
+  // answered): they show the estimate, and the status line counts them
+  function estimateCount(data) {
+    let n = 0;
+    for (const p of data.players) {
+      p.abil.forEach((a, i) => { if (a.casts.length && !(a.cd || a.rc || a.chg) && !(i === 3 && p.ults.length) && a.cds.some((c) => c > 0)) n++; });
+      for (const it of p.items) if (it.casts.length && !it.cdw && it.cd > 0) n++;
+    }
+    R.estN = n;
   }
   // The controller's ultimate rows (EV, no ticks) -> cooldown windows, used only without CD1 kind 3: a row starting at
   // or after the previous end is a new cast, the rows between rescale it; a merge never outgrows the longest cooldown + 5 s.
@@ -2270,6 +2315,7 @@
     }
     if (max <= 1) return null;
     if (a.cd || a.rc) return null; // exact windows but no counts (a page from before them): no guess
+    if (cdPending()) return null;
     const lv = clamp(levelAt(a, t) - 1, 0, 3);
     if (!(a.cds[lv] > 0)) return null;
     return { n: chargesAt(pl, a, t, max).avail, exact: false };
@@ -2299,6 +2345,7 @@
       return left.avail > 0 ? null : inWindows(a.rc, t, true) || left.cool;
     }
     if (i === 3 && pl.ults.length) return inWindows(pl.ults, t, true);
+    if (cdPending()) return null;
     const tc = lastAtOrBefore(a.casts, t);
     const charges = chargesMax(pl, a, t);
     if (tc < 0) return null;
@@ -2358,7 +2405,7 @@
   // an active item's cooldown at t: the demo's windows, else the last cast + its cooldown x the item cooldown reductions
   function itemCooldownAt(pl, it, t) {
     if (it.cdw) return inWindows(it.cdw, t, true);
-    if (!(it.cd > 0)) return null;
+    if (!(it.cd > 0) || cdPending()) return null;
     const tc = lastAtOrBefore(it.casts, t);
     if (tc < 0) return null;
     const len = it.cd * modsAt(pl, tc)[1];
@@ -3392,6 +3439,8 @@
     R.cd = null;
     R.cdState = "";
     R.cdInfo = "";
+    R.cdTries = 0;
+    R.estN = 0;
     R.st = null;
     R.stState = "";
     R.stInfo = "";

@@ -101,6 +101,7 @@ function syncThen(value, failed) {
 // for the match; without it a POST is the 404 "No demo available". Every job is done at its first poll; each result
 // is its rows as zstd ndjson.
 const DEMO_URL = "https://api.deadlock-api.com/v1/matches/demo/query";
+const SCHEMA_URL = "https://api.deadlock-api.com/v1/matches/demo/schema";
 function demoApi(web, method, url) {
   if (method === "POST" && url === DEMO_URL) {
     // deadlock-api's cap (live 2026-12-20: 17 queries were a 400)
@@ -110,8 +111,19 @@ function demoApi(web, method, url) {
       web.stPost = web.lastPost;
       return web.stJob ? [200, { job_id: "j3", status: "queued" }] : [404, { status: 404, error: "No demo available for match" }];
     }
-    // the cooldown job (op ev version 5): its own job, j2, answered from web.cdJob (none: no demo for it)
+    // version 9's discovery (one query over the schema's tables, j4: web.discJob rows; web.discStatus: that HTTP status instead)
+    if (web.lastPost && isDiscoveryJob(web.lastPost)) {
+      web.discPost = web.lastPost;
+      if (web.discStatus) return [web.discStatus, { status: web.discStatus, error: "busy" }];
+      return web.discJob ? [200, { job_id: "j4", status: "queued" }] : [404, { status: 404, error: "No demo available for match" }];
+    }
+    // the cooldown job (op ev version 5): its own job, j2, answered from web.cdJob (none: no demo for it); after a discovery,
+    // the job without the trooper query reads the tables it found (j5: web.cdExtra, rows per query)
     if (web.lastPost && isCdJob(web.lastPost)) {
+      if (web.discPost && !web.lastPost.queries.some(isTrQuery)) {
+        web.cdExtraPost = web.lastPost;
+        return web.cdExtra ? [200, { job_id: "j5", status: "queued" }] : [404, { status: 404, error: "No demo available for match" }];
+      }
       web.cdPost = web.lastPost;
       return web.cdJob ? [200, { job_id: "j2", status: "queued" }] : [404, { status: 404, error: "No demo available for match" }];
     }
@@ -121,6 +133,17 @@ function demoApi(web, method, url) {
   if (method === "GET" && url === `${DEMO_URL}/j1` && web.demo) {
     return [200, { job_id: "j1", status: "done", format: "ndjson", cost_units: 10,
       result_urls: web.evPost.queries.map((q, i) => `https://demo-extracts.test/j1-${i}.ndjson.zst`) }];
+  }
+  if (method === "GET" && url === `${DEMO_URL}/j4` && web.discJob) {
+    return [200, { job_id: "j4", status: "done", format: "ndjson", cost_units: 10, result_urls: ["https://demo-extracts.test/j4-0.ndjson.zst"] }];
+  }
+  if (method === "GET" && url === `${DEMO_URL}/j5` && web.cdExtra) {
+    return [200, { job_id: "j5", status: "done", format: "ndjson", cost_units: 10,
+      result_urls: web.cdExtraPost.queries.map((q, i) => `https://demo-extracts.test/j5-${i}.ndjson.zst`) }];
+  }
+  if (method === "GET" && url === `${DEMO_URL}/j2` && web.cdJob && web.cdQueued > 0) {
+    web.cdQueued--; // web.cdQueued: that many polls answer "queued" first
+    return [200, { job_id: "j2", status: "queued" }];
   }
   if (method === "GET" && url === `${DEMO_URL}/j2` && web.cdJob) {
     return [200, { job_id: "j2", status: "done", format: "ndjson", cost_units: 10,
@@ -137,10 +160,34 @@ const isStJob = (post) => post.queries.length === 3 && post.queries.some((q) => 
 // the page's cooldown job (op ev version 5): every query reads the ability tables' cooldown end with the f flag;
 // version 6 adds the trooper query (the game's minimap entity), answered from web.cdJob.tr
 const isTrQuery = (q) => /CCitadelTrooperMinimap/.test(q);
+const isDiscoveryJob = (post) => post.queries.length === 1 && /WHERE "delta_type" = 'create'/.test(post.queries[0]) && !/m_flCooldownEnd/.test(post.queries[0]);
 const isCdJob = (post) => post.queries.some((q) => /m_flCooldownEnd/.test(q)) &&
   post.queries.every((q) => isTrQuery(q) || (/m_flCooldownEnd/.test(q) && /LEAD\("f"\)/.test(q)));
+// Real-data mode (DPS_REAL_CD, replayWorld's `real`): the recorded deadlock-api traffic of .tmp/re/cooldowns/cdcheck/live.js
+// (POST by the body's hash, a done job by its id, results by url) answers instead of the synthetic web.demo / cdJob / stJob.
+const realCache = () => process.env.DPS_REAL_CACHE || path.join(REPO, ".tmp", "re", "cooldowns", "cdcheck", "cache");
+const realKey = (kind, text) => path.join(realCache(), kind + "_" + require("crypto").createHash("sha1").update(text).digest("hex"));
+const realJobKey = (id) => path.join(realCache(), "job_" + id);
+function realRead(file) {
+  if (!fs.existsSync(file)) throw new Error(`no recorded traffic for ${path.basename(file)}: run .tmp/re/cooldowns/cdcheck/live.js for the match`);
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+function realApi(web, method, url, body) {
+  if (method === "POST" && url === DEMO_URL) {
+    if (isStJob(JSON.parse(body))) return [404, { status: 404, error: "No demo available for match" }]; // statuses are not recorded
+    const rec = realRead(realKey("post", url + body));
+    return [rec.status, JSON.parse(rec.text)];
+  }
+  const job = method === "GET" && url.startsWith(DEMO_URL + "/") ? realRead(realJobKey(url.split("/").pop())) : null;
+  return job ? [job.status, JSON.parse(job.text)] : null;
+}
 function demoDownload(web, url) {
   (web.downloads = web.downloads || []).push(url);
+  if (web.real) {
+    const rec = realRead(realKey("get", url));
+    const bytes = Buffer.from(rec.b64, "base64");
+    return { ok: rec.status < 300, status: rec.status, arrayBuffer: () => syncThen(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) };
+  }
   const j3 = /j3-(\d+)\.ndjson\.zst$/.exec(url);
   if (j3) {
     const rows = web.stJob && web.stJob[Number(j3[1])];
@@ -148,6 +195,10 @@ function demoDownload(web, url) {
     const bytes = zlib.zstdCompressSync(Buffer.from(rows.map((r) => JSON.stringify(r)).join("\n") + "\n"));
     return { ok: true, status: 200, arrayBuffer: () => syncThen(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) };
   }
+  const zstRows = (rows) => { const bytes = zlib.zstdCompressSync(Buffer.from(rows.map((r) => JSON.stringify(r)).join("\n") + "\n")); return { ok: true, status: 200, arrayBuffer: () => syncThen(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) }; };
+  if (/j4-0\.ndjson\.zst$/.test(url)) return web.discJob ? zstRows(web.discJob) : { ok: false, status: 404 };
+  const j5 = /j5-(\d+)\.ndjson\.zst$/.exec(url);
+  if (j5) return web.cdExtra && web.cdExtra[Number(j5[1])] ? zstRows(web.cdExtra[Number(j5[1])]) : { ok: false, status: 404 };
   const j2 = /j2-(\d+)\.ndjson\.zst$/.exec(url);
   if (j2) {
     const q = web.cdPost && web.cdPost.queries[Number(j2[1])];
@@ -178,8 +229,11 @@ function pageXhr(web) {
     x.open = (method, url) => { x.method = String(method); x.url = String(url); };
     x.setRequestHeader = () => {};
     x.send = (body) => {
-      if (x.url === DEMO_URL && x.method === "POST") { web.lastPost = JSON.parse(body); (web.posts = web.posts || []).push(web.lastPost); }
+      // (jobs overlap since op ev version 9's discovery: each answer is for the POST it belongs to)
+      const own = x.url === DEMO_URL && x.method === "POST" ? JSON.parse(body) : null;
+      if (own) { web.lastPost = own; (web.posts = web.posts || []).push(own); }
       if (x.url.startsWith(DEMO_URL)) (web.demoCalls = web.demoCalls || []).push(`${x.method} ${x.url}`);
+      else if (x.url.startsWith(SCHEMA_URL)) (web.schemaCalls = web.schemaCalls || []).push(x.url);
       else (web.apiCalls = web.apiCalls || []).push(x.url);
       web.harness.scheduler.schedule((web.apiDelay === undefined ? 800 : web.apiDelay) / 1000, () => {
         web.inXhr = true;
@@ -187,7 +241,22 @@ function pageXhr(web) {
           if (web.apiDown) { if (x.onerror) x.onerror(); return; }
           // web.demoPostDown: that many demo job POSTs fail as a network error (live 2026-12-20: "post network")
           if (x.method === "POST" && x.url === DEMO_URL && web.demoPostDown > 0) { web.demoPostDown--; if (x.onerror) x.onerror(); return; }
-          const demo = demoApi(web, x.method, x.url);
+          // web.cdPostDown: that many cooldown job POSTs (the main one, with the troopers) fail as a network error
+          if (x.method === "POST" && x.url === DEMO_URL && web.cdPostDown > 0 && isCdJob(JSON.parse(body)) && JSON.parse(body).queries.some(isTrQuery)) {
+            web.cdPostDown--;
+            if (x.onerror) x.onerror();
+            return;
+          }
+          if (x.url.startsWith(SCHEMA_URL)) {
+            // the demo schema (op ev version 9's discovery): web.schema = { tables: [...] }, from the recorded traffic in real mode, else a 404
+            const rec = web.real ? realRead(realKey("get", x.url)) : null;
+            x.status = rec ? rec.status : web.schema ? 200 : 404;
+            x.responseText = rec ? rec.text : web.schema ? JSON.stringify(web.schema) : "{}";
+            if (x.onload) x.onload();
+            return;
+          }
+          if (own) web.lastPost = own;
+          const demo = web.real ? realApi(web, x.method, x.url, body) : demoApi(web, x.method, x.url);
           if (demo || x.url.startsWith(DEMO_URL)) {
             x.status = demo ? demo[0] : 404;
             x.responseText = JSON.stringify(demo ? demo[1] : { status: 404, error: "not found" });
@@ -2156,10 +2225,10 @@ function replaySt2Job() {
   ];
 }
 const REPLAY_ID = "200000001";
-function replayWorld({ api = { [REPLAY_ID]: replayMeta() }, apiDown = false, demo = null, cdJob = null, stJob = null } = {}) {
+function replayWorld({ api = { [REPLAY_ID]: replayMeta() }, apiDown = false, demo = null, cdJob = null, stJob = null, real = null } = {}) {
   const harness = createPanoramaHarness({ rootWidth: 1920, rootHeight: 1080 });
   WORLDS.push(harness.root);
-  const web = { disk: {}, api, apiDown, harness, apiDelay: 300, demo, cdJob, stJob };
+  const web = { disk: {}, api, apiDown, harness, apiDelay: 300, demo, cdJob, stJob, real };
   harness.root.__web = web;
   const pg = new MockPanel("CitadelPostGameNew", harness.root, "PostGamePage");
   pg.AddClass("PageVisible");
@@ -2176,7 +2245,7 @@ function replayWorld({ api = { [REPLAY_ID]: replayMeta() }, apiDown = false, dem
   f("RPView").actuallayoutwidth = 1920;
   f("RPView").actuallayoutheight = 1080;
   f("RPTrack").actuallayoutwidth = 800;
-  f("RPBind").__text = REPLAY_ID;
+  f("RPBind").__text = real ? String(real) : REPLAY_ID;
   harness.contextPanel = host;
   const keys = {};
   const mouse = { x: 960, y: 540 };
@@ -2543,6 +2612,8 @@ check("replay: closing the page drops the map (its textures) and pauses; the nex
   assert.equal(w.web.apiCalls.length, 1, "the replay data is kept for the match");
 });
 
+// the status line of a world that loaded: empty, or only the note that "~" marks an estimate (no cooldown job in the world, or no table for an ability)
+const onlyEstimateNote = (text, why) => assert.match(text, /^(|EXACT COOLDOWNS NOT REACHED: ~ MARKS AN ESTIMATE|THE REPLAY PAGE HAS NO EXACT COOLDOWNS: ~ MARKS AN ESTIMATE|NO COOLDOWN DATA IN THIS DEMO FOR \d+ ABILITIES OR ITEMS: ~ MARKS AN ESTIMATE)$/, why);
 // helpers for the side panels, the feed and the map marks of a replay world
 const rpRows = (w, team) => findAll(w.f(team ? "RPTeam2" : "RPTeam1"), "Button").filter((b) => b.classes.has("RPRow"));
 const rpRow = (w, slot) => {
@@ -2733,7 +2804,7 @@ check("replay: a demo job that fails on the way is asked again on its own (32 s,
   w.advance(5000);
   assert.match(status(), /IN 0:(1\d|2[0-3]) /, `the countdown moves: ${status()}`);
   w.advance(30000);
-  assert.equal(status(), "", `reached on the second try: ${status()}`);
+  assert.equal(status(), "EXACT COOLDOWNS NOT REACHED: ~ MARKS AN ESTIMATE", `reached on the second try (no cooldown job in this world): ${status()}`);
   assert.ok(!retryShown());
   deq(w.web.posts.filter((p) => !isCdJob(p)).length, 2, "two event job POSTs");
   rpSeek(w, 160);
@@ -2749,7 +2820,7 @@ check("replay: a demo job that fails on the way is asked again on its own (32 s,
   w2.advance(31000);   // (past the page's 30 s hold on the last failure)
   w2.f("RPEvRetry").events.onactivate();
   w2.advance(9000);
-  assert.equal(w2.f("RPEvStatus").text, "", "RETRY reached them");
+  assert.equal(w2.f("RPEvStatus").text, "EXACT COOLDOWNS NOT REACHED: ~ MARKS AN ESTIMATE", "RETRY reached them");
   assert.ok(!w2.f("RPEvRetry").classes.has("RPEvRetryOn"));
   assert.ok(noBoardErrors(w) && noBoardErrors(w2));
 });
@@ -2885,7 +2956,7 @@ check("replay: the demo events reach the feed, the side panels and the map (dead
   assert.match(String(rpPanels(abil(3), "RPAbilCd")[0].style.clip), /^radial\(50% 50%, 0deg, 300deg\)$/);
   rpSeek(w, 170);
   assert.ok(!abil(3).classes.has("RPCooling"), "ready again");
-  assert.equal(w.f("RPEvStatus").text, "", "nothing missing");
+  onlyEstimateNote(w.f("RPEvStatus").text, "nothing missing");
 });
 
 check("replay: hero statuses (op st) show on the map button (one main status: CUBE > STUN > SLEEP > SILENCE > ABILITY MOVEMENT) and as a strip on the roster row", () => {
@@ -3145,7 +3216,7 @@ check("replay: a status job that fails, or a page without op st, leaves the repl
   rpSeek(w, 31);
   assert.equal(findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHero") && /RPSt(Stun|Cube|Sleep|Silence|Move)/.test([...p.classes].join(" "))).length, 0);
   assert.equal(rpPanels(rpRow(w, 2), "RPStChip").filter((c) => c.classes.has("RPStOn")).length, 0);
-  assert.equal(w.f("RPEvStatus").text, "", "no status line");
+  onlyEstimateNote(w.f("RPEvStatus").text, "no status line");
   assert.ok(noBoardErrors(w));
   // a page from before op st (hello without it): never asked
   const saved = PAGE_SCRIPTS[PREFS_URL];
@@ -3187,7 +3258,7 @@ check("replay: the exact cooldowns come from a second demo job (op ev version 5)
   assert.match(rpLabels(tile, "RPItemCdN")[0].text, /^2[23]$/, `its seconds left (to 62 s), no ~: ${rpLabels(tile, "RPItemCdN")[0].text}`);
   rpSeek(w, 70);
   assert.ok(!tile.classes.has("RPCooling") && rpLabels(tile, "RPItemCdN")[0].text === "", "over at 62 s");
-  assert.equal(w.f("RPEvStatus").text, "", "nothing missing");
+  onlyEstimateNote(w.f("RPEvStatus").text, "nothing missing");
   assert.ok(noBoardErrors(w));
 });
 
@@ -5201,6 +5272,245 @@ check("standalone: no observer extras - no web page, no handoff listener, stock 
   assert.ok(noBoardErrors(w));
 });
 
+
+// The estimate (~) is the last resort (user 2026-12-22: "eliminate ~ estimates wherever the demo has the real data"): nothing is
+// estimated while the cooldown job is asked, running or asked again; a failed job is asked again; a match whose demo or page has no
+// cooldown data keeps the estimate and the status line says so; op ev version 9 reads the tables the demo has.
+function estimateMatch() {
+  const meta = replayMeta();
+  const pl = (slot) => meta.match_info.players.find((p) => p.player_slot === slot);
+  const buy = (slot, t, id, info) => pl(slot).items.push({ game_time_s: t, item_id: id, upgrade_id: 0, sold_time_s: 0, flags: 0,
+    imbued_ability_id: 0, upgrade_info: info || 0 });
+  pl(6).hero_id = 88; // Hexing Brew (no row in the synthetic cooldown job)
+  pl(6).items = [];
+  buy(6, 10, 2003165630, 1 << 16);
+  buy(12, 10, 1235098866, 1 << 16); // Explosive Barrel: 2 charges, rows in the synthetic cooldown job
+  buy(6, 20, 1976391348);
+  const demo = replayDemo();
+  const h = (s) => (5 << 14) | (100 + s);
+  demo[6].push({ tick: 100 * 64, p: h(6), c: h(6), n: "ability_baba_hexing_brew" },
+    { tick: 100 * 64, p: h(12), c: h(12), n: "ability_explosive_barrel" }, { tick: 102 * 64, p: h(12), c: h(12), n: "ability_explosive_barrel" },
+    { tick: 140 * 64, p: h(6), c: h(6), n: "upgrade_cold_front" });
+  return { meta, demo, buy };
+}
+check("replay: nothing is estimated while the exact cooldowns load; a failed cooldown job is asked again; the estimate is the last resort and the status line says so", () => {
+  // How it could fail: the "~" estimates show while the cooldown job is still running (then jump to the exact value); a failed
+  // cooldown job is never asked again (the events' job is); an ability the demo has no table for loses its estimate; the status
+  // line is silent about the estimates (or says it while the exact data is still on its way).
+  const { meta, demo } = estimateMatch();
+  const events = (w) => w.logs.some((l) => /replay: demo events for/.test(l));
+  const exact = (w) => w.logs.some((l) => /replay: exact cooldowns for/.test(l));
+  const ab = (w, slot, i) => rpPanels(rpRow(w, slot), "RPAbil")[i];
+  const n = (w, slot, i) => rpLabels(ab(w, slot, i), "RPAbilCdN")[0].text;
+  const chg = (w, slot, i) => rpLabels(ab(w, slot, i), "RPAbilChg")[0].text;
+  const cold = (w) => rpPanels(rpRow(w, 6), "RPItem").find((p) => findAll(p, "Image").some((i) => /cold_front/.test(i.src || "")));
+  // pending: the events are in, the cooldown job queued for six polls
+  const w = replayWorld({ api: { [REPLAY_ID]: meta }, demo, cdJob: replayCdJob() });
+  w.web.cdQueued = 6;
+  w.show();
+  for (let k = 0; k < 40 && !events(w); k++) w.advance(500);
+  assert.ok(events(w) && !exact(w), "the events are in, the cooldowns are not");
+  w.f("RPPlay").events.onactivate();
+  rpSeek(w, 110);
+  assert.ok(!exact(w));
+  assert.ok(!ab(w, 6, 2).classes.has("RPCooling") && !ab(w, 6, 2).classes.has("RPEst") && n(w, 6, 2) === "", `Hexing Brew waits: ${n(w, 6, 2)}`);
+  rpSeek(w, 105);
+  assert.equal(chg(w, 12, 0), "", "no guessed counter while the exact one is on its way");
+  assert.ok(!ab(w, 12, 0).classes.has("RPHasChg") && !ab(w, 12, 0).classes.has("RPCooling"));
+  rpSeek(w, 150);
+  assert.ok(!cold(w).classes.has("RPCooling") && !cold(w).classes.has("RPEst") && rpLabels(cold(w), "RPItemCdN")[0].text === "", "the item waits");
+  assert.ok(!exact(w), "(still loading)");
+  // settled: the exact ones, and the estimate only where the demo has no table (Hexing Brew, Cold Front here)
+  w.advance(30000);
+  assert.ok(exact(w));
+  rpSeek(w, 105);
+  assert.equal(chg(w, 12, 0), "1", "the exact counter, no ~");
+  rpSeek(w, 110);
+  assert.ok(ab(w, 6, 2).classes.has("RPCooling") && ab(w, 6, 2).classes.has("RPEst") && /^~\d+$/.test(n(w, 6, 2)), `no table for it: the estimate, last resort: ${n(w, 6, 2)}`);
+  assert.match(w.f("RPEvStatus").text, /^NO COOLDOWN DATA IN THIS DEMO FOR [1-9]\d* ABILITIES OR ITEMS: ~ MARKS AN ESTIMATE$/, w.f("RPEvStatus").text);
+  assert.ok(noBoardErrors(w));
+  // a failed cooldown job: asked again after 32 s, nothing estimated meanwhile
+  const w2 = replayWorld({ api: { [REPLAY_ID]: meta }, demo, cdJob: replayCdJob() });
+  w2.web.cdPostDown = 1;
+  w2.show();
+  w2.advance(9000);
+  assert.match(w2.f("RPEvStatus").text, /^EXACT COOLDOWNS NOT REACHED · ASKING AGAIN IN 0:[23]\d \(1 \/ 2\)$/, w2.f("RPEvStatus").text);
+  w2.f("RPPlay").events.onactivate();
+  rpSeek(w2, 110);
+  assert.equal(n(w2, 6, 2), "", "no estimate while it asks again");
+  w2.advance(40000);
+  assert.ok(exact(w2), "reached on the second try");
+  assert.equal(w2.web.posts.filter((p) => isCdJob(p) && p.queries.some(isTrQuery)).length, 2, "the cooldown job posted twice");
+  rpSeek(w2, 105);
+  assert.equal(chg(w2, 12, 0), "1");
+  // every try fails: after the last the estimates show and the line says why
+  const w3 = replayWorld({ api: { [REPLAY_ID]: meta }, demo, cdJob: replayCdJob() });
+  w3.web.cdPostDown = 5;
+  w3.show();
+  w3.advance(9000 + 33000 + 61000 + 5000);
+  assert.equal(w3.web.posts.filter((p) => isCdJob(p) && p.queries.some(isTrQuery)).length, 3, "the first ask and two more");
+  assert.equal(w3.f("RPEvStatus").text, "EXACT COOLDOWNS NOT REACHED: ~ MARKS AN ESTIMATE");
+  w3.f("RPPlay").events.onactivate();
+  rpSeek(w3, 110);
+  assert.match(n(w3, 6, 2), /^~\d+$/, "the estimate, last resort");
+  // a demo whose cooldown job has no demo (404): final, no retry, the estimate and the line
+  const w4 = replayWorld({ api: { [REPLAY_ID]: meta }, demo });
+  w4.show();
+  w4.advance(120000);
+  assert.equal(w4.web.posts.filter(isCdJob).length, 1, "asked once: no demo is final");
+  assert.equal(w4.f("RPEvStatus").text, "EXACT COOLDOWNS NOT REACHED: ~ MARKS AN ESTIMATE");
+  // a page without op cd: never asked, the estimate and the line
+  const saved = PAGE_SCRIPTS[PREFS_URL];
+  PAGE_SCRIPTS[PREFS_URL] = saved.replace(/ops: "r,w,it,mp[^"]*"/, 'ops: "r,w,it,mp,ev"');
+  try {
+    const old = replayWorld({ api: { [REPLAY_ID]: meta }, demo, cdJob: replayCdJob() });
+    old.show();
+    old.advance(16000);
+    assert.ok(!old.web.cdPost, "a page without op cd is not asked");
+    assert.equal(old.f("RPEvStatus").text, "THE REPLAY PAGE HAS NO EXACT COOLDOWNS: ~ MARKS AN ESTIMATE");
+    old.f("RPPlay").events.onactivate();
+    rpSeek(old, 110);
+    assert.match(n(old, 6, 2), /^~\d+$/, "the estimate stays");
+    assert.ok(noBoardErrors(old));
+  } finally {
+    PAGE_SCRIPTS[PREFS_URL] = saved;
+  }
+  assert.ok(noBoardErrors(w2) && noBoardErrors(w3) && noBoardErrors(w4));
+});
+
+check("replay: op ev version 9 reads the cooldown tables the demo has (the schema, a discovery job, a third job for the tables the first one did not read)", () => {
+  // How it could fail: a player's item whose class is not in the page's id table gets no windows (the cause behind Artist's Homing
+  // Projectile in 158324973); the discovery blocks the job when the schema or the discovery job is down; the job reads tables of
+  // ids nobody owns; the third job is asked although every table was read.
+  assert.match(PAGE_SCRIPTS[PREFS_URL], /ops: "[^"]*,cdd"/, "the relay page must have op cdd (hpv2-store f6887a3 or later): pull the clone DPS_PREFS_PAGE names");
+  const SIPHON = 1282141666; // Siphon Bullets: its class is not in CD_IDS
+  const CLS = "CCitadel_WeaponUpgrade_SiphonBullets";
+  const { meta, demo, buy } = estimateMatch();
+  buy(5, 20, SIPHON);
+  const cols = ["tick", "entity_index", "delta_type", "m_flCooldownStart", "m_flCooldownEnd", "m_nSubclassID", "m_hOwnerEntity",
+    "m_iRemainingCharges", "m_flChargeRechargeStart", "m_flChargeRechargeEnd"].map((name) => ({ name }));
+  const schema = { match_id: 1, tables: [{ name: CLS, kind: "entity", columns: cols }, { name: "CCitadel_Item_Empty", kind: "entity", columns: cols },
+    { name: "HeroKilledEvent", kind: "event", columns: [] }, { name: "CNoCooldown", kind: "entity", columns: [{ name: "tick" }, { name: "entity_index" }] }] };
+  const hex = (id) => { const b = Buffer.alloc(4); b.writeUInt32LE(id); return `${b.toString("hex")}00000000`; };
+  const GST = 47.671875;
+  const dd = vm.runInNewContext(/var CD_CLASSES[\s\S]*?var CD_IDS = "[^"]*";/.exec(PAGE_SCRIPTS[PREFS_URL])[0] + "; ({ CD_CLASSES, CD_IDS })");
+  const COLD = dd.CD_IDS.split(",").map((p) => p.split(".")).filter((q) => parseInt(q[0], 36) === 1976391348).map((q) => dd.CD_CLASSES[parseInt(q[1], 36)])[0];
+  const row = { c: CLS, tick: 120 * 64, e: 3010, o: (5 << 14) | 105, u: hex(SIPHON), s: GST + 120, x: GST + 140, rs: 0, rx: 0, f: 1 };
+  const discRows = [{ c: CLS, u: hex(SIPHON) }, { c: COLD, u: hex(1976391348) }, { c: "CCitadel_Item_Empty", u: hex(999999999) }];
+  const tile = (w) => rpPanels(rpRow(w, 5), "RPItem").find((p) => findAll(p, "Image").some((i) => /siphon_bullets/.test(i.src || "")));
+  const w = replayWorld({ api: { [REPLAY_ID]: meta }, demo, cdJob: replayCdJob() });
+  w.web.schema = schema;
+  w.web.discJob = discRows;
+  w.web.cdExtra = [[row]];
+  w.show();
+  w.advance(30000);
+  w.f("RPPlay").events.onactivate();
+  assert.equal(w.web.schemaCalls.length, 1, "the schema was read once");
+  assert.ok(w.web.discPost && w.logs.some((l) => /replay: exact cooldowns for/.test(l)), "the discovery ran and the cooldowns are in");
+  assert.ok(w.web.posts.indexOf(w.web.discPost) < w.web.posts.indexOf(w.web.cdPost), "the discovery is asked beside the events' job, before the cooldown job");
+  assert.ok(w.web.urls.some((u) => /%22o%22%3A%22ev%22/.test(u) && /%22d%22%3A1/.test(u)), "the events' request says version 9 follows");
+  const q = w.web.discPost.queries[0];
+  assert.equal(w.web.discPost.queries.length, 1, "one discovery query");
+  assert.ok(q.includes(`FROM ${CLS} WHERE`) && q.includes("FROM CCitadel_Item_Empty WHERE") && !q.includes("HeroKilledEvent") && !q.includes("CNoCooldown"),
+    "the entity tables with the cooldown columns, nothing else");
+  assert.equal(w.web.cdExtraPost.queries.length, 1, "the third job: one query");
+  assert.ok(w.web.cdExtraPost.queries[0].includes(`FROM ${CLS} `) && !w.web.cdExtraPost.queries[0].includes("CCitadelTrooperMinimap") &&
+    !w.web.cdExtraPost.queries[0].includes(`FROM ${COLD} `), "only the table the first job did not read (not the unowned id's), no troopers");
+  assert.ok(isCdJob(w.web.cdPost) && !w.web.cdPost.queries.some((x) => x.includes(`FROM ${CLS} `)), "the first job is version 8's");
+  rpSeek(w, 130);
+  assert.ok(tile(w) && tile(w).classes.has("RPCooling") && !tile(w).classes.has("RPEst"), "the unmapped item's exact cooldown");
+  assert.match(rpLabels(tile(w), "RPItemCdN")[0].text, /^(9|10|11)$/, `to 140 s: ${rpLabels(tile(w), "RPItemCdN")[0].text}`);
+  assert.ok(noBoardErrors(w));
+  // every table read already: no third job
+  const w2 = replayWorld({ api: { [REPLAY_ID]: meta }, demo, cdJob: replayCdJob() });
+  w2.web.schema = schema;
+  w2.web.discJob = [{ c: COLD, u: hex(1976391348) }];
+  w2.show();
+  w2.advance(30000);
+  assert.ok(w2.web.discPost && !w2.web.cdExtraPost, "nothing missing: no third job");
+  // the discovery busy (429), no schema (404): the first job's text, no retry, nothing blocked
+  const w3 = replayWorld({ api: { [REPLAY_ID]: meta }, demo, cdJob: replayCdJob() });
+  w3.web.schema = schema;
+  w3.web.discStatus = 429;
+  w3.show();
+  w3.advance(30000);
+  assert.ok(w3.logs.some((l) => /replay: exact cooldowns for/.test(l)) && !w3.web.cdExtraPost, "the first job's windows without the discovery");
+  const w4 = replayWorld({ api: { [REPLAY_ID]: meta }, demo, cdJob: replayCdJob() });
+  w4.show();
+  w4.advance(30000);
+  assert.ok(w4.logs.some((l) => /replay: exact cooldowns for/.test(l)) && !w4.web.discPost, "no schema: no discovery, the first job's windows");
+  assert.ok(noBoardErrors(w2) && noBoardErrors(w3) && noBoardErrors(w4));
+});
+
+// Real-data diagnosis (DPS_REAL_CD=<match>,<match>: the matches recorded by .tmp/re/cooldowns/cdcheck/live.js): the real relay page,
+// the real mod and the recorded deadlock-api traffic; every 3 s of the match every player's ability sweeps, charge counters and active
+// items are read off the panels, and each that shows "~" is listed with when. Not a pass/fail check: it prints REALCD lines.
+function realCdDiag(match, stepS = 3) {
+  const metaRec = realRead(realKey("get", `https://api.deadlock-api.com/v1/matches/${match}/metadata`));
+  const meta = JSON.parse(metaRec.text);
+  const players = meta.match_info.players;
+  const dur = meta.match_info.duration_s;
+  const w = replayWorld({ api: { [match]: meta }, real: match });
+  w.show();
+  w.advance(30000);
+  w.f("RPPlay").events.onactivate();
+  const rowOf = (p) => rpRows(w, p.team === 1 || p.team === "Team1" ? 1 : 0)[players.filter((q) => (q.team === 1 || q.team === "Team1") === (p.team === 1 || p.team === "Team1"))
+    .sort((a, b) => a.player_slot - b.player_slot).findIndex((q) => q.player_slot === p.player_slot)];
+  const seen = {};
+  const note = (slot, what, t) => { const k = `${slot}|${what}`; (seen[k] = seen[k] || { n: 0, first: t, last: t }); seen[k].n++; seen[k].last = t; };
+  let samples = 0;
+  for (let t = 0; t < dur; t += stepS) {
+    rpSeek(w, t, dur);
+    samples++;
+    for (const p of players) {
+      const row = rowOf(p);
+      if (!row) continue;
+      rpPanels(row, "RPAbil").forEach((box, i) => {
+        if (/^~/.test(rpLabels(box, "RPAbilCdN")[0].text)) note(p.player_slot, `ability${i}.cd`, t);
+        if (/^~/.test(rpLabels(box, "RPAbilChg")[0].text)) note(p.player_slot, `ability${i}.chg`, t);
+      });
+      rpPanels(row, "RPItem").forEach((tile) => {
+        const img = findAll(tile, "Image")[0];
+        if (/^~/.test(rpLabels(tile, "RPItemCdN")[0].text)) note(p.player_slot, `item:${String(img && img.src).replace(/^.*\//, "")}.cd`, t);
+      });
+    }
+  }
+  const logs = w.logs.filter((l) => /exact cooldowns|no exact cooldowns|cooldown/i.test(l));
+  return { match, dur, samples, players: players.map((p) => [p.player_slot, p.hero_id]), est: seen, status: w.f("RPEvStatus").text, logs };
+}
+// DPS_REAL_PENDING=<match>: the window between the events and the cooldowns: seek to a few minutes in as soon as the events are in and
+// count the "~" shown while the cooldown job has not answered (REALPENDING line).
+if (process.env.DPS_REAL_PENDING) {
+  const match = process.env.DPS_REAL_PENDING;
+  const meta = JSON.parse(realRead(realKey("get", `https://api.deadlock-api.com/v1/matches/${match}/metadata`)).text);
+  const players = meta.match_info.players, dur = meta.match_info.duration_s;
+  const w = replayWorld({ api: { [match]: meta }, real: match });
+  w.show();
+  for (let k = 0; k < 400 && !w.logs.some((l) => /replay: demo events for/.test(l)); k++) w.advance(100);
+  w.f("RPPlay").events.onactivate();
+  let shown = 0, samples = 0;
+  const loading = () => !w.logs.some((l) => /replay: exact cooldowns for/.test(l));
+  for (const frac of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+    if (!loading()) break;
+    rpSeek(w, dur * frac, dur);
+    if (!loading()) break;
+    samples++;
+    for (const p of players) {
+      const idx = players.filter((q) => q.team === p.team).sort((a, b) => a.player_slot - b.player_slot).findIndex((q) => q.player_slot === p.player_slot);
+      const row = rpRows(w, p.team === "Team1" || p.team === 1 ? 1 : 0)[idx];
+      if (!row) continue;
+      for (const box of rpPanels(row, "RPAbil")) if (/^~/.test(rpLabels(box, "RPAbilCdN")[0].text) || /^~/.test(rpLabels(box, "RPAbilChg")[0].text)) shown++;
+      for (const tile of rpPanels(row, "RPItem")) if (/^~/.test(rpLabels(tile, "RPItemCdN")[0].text)) shown++;
+    }
+  }
+  console.log(`REALPENDING ${JSON.stringify({ match, samplesWhileLoading: samples, estimatesShown: shown })}`);
+}
+if (process.env.DPS_REAL_CD) {
+  for (const m of process.env.DPS_REAL_CD.split(",")) {
+    const r = realCdDiag(m, Number(process.env.DPS_REAL_STEP) || 3);
+    console.log(`REALCD ${JSON.stringify(r)}`);
+  }
+}
 
 const out = path.join(REPO, ".tmp", "detailed-postgame-validate.json");
 fs.mkdirSync(path.dirname(out), { recursive: true });
