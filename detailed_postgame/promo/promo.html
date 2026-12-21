@@ -2,9 +2,14 @@
 <html>
 <head>
 <meta charset="utf-8">
-<!-- Detailed Postgame promo (GameBanana gallery, 1920x1080). Same family as the Observer HUD promo:
+<!-- Detailed Postgame v5 promo (GameBanana gallery, 1920x1080). Same family as the Observer HUD promo:
      blurred in-game backdrop, Reaver headlines, Retail Demo body, orange tags, askew cream-framed photos.
-     Pick a design with ?p=d1 .. d7 (?p=sheet is the contact sheet). Render: node detailed_postgame/promo/render.cjs [dN]
+     Pick a design with ?p=d1 .. d11, ?p=wide (1920x480 banner), ?p=sheet (contact sheet),
+     ?p=title, ?p=end, ?p=cap01 .. cap10 (trailer overlays, see TRAILER below). Render: node detailed_postgame/promo/render.cjs [dN]
+
+     Screenshots (v5): src/replay_*.jpg and src/board_v5_*.jpg are 1920x1080 frames of the demo-driven replay recording
+     (promo/rec, local only, ignored by git) of match 158203530 (39:28); the replay_* ones are crops of the MATCH REPLAY page
+     (city 5:25, cube 12:23, trails 10:09, street 16:52, late 35:24, 2D 25:50, finale 38:50), board_v5_* the board (end, hover, breakdown).
 
      Screenshots (v4, pak11 db5f490f, 2026-12-10): 1920x1080 screen grabs of match 121880956 (44:27), the real
      mouse moved with SetCursorPos for the hovers. src/board_v4_final.png (end, mouse off the board: footer hidden),
@@ -55,46 +60,125 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
 .route { position: absolute; top: 390px; height: 0; border-top: 4px dashed #D6B06A90; }
 .note { position: absolute; font-family: RetailS; font-size: 31px; line-height: 1.32; color: var(--dim); }
 .note b { font-family: RetailB; font-weight: normal; color: var(--text); }
-.sheet { display: grid; grid-template-columns: repeat(4, 440px); grid-template-rows: repeat(2, 248px); gap: 24px; padding: 54px 45px; background: #14110C; width: 1920px; height: 1080px; justify-content: center; align-content: center; }
-.sheet img { width: 440px; height: 248px; display: block; }
+.sheet { display: grid; grid-template-columns: repeat(4, 440px); grid-template-rows: repeat(3, 248px); gap: 24px; padding: 54px 45px; background: #14110C; width: 1920px; height: 1080px; justify-content: center; align-content: center; }
+.sheet img { width: 440px; height: 248px; display: block; object-fit: contain; background: #0B0D09; }
+/* trailer overlays: captions are transparent PNGs, the title and end cards are opaque */
+html.clear, html.clear body { background: transparent; }
+.cap { position: absolute; left: 48px; bottom: 206px; max-width: 1500px; }
+.cap .t { display: inline-block; background: var(--orange); color: var(--ink); font-family: Reaver; text-transform: uppercase; font-size: 60px; line-height: 1; padding: 12px 26px 8px; transform: rotate(-2deg); transform-origin: 0 100%; margin-left: 18px; position: relative; z-index: 2; }
+.cap .band { background: #0B0D09EB; padding: 34px 34px 20px; margin-top: -14px; border-left: 6px solid var(--orange); box-shadow: 0 4px 10px #0B0D0988; }
+.cap .s { font-family: RetailS; font-size: 40px; line-height: 1.25; color: var(--cream); }
+.cap .band.empty { padding: 0; height: 0; border: 0; box-shadow: none; }
+.card .big { position: absolute; left: 0; right: 0; text-align: center; font-family: Reaver; text-transform: uppercase; }
 </style>
 </head>
 <body>
 
-<!-- 1. Cover (v4): the whole board at the end of match 121880956 -->
+<!-- 1. Cover / banner (v5): the replay on the city -->
 <section class="d" id="d1">
-  <div class="bg" data-bg="final"></div><div class="vig"></div>
-  <div class="tag" style="left:96px;top:196px;transform:rotate(-2deg)">v4 by hanturaya</div>
-  <div class="abs h1" style="left:96px;top:258px;width:620px">Detailed<br><em>Postgame</em></div>
-  <div class="abs body" style="left:96px;top:470px;width:560px">Every stat of the match on one screen, right on the post-game scoreboard.</div>
-  <div class="abs new" style="left:96px;top:640px;width:580px">
-    <div class="chip o">New in v4</div>
-    <div class="body" style="margin-top:18px"><b>Damage breakdown</b> by gun, melee, ability and item. A <b>souls axis</b> on the lead graph. Page buttons <b>stay out of the way</b>.</div>
-  </div>
-  <div class="crop photo" data-img="final" data-box="0,0,100,100" data-w="1120" style="left:722px;top:150px;--r:1.2deg"></div>
-  <!-- the top of two breakdown columns -->
-  <div class="crop photo" data-img="breakdown" data-box="55.2,24,24,30" data-w="300" style="left:900px;top:846px;--r:-2.4deg"></div>
-  <div class="tag" style="left:890px;top:810px;transform:rotate(-3deg)">Damage by type</div>
-  <!-- the right end of the graph with the final lead tag -->
-  <div class="crop photo" data-img="final" data-box="76,76.4,20,9" data-w="400" style="left:1370px;top:890px;--r:2deg"></div>
-  <div class="tag" style="left:1400px;top:852px;transform:rotate(2deg)">Final lead</div>
-  <div class="foot">Detailed Postgame v4 · hanturaya</div>
+  <div class="bg" data-bg="city"></div><div class="vig"></div>
+  <div class="tag" style="left:96px;top:176px;transform:rotate(-2deg)">v5 by hanturaya</div>
+  <div class="abs h1" style="left:96px;top:238px;width:640px">Detailed<br><em>Postgame</em></div>
+  <div class="abs" style="left:96px;top:450px"><span class="chip o">New: Match Replay</span></div>
+  <div class="abs body" style="left:96px;top:540px;width:560px">The whole match on a <b>3D city map</b>: every player, kills, buildings, the urn, exact cooldowns and <b>hero statuses</b>. Plus the full stats board.</div>
+  <div class="crop photo" data-img="city" data-box="0,0,100,100" data-w="1120" style="left:722px;top:96px;--r:1.2deg"></div>
+  <div class="crop photo" data-img="cube" data-box="43,36,16,24" data-w="340" style="left:700px;top:752px;--r:-2.4deg"></div>
+  <div class="tag" style="left:690px;top:716px;transform:rotate(-3deg)">Cube first</div>
+  <div class="crop photo" data-img="trails" data-box="0,5,23,19" data-w="420" style="left:1110px;top:808px;--r:1.8deg"></div>
+  <div class="tag" style="left:1120px;top:770px;transform:rotate(2deg)">Kill feed</div>
+  <div class="crop photo" data-img="map2d" data-box="22,12,56,70" data-w="300" style="left:1560px;top:740px;--r:-1.6deg"></div>
+  <div class="tag" style="left:1580px;top:702px;transform:rotate(2deg)">2D or 3D</div>
 </section>
 
-<!-- 2. Damage breakdown (new in v4): breakdown.png, and the button under the clock from final.png -->
+<!-- 1b. Wide banner 1920x480 -->
+<section class="d" id="wide">
+  <div class="bg" data-bg="city" style="background-position:center 40%"></div><div class="vig"></div>
+  <div class="tag" style="left:80px;top:60px;transform:rotate(-2deg)">v5 by hanturaya</div>
+  <div class="abs h1" style="left:80px;top:112px;width:900px;font-size:68px;white-space:nowrap">Detailed <em>Postgame</em></div>
+  <div class="abs" style="left:80px;top:206px"><span class="chip o">New: Match Replay</span></div>
+  <div class="abs body" style="left:80px;top:310px;width:700px;font-size:31px">The whole match on a 3D city map, hero statuses, and the full stats board.</div>
+  <div class="crop photo" data-img="city" data-box="0,0,100,100" data-w="560" style="left:1000px;top:60px;--r:-1.2deg"></div>
+  <div class="crop photo" data-img="trails" data-box="0,0,100,100" data-w="340" style="left:1530px;top:210px;--r:1.8deg"></div>
+  <div class="tag" style="left:1550px;top:170px;transform:rotate(2deg)">New in v5</div>
+</section>
+
+<!-- 2. Match replay -->
 <section class="d" id="d2">
+  <div class="bg" data-bg="city"></div><div class="vig"></div>
+  <div class="abs kicker" style="left:96px;top:88px">New in v5: Match Replay</div>
+  <div class="abs h1" style="left:96px;top:136px;width:740px;font-size:64px">The whole match,<br><span class="hl">on a city map</span></div>
+  <div class="abs body" style="left:96px;top:352px;width:690px">A new page after Graphs. <b>Every player</b> moves on the map with health and skulls where they died. <b>Buildings</b> grey out when destroyed. The <b>mid-boss</b>, both <b>bridge buffs</b> and the <b>urn carrier</b> are there too. Play at up to 64x and click the timeline to jump.</div>
+  <div class="crop photo" data-img="trails" data-box="0,0,100,100" data-w="1040" style="left:820px;top:60px;--r:1.2deg"></div>
+  <div class="crop photo" data-img="trails" data-box="0,5,23,19" data-w="440" style="left:96px;top:760px;--r:-2deg"></div>
+  <div class="tag" style="left:96px;top:724px;transform:rotate(-2deg)">Kill feed</div>
+  <div class="crop photo" data-img="trails" data-box="13,86,74,7" data-w="1040" style="left:820px;top:760px;--r:-.5deg"></div>
+  <div class="tag" style="left:820px;top:724px;transform:rotate(-2deg)">Play bar: speed, buildings, urns, deaths</div>
+  <div class="crop photo" data-img="late" data-box="77,20,23,40" data-w="330" style="left:1560px;top:700px;--r:2deg"></div>
+  <div class="tag" style="left:1570px;top:664px;transform:rotate(2deg)">Right side panel</div>
+  <div class="foot">Detailed Postgame v5 · hanturaya</div>
+</section>
+
+<!-- 3. Hero statuses -->
+<section class="d" id="d3">
+  <div class="bg" data-bg="cube"></div><div class="vig"></div>
+  <div class="abs kicker" style="left:96px;top:88px">New in v5: hero statuses</div>
+  <div class="abs h1" style="left:96px;top:136px;width:780px;font-size:74px">What is holding<br><span class="hl">each hero</span></div>
+  <div class="abs body" style="left:96px;top:352px;width:720px"><b>Stun, sleep, silence, cube, movement lock, curse, root, hex, chained, Eternal Night, dragged, pulled down, fear</b> and the estimated <b>blind, crow, disarm, bleed</b>, each with the ability that did it.</div>
+  <div class="abs body" style="left:96px;top:640px;width:720px">The map shows one main status, by source: <span class="mark">Cube</span> first, then <span class="mark">ultimates</span>, then <span class="mark">game-changing</span> items and abilities.</div>
+  <div class="crop photo" data-img="cube" data-box="38,26,28,38" data-w="900" style="left:900px;top:70px;--r:1.4deg"></div>
+  <div class="tag" style="left:910px;top:34px;transform:rotate(-2deg)">An ally in Viscous's cube</div>
+  <div class="crop photo" data-img="cube" data-box="0,19,23,27" data-w="520" style="left:1000px;top:640px;--r:-1.6deg"></div>
+  <div class="tag" style="left:1000px;top:604px;transform:rotate(-2deg)">Every status on the side rows</div>
+  <div class="crop photo" data-img="combo" data-box="44,38,12,18" data-w="300" style="left:1560px;top:660px;--r:2deg"></div>
+  <div class="tag" style="left:1570px;top:624px;transform:rotate(2deg)">Ring, glyph, ability</div>
+  <div class="foot">Detailed Postgame v5 · hanturaya</div>
+</section>
+
+<!-- 4. Camera, trails, snow -->
+<section class="d" id="d4">
+  <div class="bg" data-bg="street"></div><div class="vig"></div>
+  <div class="abs kicker" style="left:96px;top:88px">New in v5: camera, trails, snow</div>
+  <div class="abs h1" style="left:96px;top:136px;width:800px;font-size:74px">From overhead<br><span class="hl">to the street</span></div>
+  <div class="abs body" style="left:96px;top:352px;width:760px"><b>Drag</b> to turn and tilt, <b>wheel</b> to zoom, W A S D to move. Click a colour bar to draw a player's <b>trail</b>. <b>Winter snow</b> like the ESC menu falls over the page: SNOW in the settings menu turns it off.</div>
+  <div class="crop photo" data-img="street" data-box="0,0,100,100" data-w="920" style="left:940px;top:60px;--r:1.4deg"></div>
+  <div class="tag" style="left:950px;top:24px;transform:rotate(-2deg)">Street level, 3D</div>
+  <div class="crop photo" data-img="map2d" data-box="0,0,100,100" data-w="560" style="left:96px;top:660px;--r:-1.6deg"></div>
+  <div class="tag" style="left:106px;top:624px;transform:rotate(-2deg)">2D, north up</div>
+  <div class="crop photo" data-img="trails" data-box="22,14,56,66" data-w="520" style="left:720px;top:680px;--r:1.2deg"></div>
+  <div class="tag" style="left:730px;top:644px;transform:rotate(2deg)">Trails</div>
+  <div class="crop photo" data-img="late" data-box="0,0,100,100" data-w="520" style="left:1300px;top:690px;--r:-1.4deg"></div>
+  <div class="tag" style="left:1310px;top:654px;transform:rotate(-2deg)">The game's flat look</div>
+  <div class="foot">Detailed Postgame v5 · hanturaya</div>
+</section>
+
+<!-- 5. The board -->
+<section class="d" id="d5">
+  <div class="bg" data-bg="bend"></div><div class="vig"></div>
+  <div class="abs kicker" style="left:96px;top:88px">The board</div>
+  <div class="abs h1" style="left:96px;top:136px;width:1300px;font-size:86px">Every number,<br><span class="hl">every player</span></div>
+  <div class="abs body" style="left:1000px;top:150px;width:820px">Souls, damage, healing and items for all 12 players on the post-game Scoreboard. <b>Hover the soul lead graph</b> and the whole board rewinds to that moment.</div>
+  <div class="crop photo" data-img="bend" data-box="0,0,100,100" data-w="1100" style="left:96px;top:440px;--r:-.8deg"></div>
+  <div class="crop photo" data-img="bhover" data-box="0,0,100,100" data-w="640" style="left:1240px;top:520px;--r:1.8deg"></div>
+  <div class="tag" style="left:1250px;top:484px;transform:rotate(2deg)">Hover: 14:48</div>
+  <div class="crop photo" data-img="bbreak" data-box="48,22,34,38" data-w="420" style="left:1420px;top:800px;--r:-2deg"></div>
+  <div class="tag" style="left:1430px;top:764px;transform:rotate(-2deg)">Damage breakdown</div>
+  <div class="foot">Detailed Postgame v5 · hanturaya</div>
+</section>
+
+<!-- 6. Damage breakdown (new in v4): breakdown.png, and the button under the clock from final.png -->
+<section class="d" id="d6">
   <div class="bg" data-bg="breakdown"></div><div class="vig"></div>
-  <div class="abs kicker" style="left:96px;top:88px">New in v4: damage breakdown</div>
+  <div class="abs kicker" style="left:96px;top:88px">Damage breakdown</div>
   <div class="abs h1" style="left:96px;top:136px;width:1200px;font-size:86px">Who did the damage,<br><span class="hl">and with what</span></div>
   <div class="abs body" style="left:96px;top:352px;width:1200px">Press <b>DAMAGE BREAKDOWN</b> and every column shows that player's damage by type: gun, melee, each ability and item, largest first. The bars share one scale across all 12 players. <b>Ctrl+Shift+F8</b> works too.</div>
   <div class="crop photo" data-img="final" data-box="43.5,1.2,13,14.8" data-w="340" style="left:1440px;top:96px;--r:1.6deg"></div>
   <div class="tag" style="left:1420px;top:58px;transform:rotate(-2deg)">Under the game time</div>
   <div class="crop photo" data-img="breakdown" data-box="8.3,25,83.4,37" data-w="1600" style="left:160px;top:600px;--r:-.3deg"></div>
-  <div class="foot">Detailed Postgame v4 · hanturaya</div>
+  <div class="foot">Detailed Postgame v5 · hanturaya</div>
 </section>
 
-<!-- 3. Row stats: rows.png, four rows swapped and the mouse on DAMAGE / LIFE -->
-<section class="d" id="d3">
+<!-- 7. Row stats: rows.png, four rows swapped and the mouse on DAMAGE / LIFE -->
+<section class="d" id="d7">
   <div class="bg" data-bg="rows"></div><div class="vig"></div>
   <div class="abs kicker" style="left:96px;top:88px">Row stats</div>
   <div class="abs h1" style="left:96px;top:136px;width:1200px;font-size:86px">Pick the stat<br><span class="hl">for each row</span></div>
@@ -102,11 +186,11 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
   <div class="crop photo" data-img="rows" data-box="44.6,27.6,10.8,26" data-w="330" style="left:1420px;top:64px;--r:1.6deg"></div>
   <div class="tag" style="left:1380px;top:30px;transform:rotate(-2deg)">A bar per stat</div>
   <div class="crop photo" data-img="rows" data-box="8.3,27.6,83.4,26" data-w="1728" style="left:96px;top:640px;--r:-.3deg"></div>
-  <div class="foot">Detailed Postgame v4 · hanturaya</div>
+  <div class="foot">Detailed Postgame v5 · hanturaya</div>
 </section>
 
-<!-- 4. Items: final.png (buy order), hover.png (18:53), item.png (the mouse on an item) -->
-<section class="d" id="d4">
+<!-- 8. Items: final.png (buy order), hover.png (18:53), item.png (the mouse on an item) -->
+<section class="d" id="d8">
   <div class="bg" data-bg="final"></div><div class="vig"></div>
   <div class="abs kicker" style="left:96px;top:88px">Items</div>
   <div class="abs h1" style="left:96px;top:136px;width:1100px;font-size:86px">In the order<br><span class="hl">they were bought</span></div>
@@ -117,21 +201,21 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
   <div class="tag" style="left:96px;top:524px;transform:rotate(-2deg)">End of the match</div>
   <div class="crop photo" data-img="hover" data-box="8.3,61.9,83.4,13.6" data-w="1728" style="left:96px;top:808px;--r:.3deg"></div>
   <div class="tag" style="left:96px;top:772px;transform:rotate(-2deg)">At 18:53, no Walker down yet</div>
-  <div class="foot">Detailed Postgame v4 · hanturaya</div>
+  <div class="foot">Detailed Postgame v5 · hanturaya</div>
 </section>
 
-<!-- 5. Exact numbers and souls by source: final.png -->
-<section class="d" id="d5">
+<!-- 9. Exact numbers and souls by source: final.png -->
+<section class="d" id="d9">
   <div class="bg" data-bg="final"></div><div class="vig"></div>
   <div class="abs kicker" style="left:96px;top:88px">Exact numbers</div>
   <div class="abs h1" style="left:96px;top:136px;width:900px;font-size:86px">Every stat,<br><span class="hl">not rounded</span></div>
   <div class="abs body" style="left:1000px;top:150px;width:820px">Souls, kills, deaths, assists, damage and healing with barriers. The <b>best value in the match</b> is highlighted. <b>Souls by source</b> for every player: troopers, neutrals, breakables, team bonus, enemy kills, objectives, urn, assists and denies.</div>
   <div class="crop photo" data-img="final" data-box="8.3,11.8,83.4,50.6" data-w="1500" style="left:210px;top:440px;--r:-.4deg"></div>
-  <div class="foot">Detailed Postgame v4 · hanturaya</div>
+  <div class="foot">Detailed Postgame v5 · hanturaya</div>
 </section>
 
-<!-- 6. Soul lead graph: final.png (axis, end tag), and the hovered cursor from hover.png -->
-<section class="d" id="d6">
+<!-- 10. Soul lead graph: final.png (axis, end tag), and the hovered cursor from hover.png -->
+<section class="d" id="d10">
   <div class="bg" data-bg="final"></div><div class="vig"></div>
   <div class="abs kicker" style="left:96px;top:88px">Soul lead graph</div>
   <div class="abs h1" style="left:96px;top:136px;width:1100px;font-size:86px">Who was ahead,<br><span class="hl">and by how much</span></div>
@@ -140,25 +224,25 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
   <div class="tag" style="left:1300px;top:72px;transform:rotate(-2deg)">18:53, +9.8K</div>
   <div class="crop photo" data-img="final" data-box="5.5,76.4,90.5,15.6" data-w="1728" style="left:96px;top:620px;--r:-.3deg"></div>
   <div class="tag" style="left:96px;top:582px;transform:rotate(-2deg)">Axis in K, lead at the end</div>
-  <div class="foot">Detailed Postgame v4 · hanturaya</div>
+  <div class="foot">Detailed Postgame v5 · hanturaya</div>
 </section>
 
-<!-- 7. Install / notes -->
-<section class="d" id="d7">
+<!-- 11. Install / notes -->
+<section class="d" id="d11">
   <div class="bg" data-bg="final"></div><div class="vig"></div>
   <div class="abs kicker" style="left:96px;top:88px">Install and notes</div>
   <div class="abs h1" style="left:96px;top:136px;width:1400px;font-size:86px">One file, <span class="hl">then restart</span></div>
   <div class="route" style="left:300px;width:1300px"></div>
   <div class="step" style="left:96px;top:290px"><div class="n">1</div><div class="t">Copy</div><div class="s">Put <code>pak11_dir.vpk</code> in <code>game/citadel/addons</code>.</div></div>
   <div class="step" style="left:700px;top:290px"><div class="n">2</div><div class="t">Restart</div><div class="s">Close Deadlock and start it again.</div></div>
-  <div class="step" style="left:1304px;top:290px"><div class="n">3</div><div class="t">Open a match</div><div class="s">Go to the Scoreboard screen of the post-game page.</div></div>
+  <div class="step" style="left:1304px;top:290px"><div class="n">3</div><div class="t">Open a match</div><div class="s">Open the Scoreboard screen, or the new Replay page after Graphs.</div></div>
   <div class="note" style="left:96px;top:560px;width:820px"><b>One mod per page.</b> Only one mod can own the post-game page. If Observer HUD or DLF is installed, its board shows instead of this one. Works alongside ShowRank.</div>
-  <div class="note" style="left:1000px;top:560px;width:820px"><b>Web.</b> Row choices are saved by a small page from the mod's GitHub, kept on your PC. Buy times come from deadlock-api.com, once per match.</div>
+  <div class="note" style="left:1000px;top:560px;width:820px"><b>Web.</b> Row choices are saved by a small page from the mod's GitHub, kept on your PC. Buy times and the replay's data come from deadlock-api.com. <b>Buildings need DirectX 11</b> (Vulkan: BUILDINGS, LAYERS).</div>
   <div class="abs" style="left:96px;top:830px"><span class="chip o">FREE</span></div>
   <div class="abs" style="left:292px;top:826px"><span class="chip">Donate: ko-fi.com/hantuaraya</span></div>
   <div class="crop photo" data-img="foot" data-box="38,93.5,24,6.5" data-w="700" style="left:1060px;top:860px;--r:-.8deg"></div>
   <div class="tag" style="left:1060px;top:808px;transform:rotate(-1.5deg);font-size:22px">Page buttons pop up near the mouse. Donate opens Ko-fi.</div>
-  <div class="foot">Detailed Postgame v4 · hanturaya</div>
+  <div class="foot">Detailed Postgame v5 · hanturaya</div>
 </section>
 
 <!-- contact sheet -->
@@ -166,8 +250,39 @@ html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--
   <div class="sheet" id="sheetgrid"></div>
 </section>
 
+<!-- TRAILER: transparent captions (cap01..cap10, lower left, above y=900), opaque title and end cards -->
+<section class="d" id="cap"><div class="cap"><div class="t" id="capt"></div><div class="band" id="capb"><div class="s" id="caps"></div></div></div></section>
+<section class="d card" id="title">
+  <div class="bg" data-bg="city"></div><div class="vig"></div>
+  <div class="tag" style="left:96px;top:320px;transform:rotate(-2deg);font-size:44px;padding:8px 22px 5px">by hanturaya</div>
+  <div class="abs h1" style="left:96px;top:410px;width:1800px;font-size:124px;line-height:1;white-space:nowrap">Detailed <em>Postgame</em> <span class="hl">V5</span></div>
+  <div class="abs body" style="left:96px;top:700px;width:1500px;font-size:44px">Every number, every player, and the whole match replayed on a 3D city.</div>
+</section>
+<section class="d card" id="end">
+  <div class="bg" data-bg="finale"></div><div class="vig"></div>
+  <div class="abs h1" style="left:96px;top:250px;width:1800px;font-size:124px;line-height:1;white-space:nowrap">Detailed <em>Postgame</em> <span class="hl">V5</span></div>
+  <div class="tag" style="left:96px;top:176px;transform:rotate(-2deg);font-size:44px;padding:8px 22px 5px">by HantuRaya</div>
+  <div class="abs body" style="left:96px;top:560px;width:1500px;font-size:46px">Free on <b>GameBanana</b>: <span class="mark">gamebanana.com/mods/739947</span></div>
+  <div class="abs body" style="left:96px;top:660px;width:1500px;font-size:36px">Put <b>pak11_dir.vpk</b> in <b>game/citadel/addons</b> and restart Deadlock.</div>
+  <div class="abs body" style="left:96px;top:760px;width:1500px;font-size:36px">Support: ko-fi.com/hantuaraya</div>
+</section>
+
 <script>
-const SRC = { 'final': 'src/board_v4_final.png', 'hover': 'src/board_v4_hover.png', 'rows': 'src/board_v4_rows.png', 'item': 'src/board_v4_item.png', 'breakdown': 'src/board_v4_breakdown.png', 'foot': 'src/board_v4_foot.png' };
+const SRC = { 'final': 'src/board_v4_final.png', 'hover': 'src/board_v4_hover.png', 'rows': 'src/board_v4_rows.png', 'item': 'src/board_v4_item.png', 'breakdown': 'src/board_v4_breakdown.png', 'foot': 'src/board_v4_foot.png',
+  'city': 'src/replay_city.jpg', 'street': 'src/replay_street.jpg', 'cube': 'src/replay_cube.jpg', 'late': 'src/replay_late.jpg', 'trails': 'src/replay_trails.jpg', 'combo': 'src/replay_combo.jpg', 'map2d': 'src/replay_map2d.jpg', 'finale': 'src/replay_finale.jpg',
+  'bend': 'src/board_v5_end.jpg', 'bhover': 'src/board_v5_hover.jpg', 'bbreak': 'src/board_v5_breakdown.jpg' };
+const SHEET = ['1_cover', '2_match_replay', '3_hero_statuses', '4_camera_trails_snow', '5_the_board', '6_damage_breakdown', '7_row_stats', '8_items', '9_exact_numbers', '10_soul_lead_graph', '11_install', '1b_banner_wide'];
+const CAPS = {
+  '01': ['Every number, every player', 'souls, damage, healing, items - hover the graph to rewind the board'],
+  '02': ['Damage breakdown', 'every source, on one scale'],
+  '03': ['New: Match Replay', 'the whole match on a 3D city'],
+  '04': ['Down to the street', 'turn, tilt, zoom'],
+  '05': ['Hero statuses', 'stuns, sleeps, silences - and the ability that did it'],
+  '06': ['Cube comes first', "an ally in Viscous's cube"],
+  '07': ['Ultimates first', 'then the game-changing items and abilities'],
+  '08': ['Trails and kill feed', 'paths, buildings, mid-boss, urn'],
+  '09': ['2D or 3D', ''],
+  '10': ['Winter is here', 'snow like the ESC menu - toggle it in settings'] };
 const p = new URLSearchParams(location.search).get('p') || 'd1';
 const imgs = {};
 function load(k) { return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = SRC[k]; }); }
@@ -185,12 +300,20 @@ function place(el, k, box, W) {
 (async () => {
   if (p === 'sheet') {
     const g = document.getElementById('sheetgrid');
-    ['1_cover', '2_damage_breakdown', '3_row_stats', '4_items', '5_exact_numbers', '6_soul_lead_graph', '7_install'].forEach(n => { const i = document.createElement('img'); i.src = `out/${n}.png`; g.appendChild(i); });
+    SHEET.forEach(n => { const i = document.createElement('img'); i.src = `out/${n}.png`; g.appendChild(i); });
     document.getElementById('sheet').classList.add('on');
     await Promise.all([...g.children].map(i => i.decode().catch(() => 0)));
     window.__ready = true; return;
   }
-  const sec = document.getElementById(p); sec.classList.add('on');
+  let id = p;
+  if (/^cap\d\d$/.test(p)) {
+    id = 'cap'; document.documentElement.classList.add('clear');
+    const [t, s] = CAPS[p.slice(3)];
+    document.getElementById('capt').textContent = t;
+    document.getElementById('caps').textContent = s;
+    if (!s) document.getElementById('capb').classList.add('empty');
+  }
+  const sec = document.getElementById(id); sec.classList.add('on');
   for (const k of Object.keys(SRC)) imgs[k] = await load(k);
   sec.querySelectorAll('.bg').forEach(e => { e.style.backgroundImage = `url(${SRC[e.dataset.bg]})`; });
   sec.querySelectorAll('.crop').forEach(e => { if (imgs[e.dataset.img]) place(e, e.dataset.img, e.dataset.box, +e.dataset.w); });

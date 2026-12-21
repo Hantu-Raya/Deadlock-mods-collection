@@ -1,7 +1,14 @@
-# Detailed Postgame v4
+# Detailed Postgame v5
 Turns the post-game **Scoreboard** screen into a stats board for all 12 players. Every stat of the match on one screen, and the whole board at any moment of the match.
 
-**What it shows**
+**New in v5: MATCH REPLAY** (a new page after Graphs)
+- The whole match on a map of the city, **3D or 2D**: every player with health, camera from overhead down to the street (drag to turn and tilt, wheel to zoom), play bar with speed up to 64x and a timeline
+- **Kill feed**, **trails**, buildings, mid-boss pit, both bridge buffs and the urn carrier
+- Both teams at the sides with **exact cooldowns** and the items owned at that moment
+- **Hero statuses**: stun, sleep, silence, cube, movement lock, curse, root, hex, chained, Eternal Night, dragged, pulled down, fear, and estimated blind, crow, disarm and bleed, with the ability that did it. The map button shows one main status: **Cube first**, then **ultimates**, then **game-changing items and abilities**
+- The game's own flat look, and **winter snow** like the ESC menu (SNOW in the settings menu turns it off)
+
+**On the scoreboard**
 - **Exact numbers**, not rounded: souls, kills, deaths, assists, player damage, objective damage and healing (with barriers). The best value in the match is highlighted.
 - **Pick the stat for each row**: click a row name for souls/min, KDA, damage taken, damage per minute or per life, and more. Right click goes back. Your choices are kept.
 - **Damage breakdown**: press DAMAGE BREAKDOWN (or Ctrl+Shift+F8) for each player's damage by type, largest first, on one scale.
@@ -10,7 +17,7 @@ Turns the post-game **Scoreboard** screen into a stats board for all 12 players.
 - **Final items** in buy order, empty slots like the game's, locks on extra slots not unlocked. Hover an item for its buy time.
 - **Soul lead graph** with a souls axis, the final lead, and objectives in the colour of the team that took them.
 - Hover a player's card for **commend** and **Create Build**.
-- Page arrows and REPLAY hide until the mouse is near.
+- Page arrows and the REPLAY button hide until the mouse is near.
 - Game mode and match ID in the header. Click the match ID to copy it.
 - Works in **Street Brawl** and fits **4:3** screens.
 
@@ -21,8 +28,9 @@ Turns the post-game **Scoreboard** screen into a stats board for all 12 players.
 
 **Notes**
 - Only one mod can own the post-game page. With Observer HUD or DLF installed, their board shows instead.
+- The replay's buildings need DirectX 11; on Vulkan set BUILDINGS to LAYERS. The kill feed, cooldowns and statuses need the match's demo, which Valve only keeps for a while.
 - Works alongside ShowRank.
-- Row choices are saved by a small page from the mod's GitHub (kept on your PC). Buy times come from deadlock-api.com, asked once per match on your first hover.
+- Row choices are saved by a small page from the mod's GitHub (kept on your PC). Buy times and the replay's data come from deadlock-api.com.
 
 Free. Support: <https://ko-fi.com/hantuaraya>
 Download: <https://gamebanana.com/mods/739947>

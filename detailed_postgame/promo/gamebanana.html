@@ -1,5 +1,33 @@
 <strong>[<a href="https://www.twitch.tv/hanturaya101" target="_blank">Twitch</a>]</strong> | <strong>[<a href="https://x.com/hanturaya" target="_blank">Twitter</a>]</strong> | <strong>[<a href="https://ko-fi.com/hantuaraya" target="_blank">Support</a>]</strong><br><br>
 Detailed Postgame turns the post-game Scoreboard screen into a stats board for all 12 players. It shows every stat of the match on one screen: exact numbers, where each player's souls came from, the damage each player dealt by type, final items, and a soul lead graph with the objectives marked on it. Hover the graph to see the whole board at any moment of the match. It appears whenever the game opens a match on the post-game page.<br><br>
+New in v5: <b>MATCH REPLAY</b>, a page that plays the whole match back on a map of the city, with every player, a camera you can turn down to street level, a timeline, a kill feed, exact cooldowns and items, and <b>hero statuses</b> (stuns, sleeps, silences, cubes and more) with the ability that caused them. It has the game's own flat look, and winter snow like the ESC menu.<br><br>
+
+<b>MATCH REPLAY (new in v5)</b>
+<ul>
+<li>A new button in the page's bottom nav (the replay icon after Graphs) opens the replay. Every player moves on a map of the city for the whole match: hero icons in rings filled with the team's colour, with health, skulls where players died, and the ziplines.</li>
+<li>3D (tilted, with real building heights and the rooms inside open) or 2D (flat, north up). Drag to turn and tilt, from overhead down to near the street. The wheel zooms at the cursor, middle-drag or W A S D moves, Q / E turn, R resets.</li>
+<li>Play and pause with SPACE, speed from 1x to 64x. The clock and both teams' kills and net worth show for the moment you are at. The play bar marks destroyed buildings, rejuvenators and delivered urns on the side of the team they count for; hover the time track to see every death.</li>
+<li>Guardians, Walkers, Base Guardians, Shrines and Patrons grey out when destroyed. The mid-boss pit shows its rejuvenator crystals and the time until the boss is back, and both bridge buffs show the time to the next one. The urn carrier has the urn at his ring.</li>
+<li>Both teams' players sit at the sides with kills / deaths / assists, health and respawn time. Click one to follow them. Each shows the four abilities as the game's HUD draws them, with the cooldown (exact from the demo, an estimate marked ~ when it is missing), the upgrade rings, and the items owned at that moment, with the cooldown of active items.</li>
+<li>Trails: click a player's colour bar to draw his path. TRAILS - / + in the settings menu sets how long it stays, from 5 seconds to 5 minutes or the whole match. DRAW (Z) lets you sketch on the map.</li>
+<li>A kill feed like the game's: kills with assists, the killing ability and souls, first blood, buildings, the mid-boss, rejuvenators (stolen ones marked), soul bags (stolen or recovered), and the urn picked up, dropped and returned.</li>
+<li>The settings menu (the burger button at the right end of the play bar) holds TRAILS, BUILDINGS, HEIGHT, DRAW and SNOW.</li>
+</ul>
+
+<b>Hero statuses (new in v5)</b>
+<ul>
+<li>The replay shows what is holding each hero: stun, sleep, silence, cube, movement lock (hooks, Lash's ultimate and ground strike), curse, root, hex, chained, Eternal Night, dragged, pulled down and fear. Blind, crow, disarm and bleed are estimates, marked with ~.</li>
+<li>Each status shows the ability that applied it and, where the demo names him, who cast it.</li>
+<li>On the map, a hero's button shows one main status as a second ring with a glyph and the ability's icon. It is chosen by where it comes from: <b>a Cube comes first</b> (an ally in Viscous's cube shows the cube), then <b>ultimates</b>, then <b>game-changing items and abilities</b>, then everything else. Inside a group, the status that disables most wins.</li>
+<li>Every side row lists all the hero's active statuses under the abilities, with the seconds left.</li>
+</ul>
+
+<b>Look and snow (new in v5)</b>
+<ul>
+<li>MATCH REPLAY uses the game's own flat look: no outlines or soft shadows, orange title tags, the stock ability buttons.</li>
+<li>Winter snow, like the game's ESC menu: snow falls behind the map and over the page, and piles up on the play bar and the panels. Turn it off with SNOW in the settings menu. It uses the game's winter sheet, so when that is gone after the event there is no snow and nothing else changes.</li>
+</ul>
+
 
 <b>Exact numbers</b>
 <ul>
@@ -58,8 +86,9 @@ Detailed Postgame turns the post-game Scoreboard screen into a stats board for a
 
 <b>Web requests</b>
 <ul>
-<li>Everything on the board is read from the game's own post-game page, except for two things.</li>
+<li>Everything on the board is read from the game's own post-game page, except for a few things.</li>
 <li>Your row choices are saved on a small page from the mod's GitHub (<a href="https://hantu-raya.github.io/hpv2-store/dps/v1/" target="_blank">hantu-raya.github.io/hpv2-store</a>), loaded in the game's hidden web panel. The choices stay on your PC.</li>
+<li>MATCH REPLAY asks deadlock-api.com for the match's positions, deaths, objectives and buys when you first open the replay, then asks it to read the match's demo for the feed, exact cooldowns and hero statuses. The replay plays meanwhile and those fill in when the demo is ready: seconds if deadlock-api has read it before, a few minutes otherwise.</li>
 <li>Purchase times are not in the game. The first time you hover the graph or a player's items, that page asks <a href="https://deadlock-api.com" target="_blank">deadlock-api.com</a> for the match's purchases, once per match. A very new match may not be there yet: the board says so under FINAL ITEMS and tries again later.</li>
 </ul>
 
@@ -74,6 +103,8 @@ If you already have a <code>pak11_dir.vpk</code> from another mod, rename this o
 <b>Works with other mods</b>
 <ul>
 <li>Only one mod can own the post-game page. Observer HUD and DLF ship their own version of this board, so with either installed, theirs shows instead of this one.</li>
+<li>The replay's buildings use a shader that needs the game's DirectX 11 renderer. On Vulkan, switch BUILDINGS to LAYERS in the settings menu.</li>
+<li>While installed, the mod also replaces the game's Panorama pixel shader file. Stock draws look the same.</li>
 <li>Works alongside ShowRank.</li>
 </ul>
 
@@ -84,9 +115,11 @@ If you already have a <code>pak11_dir.vpk</code> from another mod, rename this o
 <li>Damage taken comes from the game's Damage from Players graph and reads 10 to 28 % higher than deadlock-api's number.</li>
 <li>The mid boss, the shrines, the patron and one of the Walkers are not on the timeline. The game's post-game page does not list them.</li>
 <li>The commend button only shows on matches you played, when the game lets you commend.</li>
+<li>Only matches whose replay Valve still keeps have a demo. Without one the replay still moves every player, but there is no kill feed, urn, exact cooldowns or hero statuses, and a line under the feed says what is missing.</li>
+<li>A match deadlock-api does not have yet shows a message instead of the replay.</li>
 </ul>
 
 <b>Support</b><br>
 The mod is free. If you want to support my work, the DONATE button under the page buttons on the board opens <a href="https://ko-fi.com/hantuaraya" target="_blank">ko-fi.com/hantuaraya</a>.<br><br>
 
-Detailed Postgame v4 by hanturaya. Source: <a href="https://github.com/Hantu-Raya/Deadlock-mods-collection" target="_blank">github.com/Hantu-Raya/Deadlock-mods-collection</a>
+Detailed Postgame v5 by hanturaya. Source: <a href="https://github.com/Hantu-Raya/Deadlock-mods-collection" target="_blank">github.com/Hantu-Raya/Deadlock-mods-collection</a>
