@@ -87,10 +87,12 @@
 	height: 100%;
 }
 
+/* the button's parts are placed by their margins (no flow): the ring at the top, the health bar under it, the status
+   ring, glyph and badge and the urn over it (each a sized panel: a zero-height holder drew nothing, live 2026-12-21) */
 .RPHero {
 	width: 40px;
 	height: 46px;
-	flow-children: down;
+	flow-children: none;
 }
 
 .RPHeroRing {
@@ -119,7 +121,7 @@
 	width: 30px;
 	height: 4px;
 	horizontal-align: center;
-	margin-top: 2px;
+	margin-top: 42px;
 	background-color: #000000cc;
 }
 
@@ -277,7 +279,7 @@
 	width: 24px;
 	height: 24px;
 	horizontal-align: right;
-	margin-top: -30px;
+	margin-top: 16px;
 	margin-right: -12px;
 	border-radius: 50%;
 	background-image: url("s2r://panorama/images/minimap/soul_jar_marker_psd.vtex");
@@ -314,6 +316,76 @@
 }
 
 .RPHero.RPLowHp .RPHeroRing { border: 3px solid #ff3c3c; }
+
+/* Hero statuses (pg_replay.js writeHeroStatus; relay op st): the button's ONE main status, CUBE > STUN > SLEEP > SILENCE >
+   ABILITY MOVEMENT, as RPStCube / RPStStun / RPStSleep / RPStSilence / RPStMove on the .RPHero. The state shows as a second
+   ring around the hero's ring (RPHeroStRing) so the ring's own border keeps its meaning (follow white, carry gold, low
+   health red; a box-shadow halo did not show, live 2026-12-21); a glyph at the ring's lower left (the stock stun icon on
+   a stun) and the applying ability's icon at its upper right, ringed in the applier's team colour. A cube is the
+   exception: a pale blue square frame and the Cube ability's badge, no glyph. */
+.RPHeroStRing {
+	width: 50px;
+	height: 50px;
+	margin-left: -5px;
+	margin-top: -5px;
+	border-radius: 50%;
+	border: 4px solid #ff2a2a;
+	visibility: collapse;
+}
+
+.RPHeroStMark {
+	width: 18px;
+	height: 18px;
+	horizontal-align: left;
+	vertical-align: top;
+	margin-left: -7px;
+	margin-top: 25px;
+	border-radius: 50%;
+	border: 1px solid #ffffff;
+	background-color: #10130DE6;
+	background-size: 10px 10px;
+	background-position: 50% 50%;
+	background-repeat: no-repeat;
+	visibility: collapse;
+}
+
+.RPHeroStBadge {
+	width: 22px;
+	height: 22px;
+	horizontal-align: right;
+	vertical-align: top;
+	margin-right: -10px;
+	margin-top: -8px;
+	border-radius: 50%;
+	border: 2px solid #8a8f9c;
+	background-color: #10130Dee;
+	visibility: collapse;
+}
+
+.RPHeroStImg {
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+}
+
+.RPHero.RPStAb .RPHeroStBadge { visibility: visible; }
+.RPHero.RPStByAmber .RPHeroStBadge { border: 2px solid ohBoardAmber; }
+.RPHero.RPStBySapphire .RPHeroStBadge { border: 2px solid ohBoardSapphire; }
+
+.RPHero.RPStStun .RPHeroStRing { visibility: visible; border: 4px solid #ff2a2a; }
+.RPHero.RPStStun .RPHeroStMark { visibility: visible; border: 1px solid #ff2a2a; wash-color: #ff2a2a; background-image: url("s2r://panorama/images/hud/modifiers/icon_stun.vsvg"); }
+.RPHero.RPStSleep .RPHeroStRing { visibility: visible; border: 4px solid #9b6cff; }
+.RPHero.RPStSleep .RPHeroStMark { visibility: visible; border: 1px solid #9b6cff; wash-color: #9b6cff; background-image: url("s2r://panorama/images/hud/modifiers/icon_sleep.vsvg"); }
+.RPHero.RPStSilence .RPHeroStRing { visibility: visible; border: 4px solid #ff6fd8; }
+.RPHero.RPStSilence .RPHeroStMark { visibility: visible; border: 1px solid #ff6fd8; wash-color: #ff6fd8; background-image: url("s2r://panorama/images/hud/modifiers/icon_emp.vsvg"); }
+.RPHero.RPStMove .RPHeroStRing { visibility: visible; border: 4px solid #3de0c8; }
+.RPHero.RPStMove .RPHeroStMark { visibility: visible; border: 1px solid #3de0c8; wash-color: #3de0c8; background-image: url("s2r://panorama/images/hud/modifiers/icon_immobilized.vsvg"); }
+
+.RPHero.RPStCube .RPHeroRing { border-radius: 6px; border: 3px solid #cfeeff; background-color: #5f9fd4; }
+.RPHero.RPStCube .RPHeroStRing { visibility: visible; border-radius: 9px; border: 3px solid #9fd8ffcc; }
+.RPHero.RPStCube .RPHeroImg, .RPHero.RPStCube .RPHeroCoin { border-radius: 4px; }
+.RPHero.RPStCube .RPHeroStBadge { border-radius: 4px; border: 2px solid #cfeeff; }
+.RPHero.RPStCube .RPHeroStImg { border-radius: 2px; }
 
 /* the mid-boss and bridge buff times are their own marks, drawn over the heroes (a fight at the pit hides no time) */
 .RPTimerMark {
@@ -764,6 +836,64 @@
 }
 
 .RPTeamRight .RPAbils { flow-children: left; }
+
+/* The roster row's status strip (pg_replay.js writeRowStatus): under the abilities and items, only once relay op st has
+   delivered spans (.RPStRows on the root makes the rows 20 px taller; without them nothing changes). Every active
+   status is a chip, the main one first and larger: the ability's icon (the state's glyph when it is unknown), the
+   seconds left, a ring in the applier's team colour (grey when the applier is unknown). The right-hand team mirrors. */
+.RPStRows .RPRow { height: 108px; }
+.RPRowSt { width: 100%; height: 20px; flow-children: right; visibility: collapse; }
+.RPStRows .RPRowSt { visibility: visible; }
+.RPTeamRight .RPRowSt { flow-children: left; }
+
+.RPStChip {
+	width: fit-children;
+	height: 16px;
+	margin-right: 4px;
+	vertical-align: center;
+	flow-children: right;
+	border-radius: 3px;
+	border: 2px solid #6b7080;
+	background-color: #0b0d12ee;
+	padding: 0px 3px 0px 1px;
+	visibility: collapse;
+}
+
+.RPTeamRight .RPStChip { margin-right: 0px; margin-left: 4px; flow-children: left; padding: 0px 1px 0px 3px; }
+.RPStChip.RPStOn { visibility: visible; }
+.RPStChip.RPStByAmber { border: 2px solid ohBoardAmber; }
+.RPStChip.RPStBySapphire { border: 2px solid ohBoardSapphire; }
+.RPStChip.RPStMain { height: 20px; }
+
+.RPStGlyph, .RPStImg {
+	width: 12px;
+	height: 12px;
+	vertical-align: center;
+	background-size: 100% 100%;
+}
+
+.RPStChip.RPStMain .RPStGlyph, .RPStChip.RPStMain .RPStImg { width: 16px; height: 16px; }
+.RPStImg { visibility: collapse; }
+.RPStChip.RPStAb .RPStImg { visibility: visible; }
+.RPStChip.RPStAb .RPStGlyph { visibility: collapse; }
+.RPStChip.RPStStun .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_stun.vsvg"); wash-color: #ff2a2a; }
+.RPStChip.RPStSleep .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_sleep.vsvg"); wash-color: #9b6cff; }
+.RPStChip.RPStSilence .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_emp.vsvg"); wash-color: #ff6fd8; }
+.RPStChip.RPStMove .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_immobilized.vsvg"); wash-color: #3de0c8; }
+.RPStChip.RPStCube .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_freeze.vsvg"); wash-color: #cfeeff; }
+.RPStChip.RPStCube { border-radius: 1px; }
+
+.RPStN {
+	vertical-align: center;
+	margin: 0px 0px 0px 3px;
+	font-family: ohFaceBlock;
+	font-size: 11px;
+	font-weight: bold;
+	color: ohOffWhite;
+}
+
+.RPTeamRight .RPStN { margin: 0px 3px 0px 0px; }
+.RPStChip.RPStMain .RPStN { font-size: 14px; }
 
 /* an ability: the stock HUD's button (hud_abilities.css): the light frame (.ability_bg, ability_frame_<tier>.vsvg washed
    keybindBGColor; its notched rim grows with the upgrades), the art washed offBlack at 47 % (.ability_image), the key

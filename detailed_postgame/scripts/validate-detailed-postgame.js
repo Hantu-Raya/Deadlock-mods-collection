@@ -105,6 +105,11 @@ function demoApi(web, method, url) {
   if (method === "POST" && url === DEMO_URL) {
     // deadlock-api's cap (live 2026-12-20: 17 queries were a 400)
     if (web.lastPost && web.lastPost.queries.length > 16) return [400, { status: 400, error: "At most 16 queries per job" }];
+    // the status job (op st): its own job, j3, answered from web.stJob (none: no demo for it)
+    if (web.lastPost && isStJob(web.lastPost)) {
+      web.stPost = web.lastPost;
+      return web.stJob ? [200, { job_id: "j3", status: "queued" }] : [404, { status: 404, error: "No demo available for match" }];
+    }
     // the cooldown job (op ev version 5): its own job, j2, answered from web.cdJob (none: no demo for it)
     if (web.lastPost && isCdJob(web.lastPost)) {
       web.cdPost = web.lastPost;
@@ -121,8 +126,14 @@ function demoApi(web, method, url) {
     return [200, { job_id: "j2", status: "done", format: "ndjson", cost_units: 10,
       result_urls: web.cdPost.queries.map((q, i) => `https://demo-extracts.test/j2-${i}.ndjson.zst`) }];
   }
+  if (method === "GET" && url === `${DEMO_URL}/j3` && web.stJob) {
+    return [200, { job_id: "j3", status: "done", format: "ndjson", cost_units: 10,
+      result_urls: web.stPost.queries.map((q, i) => `https://demo-extracts.test/j3-${i}.ndjson.zst`) }];
+  }
   return null;
 }
+// the page's status job (op st): three queries, the pawns' status bits, the notify rows with a status flag, the cube casts
+const isStJob = (post) => post.queries.length === 3 && post.queries.some((q) => /AbilityNotifyEvent/.test(q));
 // the page's cooldown job (op ev version 5): every query reads the ability tables' cooldown end with the f flag;
 // version 6 adds the trooper query (the game's minimap entity), answered from web.cdJob.tr
 const isTrQuery = (q) => /CCitadelTrooperMinimap/.test(q);
@@ -130,6 +141,13 @@ const isCdJob = (post) => post.queries.some((q) => /m_flCooldownEnd/.test(q)) &&
   post.queries.every((q) => isTrQuery(q) || (/m_flCooldownEnd/.test(q) && /LEAD\("f"\)/.test(q)));
 function demoDownload(web, url) {
   (web.downloads = web.downloads || []).push(url);
+  const j3 = /j3-(\d+)\.ndjson\.zst$/.exec(url);
+  if (j3) {
+    const rows = web.stJob && web.stJob[Number(j3[1])];
+    if (!rows) return { ok: false, status: 404 };
+    const bytes = zlib.zstdCompressSync(Buffer.from(rows.map((r) => JSON.stringify(r)).join("\n") + "\n"));
+    return { ok: true, status: 200, arrayBuffer: () => syncThen(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) };
+  }
   const j2 = /j2-(\d+)\.ndjson\.zst$/.exec(url);
   if (j2) {
     const q = web.cdPost && web.cdPost.queries[Number(j2[1])];
@@ -2088,11 +2106,29 @@ function replayDemoPaths() {
   }
   return out;
 }
+// The status job (op st) of the synthetic match: pawn 100 + slot. Slot 2 stunned 30-33 s with no ability (a blind row 30 s
+// carries no stun flag), slot 3 cubed 50-56 s by slot 4 and stunned 52-54 s inside it, slot 5 hit by Mo & Krill's Combo
+// (slot 8) 80-82.4 s, slot 6 silenced 100-103 s by slot 7, slot 7 asleep 120-125 s with ability movement 121-123 s,
+// slot 1 stunned 98 s to its death at 99.4 s (the pre-death pattern: dropped) and a non-hero pawn (never shown).
+function replayStJob() {
+  const tk = (t) => Math.round(t * 64);
+  const h = (s) => (5 << 14) | (100 + s);
+  return [
+    [{ tick: tk(10), e: 999, s: 1 }, { tick: tk(12), e: 999, s: 0 }, { tick: tk(30), e: 102, s: 1 }, { tick: tk(33), e: 102, s: 0 },
+      { tick: tk(50), e: 103, s: 8 }, { tick: tk(52), e: 103, s: 9 }, { tick: tk(54), e: 103, s: 8 }, { tick: tk(56), e: 103, s: 0 },
+      { tick: tk(80), e: 105, s: 1 }, { tick: tk(82.4), e: 105, s: 0 }, { tick: tk(98), e: 101, s: 1 }, { tick: tk(99.4), e: 101, s: 0 },
+      { tick: tk(100), e: 106, s: 2 }, { tick: tk(103), e: 106, s: 0 }, { tick: tk(120), e: 107, s: 4 }, { tick: tk(121), e: 107, s: 20 },
+      { tick: tk(123), e: 107, s: 4 }, { tick: tk(125), e: 107, s: 0 }],
+    [{ tick: tk(30), v: h(2), a: h(9), ab: 1235098866, si: 16 }, { tick: tk(80), v: h(5), a: h(8), ab: 1917840730, si: 33 },
+      { tick: tk(100), v: h(6), a: h(7), ab: 1074714947, si: 8 }],
+    [{ tick: tk(50), p: h(4), c: h(4) }]
+  ];
+}
 const REPLAY_ID = "200000001";
-function replayWorld({ api = { [REPLAY_ID]: replayMeta() }, apiDown = false, demo = null, cdJob = null } = {}) {
+function replayWorld({ api = { [REPLAY_ID]: replayMeta() }, apiDown = false, demo = null, cdJob = null, stJob = null } = {}) {
   const harness = createPanoramaHarness({ rootWidth: 1920, rootHeight: 1080 });
   WORLDS.push(harness.root);
-  const web = { disk: {}, api, apiDown, harness, apiDelay: 300, demo, cdJob };
+  const web = { disk: {}, api, apiDown, harness, apiDelay: 300, demo, cdJob, stJob };
   harness.root.__web = web;
   const pg = new MockPanel("CitadelPostGameNew", harness.root, "PostGamePage");
   pg.AddClass("PageVisible");
@@ -2791,7 +2827,7 @@ check("replay: the demo events reach the feed, the side panels and the map (dead
   // every hero's ring filled with his team's colour (user 2026-12-21: "I want all to be filled")
   assert.match(cssBody(carryCss, ".RPHero.RPTeam0 .RPHeroRing"), /background-color: #E8920C;/);
   assert.match(cssBody(carryCss, ".RPHero.RPTeam1 .RPHeroRing"), /background-color: #4D7FE0;/);
-  assert.match(cssBody(carryCss, ".RPHeroUrn"), /margin-top: -30px;[\s\S]*soul_jar_marker_psd\.vtex/);
+  assert.match(cssBody(carryCss, ".RPHeroUrn"), /margin-top: 16px;[\s\S]*soul_jar_marker_psd\.vtex/);
   const kids = heroes[1].children;
   assert.ok(kids[kids.length - 1].classes.has("RPHeroUrn"), "the urn drawn last, over the ring");
   const heroOrder = w.f("RPMarks").children.filter((c) => c.classes.has("RPHero"));
@@ -2819,6 +2855,142 @@ check("replay: the demo events reach the feed, the side panels and the map (dead
   rpSeek(w, 170);
   assert.ok(!abil(3).classes.has("RPCooling"), "ready again");
   assert.equal(w.f("RPEvStatus").text, "", "nothing missing");
+});
+
+check("replay: hero statuses (op st) show on the map button (one main status: CUBE > STUN > SLEEP > SILENCE > ABILITY MOVEMENT) and as a strip on the roster row", () => {
+  // How it could fail: the status job is asked before the cooldowns' (the page builds on the events' job and a blank page
+  // would start the 16-query job again) or never; a span lands on the wrong slot, state or time (the notify row with a
+  // blind flag taken for a stun's ability, the pre-death stun kept); the map button shows a lesser status over a cube or
+  // a stun, or keeps a ring after it ends; the ability badge is missing or in the wrong team's colour; the strip lists
+  // only the main one; the right-hand team's strip is not mirrored; RPCarry / RPLowHp / RPDying / RPFollow stop working
+  // beside it; and a failed job (here: no demo for it) leaves the rows taller or throws.
+  const w = replayWorld({ demo: replayDemo(), cdJob: replayCdJob(), stJob: replayStJob() });
+  w.show();
+  w.advance(16000);
+  w.f("RPPlay").events.onactivate(); // pause
+  assert.ok(w.web.stPost && isStJob(w.web.stPost), "the status job was posted");
+  assert.ok(w.web.posts.indexOf(w.web.stPost) > w.web.posts.indexOf(w.web.cdPost), "after the cooldowns' job");
+  assert.equal(w.web.posts.filter((p) => isStJob(p)).length, 1, "asked once");
+  assert.ok(w.logs.some((l) => /hero statuses for 200000001 in \d+ ms: 7 spans, 3 abilities/.test(l)), "decoded: 7 spans (the pre-death stun and the non-hero pawn left out)");
+  const meta = replayMeta().match_info.players;
+  const hero = (slot) => findAll(w.f("RPMarks"), "Panel").find((p) => p.classes.has("RPHero") &&
+    findAll(p, "CitadelHeroImage")[0].heroId === meta.find((x) => x.player_slot === slot).hero_id);
+  const states = (p) => ["Stun", "Silence", "Sleep", "Cube", "Move"].filter((s) => p.classes.has(`RPSt${s}`));
+  const badge = (p) => findAll(p, "Image").find((i) => i.classes.has("RPHeroStImg"));
+  const chips = (slot) => rpPanels(rpRow(w, slot), "RPStChip").filter((c) => c.classes.has("RPStOn"));
+  const chipN = (c) => rpLabels(c, "RPStN")[0].text;
+  assert.ok(w.f("RPView").GetParent().classes.has("RPStRows"), "taller rows once the spans are in");
+  rpSeek(w, 5);
+  assert.deepEqual(states(hero(2)), [], "nothing before it starts");
+  assert.equal(chips(2).length, 0);
+  // slot 2 stunned 30-33 s, no ability known: the red ring and the glyph, no badge, the grey chip
+  rpSeek(w, 31);
+  assert.deepEqual(states(hero(2)), ["Stun"]);
+  assert.ok(!hero(2).classes.has("RPStAb"), "the blind notify row names no stun ability");
+  let c2 = chips(2);
+  assert.equal(c2.length, 1);
+  assert.ok(c2[0].classes.has("RPStMain") && c2[0].classes.has("RPStStun") && !c2[0].classes.has("RPStAb"));
+  assert.match(chipN(c2[0]), /^[12]\.\d$/, `seconds left: ${chipN(c2[0])}`);
+  // slot 5 under Mo & Krill's Combo (slot 8, Sapphire) 80-82.4 s: stun ring + the Combo's icon, ringed in Sapphire's colour
+  rpSeek(w, 80.6);
+  assert.deepEqual(states(hero(5)), ["Stun"]);
+  assert.ok(hero(5).classes.has("RPStAb") && hero(5).classes.has("RPStBySapphire") && !hero(5).classes.has("RPStByAmber"));
+  assert.match(badge(hero(5)).src || "", /grappler_combo/, "the Combo's icon");
+  const c5 = chips(5);
+  assert.equal(c5.length, 1);
+  assert.ok(c5[0].classes.has("RPStBySapphire") && /grappler_combo/.test(findAll(c5[0], "Image")[0].src || ""));
+  assert.match(chipN(c5[0]), /^1\.\d$/);
+  // slot 3 cubed by slot 4 (Amber) 50-56 s, stunned inside 52-54 s: the button shows the cube, the strip both (cube first)
+  rpSeek(w, 51);
+  assert.deepEqual(states(hero(3)), ["Cube"]);
+  assert.match(badge(hero(3)).src || "", /viscous_restorative_goo/, "the Cube badge");
+  assert.ok(hero(3).classes.has("RPStByAmber"));
+  assert.equal(chips(3).length, 1);
+  rpSeek(w, 53);
+  assert.deepEqual(states(hero(3)), ["Cube"], "a stun inside the cube does not take the button");
+  const c3 = chips(3);
+  assert.equal(c3.length, 2);
+  assert.ok(c3[0].classes.has("RPStMain") && c3[0].classes.has("RPStCube") && c3[1].classes.has("RPStStun") && !c3[1].classes.has("RPStMain"));
+  rpSeek(w, 55);
+  assert.deepEqual(states(hero(3)), ["Cube"]);
+  assert.equal(chips(3).length, 1, "the stun is over, the cube goes on");
+  rpSeek(w, 57);
+  assert.deepEqual(states(hero(3)), [], "ring gone with the cube");
+  assert.equal(chips(3).length, 0);
+  // slot 6 silenced by slot 7 (Sapphire) 100-103 s; slot 7 asleep 120-125 s with ability movement from 121-123 s: sleep wins
+  rpSeek(w, 101);
+  assert.deepEqual(states(hero(6)), ["Silence"]);
+  assert.ok(hero(6).classes.has("RPStAb") && hero(6).classes.has("RPStBySapphire"));
+  rpSeek(w, 122);
+  assert.deepEqual(states(hero(7)), ["Sleep"], "sleep over ability movement");
+  assert.deepEqual(chips(7).map((c) => ["Sleep", "Move"].find((s) => c.classes.has(`RPSt${s}`))), ["Sleep", "Move"], "both in the strip, the main one first");
+  assert.ok(chips(7)[0].classes.has("RPStMain"));
+  rpSeek(w, 124);
+  assert.deepEqual(states(hero(7)), ["Sleep"]);
+  assert.equal(chips(7).length, 1);
+  // slot 1 died at 99.4 s: the stun before it was dropped (the pre-death pattern), nothing on the dead button
+  rpSeek(w, 99);
+  assert.deepEqual(states(hero(1)), []);
+  // beside the other states: following a hero and the stun together keep both classes
+  rpSeek(w, 31);
+  const follow = rpRow(w, 2);
+  follow.events.onactivate();
+  w.advance(300);
+  assert.ok(hero(2).classes.has("RPFollow") && hero(2).classes.has("RPStStun"), "follow and stun together");
+  // the style sheet: the cube's pale blue square frame, the stun's red halo, rings kept, rows taller only with the strip
+  const css = read("panorama/styles/detailed_postgame/pg_replay.css");
+  assert.match(cssBody(css, ".RPHero.RPStCube .RPHeroRing"), /border-radius: 6px;[\s\S]*border: 3px solid #cfeeff;/);
+  assert.match(cssBody(css, ".RPHero.RPStStun .RPHeroStRing"), /visibility: visible;[\s\S]*#ff2a2a/);
+  assert.match(cssBody(css, ".RPHero.RPStStun .RPHeroStMark"), /icon_stun\.vsvg/);
+  // placed by margins, no zero-height holder (it drew nothing in the game, live 2026-12-21)
+  assert.match(cssBody(css, ".RPHero"), /flow-children: none;/, "the button's parts are placed by their margins");
+  assert.match(cssBody(css, ".RPHeroHp"), /margin-top: 42px;/, "the health bar stays under the ring");
+  assert.match(cssBody(css, ".RPHeroUrn"), /margin-top: 16px;/, "the urn keeps its place");
+  assert.ok(!/\.RPHeroSt \{/.test(css), "no zero-height status holder");
+  assert.match(cssBody(css, ".RPStRows .RPRow"), /height: 108px;/);
+  assert.match(cssBody(css, ".RPRowSt"), /visibility: collapse;/);
+  assert.match(cssBody(css, ".RPTeamRight .RPRowSt"), /flow-children: left;/, "the right-hand strip mirrors");
+  assert.match(cssBody(css, ".RPTeamRight .RPStChip"), /flow-children: left;/);
+  for (const keep of [".RPHero.RPCarry .RPHeroRing", ".RPHero.RPLowHp .RPHeroRing", ".RPHero.RPDying .RPHeroRing", ".RPHero.RPFollow .RPHeroRing"]) {
+    assert.ok(cssBody(css, keep), `${keep} still there`);
+  }
+  assert.ok(css.indexOf(".RPHero.RPStCube .RPHeroRing") > css.indexOf(".RPHero.RPLowHp .RPHeroRing"), "status rules after the ring rules");
+  const kids = hero(2).children;
+  assert.ok(kids[kids.length - 1].classes.has("RPHeroUrn"), "the urn is still drawn last");
+  assert.ok(kids[0].classes.has("RPHeroStRing"), "the status ring first, under the hero's ring");
+  assert.ok(kids.some((k) => k.classes.has("RPHeroStMark")) && kids.some((k) => k.classes.has("RPHeroStBadge")), "the glyph and the badge on the button");
+  assert.equal(rpRow(w, 8).parent.classes.has("RPTeamRight"), true, "slot 8 is a right-hand row");
+  assert.ok(rpPanels(rpRow(w, 8), "RPRowSt").length === 1 && rpPanels(rpRow(w, 2), "RPRowSt").length === 1, "a strip on every row");
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: a status job that fails, or a page without op st, leaves the replay as it was (no strip, no taller rows, no error)", () => {
+  // How it could fail: the failed job raises, the rows grow anyway, the gate waits for it, or the status line stays on.
+  const w = replayWorld({ demo: replayDemo(), cdJob: replayCdJob() });
+  w.show();
+  w.advance(16000);
+  assert.ok(w.web.stPost, "asked");
+  assert.ok(w.logs.some((l) => /no hero statuses: nodemo/.test(l)), "the 404 is logged");
+  assert.ok(w.logs.some((l) => /replay: begin \(all loaded\)/.test(l)), "the start gate did not wait for it");
+  assert.ok(!w.f("RPView").GetParent().classes.has("RPStRows"), "rows as before");
+  rpSeek(w, 31);
+  assert.equal(findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHero") && /RPSt(Stun|Cube|Sleep|Silence|Move)/.test([...p.classes].join(" "))).length, 0);
+  assert.equal(rpPanels(rpRow(w, 2), "RPStChip").filter((c) => c.classes.has("RPStOn")).length, 0);
+  assert.equal(w.f("RPEvStatus").text, "", "no status line");
+  assert.ok(noBoardErrors(w));
+  // a page from before op st (hello without it): never asked
+  const saved = PAGE_SCRIPTS[PREFS_URL];
+  PAGE_SCRIPTS[PREFS_URL] = saved.replace(/ops: "r,w,it,mp[^"]*"/, 'ops: "r,w,it,mp,ev,cd,tr,pt"');
+  try {
+    const old = replayWorld({ demo: replayDemo(), cdJob: replayCdJob(), stJob: replayStJob() });
+    old.show();
+    old.advance(16000);
+    assert.ok(!old.web.stPost, "a page without op st is not asked");
+    assert.ok(old.logs.some((l) => /no hero statuses: the replay page has no op st/.test(l)));
+    assert.ok(noBoardErrors(old));
+  } finally {
+    PAGE_SCRIPTS[PREFS_URL] = saved;
+  }
 });
 
 check("replay: the exact cooldowns come from a second demo job (op ev version 5) once the events are in, and replace the estimates", () => {

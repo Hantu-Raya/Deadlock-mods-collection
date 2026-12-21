@@ -33,7 +33,7 @@
   // (the query names the page version this script needs: GitHub Pages lets CEF keep a page 10 minutes, and a cached
   // page from before EV4 answered the new request with a 400 from deadlock-api, live 2026-12-20; a new version, a new
   // URL, fetched fresh)
-  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=8";
+  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=9";
   const PAGE_PREFIX = "DPS1:";
   const WORLD = 21504; // the minimap square's side, world units
   const H_EXAG = 1.0; // building heights x true scale
@@ -179,9 +179,11 @@
     trailLabel: null, trailMinus: null, trailPlus: null };
   // the replay: id (match), data (decoded), t (match seconds), playing, speed index
   const R = { id: "", data: null, t: 0, playing: false, speed: SPEED_START, gen: 0, state: "", error: "", chunks: [], n: 0,
-    askedAt: 0, loadMs: 0, autoplay: true, gate: false, evProg: null, cdProg: null,
+    askedAt: 0, loadMs: 0, autoplay: true, gate: false, evProg: null, cdProg: null, stProg: null,
     // demo events (relay op ev): "" (not asked), "wait", "done", "nodemo", "fail"; ev = the decoded EV1
-    evState: "", evInfo: "", ev: null, evChunks: [], evN: 0, evAskedAt: 0 };
+    evState: "", evInfo: "", ev: null, evChunks: [], evN: 0, evAskedAt: 0,
+    // hero status spans (relay op st): "" (not asked), "wait", "done", "none", "fail"; st = the decoded SP1
+    stState: "", stInfo: "", st: null, stChunks: [], stN: 0, stAskedAt: 0 };
   // camera now (cam) and where it is going (goal); x, y = the focus on the map (0..1), hf = height factor (0 in 2D)
   const cam = { x: 0.5, y: 0.5, yaw: 0, pitch: PITCH_3D, z: 1, hf: 1 };
   const goal = { x: 0.5, y: 0.5, yaw: 0, pitch: PITCH_3D, z: 1, hf: 1 };
@@ -373,7 +375,8 @@
     const op = relay.cur;
     relayDone();
     if (!op || op.gen !== R.gen) return;
-    if (cdOp(op)) cdFailed(why);
+    if (op.o === "st") stFailed(why);
+    else if (cdOp(op)) cdFailed(why);
     else if (op.o === "ev") evFailed("fail", why);
     else loadFailed(why, "net");
   }
@@ -395,7 +398,8 @@
         const op = relay.cur;
         relayDone();
         if (op && op.gen === R.gen) {
-          if (cdOp(op)) cdFailed("the replay page has no cooldowns");
+          if (op.o === "st") stFailed("the replay page has no status op");
+          else if (cdOp(op)) cdFailed("the replay page has no cooldowns");
           else if (want === "ev") evFailed("fail", "the replay page has no demo events yet", true);
           else loadFailed("the replay page is out of date (no positions op)", "old");
         }
@@ -406,7 +410,8 @@
     }
     const op = relay.cur;
     if (relay.phase !== "op" || !op || reply.o !== op.o) return;
-    if (cdOp(op)) onCdReply(op, reply);
+    if (op.o === "st") onStReply(op, reply);
+    else if (cdOp(op)) onCdReply(op, reply);
     else if (op.o === "ev") onEvReply(op, reply);
     else onChunk(op, reply);
   }
@@ -624,16 +629,15 @@
     R.cdInfo = `DOWNLOADING ${op.k + 1} / ${R.cdN}`;
     evStatus();
     if (op.k + 1 < R.cdN) { relayOp({ o: "ev", v: op.v, m: op.m, k: op.k + 1, gen: op.gen }); return; }
-    relayDone();
     const text = R.cdChunks.join("");
     R.cdChunks = [];
     // CD2|records|troopers (version 6) or CD1|records (version 5)
     const parts = text.split("|");
     if (!(parts[0] === "CD1" && parts.length === 2) && !(parts[0] === "CD2" && parts.length === 3)) {
-      R.cdState = "none"; R.cdInfo = ""; log("no exact cooldowns: the replay page is from before them"); evStatus(); return;
+      R.cdState = "none"; R.cdInfo = ""; log("no exact cooldowns: the replay page is from before them"); evStatus(); stStart(true); return;
     }
     const cd = decodeCd(`CD1|${parts[1]}`);
-    if (!cd) { cdFailed("did not decode"); return; }
+    if (!cd) { cdFailed("did not decode"); stStart(true); return; }
     R.cd = cd;
     R.cdState = "done";
     R.cdInfo = "";
@@ -646,7 +650,115 @@
     evStatus();
     writeHud(true);
     wakeLoop();
+    stStart(true);
   }
+  // ---------- the hero status spans (relay op st: a third deadlock-api job on the events' clock) ----------
+  // Asked on the same page once the cooldowns are in (it keeps the events' job). Nothing here may disturb the replay: a
+  // page without op st, a failed or empty job leaves the map and the rows as they are (no strip, no badge, no error).
+  function stStart(chain) {
+    if (!R.data || !R.ev || R.stState || !hasOp("st")) {
+      if (chain) relayDone();
+      if (R.data && R.ev && !R.stState) { R.stState = "none"; log("no hero statuses: the replay page has no op st"); }
+      return;
+    }
+    R.stState = "wait";
+    R.stInfo = "ASKING";
+    R.stChunks = [];
+    R.stN = 0;
+    R.stAskedAt = Date.now();
+    evStatus();
+    const op = { o: "st", m: R.id, k: 0, gen: R.gen };
+    if (chain && relay.phase === "op") relayOp(op);
+    else { if (chain) relayDone(); relayStart(op); }
+  }
+  function onStReply(op, reply) {
+    if (op.gen !== R.gen) { relayDone(); return; }
+    if (reply.ok !== true) { relayDone(); stFailed(String(reply.e || "?")); return; }
+    if (reply.x !== 1) {
+      R.stProg = jobStage(R.stProg, reply.s);
+      R.stInfo = EV_STAGE[reply.s] || "WORKING";
+      if (reply.w > 0) R.stInfo += ` · ABOUT ${clock(reply.w)}`;
+      evStatus();
+      const gen = ++relay.gen;
+      relay.phase = "wait";
+      $.Schedule(EV_POLL_S, () => { if (!stopped && gen === relay.gen && op.gen === R.gen) relayOp({ o: "st", m: op.m, k: 0, gen: op.gen }); });
+      return;
+    }
+    if (typeof reply.d !== "string" || reply.k !== op.k || !(reply.n > 0) || reply.n > 2000) { relayDone(); stFailed("a bad chunk"); return; }
+    R.stN = reply.n;
+    R.stChunks[op.k] = reply.d;
+    R.stInfo = `DOWNLOADING ${op.k + 1} / ${R.stN}`;
+    evStatus();
+    if (op.k + 1 < R.stN) { relayOp({ o: "st", m: op.m, k: op.k + 1, gen: op.gen }); return; }
+    relayDone();
+    const text = R.stChunks.join("");
+    R.stChunks = [];
+    const st = decodeSt(text);
+    if (!st) { stFailed("did not decode"); return; }
+    R.st = st;
+    R.stState = "done";
+    R.stInfo = "";
+    log(`hero statuses for ${R.id} in ${Date.now() - R.stAskedAt} ms: ${st.count} spans, ${st.abil.length} abilities`);
+    if (ok(UI.root)) UI.root.SetHasClass("RPStRows", st.count > 0);
+    evStatus();
+    writeHud(true);
+    wakeLoop();
+  }
+  function stFailed(why) {
+    R.stState = "fail";
+    R.stInfo = "";
+    R.st = null;
+    log(`no hero statuses: ${why}`);
+    evStatus();
+  }
+  // SP1|ids|records (dps/v1 op st): ids = ability ids in base 36; records "slot.state.start.dur.ab.caster", times in match
+  // deciseconds (base 36), state 0 stun, 1 silence, 2 sleep, 3 cube, 4 ability movement, ab an index into ids and caster a
+  // slot (both empty when no ability was found). -> { count, abil: [id], bySlot: Map slot -> [{ s, from, to, ab, by }] }
+  // with times in seconds, ab the ability id ("" for none), by the caster's slot (0 for none), sorted by from.
+  function decodeSt(text) {
+    const parts = String(text).split("|");
+    if (parts.length !== 3 || parts[0] !== "SP1") return null;
+    try {
+      const abil = parts[1].split(",").filter(Boolean).map((x) => String(parseInt(x, 36)));
+      const bySlot = new Map();
+      let count = 0;
+      for (const rec of parts[2].split(",")) {
+        if (!rec) continue;
+        const f = rec.split(".");
+        const slot = parseInt(f[0], 36), s = Number(f[1]), from = parseInt(f[2], 36) / 10, dur = parseInt(f[3], 36) / 10;
+        if (!(slot >= 1 && slot <= 12) || !(s >= 0 && s < ST_N) || !(from >= 0) || !(dur > 0)) continue;
+        const ab = f[4] !== "" && f[4] !== undefined ? abil[parseInt(f[4], 36)] || "" : "";
+        const by = f[5] ? parseInt(f[5], 36) || 0 : 0;
+        if (!bySlot.has(slot)) bySlot.set(slot, []);
+        bySlot.get(slot).push({ s, from, to: from + dur, ab, by });
+        count++;
+      }
+      for (const list of bySlot.values()) list.sort((a, b) => a.from - b.from || a.to - b.to);
+      return { count, abil, bySlot };
+    } catch (e) {
+      return null;
+    }
+  }
+  // the spans of a hero active at t, the main one first: CUBE, STUN, SLEEP, SILENCE, ABILITY MOVEMENT (a later start first
+  // within a state)
+  const ST_N = 5, ST_RANK = [1, 3, 2, 0, 4]; // by state: 0 stun, 1 silence, 2 sleep, 3 cube, 4 ability movement
+  const ST_NAMES = ["Stun", "Silence", "Sleep", "Cube", "Move"];
+  const ST_NONE = [];
+  function statusAt(slot, t) {
+    const list = R.st && R.st.bySlot.get(slot);
+    if (!list) return ST_NONE;
+    let out = null;
+    for (const x of list) {
+      if (x.from > t) break;
+      if (t < x.to) (out || (out = [])).push(x);
+    }
+    if (!out) return ST_NONE;
+    if (out.length > 1) out.sort((a, b) => ST_RANK[a.s] - ST_RANK[b.s] || b.from - a.from);
+    return out;
+  }
+  // an ability or item icon path of the generated tables, "" when there is none
+  const stIcon = (id) => { const rec = id ? TABLES.abilities[id] || TABLES.items[id] : null; return rec && rec[0] ? rec[0] : ""; };
+
   function cdFailed(why) {
     R.cdState = "fail";
     R.cdInfo = "";
@@ -730,6 +842,7 @@
   function evStatus() {
     const left = R.evState === "retry" ? Math.max(0, Math.ceil((R.evRetryAt - Date.now()) / 1000)) : 0;
     const text = !R.data ? "" : R.evState === "done" && R.cdState === "wait" ? `EXACT COOLDOWNS: ${R.cdInfo}`
+      : R.evState === "done" && R.stState === "wait" ? `HERO STATUSES: ${R.stInfo}`
       : R.evState === "wait" ? `DEMO EVENTS: ${R.evInfo}`
       : R.evState === "nodemo" ? "NO DEMO FOR THIS MATCH: NO SOUL BAGS, URN, REJUVENATORS OR COOLDOWNS"
         : R.evState === "retry" ? `DEMO EVENTS NOT REACHED · ASKING AGAIN IN ${clock(left)} (${R.evTries} / ${EV_RETRY_S.length})`
@@ -1682,6 +1795,8 @@
     }
     for (const pl of R.data.players) {
       const p = mk("Panel", UI.marks, "", `RPMark RPHero RPTeam${pl.team}`, {});
+      // the main status's ring around the hero's ring (relay op st; writeHeroStatus), first so the ring draws over its inside
+      mk("Panel", p, "", "RPHeroStRing", {});
       const ring = mk("Panel", p, "", "RPHeroRing", {});
       mk("Panel", ring, "", "RPHeroCoin", {}); // the low-health flash, behind the face
       const img = $.CreatePanel("CitadelHeroImage", ring, "", { heroimagestyle: "minimap_icon", hittest: "false", class: "RPHeroImg" });
@@ -1690,8 +1805,14 @@
       mk("Panel", ring, "", "RPHeroSkull", {}); // over the face while the hero lies dead (RPDying)
       const hp = mk("Panel", p, "", "RPHeroHp", {});
       const fill = mk("Panel", hp, "", "RPHeroHpFill", {});
+      // the status's glyph at the ring's lower left and the applying ability at its upper right (relay op st). Placed by
+      // margins on the button (flow-children: none): a zero-height box holding them drew nothing (live 2026-12-21)
+      mk("Panel", p, "", "RPHeroStMark", {});
+      const badge = mk("Panel", p, "", "RPHeroStBadge", {});
+      const badgeImg = mk("Image", badge, "", "RPHeroStImg", { scaling: "stretch-to-fit-preserve-aspect" });
       const urn = mk("Panel", p, "", "RPHeroUrn", {}); // last: drawn over the ring's lower right while he carries it
-      marks.heroes.push({ panel: p, fill, urn, pl, shown: null, x: "", y: "", hp: -1, low: null, carry: null, dying: null, op: "" });
+      marks.heroes.push({ panel: p, fill, urn, badge, badgeImg, pl, shown: null, x: "", y: "", hp: -1, low: null, carry: null, dying: null, op: "",
+        stKey: "" });
     }
     // the mid-boss and bridge buff times, made last so they draw over the heroes
     const timerMark = () => {
@@ -1708,6 +1829,7 @@
       marks.rift, marks.rift && marks.rift.tm];
     for (const m of all) if (m && ok(m.panel)) m.panel.DeleteAsync(0);
     marks.heroes = [];
+    marks.heroTop = null;
     marks.objs = [];
     marks.stems = null;
     marks.zips = null;
@@ -1801,10 +1923,10 @@
         m.carry = carry;
         // the carrier last among the heroes, so the heroes beside him do not hide his gold ring and the urn (Panorama
         // draws siblings in order; z-index did not change it, live 2026-12-21)
-        const last = marks.heroes[marks.heroes.length - 1].panel;
-        if (carry && last !== m.panel) { try { UI.marks.MoveChildAfter(m.panel, last); } catch (e) { /* stays */ } }
+        if (carry) raiseHero(m);
       }
       m.panel.SetHasClass("RPFollow", view.follow === m.pl.slot);
+      if (R.st || m.stKey) writeHeroStatus(m, d ? ST_NONE : statusAt(m.pl.slot, t));
     }
     writeStems(stems);
   }
@@ -2038,9 +2160,10 @@
         return { a, box, cd, n, chg, lv: -1, clip: "", txt: "", est: null, cast: null, chgTxt: null };
       });
       const items = mk("Panel", kit, "", "RPItems", {});
+      const strip = mk("Panel", body, "", "RPRowSt", {}); // the active statuses (writeRowStatus), under the kit
       row.SetPanelEvent("onactivate", () => followHero(pl.slot));
       marks.rows.push({ panel: row, bar, stat, fill, wait, pl, ab, items, tiles: [], itemKey: "", txt: "", hp: -1, dead: null,
-        low: null, waitTxt: "", trail: null });
+        low: null, waitTxt: "", trail: null, strip, chips: [], stKey: "" });
     }
   }
   // item tiles, made as needed: { panel, img, cd, n, it, clip, txt, est, cast }
@@ -2198,7 +2321,65 @@
     const len = it.cd * modsAt(pl, tc)[1];
     return tc + len > t ? { rem: tc + len - t, frac: (tc + len - t) / len, exact: false } : null;
   }
+  // the hero's button last among the hero buttons (drawn over the others): after the one raised before it, or the last
+  // built when none was
+  function raiseHero(m) {
+    const top = marks.heroTop && ok(marks.heroTop) ? marks.heroTop : marks.heroes[marks.heroes.length - 1].panel;
+    if (top === m.panel) return;
+    try { UI.marks.MoveChildAfter(m.panel, top); marks.heroTop = m.panel; } catch (e) { /* stays */ }
+  }
   const sweep = (frac) => (frac > 0 ? `radial(50% 50%, 0deg, ${Math.round(clamp(frac, 0, 1) * 360)}deg)` : "radial(50% 50%, 0deg, 0deg)");
+  // the hero button's one main status (statusAt's first): RPSt<State> on the button (ring and frame in pg_replay.css), the
+  // applying ability as a badge in the applier's team colour
+  function writeHeroStatus(m, list) {
+    const x = list.length ? list[0] : null;
+    const key = x ? `${x.s}.${x.ab}.${x.by}` : "";
+    if (key === m.stKey) return;
+    m.stKey = key;
+    // on top of the heroes beside it: Mo & Krill's Combo drags the victim under the caster's button, and a cube or stun
+    // in a fight was hidden by the other buttons (live 2026-12-21, match 158203530)
+    if (x) raiseHero(m);
+    for (let s = 0; s < ST_N; s++) m.panel.SetHasClass(`RPSt${ST_NAMES[s]}`, !!x && x.s === s);
+    const icon = x ? stIcon(x.ab) : "";
+    if (icon && ok(m.badgeImg)) m.badgeImg.SetImage(`file://{images}/${icon}`);
+    m.panel.SetHasClass("RPStAb", !!icon);
+    const by = x && x.by ? R.data.bySlot.get(x.by) : null;
+    m.panel.SetHasClass("RPStByAmber", !!by && by.team === 0);
+    m.panel.SetHasClass("RPStBySapphire", !!by && by.team === 1);
+  }
+  // the roster row's strip (every active status, the main one first and larger): icon, seconds left, ring in the
+  // applier's team colour
+  function writeRowStatus(r, list) {
+    const key = list.map((x) => `${x.s}.${x.ab}.${x.by}`).join(",");
+    if (key !== r.stKey) {
+      r.stKey = key;
+      while (r.chips.length < list.length) {
+        const panel = mk("Panel", r.strip, "", "RPStChip", {});
+        const glyph = mk("Panel", panel, "", "RPStGlyph", {});
+        const img = mk("Image", panel, "", "RPStImg", { scaling: "stretch-to-fit-preserve-aspect" });
+        const n = mk("Label", panel, "", "RPStN", {});
+        r.chips.push({ panel, img, n, txt: "" });
+      }
+      r.chips.forEach((c, i) => {
+        const x = list[i] || null;
+        c.panel.SetHasClass("RPStOn", !!x);
+        c.panel.SetHasClass("RPStMain", !!x && i === 0);
+        for (let s = 0; s < ST_N; s++) c.panel.SetHasClass(`RPSt${ST_NAMES[s]}`, !!x && x.s === s);
+        const icon = x ? stIcon(x.ab) : "";
+        if (icon) c.img.SetImage(`file://{images}/${icon}`);
+        c.panel.SetHasClass("RPStAb", !!icon);
+        const by = x && x.by ? R.data.bySlot.get(x.by) : null;
+        c.panel.SetHasClass("RPStByAmber", !!by && by.team === 0);
+        c.panel.SetHasClass("RPStBySapphire", !!by && by.team === 1);
+        if (!x) c.txt = "";
+      });
+    }
+    list.forEach((x, i) => {
+      const rem = x.to - R.t;
+      const txt = rem >= 10 ? String(Math.ceil(rem)) : Math.max(0, rem).toFixed(1);
+      if (txt !== r.chips[i].txt) { setText(r.chips[i].n, txt); r.chips[i].txt = txt; }
+    });
+  }
   function writeRow(r, t, assists) {
     const pl = r.pl;
     const s = sampleAt(pl, t);
@@ -2221,6 +2402,7 @@
     const on = trailOn(pl.slot);
     if (on !== r.trail) { r.panel.SetHasClass("RPTrailOn", on); r.trail = on; }
     r.panel.SetHasClass("RPFollow", view.follow === pl.slot);
+    if (R.st || r.stKey) writeRowStatus(r, dead ? ST_NONE : statusAt(pl.slot, t));
     // abilities: learned or not, upgrades as pips, the cooldown sweep
     r.ab.forEach((x, i) => {
       const lv = levelAt(x.a, t);
@@ -3161,6 +3343,11 @@
     R.cd = null;
     R.cdState = "";
     R.cdInfo = "";
+    R.st = null;
+    R.stState = "";
+    R.stInfo = "";
+    R.stProg = null;
+    if (ok(UI.root)) UI.root.SetHasClass("RPStRows", false);
     troops.data = null;
     troops.key = "";
     clearDrawing(); // the coach's drawing belongs to the match it was drawn on
