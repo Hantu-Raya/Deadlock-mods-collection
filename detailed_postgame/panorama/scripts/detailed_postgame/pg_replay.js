@@ -158,7 +158,7 @@
   // troopers: the game's minimap dots (relay op ev version 6, CD2), a sample every 33 ticks
   const TROOPER_MAX = 120;
   const TROOPER_TEAM = ["#E7B659", "#5B79E6"];
-  const FEED_ROWS = 7;
+  const FEED_ROWS = 5;
   const FEED_REAL_S = 5; // a feed row stays this long in real time at the current speed (at least 10 match seconds)
   const EV_POLL_S = 2.5;
   // A demo job that failed on the way (a network error, deadlock-api busy or slow, the page not answering) is asked
@@ -2017,9 +2017,7 @@
         const key = mk("Panel", box, "", "RPAbilKey", {});
         setText(mk("Label", key, "", "RPAbilKeyN", {}), String(i + 1));
         const chg = mk("Label", box, "", "RPAbilChg", {}); // the charges left, bottom right like the stock HUD's
-        const pips = mk("Panel", box, "", "RPPips", {});
-        const pip = [0, 1, 2].map(() => mk("Panel", pips, "", "RPPip", {}));
-        return { a, box, cd, n, chg, pip, lv: -1, clip: "", txt: "", est: null, cast: null, chgTxt: null };
+        return { a, box, cd, n, chg, lv: -1, clip: "", txt: "", est: null, cast: null, chgTxt: null };
       });
       const items = mk("Panel", kit, "", "RPItems", {});
       row.SetPanelEvent("onactivate", () => followHero(pl.slot));
@@ -2213,7 +2211,6 @@
         // the stock frame's notched rim: ability_frame_2 with two upgrades, _3 with three
         x.box.SetHasClass("RPTier2", lv === 3);
         x.box.SetHasClass("RPTier3", lv >= 4);
-        x.pip.forEach((p, j) => p.SetHasClass("RPPipOn", lv - 1 > j));
         x.lv = lv;
       }
       const c = lv > 0 ? cooldownAt(pl, x.a, i, t) : null;
@@ -2724,8 +2721,9 @@
     }
   }
   // the play bar's marks from the feed, on the side of the team they count for (Amber above the line, Sapphire below):
-  // a destroyed building as the stock minimap's button in its owner's colour, a rejuvenator taken as the stock crystal,
-  // an urn delivered as a square, and a death as the dead hero's face, shown only while the bar is hovered (it grows)
+  // a destroyed building as the game's portrait of it (npcs/) in its owner's ring, a rejuvenator taken as the stock crystal,
+  // an urn delivered as the stock urn, and a death as the dead hero's face, shown only while the time track is hovered
+  // (the bar grows)
   function buildTicks() {
     if (!ok(UI.ticks)) return;
     UI.ticks.RemoveAndDeleteChildren();
@@ -2753,7 +2751,6 @@
         const p = add(r.t, `RPTickObj ${OBJ_CLASS[r.obj] || "RPT1"} RPOwner${r.team === 1 ? 1 : 0}`, 1 - r.team);
         if (!p) continue;
         n.obj++;
-        mk("Panel", p, "", "RPTickObjFill", {});
       } else if (r.kind === "rejuv") { if (add(r.t, "RPTickRejuv", teamOf(data, r.slot))) n.rejuv++; }
       else if (r.kind === "urnReturn") { if (add(r.t, "RPTickUrn", r.team)) n.urn++; }
     }
@@ -2915,6 +2912,9 @@
     };
     tr.SetPanelEvent("onmousedown", () => { input.seeking = true; seekMouse(); wakeLoop(); });
     tr.SetPanelEvent("onmouseup", () => { input.seeking = false; });
+    // hovering the time track grows the whole bar (RPBarHover) and shows the deaths on it
+    tr.SetPanelEvent("onmouseover", () => { if (ok(UI.root)) UI.root.SetHasClass("RPBarHover", true); });
+    tr.SetPanelEvent("onmouseout", () => { if (ok(UI.root)) UI.root.SetHasClass("RPBarHover", false); });
     try { tr.SetDraggable(true); } catch (e) { /* clicks still seek */ }
     $.RegisterEventHandler("DragStart", tr, (source, callbacks) => {
       input.seeking = true;

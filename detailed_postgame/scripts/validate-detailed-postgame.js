@@ -2777,6 +2777,11 @@ check("replay: the demo events reach the feed, the side panels and the map (dead
   assert.ok(back, "delivered");
   assert.equal(rpLabels(back, "RPFeedGoldN")[0].text, "247");
   assert.ok(!heroes[1].classes.has("RPCarry"), "no carrier after the delivery");
+  // at most five rows, top left (user 2026-12-21: "move kill feed at the top left ... limit the kill feed to 5 bars")
+  rpSeek(w, 239);
+  assert.ok(rpFeed(w).length <= 5, `${rpFeed(w).length} feed rows`);
+  const feedCss = cssBody(read("panorama/styles/detailed_postgame/pg_replay.css"), ".RPFeed");
+  assert.match(feedCss, /horizontal-align: left;/);
   // slot 5: Siphon Life cast at 90 s (an estimate from the game file's cooldown), the ultimate's own cooldown 100-160 s
   const abil = (i) => rpPanels(rpRow(w, 5), "RPAbil")[i];
   rpSeek(w, 92);
@@ -3072,16 +3077,26 @@ check("replay: the play bar marks buildings destroyed and rejuvenators taken wit
   assert.equal(marks("RPTickGem").length, 0, "no diamonds");
   const guardian = objs.find((p) => Math.abs(at(p) - 150 / 2.4) < 0.3);
   assert.ok(guardian && guardian.classes.has("RPTeam1") && guardian.classes.has("RPT1") && guardian.classes.has("RPOwner0") &&
-    rpPanels(guardian, "RPTickObjFill").length === 1, "Amber's Guardian at 150 s: the stock Guardian button, on Sapphire's side");
+    guardian.children.length === 0, "Amber's Guardian at 150 s: the Guardian's portrait in Amber's ring, on Sapphire's side");
   const css = read("panorama/styles/detailed_postgame/pg_replay.css");
-  assert.match(cssBody(css, ".RPTickObj.RPT1"), /minimap\/boss_health_psd\.vtex/);
+  // user 2026-12-21: "use the buildings icon into the base game icons ... also the urn should use the base icon"
+  assert.match(cssBody(css, ".RPTick.RPTickObj.RPT1"), /npcs\/tier_1_boss_psd\.vtex/);
+  assert.match(cssBody(css, ".RPTick.RPTickObj.RPTitan"), /npcs\/patron_psd\.vtex/);
+  assert.match(cssBody(css, ".RPTickUrn"), /minimap\/soul_jar_marker_psd\.vtex/);
   assert.match(cssBody(css, ".RPTickRejuv"), /minimap\/rejuv_crystal_psd\.vtex/);
   // the faces: hidden on the bar, shown with the bar grown while it is hovered
   assert.match(cssBody(css, ".RPTick.RPTickKill"), /opacity: 0;/);
-  assert.match(cssBody(css, ".RPBar:hover .RPTick.RPTickKill"), /opacity: 1;/);
-  assert.match(cssBody(css, ".RPBar:hover"), /height: 104px;/, "the hovered bar grows");
-  assert.match(cssBody(css, ".RPBar:hover .RPTrack"), /height: 84px;/);
-  assert.match(read("panorama/layout/detailed_postgame/pg_replay.xml"), /<Panel class="RPBar" hittest="true">/, "the bar takes the hover");
+  assert.match(cssBody(css, ".RPRoot.RPBarHover .RPTick.RPTickKill"), /opacity: 1;/);
+  assert.match(cssBody(css, ".RPRoot.RPBarHover .RPBar"), /height: 104px;/, "the hovered bar grows");
+  assert.match(cssBody(css, ".RPRoot.RPBarHover .RPTrack"), /height: 84px;/);
+  // only the time track's hover grows it (user 2026-12-21: "the expand ... should happen when hover on the play bar duration")
+  const root = w.f("RPView").GetParent();
+  assert.ok(!root.classes.has("RPBarHover"));
+  w.f("RPTrack").events.onmouseover();
+  assert.ok(root.classes.has("RPBarHover"), "over the track: grown");
+  w.f("RPTrack").events.onmouseout();
+  assert.ok(!root.classes.has("RPBarHover"), "off the track: back");
+  assert.match(read("panorama/layout/detailed_postgame/pg_replay.xml"), /<Panel class="RPBar" hittest="false">/, "the rest of the bar does not");
   const rejuv = marks("RPTickRejuv");
   assert.equal(rejuv.length, 2, "two rejuvenators");
   assert.ok(rejuv.some((p) => p.classes.has("RPTeam0") && Math.abs(at(p) - 130 / 2.4) < 0.3), "Amber's at 130 s");
@@ -3233,7 +3248,7 @@ check("replay: side panels show learned abilities with their upgrades, the items
   assert.ok(abil.every((a) => !a.classes.has("RPLearned")), "nothing learned at 5 s");
   rpSeek(w, 30);
   assert.ok(abil[0].classes.has("RPLearned") && !abil[3].classes.has("RPLearned"));
-  assert.equal(rpPanels(abil[0], "RPPip").filter((p) => p.classes.has("RPPipOn")).length, 0, "no upgrade yet");
+  assert.equal(rpPanels(abil[0], "RPPip").length, 0, "no upgrade pips (user 2026-12-21: removed; the rim shows the upgrades)");
   const tiles = () => rpPanels(row, "RPItem").filter((p) => p.style.visibility !== "collapse");
   assert.equal(tiles().length, 1, "Cold Front owned");
   assert.ok(tiles()[0].classes.has("RPCatSpirit"));
@@ -3247,7 +3262,6 @@ check("replay: side panels show learned abilities with their upgrades, the items
   assert.match(cssBody(css, ".RPAbil.RPLearned .RPAbilImg"), /wash-color: #10130D;/, "the art in offBlack");
   assert.ok(!abil[0].classes.has("RPTier2") && !abil[0].classes.has("RPTier3"), "plain rim before the upgrades");
   rpSeek(w, 65);
-  assert.equal(rpPanels(abil[0], "RPPip").filter((p) => p.classes.has("RPPipOn")).length, 2, "two upgrades (the mask, not a count of rows)");
   assert.ok(abil[0].classes.has("RPTier2") && !abil[0].classes.has("RPTier3"), "the notched rim with two upgrades");
   assert.ok(abil[3].classes.has("RPLearned"), "the ultimate at 60 s");
   rpSeek(w, 210);

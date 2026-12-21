@@ -167,7 +167,7 @@ _Avoid_: icons, sprites
 
 **Timeline strip / track (`#RPTrack`, `#RPTicks`)**: The seek bar with every kill and objective as a tick. **Speed**: 1x to 64x; playing starts at 8x.
 
-**Side panels / rosters**: Both teams' players at the sides: kills / deaths / assists, health, respawn time, the four abilities (dim until learned, upgrade pips, cooldown: exact for the ultimate, an estimate marked `~` for the others), the items owned at that moment. A click follows the player.
+**Side panels / rosters**: Both teams' players at the sides: kills / deaths / assists, health, respawn time, the four abilities (dim until learned, cooldown: exact for the ultimate, an estimate marked `~` for the others), the items owned at that moment. A click follows the player.
 
 **Skull**: The mark where a player died, shown for 8 match seconds. A dead player's marker hides and his row says DEAD with the respawn time.
 
@@ -194,7 +194,7 @@ _Avoid_: log, event list
 
 **Settings menu**: The menu the burger button at the play bar's right end opens (`#RPMenuBtn`, `#RPMenu`): TRAILS, BUILDINGS, HEIGHT, DRAW and the markers' key.
 
-**Play bar markers**: The marks on the time track (`#RPTicks`, `buildTicks`): buildings destroyed, rejuvenators taken and urns delivered as icons, and deaths as the dead heroes' faces while the bar is hovered, each on the side of the team it counts for.
+**Play bar markers**: The marks on the time track (`#RPTicks`, `buildTicks`): buildings destroyed (the game's portraits), rejuvenators taken and urns delivered (the stock icons), and deaths as the dead heroes' faces while the time track is hovered, each on the side of the team it counts for.
 
 **Drawing (strokes)**: The coach's lines on the map (`#RPDraw`): Z on / off, X colour, C undo, CLEAR. A stroke is a list of street points, so it stays put as the camera moves.
 

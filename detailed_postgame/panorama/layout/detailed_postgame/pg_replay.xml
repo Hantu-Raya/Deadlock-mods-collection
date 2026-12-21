@@ -94,7 +94,7 @@
 		<Panel id="RPTeam1" class="RPTeam RPTeamLeft" hittest="false" />
 		<Panel id="RPTeam2" class="RPTeam RPTeamRight" hittest="false" />
 		<Label id="RPHint" class="RPHint" text="" hittest="false" />
-		<Panel class="RPBar" hittest="true">
+		<Panel class="RPBar" hittest="false">
 			<Button id="RPPlay" class="RPIconBtn RPPlay" hittest="true">
 				<Panel class="RPPlayIcon" hittest="false" />
 			</Button>
