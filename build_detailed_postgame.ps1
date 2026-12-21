@@ -49,9 +49,9 @@ $layouts = @('post_game/citadel_db_page_post_game_new', 'detailed_postgame/pg_bo
 $scripts = @('detailed_postgame/pg_loader', 'detailed_postgame/pg_damage_icons', 'detailed_postgame/pg_item_icons', 'detailed_postgame/pg_board', 'detailed_postgame/pg_replay_tables', 'detailed_postgame/pg_replay')
 $styles = @('detailed_postgame/pg_tokens', 'detailed_postgame/pg_board', 'detailed_postgame/pg_replay')
 # Images: only the MATCH REPLAY page's map and its nav icon: gen-replay-map.py's ground, ziplines and 11 wall and 11 roof
-# levels (LAYERS), gen-replay-volume.py's rp_vol_0..6 (SHADER: dl_midtown's layers with interiors, one alpha bit each). The
-# board's paper surfaces mask with the stock post_game/commend_bg (already in the game).
-$images = @('rp_ground', 'rp_lanes', 'rp_nav', 'rp_vol_0', 'rp_vol_1', 'rp_vol_2', 'rp_vol_3', 'rp_vol_4', 'rp_vol_5', 'rp_vol_6') + @(1..11 | ForEach-Object { 'rp_roof_{0:D2}' -f $_; 'rp_wall_{0:D2}' -f $_ })
+# levels (LAYERS), gen-replay-volume.py's rp_vol_0..23 (SHADER: dl_midtown's layers with interiors and their heights,
+# two layers and a hillshade a texture). The board's paper surfaces mask with the stock post_game/commend_bg (already in the game).
+$images = @('rp_ground', 'rp_lanes', 'rp_nav') + @(0..23 | ForEach-Object { "rp_vol_$_" }) + @(1..11 | ForEach-Object { 'rp_roof_{0:D2}' -f $_; 'rp_wall_{0:D2}' -f $_ })
 # raw/ ships as it is: the game's Panorama pixel shader with the replay's building shader in its `hue` slots
 # (scripts/gen-replay-shader.py; replaces the stock file for every Panorama draw, so it must match the game's build).
 $raw = @('shaders/vfx/panorama_pc_50_ps.vcs')

@@ -8,7 +8,8 @@ surfaces per column, at PEEL_RES px), each column's solid spans come from the su
 when a span reaches into [Z0 + L x DZ, Z0 + (L + 1) x DZ). Overlapping hulls give runs of bottoms and tops that do not
 pair up (the mid building's column: ground up -832, down -147, down -144, up -96, down 161, down 192, up 270), so a run
 of down-facing surfaces enters solid once and a run of up-facing ones leaves it once (no nesting: counting filled
-the room between -96 and 161); a top with no solid open below is a one-sided walkable plane, a THIN slab; a column
+the room between -96 and 161); a top with no solid open below is a one-sided walkable plane, a THIN slab, also when
+it comes right after another top (a deck laid over a pier's top: the mid bridge); a column
 whose first surface faces up is solid below it (the ground); one still inside after the last surface ends at it.
 
 Layers are cleaned (outside the playable outline cleared; smoothed, then pieces and holes under MIN_TEXELS dropped),
@@ -57,12 +58,57 @@ PEELS = 40
 # (199..314): with it near a layer's top, the ground a few units higher fell in the next layer and every kerb and slope
 # cast a shadow.
 Z0, DZ, LAYERS = -1066.0, 115.0, 47
-# Packing: texture t holds layers 7t .. 7t + 7 as bits 0..7 of its ALPHA channel (RGB 0): its own seven and the next
-# texture's first, so every layer's texture also has the layer above (the shader draws a roof's rim only where nothing
-# stands on it). Alpha is the one channel Panorama does not sRGB-decode, so the shader reads exact bytes with one
-# GatherAlpha (no channel select, no pow): it ray-marches each layer's slab and its sample loop must stay small.
-PER_TEX = 7
-TEXTURES = 7
+# Packing: texture t holds layers 2t and 2t + 1 in its R and G and their surfaces' light in B (alpha 255: Panorama
+# premultiplies RGB by alpha and decodes it as sRGB, so each byte is the sRGB encoding of the value the shader should
+# read; 3 layers a texture, 16 textures, to 2026-12-21). One value per layer and
+# texel says what the layer holds there and how high (user 2026-12-21: a ramp "became like 2 steps block"; with one
+# bit per layer every surface was drawn at its layer's top, so a ramp climbing two layers was two flat blocks):
+#   0          nothing;
+#   V_VIRTUAL  nothing, but the surface just under this layer meets a low ramp of this layer: just under V_BASE (its
+#              sRGB byte, 186, decodes to 0.491), so the ramp's first texels blend down to the layer's bottom there (a
+#              slope that continues the layer below) and the value changes by under the shader's JUMP across the foot.
+#              At 0.27 (to 2026-12-21) the foot was a blend of 0.25 or more a texel: the shader drew it as a wall, a
+#              dark line across the ramp at every layer it climbed through (user: a ramp "reads as 2 flat steps");
+#   V_BASE + V_SPAN h  solid up to h of the layer's height (0 < h <= 1): its top is in this layer (a roof, the street,
+#              a ramp), or the layer above stands on it only a little (the foot of a ramp: no rim line there);
+#   V_COVER    solid, and the layer above stands on it.
+# The shader samples it bilinearly, so a ramp's height is smooth between texels: a point is solid at depth d into the
+# slab (0 its top, 1 its bottom) when the value reaches V_BASE + V_SPAN (1 - d).
+# B, the light (shade_value): half the factor a roof's colour is multiplied by, 0.5 on flat ground. A hillshade fixed
+# on the map (user 2026-12-21, after a flat-coloured ramp "not a ramp looks like" and a light that turned with the
+# camera) from the collision mesh's own face normals, which the peel records with every top: a ramp is one tone, a
+# pitched roof two, a kerb's top none. (From differences of the smoothed heights, the first try the same day, the
+# light was soft smears that did not follow the faces: live, "smudges and halos".) The factor is Lambert's n . l over
+# its value on flat ground (Horn 1981, "Hill shading and the reflectance map") with its two terms weighted apart:
+#   1 + SH_K x (the normal's horizontal part . the light's compass direction) - SH_D x (1 - the normal's z),
+# the light in the north-west, the cartographic convention (Imhof, "Cartographic Relief Presentation": lit from the
+# upper left, relief does not read inverted) with north up at the reset view; and the map's streets run north-south
+# and east-west, so a diagonal light gives a ramp its tone either way along either (two lighter, two darker).
+# Lambert's own weights for a light 45 degrees up are 1 and 1: a 28 degree ramp x 1.21 towards the light's side and
+# x 0.55 away; SH_K, SH_D keep the two about as far from the street's tone. A slope under SH_DEAD is flat ground,
+# exactly 0.5. A texel has one top at most in a texture's two layers (a top has nothing in the layer above it), so
+# one channel serves both; a top the cleaning set takes the nearest face's normal (H_FILL texels, else flat); and
+# each top's light is copied, not blurred, SH_SPREAD texels past the tops, so the shader's bilinear sample at an
+# outline blends a roof's light with its own (no halo).
+PER_TEX = 2
+TEXTURES = 24
+# The textures are PAD texels wider than the map on every side (nothing there: value 0, the light 0.5). The game only
+# draws a layer's panel over its texture, and the shader's march starts at the pixel and runs up the screen across the
+# layer's slab, tan(tilt) x 11 texels: under a building nearer the map's edge than that, the pixels whose march would
+# start outside the texture were never drawn, the upper layers lost their lower part there and the layers under them
+# showed through: light dashes up a base's back towers at a steep tilt (user 2026-12-21, live at 76 degrees: the
+# tower 18 texels from the south edge). PAD covers pg_replay.js PITCH_MAX (tan(76) x 10.95 = 44; the validator
+# checks); the panel is laid out that much larger (pg_replay.js volPanel, VOL.pad).
+PAD = 48
+SH_AZ = 315.0                        # the light's compass direction: from the north-west (degrees clockwise from north)
+SH_K, SH_D = 1.0, 0.4                # the weights: towards the light, and of the slope itself
+SH_DEAD = 0.10                       # slope (rise over run) under which a top is flat ground
+SH_MIN, SH_MAX = 0.6, 1.4            # the factor's range (half of it is the byte: at most 1)
+SH_SPREAD = 2
+V_VIRTUAL, V_BASE, V_SPAN, V_COVER = 0.49, 0.5, 0.4, 1.0
+LOW = 0.25             # a top under this much of its layer over the layer below continues that surface (a ramp's foot)
+H_SMOOTH = 1.0         # the heights are smoothed (masked Gaussian, texels): kerbs and peel noise, not ramps
+H_FILL = 4             # a top with no measured height (set by the cleaning) takes the nearest one this close, else 1
 # Each layer is smoothed (Gaussian SMOOTH texels, cut at one half: railings, posts, lamp poles and one-texel ragged
 # edges go, corners round a little), then pieces under MIN_TEXELS go and holes under MIN_TEXELS fill (5 x the speckle
 # of the first volume, user 2026-12-20: "the shader is too noisy").
@@ -130,42 +176,54 @@ def load_triangles():
 
 
 def layer_bits(verts):
-    """Peel bottom-up at PEEL_RES and fold every closed solid span into per-layer bits (uint64 per texel)."""
+    """Peel bottom-up at PEEL_RES and fold every closed solid span into per-layer bits (uint64 per texel); also each
+    span's top in the layer that holds it (tops[L]: 1 + 254 x its height in L, the highest span's; 0 none) and that
+    top's face normal (nrm[L]: 127 x its world x (east) and y (north), int8; 0 0 where the top is no face of its own)."""
     R = PEEL_RES
     ctx = moderngl.create_standalone_context()
     vbo = ctx.buffer(verts.tobytes())
     prog = ctx.program(vertex_shader=f"""
 #version 330
-in vec3 pos; in vec3 nrm; uniform float B; out float wz; out float nz; out vec2 uv;
-void main() {{ wz = pos.z; nz = nrm.z; float d = (pos.z - ({ZMIN})) / ({ZMAX - ZMIN});
+in vec3 pos; in vec3 nrm; uniform float B; out float wz; out vec3 nz; out vec2 uv;
+void main() {{ wz = pos.z; nz = nrm; float d = (pos.z - ({ZMIN})) / ({ZMAX - ZMIN});
   gl_Position = vec4(pos.x / B, pos.y / B, d * 2.0 - 1.0, 1.0); uv = pos.xy / B * 0.5 + 0.5; }}""",
         fragment_shader="""
 #version 330
-in float wz; in float nz; in vec2 uv; uniform sampler2D prevz; uniform float eps; out vec4 o;
-void main() { float pz = texture(prevz, uv).r; if (wz <= pz + eps) discard; o = vec4(wz, nz, 0, 1); }""")
+in float wz; in vec3 nz; in vec2 uv; uniform sampler2D prevz; uniform float eps; out vec4 o;
+void main() { float pz = texture(prevz, uv).r; if (wz <= pz + eps) discard; o = vec4(wz, nz.z, nz.x, nz.y); }""")
     vao = ctx.vertex_array(prog, [(vbo, "3f 3f", "pos", "nrm")])
     prev = ctx.texture((R, R), 1, dtype="f4")
     prev.filter = (moderngl.NEAREST, moderngl.NEAREST)
     prev.write(np.full((R, R), -1e9, np.float32).tobytes())
     bits = np.zeros((R, R), np.uint64)
+    tops = np.zeros((LAYERS, R, R), np.uint8)
+    nrm = np.zeros((LAYERS, R, R, 2), np.int8)
     inside = np.zeros((R, R), bool)
     start = np.full((R, R), np.nan, np.float32)
     highest = np.full((R, R), np.nan, np.float32)    # the highest surface seen so far
     last_up = np.zeros((R, R), bool)                 # the previous surface faced up (a run of tops)
-    lone = 0                                          # tops with no solid open below (thin slabs)
+    lone = runs = 0                                   # tops with no solid open below (thin slabs); of them after a top
     empty = 99999.0
 
-    def mark(lo, hi, sel):
-        """Set the bits of the layers that [lo, hi) reaches into, where sel."""
+    def mark(lo, hi, sel, nxy=None):
+        """Set the bits of the layers that [lo, hi) reaches into, where sel; nxy: the normal of the surface at hi."""
         a = np.clip(np.floor((lo - Z0) / DZ), 0, LAYERS)
         b = np.clip(np.ceil((hi - Z0) / DZ), 0, LAYERS)          # exclusive
         a, b = a.astype(np.int64), b.astype(np.int64)
         m = sel & (b > a)
         width = (b - a)[m].astype(np.uint64)
         bits[m] |= ((np.uint64(1) << width) - np.uint64(1)) << a[m].astype(np.uint64)
+        ys, xs = np.nonzero(m)
+        Lt = b[m] - 1
+        h = np.clip((np.asarray(hi, np.float64)[m] - (Z0 + DZ * Lt)) / DZ, 0, 1)
+        q = np.clip(np.rint(h * 254) + 1, 1, 255).astype(np.uint8)
+        new = q >= tops[Lt, ys, xs]
+        tops[Lt, ys, xs] = np.maximum(tops[Lt, ys, xs], q)
+        Lt, ys, xs = Lt[new], ys[new], xs[new]
+        nrm[Lt, ys, xs] = 0 if nxy is None else np.rint(127 * nxy[m][new]).astype(np.int8)
 
     for k in range(PEELS):
-        col = ctx.texture((R, R), 2, dtype="f4")
+        col = ctx.texture((R, R), 4, dtype="f4")
         dep = ctx.depth_texture((R, R))
         fbo = ctx.framebuffer([col], dep)
         fbo.use()
@@ -179,18 +237,18 @@ void main() { float pz = texture(prevz, uv).r; if (wz <= pz + eps) discard; o = 
         prev.use(0)
         prog["prevz"].value = 0
         vao.render()
-        r = np.frombuffer(col.read(), dtype=np.float32).reshape(R, R, 2).copy()
+        r = np.frombuffer(col.read(), dtype=np.float32).reshape(R, R, 4).copy()
         hit = r[..., 0] < empty
         prev.write(np.where(hit, r[..., 0], 1e9).astype(np.float32).tobytes())
         for o in (col, dep, fbo):
             o.release()
-        z, nz = r[::-1, :, 0], r[::-1, :, 1]
+        z, nz, nxy = r[::-1, :, 0], r[::-1, :, 1], r[::-1, :, 2:]
         hit = hit[::-1]
         ok = hit & (np.abs(nz) > 0.05)                    # vertical faces carry no span edge
         down, up = ok & (nz < 0), ok & (nz > 0)
         if k == 0:                                        # the ground: solid below a first up-facing surface
             ground = up.copy()
-            mark(np.full((R, R), -1e9, np.float32), z, ground)
+            mark(np.full((R, R), -1e9, np.float32), z, ground, nxy)
             last_up |= ground
             up = up & ~ground
         highest = np.where(hit, z, highest)
@@ -198,9 +256,14 @@ void main() { float pz = texture(prevz, uv).r; if (wz <= pz + eps) discard; o = 
         start = np.where(enter, z, start)
         inside |= down
         leave = up & inside                               # the first top after solid: the span ends
-        mark(start, z, leave & np.isfinite(start))
-        alone = up & ~inside & ~last_up                   # a top with nothing open below and no top just before
-        mark(z - THIN, z, alone)
+        mark(start, z, leave & np.isfinite(start), nxy)
+        # a top with nothing open below: a one-sided plane, a THIN slab. Also one right after another top (a run of
+        # tops): to 2026-12-21 those were dropped as an overlapping hull's second top, and with them every deck that
+        # is a sheet over a lower top: the mid bridge's deck had two slots across it, where the deck (565, 596) lies
+        # over a pier's top (384) with no bottom face between (user, live: "holes on the mid side bridge")
+        alone = up & ~inside
+        runs += int((alone & last_up).sum())
+        mark(z - THIN, z, alone, nxy)
         lone += int(alone.sum())
         inside &= ~up
         start = np.where(leave, np.nan, start)
@@ -212,8 +275,8 @@ void main() { float pz = texture(prevz, uv).r; if (wz <= pz + eps) discard; o = 
     still = inside & np.isfinite(start)
     mark(start, highest, still)
     print(f"peeled {k + 1} surfaces deep; {int(still.sum())} columns closed at their highest surface; "
-          f"{lone} lone tops drawn as {THIN:.0f}-unit slabs")
-    return bits
+          f"{lone} lone tops drawn as {THIN:.0f}-unit slabs, {runs} of them right over another top")
+    return bits, tops, nrm
 
 
 def to_layers(bits):
@@ -422,25 +485,111 @@ def ground_grid(vol):
     return {"n": GROUND_N, "abc": GROUND_ABC, "rle": ".".join(out)}
 
 
+def srgb_byte(v):
+    """Linear 0..1 -> the sRGB byte Panorama decodes back to it (live 2026-12-21: the bytes as linear values drew
+    every roof too low)."""
+    v = np.clip(v, 0, 1)
+    s = np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(v, 1 / 2.4) - 0.055)
+    return np.clip(np.rint(s * 255), 0, 255).astype(np.uint8)
+
+
 def unpack():
-    """The layers back from the rp_vol textures (pack's inverse)."""
+    """The layers back from the rp_vol textures (pack's inverse, solid where the value is at least V_BASE)."""
     vol = np.zeros((LAYERS, RES, RES), bool)
+    cut = int(srgb_byte(np.float32(V_VIRTUAL)))             # V_VIRTUAL's byte (186) is nothing; a solid's start at 188
     for t in range(TEXTURES):
-        a = np.array(Image.open(os.path.join(IMG, f"rp_vol_{t}.png")))[..., 3]
+        rgb = np.array(Image.open(os.path.join(IMG, f"rp_vol_{t}.png")).convert("RGBA"))[PAD:PAD + RES, PAD:PAD + RES]
         for k in range(PER_TEX):
             if PER_TEX * t + k < LAYERS:
-                vol[PER_TEX * t + k] = (a >> k) & 1
+                vol[PER_TEX * t + k] = rgb[..., k] > cut
     return vol
 
 
-def pack(vol, t):
-    """Texture t: alpha bit k = layer PER_TEX t + k (k 0..7); RGB 0."""
+class Heights:
+    """Per layer: its tops (solid here, nothing in the layer above) and their heights h in the layer (0..1], from the
+    peel's span tops: a top the cleaning set takes the nearest measured one within H_FILL texels (else 1, the layer's
+    top, as before), then they are smoothed over the tops (a masked Gaussian keeps a ramp's slope)."""
+
+    def __init__(self, vol, tops, nrm=None):
+        self.vol, self.tops, self.nrm, self.cache = vol, tops, nrm, {}
+
+    def __call__(self, L):
+        if L < 0 or L >= LAYERS:
+            return np.zeros((RES, RES), bool), np.ones((RES, RES), np.float32)
+        if L not in self.cache:
+            vol = self.vol
+            top = vol[L] & ~vol[L + 1] if L + 1 < LAYERS else vol[L].copy()
+            raw = self.tops[L]
+            have = (raw > 0) & vol[L]
+            h = np.ones((RES, RES), np.float32)
+            if have.any():
+                d, (iy, ix) = ndi.distance_transform_edt(~have, return_indices=True)
+                near = (raw[iy, ix].astype(np.float32) - 1) / 254
+                h = np.where(d <= H_FILL, near, 1.0).astype(np.float32)
+            m = top.astype(np.float32)
+            w = ndi.gaussian_filter(m, H_SMOOTH)
+            hs = ndi.gaussian_filter(h * m, H_SMOOTH) / np.maximum(w, 1e-6)
+            h = np.where(top, np.clip(hs, 1 / 254, 1), 1).astype(np.float32)
+            self.cache = {k: v for k, v in self.cache.items() if k >= L - 2}
+            self.cache[L] = (top, h)
+        return self.cache[L]
+
+
+def layer_value(vol, H, L):
+    """Layer L's value per texel (see Packing), linear 0..1."""
+    own = vol[L]
+    up = vol[L + 1] if L + 1 < LAYERS else np.zeros_like(own)
+    top, h = H(L)
+    top_up, h_up = H(L + 1)
+    top_dn, h_dn = H(L - 1)
+    covered = own & up & ~(top_up & (h_up < LOW))
+    v = np.zeros((RES, RES), np.float32)
+    low = top & (h < LOW)
+    virtual = ~own & top_dn & (h_dn > 1 - LOW) & ndi.binary_dilation(low, np.ones((5, 5), bool))
+    v[virtual] = V_VIRTUAL
+    v[own] = V_BASE + V_SPAN * np.where(top, h, 1)[own]
+    v[covered] = V_COVER
+    return v
+
+
+def shade_value(H, t):
+    """Texture t's light per texel (see Packing), linear 0..1: 0.5 x the factor on its two layers' tops."""
+    lo = PER_TEX * t
+    f = np.ones((RES, RES), np.float32)
+    own = np.zeros((RES, RES), bool)
+    az = np.radians(SH_AZ)
+    for L in range(lo, min(lo + PER_TEX, LAYERS)):
+        top, _ = H(L)
+        have = (H.tops[L] > 0) & H.vol[L]                           # the peel's own tops: their faces' normals
+        if not (top.any() and have.any()):
+            continue
+        d, (iy, ix) = ndi.distance_transform_edt(~have, return_indices=True)
+        n = H.nrm[L][iy, ix].astype(np.float32) / 127               # a top the cleaning set: the nearest face's
+        nz = np.sqrt(np.clip(1 - n[..., 0] ** 2 - n[..., 1] ** 2, 0, 1))
+        lit = 1 + SH_K * (n[..., 0] * np.sin(az) + n[..., 1] * np.cos(az)) + SH_D * (nz - 1)
+        flat = (d > H_FILL) | (np.hypot(n[..., 0], n[..., 1]) < SH_DEAD * np.maximum(nz, 1e-3))
+        f[top] = np.where(flat, 1, np.clip(lit, SH_MIN, SH_MAX))[top]
+        own |= top
+    if own.any():
+        d, (iy, ix) = ndi.distance_transform_edt(~own, return_indices=True)
+        f = np.where(d <= SH_SPREAD, f[iy, ix], 1)
+    return (0.5 * f).astype(np.float32)
+
+
+def pack(vol, H, t):
+    """Texture t: R, G = layers PER_TEX t + 0, 1 (sRGB bytes of their values), B = their light; alpha 255."""
     rgba = np.zeros((RES, RES, 4), np.uint8)
-    for k in range(8):
+    rgba[..., 3] = 255
+    for k in range(PER_TEX):
         L = PER_TEX * t + k
         if L < LAYERS:
-            rgba[..., 3] |= (vol[L].astype(np.uint8) << k)
-    return rgba
+            rgba[..., k] = srgb_byte(layer_value(vol, H, L))
+    rgba[..., 2] = srgb_byte(shade_value(H, t))
+    wide = np.zeros((RES + 2 * PAD, RES + 2 * PAD, 4), np.uint8)
+    wide[..., 2] = srgb_byte(np.float32(0.5))
+    wide[..., 3] = 255
+    wide[PAD:PAD + RES, PAD:PAD + RES] = rgba
+    return wide
 
 
 VTEX = None
@@ -478,7 +627,9 @@ def main():
     else:
         verts, ntri = load_triangles()
         print(f"{ntri} solid triangles")
-        vol, play = to_layers(layer_bits(verts))
+        bits, tops, nrm = layer_bits(verts)
+        vol, play = to_layers(bits)
+        del bits
         print(f"{add_walls(vol, verts, play)} steep faces drawn as walls")
         print("tidied:", tidy(vol))
     per = vol.reshape(LAYERS, -1).sum(1)
@@ -487,11 +638,12 @@ def main():
         for name in os.listdir(IMG):
             if re.match(r"rp_vol_.*\.(png|vtex)$", name):
                 os.remove(os.path.join(IMG, name))
+        H = Heights(vol, tops, nrm)
         for t in range(TEXTURES):
-            write_texture(f"rp_vol_{t}", pack(vol, t))
-    info = {"z0": Z0, "dz": DZ, "layers": LAYERS, "perTex": PER_TEX, "textures": TEXTURES, "tex": RES,
+            write_texture(f"rp_vol_{t}", pack(vol, H, t))
+    info = {"z0": Z0, "dz": DZ, "layers": LAYERS, "perTex": PER_TEX, "textures": TEXTURES, "tex": RES + 2 * PAD, "pad": PAD,
             "roof": int((STREET_Z - Z0) // DZ) + 1}
-    assert PER_TEX * TEXTURES >= LAYERS and PER_TEX < 8, "every layer must have its texture and the layer above"
+    assert PER_TEX * TEXTURES >= LAYERS and PER_TEX == 2, "every layer has its texture, red or green; blue is the light"
     zips = load_ziplines()
     print("ziplines:", ", ".join(f"lane {z['lane']} {len(z['pts']) // 3} points {len(z['zones'])} zones" for z in zips))
     block = ("  // REPLAY-VOL:START (generated by detailed_postgame/scripts/gen-replay-volume.py; do not edit)\r\n"
