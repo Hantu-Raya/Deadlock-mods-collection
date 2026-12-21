@@ -317,8 +317,10 @@
 
 .RPHero.RPLowHp .RPHeroRing { border: 3px solid #ff3c3c; }
 
-/* Hero statuses (pg_replay.js writeHeroStatus; relay op st): the button's ONE main status, CUBE > STUN > SLEEP > SILENCE >
-   ABILITY MOVEMENT, as RPStCube / RPStStun / RPStSleep / RPStSilence / RPStMove on the .RPHero. The state shows as a second
+/* Hero statuses (pg_replay.js writeHeroStatus; relay op st, SP1 and SP2): the button's ONE main status, chosen by TIER (the cube,
+   then an ultimate's, then a game-changing ability's, then the rest), then by how much the state disables, then the later
+   start (pg_replay.js stOrder), as RPStCube / RPStStun / RPStSleep / RPStSilence / RPStMove / RPStCurse / RPStRoot / RPStHex /
+   RPStChain / RPStNight / RPStDrag / RPStPulldown / RPStFear / RPStBlind / RPStCrow / RPStDisarm / RPStBleed on the .RPHero. The state shows as a second
    ring around the hero's ring (RPHeroStRing) so the ring's own border keeps its meaning (follow white, carry gold, low
    health red; a box-shadow halo did not show, live 2026-12-21); a glyph at the ring's lower left (the stock stun icon on
    a stun) and the applying ability's icon at its upper right, ringed in the applier's team colour. A cube is the
@@ -380,6 +382,48 @@
 .RPHero.RPStSilence .RPHeroStMark { visibility: visible; border: 1px solid #ff6fd8; wash-color: #ff6fd8; background-image: url("s2r://panorama/images/hud/modifiers/icon_emp.vsvg"); }
 .RPHero.RPStMove .RPHeroStRing { visibility: visible; border: 4px solid #3de0c8; }
 .RPHero.RPStMove .RPHeroStMark { visibility: visible; border: 1px solid #3de0c8; wash-color: #3de0c8; background-image: url("s2r://panorama/images/hud/modifiers/icon_immobilized.vsvg"); }
+.RPHero.RPStCurse .RPHeroStRing { visibility: visible; border: 4px solid #c04bff; }
+.RPHero.RPStCurse .RPHeroStMark { visibility: visible; border: 1px solid #c04bff; wash-color: #c04bff; background-image: url("s2r://panorama/images/icons/properties/condition_curse.vsvg"); }
+.RPHero.RPStRoot .RPHeroStRing { visibility: visible; border: 4px solid #8fd14f; }
+.RPHero.RPStRoot .RPHeroStMark { visibility: visible; border: 1px solid #8fd14f; wash-color: #8fd14f; background-image: url("s2r://panorama/images/icons/properties/condition_immobilize.vsvg"); }
+.RPHero.RPStHex .RPHeroStRing { visibility: visible; border: 4px solid #ffe14a; }
+.RPHero.RPStHex .RPHeroStMark { visibility: visible; border: 1px solid #ffe14a; wash-color: #ffe14a; background-image: url("s2r://panorama/images/icons/properties/condition_knockdown.vsvg"); }
+.RPHero.RPStChain .RPHeroStRing { visibility: visible; border: 4px solid #c9ced9; }
+.RPHero.RPStChain .RPHeroStMark { visibility: visible; border: 1px solid #c9ced9; wash-color: #c9ced9; background-image: url("s2r://panorama/images/icons/properties/condition_chain.vsvg"); }
+.RPHero.RPStNight .RPHeroStRing { visibility: visible; border: 4px solid #07070c; }
+.RPHero.RPStNight .RPHeroStMark { visibility: visible; border: 1px solid #b9b2ff; wash-color: #b9b2ff; background-image: url("s2r://panorama/images/hud/modifiers/icon_invisible.vsvg"); }
+.RPHero.RPStDrag .RPHeroStRing { visibility: visible; border: 4px solid #b5835a; }
+.RPHero.RPStDrag .RPHeroStMark { visibility: visible; border: 1px solid #b5835a; wash-color: #b5835a; background-image: url("s2r://panorama/images/hud/modifiers/icon_tether.vsvg"); }
+.RPHero.RPStPulldown .RPHeroStRing { visibility: visible; border: 4px solid #b5835a; }
+.RPHero.RPStPulldown .RPHeroStMark { visibility: visible; border: 1px solid #b5835a; wash-color: #b5835a; background-image: url("s2r://panorama/images/icons/properties/condition_knockdown.vsvg"); }
+.RPHero.RPStFear .RPHeroStRing { visibility: visible; border: 4px solid #a6ff6a; }
+.RPHero.RPStFear .RPHeroStMark { visibility: visible; border: 1px solid #a6ff6a; wash-color: #a6ff6a; background-image: url("s2r://panorama/images/hud/icons/skull.vsvg"); }
+.RPHero.RPStBlind .RPHeroStRing { visibility: visible; border: 4px solid #ffe066; }
+.RPHero.RPStBlind .RPHeroStMark { visibility: visible; border: 1px solid #ffe066; wash-color: #ffe066; background-image: url("s2r://panorama/images/icons/properties/condition_shock.vsvg"); }
+.RPHero.RPStCrow .RPHeroStRing { visibility: visible; border: 4px solid #7fd0ff; }
+.RPHero.RPStCrow .RPHeroStMark { visibility: visible; border: 1px solid #7fd0ff; wash-color: #7fd0ff; background-image: url("s2r://panorama/images/hud/modifiers/icon_toxic.vsvg"); }
+.RPHero.RPStDisarm .RPHeroStRing { visibility: visible; border: 4px solid #f2f2f2; }
+.RPHero.RPStDisarm .RPHeroStMark { visibility: visible; border: 1px solid #f2f2f2; wash-color: #f2f2f2; background-image: url("s2r://panorama/images/hud/modifiers/icon_disarm.vsvg"); }
+.RPHero.RPStBleed .RPHeroStRing { visibility: visible; border: 4px solid #ff4a6a; }
+.RPHero.RPStBleed .RPHeroStMark { visibility: visible; border: 1px solid #ff4a6a; wash-color: #ff4a6a; background-image: url("s2r://panorama/images/hud/modifiers/icon_bleed.vsvg"); }
+
+/* an ESTIMATED state (relay SP2 ids d to g: blind, crow, disarm, bleed): the start is the game's row, the end is the ability's
+   base duration, so the ring is fainter and a "~" stands beside the glyph (and before the seconds in the strip) */
+.RPHeroStEst {
+	horizontal-align: left;
+	vertical-align: top;
+	margin-left: 12px;
+	margin-top: 24px;
+	font-family: ohFaceBlock;
+	font-size: 16px;
+	font-weight: bold;
+	color: #ffffff;
+	text-shadow: 0px 0px 3px 3.0 #000000;
+	visibility: collapse;
+}
+
+.RPHero.RPStEst .RPHeroStEst { visibility: visible; }
+.RPHero.RPStEst .RPHeroStRing { opacity: 0.55; }
 
 .RPHero.RPStCube .RPHeroRing { border-radius: 6px; border: 3px solid #cfeeff; background-color: #5f9fd4; }
 .RPHero.RPStCube .RPHeroStRing { visibility: visible; border-radius: 9px; border: 3px solid #9fd8ffcc; }
@@ -882,6 +926,19 @@
 .RPStChip.RPStMove .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_immobilized.vsvg"); wash-color: #3de0c8; }
 .RPStChip.RPStCube .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_freeze.vsvg"); wash-color: #cfeeff; }
 .RPStChip.RPStCube { border-radius: 1px; }
+.RPStChip.RPStCurse .RPStGlyph { background-image: url("s2r://panorama/images/icons/properties/condition_curse.vsvg"); wash-color: #c04bff; }
+.RPStChip.RPStRoot .RPStGlyph { background-image: url("s2r://panorama/images/icons/properties/condition_immobilize.vsvg"); wash-color: #8fd14f; }
+.RPStChip.RPStHex .RPStGlyph { background-image: url("s2r://panorama/images/icons/properties/condition_knockdown.vsvg"); wash-color: #ffe14a; }
+.RPStChip.RPStChain .RPStGlyph { background-image: url("s2r://panorama/images/icons/properties/condition_chain.vsvg"); wash-color: #c9ced9; }
+.RPStChip.RPStNight .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_invisible.vsvg"); wash-color: #b9b2ff; }
+.RPStChip.RPStDrag .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_tether.vsvg"); wash-color: #b5835a; }
+.RPStChip.RPStPulldown .RPStGlyph { background-image: url("s2r://panorama/images/icons/properties/condition_knockdown.vsvg"); wash-color: #b5835a; }
+.RPStChip.RPStFear .RPStGlyph { background-image: url("s2r://panorama/images/hud/icons/skull.vsvg"); wash-color: #a6ff6a; }
+.RPStChip.RPStBlind .RPStGlyph { background-image: url("s2r://panorama/images/icons/properties/condition_shock.vsvg"); wash-color: #ffe066; }
+.RPStChip.RPStCrow .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_toxic.vsvg"); wash-color: #7fd0ff; }
+.RPStChip.RPStDisarm .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_disarm.vsvg"); wash-color: #f2f2f2; }
+.RPStChip.RPStBleed .RPStGlyph { background-image: url("s2r://panorama/images/hud/modifiers/icon_bleed.vsvg"); wash-color: #ff4a6a; }
+.RPStChip.RPStEst { opacity: 0.8; }
 
 .RPStN {
 	vertical-align: center;

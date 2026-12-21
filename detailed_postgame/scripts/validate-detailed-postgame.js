@@ -2121,7 +2121,38 @@ function replayStJob() {
       { tick: tk(123), e: 107, s: 4 }, { tick: tk(125), e: 107, s: 0 }],
     [{ tick: tk(30), v: h(2), a: h(9), ab: 1235098866, si: 16 }, { tick: tk(80), v: h(5), a: h(8), ab: 1917840730, si: 33 },
       { tick: tk(100), v: h(6), a: h(7), ab: 1074714947, si: 8 }],
-    [{ tick: tk(50), p: h(4), c: h(4) }]
+    [{ tick: tk(50), p: h(4), c: h(4), n: "viscous_restorative_goo" }]
+  ];
+}
+// The SP2 status job: every state the page now emits, one victim each, in the same synthetic match (pawn 100 + slot; slots 1
+// to 6 Amber, 7 to 12 Sapphire). Mask words are the state flags (1 stun, 2 silence, 4 sleep, 8 cube, 16 move, 32 curse,
+// 64 root, 128 hex, 256 chained, 512 Eternal Night, 1024 dragged, 2048 pulled down, 4096 fear). Slot 2: Eternal Night
+// (an ultimate) 30-38 s with a stun by a plain ability 32-34 s; slot 3: the cube 50-56 s over Eternal Night 48-58 s;
+// slot 4: sleep by Sleep Dagger (game-changing) 70-73 s with a plain stun 71-72 s; slot 5: a plain silence 90-95 s with a
+// plain stun 92-94 s; slot 6: Apollo's curse (and the silence that goes with it) 100-102 s; slot 7 root 110-112 s (Grasping
+// Hands); slot 8 hex 120-122 s; slot 9 chained 130-133 s (named by Chain Gang's cast only); slot 10 dragged 140-141.5 s
+// (Luggage Cart); slot 11 pulled down 150-152 s and slot 12 feared 160-162.5 s (casts only); then the ESTIMATED ones from
+// notify rows with flag 16: Sand Blast on slot 1 at 170 s (2.5 s), Crow Familiar on slot 2 at 175 s (5 s), Tail Whack on
+// slot 3 at 185 s (2 s), Serrated Knives on slot 4 at 190 s (5 s).
+const ST2_IDS = { night: 1168182161, ground: 3561817145, sleep: 2948410412, barrel: 1235098866, apollo: 494112189, hands: 2001589780,
+  hex: 2142213586, cart: 1719512318, sand: 1914797280, crow: 2048438176, tail: 3117047651, knives: 2460791803 };
+function replaySt2Job() {
+  const tk = (t) => Math.round(t * 64);
+  const h = (s) => (5 << 14) | (100 + s);
+  const S = (t, slot, s) => ({ tick: tk(t), e: 100 + slot, s });
+  const N = (t, v, a, ab, si) => ({ tick: tk(t), v: h(v), a: h(a), ab, si });
+  const C = (t, slot, name) => ({ tick: tk(t), p: h(slot), c: h(slot), n: name });
+  return [
+    [S(30, 2, 512), S(32, 2, 513), S(34, 2, 512), S(38, 2, 0), S(48, 3, 512), S(50, 3, 520), S(56, 3, 512), S(58, 3, 0),
+      S(70, 4, 4), S(71, 4, 5), S(72, 4, 4), S(73, 4, 0), S(90, 5, 2), S(92, 5, 3), S(94, 5, 2), S(95, 5, 0), S(100, 6, 34), S(102, 6, 0),
+      S(110, 7, 64), S(112, 7, 0), S(120, 8, 128), S(122, 8, 0), S(130, 9, 256), S(133, 9, 0), S(140, 10, 1024), S(141.5, 10, 0),
+      S(150, 11, 2048), S(152, 11, 0), S(160, 12, 4096), S(162.5, 12, 0)],
+    [N(30, 2, 9, ST2_IDS.night, null), N(32, 2, 8, ST2_IDS.ground, 1), N(48, 3, 10, ST2_IDS.night, null), N(70, 4, 10, ST2_IDS.sleep, 4),
+      N(71, 4, 11, ST2_IDS.ground, 1), N(90, 5, 7, ST2_IDS.barrel, 8), N(92, 5, 8, ST2_IDS.ground, 1), N(100, 6, 7, ST2_IDS.apollo, 24),
+      N(110, 7, 3, ST2_IDS.hands, 32), N(120, 8, 2, ST2_IDS.hex, 16), N(140, 10, 1, ST2_IDS.cart, 32),
+      N(170, 1, 8, ST2_IDS.sand, 16), N(175, 2, 9, ST2_IDS.crow, 16), N(185, 3, 10, ST2_IDS.tail, 16), N(190, 4, 11, ST2_IDS.knives, 16)],
+    [C(50, 4, "viscous_restorative_goo"), C(129.5, 4, "ability_punkgoat_tether"), C(149.5, 5, "ability_werewolf_netshot"),
+      C(159.8, 6, "ability_nurse_fear")]
   ];
 }
 const REPLAY_ID = "200000001";
@@ -2962,6 +2993,144 @@ check("replay: hero statuses (op st) show on the map button (one main status: CU
   assert.equal(rpRow(w, 8).parent.classes.has("RPTeamRight"), true, "slot 8 is a right-hand row");
   assert.ok(rpPanels(rpRow(w, 8), "RPRowSt").length === 1 && rpPanels(rpRow(w, 2), "RPRowSt").length === 1, "a strip on every row");
   assert.ok(noBoardErrors(w));
+});
+
+check("replay: hero statuses of SP2 (relay op st version 2): the tier decides the main status (cube, ultimate, game-changing, other), then how much the state disables, then the later start; every new state shows; estimated ones are marked", () => {
+  // How it could fail: a plain stun takes the button from an ultimate's state (severity before tier), an ultimate beats the
+  // cube, a game-changing sleep loses to a plain stun, a state of SP2 is dropped (an unknown id), the start gaps of SP2 are
+  // read as starts (every later record lands early), the strip is ordered differently from the button, an estimated state
+  // looks exact (no marker, no "~" before its seconds), or the estimate runs past its base duration.
+  const w = replayWorld({ demo: replayDemo(), cdJob: replayCdJob(), stJob: replaySt2Job() });
+  w.show();
+  w.advance(16000);
+  w.f("RPPlay").events.onactivate(); // pause
+  assert.ok(w.web.stPost && isStJob(w.web.stPost), "the status job was posted");
+  assert.equal(w.web.stPost.queries.length, 3, "three queries, within the job's limits");
+  assert.ok(w.web.stPost.queries[2].includes("ability_name") && w.web.stPost.queries[2].includes("ability_nurse_fear"), "the cast query names the cast-only abilities");
+  assert.ok(w.logs.some((l) => /hero statuses for 200000001 in \d+ ms: 20 spans, 16 abilities/.test(l)), `decoded: ${w.logs.filter((l) => /hero statuses/.test(l))}`);
+  const meta = replayMeta().match_info.players;
+  const hero = (slot) => findAll(w.f("RPMarks"), "Panel").find((p) => p.classes.has("RPHero") &&
+    findAll(p, "CitadelHeroImage")[0].heroId === meta.find((x) => x.player_slot === slot).hero_id);
+  const NAMES = ["Stun", "Silence", "Sleep", "Cube", "Move", "Curse", "Root", "Hex", "Chain", "Night", "Drag", "Pulldown", "Fear", "Blind", "Crow", "Disarm", "Bleed"];
+  const states = (p) => NAMES.filter((s) => p.classes.has(`RPSt${s}`));
+  const chips = (slot) => rpPanels(rpRow(w, slot), "RPStChip").filter((c) => c.classes.has("RPStOn"));
+  const chipStates = (slot) => chips(slot).map((c) => NAMES.find((s) => c.classes.has(`RPSt${s}`)));
+  const chipN = (c) => rpLabels(c, "RPStN")[0].text;
+  const badge = (p) => findAll(p, "Image").find((i) => i.classes.has("RPHeroStImg"));
+  const at = (slot, t, main, strip, why) => {
+    rpSeek(w, t);
+    assert.deepEqual(states(hero(slot)), main, `${why}: the button of slot ${slot} at ${t} s`);
+    assert.deepEqual(chipStates(slot), strip, `${why}: the strip of slot ${slot} at ${t} s`);
+  };
+  // an ultimate's state beats a plain stun that is more disabling, also when the stun began later
+  at(2, 31, ["Night"], ["Night"], "Eternal Night alone");
+  at(2, 33, ["Night"], ["Night", "Stun"], "the ultimate over a plain stun (tier before severity)");
+  assert.ok(chips(2)[0].classes.has("RPStMain") && !chips(2)[1].classes.has("RPStMain"));
+  at(2, 36, ["Night"], ["Night"], "the stun is over");
+  at(2, 39, [], [], "all over");
+  // the cube beats an ultimate; the ultimate is back after it
+  at(3, 49, ["Night"], ["Night"], "Eternal Night before the cube");
+  at(3, 52, ["Cube"], ["Cube", "Night"], "the cube over the ultimate");
+  at(3, 57, ["Night"], ["Night"], "after the cube");
+  // a game-changing sleep beats a plain stun, which disables more
+  at(4, 70.5, ["Sleep"], ["Sleep"], "Sleep Dagger alone");
+  at(4, 71.5, ["Sleep"], ["Sleep", "Stun"], "game-changing over a plain stun");
+  at(4, 72.5, ["Sleep"], ["Sleep"], "the stun is over");
+  // the same tier: the state that disables more first (a plain stun over a plain silence), the silence after it
+  at(5, 91, ["Silence"], ["Silence"], "a plain silence alone");
+  at(5, 93, ["Stun"], ["Stun", "Silence"], "plain stun over plain silence (severity)");
+  at(5, 94.5, ["Silence"], ["Silence"], "the stun is over");
+  // the states the first page did not have
+  at(6, 101, ["Curse"], ["Curse", "Silence"], "Apollo's curse over the silence that goes with it");
+  assert.ok(hero(6).classes.has("RPStAb") && hero(6).classes.has("RPStBySapphire"), "the curse names Apollo's ultimate and its caster's team");
+  at(7, 111, ["Root"], ["Root"], "root");
+  assert.ok(hero(7).classes.has("RPStByAmber"), "Grasping Hands' caster is Amber");
+  at(8, 121, ["Hex"], ["Hex"], "hex");
+  at(9, 131, ["Chain"], ["Chain"], "chained, named by Chain Gang's cast");
+  assert.ok(hero(9).classes.has("RPStAb") && hero(9).classes.has("RPStByAmber"), "the cast gives the ability and its caster");
+  at(10, 140.5, ["Drag"], ["Drag"], "dragged");
+  at(11, 151, ["Pulldown"], ["Pulldown"], "pulled down");
+  assert.ok(hero(11).classes.has("RPStByAmber"), "the netshot cast's caster");
+  at(12, 161, ["Fear"], ["Fear"], "fear");
+  assert.ok(hero(12).classes.has("RPStByAmber"));
+  // the estimated ones: marked on the button and in the strip, for their base duration only
+  at(1, 171, ["Blind"], ["Blind"], "Sand Blast (estimated blind)");
+  assert.ok(hero(1).classes.has("RPStEst"), "the button marks the estimate");
+  assert.ok(chips(1)[0].classes.has("RPStEst") && /^~\d\.\d$/.test(chipN(chips(1)[0])), `the strip marks it: ${chipN(chips(1)[0])}`);
+  assert.ok(!hero(2).classes.has("RPStEst"), "an exact state is not marked");
+  at(1, 173, [], [], "Sand Blast ends after its base 2.5 s");
+  at(2, 177, ["Crow"], ["Crow"], "Crow Familiar (estimated)");
+  at(2, 180.5, [], [], "Crow Familiar ends after 5 s");
+  at(3, 186, ["Disarm"], ["Disarm"], "Tail Whack (estimated disarm)");
+  at(3, 187.5, [], [], "Tail Whack ends after 2 s");
+  at(4, 192, ["Bleed"], ["Bleed"], "Serrated Knives (estimated bleed)");
+  at(4, 196, [], [], "Serrated Knives ends after 5 s");
+  // the exact ones carry no mark
+  rpSeek(w, 33);
+  assert.ok(!hero(2).classes.has("RPStEst") && !chips(2).some((c) => c.classes.has("RPStEst")));
+  assert.ok(noBoardErrors(w));
+  // the style sheet: a ring and a glyph for every new state, the stock icons only where the pack has them
+  const css = read("panorama/styles/detailed_postgame/pg_replay.css");
+  const STOCK = /^s2r:\/\/panorama\/images\/(hud\/modifiers\/icon_(bleed|disarm|invisible|tether|toxic)|icons\/properties\/condition_(chain|curse|immobilize|knockdown|shock)|hud\/icons\/skull)\.vsvg$/;
+  for (const s of NAMES.slice(5)) {
+    assert.match(cssBody(css, `.RPHero.RPSt${s} .RPHeroStRing`), /visibility: visible;[\s\S]*border: 4px solid #[0-9a-f]{6};/, s);
+    const url = /url\("([^"]+)"\)/.exec(cssBody(css, `.RPHero.RPSt${s} .RPHeroStMark`));
+    assert.ok(url && STOCK.test(url[1]), `${s}: a stock icon of the pack (${url && url[1]})`);
+    assert.match(cssBody(css, `.RPStChip.RPSt${s} .RPStGlyph`), /wash-color: #[0-9a-f]{6};/, s);
+  }
+  assert.match(cssBody(css, ".RPHero.RPStEst .RPHeroStEst"), /visibility: visible;/, "the estimate's tilde");
+  assert.match(cssBody(css, ".RPHero.RPStEst .RPHeroStRing"), /opacity: 0\.55;/, "a fainter ring");
+});
+
+check("replay: the status tiers are in the generated tables (ultimates 1, game-changing 2) and the priority is the documented one", () => {
+  // How it could fail: the generator drops the tiers (every span is tier 3 and a stun always wins), the cube is not tier 0
+  // in the mod, or an ultimate's id is missing.
+  const tables = vm.runInNewContext(`${read("panorama/scripts/detailed_postgame/pg_replay_tables.js")}; RP_TABLES`);
+  assert.ok(tables.tiers && Object.keys(tables.tiers).length > 60, "the tiers table");
+  const tier = (id) => tables.tiers[id];
+  for (const id of [ST2_IDS.night, 1917840730, 3762861984, 3427093887, 494112189, 3190606822]) assert.equal(tier(id), 1, `ultimate ${id}`);
+  for (const id of [ST2_IDS.sleep, ST2_IDS.hands, ST2_IDS.hex, ST2_IDS.cart, 1074714947, 664285540]) assert.equal(tier(id), 2, `game-changing ${id}`);
+  for (const id of [ST2_IDS.ground, ST2_IDS.barrel, ST2_IDS.sand, ST2_IDS.crow, ST2_IDS.tail, ST2_IDS.knives, 3788152387]) assert.equal(tier(id), undefined, `ordinary ${id}`);
+  const js = read("panorama/scripts/detailed_postgame/pg_replay.js");
+  assert.match(js, /const stTier = \(s, ab\) => \(s === 3 \? 0 : /, "the cube is tier 0 whatever its ability");
+  assert.match(js, /const stOrder = \(a, b\) => a\.tier - b\.tier \|\| ST_SEV\[a\.s\] - ST_SEV\[b\.s\] \|\| b\.from - a\.from;/, "tier, severity, later start");
+});
+
+check("replay: SP1 still decodes (a page that answers version 1, or a hello without st2), and the version asked follows the hello", () => {
+  // How it could fail: the decoder insists on SP2, SP1's start is read as a gap, the mod asks version 2 of a page that lacks
+  // it, or the old page's states (stun, silence, sleep, cube, ability movement) stop showing.
+  const saved = PAGE_SCRIPTS[PREFS_URL];
+  const sp1Page = saved.replace('request.v === 2 ? "st2" : "st"', '"st"');
+  assert.notEqual(sp1Page, saved, "the version switch is where the test expects it");
+  const NAMES = ["Stun", "Silence", "Sleep", "Cube", "Move"];
+  const run = (script, label) => {
+    PAGE_SCRIPTS[PREFS_URL] = script;
+    try {
+      const w = replayWorld({ demo: replayDemo(), cdJob: replayCdJob(), stJob: replayStJob() });
+      w.show();
+      w.advance(16000);
+      w.f("RPPlay").events.onactivate();
+      assert.ok(w.logs.some((l) => /hero statuses for 200000001 in \d+ ms: 7 spans, 3 abilities/.test(l)), `${label}: decoded ${w.logs.filter((l) => /hero statuses/.test(l))}`);
+      const meta = replayMeta().match_info.players;
+      const hero = (slot) => findAll(w.f("RPMarks"), "Panel").find((p) => p.classes.has("RPHero") &&
+        findAll(p, "CitadelHeroImage")[0].heroId === meta.find((x) => x.player_slot === slot).hero_id);
+      const states = (p) => NAMES.filter((s) => p.classes.has(`RPSt${s}`));
+      rpSeek(w, 31);
+      assert.deepEqual(states(hero(2)), ["Stun"], label);
+      rpSeek(w, 53);
+      assert.deepEqual(states(hero(3)), ["Cube"], `${label}: the cube over the stun`);
+      rpSeek(w, 122);
+      assert.deepEqual(states(hero(7)), ["Sleep"], `${label}: sleep over ability movement`);
+      assert.ok(noBoardErrors(w));
+      return w;
+    } finally {
+      PAGE_SCRIPTS[PREFS_URL] = saved;
+    }
+  };
+  run(sp1Page, "a page answering SP1");
+  run(saved.replace(/ops: "r,w,it,mp[^"]*"/, 'ops: "r,w,it,mp,ev,cd,tr,pt,st"'), "a hello without st2");
+  const sp2 = run(saved, "the page");
+  assert.ok(sp2.web.stPost.queries[1].includes("AbilityNotifyEvent") && !/status_impact" > 0/.test(sp2.web.stPost.queries[1]), "version 2 asks every notify row (Eternal Night's has no status_impact)");
 });
 
 check("replay: a status job that fails, or a page without op st, leaves the replay as it was (no strip, no taller rows, no error)", () => {

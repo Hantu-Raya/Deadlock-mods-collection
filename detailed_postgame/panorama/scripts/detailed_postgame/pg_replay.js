@@ -33,7 +33,7 @@
   // (the query names the page version this script needs: GitHub Pages lets CEF keep a page 10 minutes, and a cached
   // page from before EV4 answered the new request with a 400 from deadlock-api, live 2026-12-20; a new version, a new
   // URL, fetched fresh)
-  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=9";
+  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=10";
   const PAGE_PREFIX = "DPS1:";
   const WORLD = 21504; // the minimap square's side, world units
   const H_EXAG = 1.0; // building heights x true scale
@@ -355,7 +355,7 @@
     relay.cur = op;
     relay.id = `${op.o}${++relay.seq}`;
     try {
-      relaySend({ i: relay.id, o: op.o, m: op.m, k: op.k, v: op.o === "ev" ? op.v || (hasOp("pt") ? 7 : 4) : hasOp("pt") ? 3 : 2 });
+      relaySend({ i: relay.id, o: op.o, m: op.m, k: op.k, v: op.o === "ev" ? op.v || (hasOp("pt") ? 7 : 4) : op.o === "st" ? op.v || 1 : hasOp("pt") ? 3 : 2 });
     } catch (e) {
       relayFail(`the replay page could not be asked (${e})`);
       return;
@@ -667,7 +667,7 @@
     R.stN = 0;
     R.stAskedAt = Date.now();
     evStatus();
-    const op = { o: "st", m: R.id, k: 0, gen: R.gen };
+    const op = { o: "st", v: hasOp("st2") ? 2 : 1, m: R.id, k: 0, gen: R.gen };
     if (chain && relay.phase === "op") relayOp(op);
     else { if (chain) relayDone(); relayStart(op); }
   }
@@ -681,7 +681,7 @@
       evStatus();
       const gen = ++relay.gen;
       relay.phase = "wait";
-      $.Schedule(EV_POLL_S, () => { if (!stopped && gen === relay.gen && op.gen === R.gen) relayOp({ o: "st", m: op.m, k: 0, gen: op.gen }); });
+      $.Schedule(EV_POLL_S, () => { if (!stopped && gen === relay.gen && op.gen === R.gen) relayOp({ o: "st", v: op.v, m: op.m, k: 0, gen: op.gen }); });
       return;
     }
     if (typeof reply.d !== "string" || reply.k !== op.k || !(reply.n > 0) || reply.n > 2000) { relayDone(); stFailed("a bad chunk"); return; }
@@ -689,7 +689,7 @@
     R.stChunks[op.k] = reply.d;
     R.stInfo = `DOWNLOADING ${op.k + 1} / ${R.stN}`;
     evStatus();
-    if (op.k + 1 < R.stN) { relayOp({ o: "st", m: op.m, k: op.k + 1, gen: op.gen }); return; }
+    if (op.k + 1 < R.stN) { relayOp({ o: "st", v: op.v, m: op.m, k: op.k + 1, gen: op.gen }); return; }
     relayDone();
     const text = R.stChunks.join("");
     R.stChunks = [];
@@ -711,26 +711,33 @@
     log(`no hero statuses: ${why}`);
     evStatus();
   }
-  // SP1|ids|records (dps/v1 op st): ids = ability ids in base 36; records "slot.state.start.dur.ab.caster", times in match
-  // deciseconds (base 36), state 0 stun, 1 silence, 2 sleep, 3 cube, 4 ability movement, ab an index into ids and caster a
-  // slot (both empty when no ability was found). -> { count, abil: [id], bySlot: Map slot -> [{ s, from, to, ab, by }] }
-  // with times in seconds, ab the ability id ("" for none), by the caster's slot (0 for none), sorted by from.
+  // SP1|ids|records and SP2|ids|records (dps/v1 op st, version 1 and 2): ids = ability ids in base 36; records
+  // "slot.state.start.dur.ab.caster", times in match deciseconds (base 36), ab an index into ids and caster a slot (both
+  // empty when no ability was found). SP1: state 0 stun, 1 silence, 2 sleep, 3 cube, 4 ability movement, start the start.
+  // SP2: the state in base 36 (5 curse, 6 root, 7 hex, 8 chained, 9 eternal night, a dragged, b pulled down, c fear, d blind,
+  // e crow, f disarm, g bleed; d to g are ESTIMATED: their start is exact, their end the ability's base duration) and the
+  // start a gap from the same slot's previous record's start (the first from 0).
+  // -> { count, abil: [id], bySlot: Map slot -> [{ s, from, to, ab, by, tier, est }] } with times in seconds, ab the ability id
+  // ("" for none), by the caster's slot (0 for none), tier 0 cube, 1 ultimate, 2 game-changing, 3 other; sorted by from.
   function decodeSt(text) {
     const parts = String(text).split("|");
-    if (parts.length !== 3 || parts[0] !== "SP1") return null;
+    const v2 = parts[0] === "SP2";
+    if (parts.length !== 3 || (parts[0] !== "SP1" && !v2)) return null;
     try {
       const abil = parts[1].split(",").filter(Boolean).map((x) => String(parseInt(x, 36)));
-      const bySlot = new Map();
+      const bySlot = new Map(), prev = new Map();
       let count = 0;
       for (const rec of parts[2].split(",")) {
         if (!rec) continue;
         const f = rec.split(".");
-        const slot = parseInt(f[0], 36), s = Number(f[1]), from = parseInt(f[2], 36) / 10, dur = parseInt(f[3], 36) / 10;
-        if (!(slot >= 1 && slot <= 12) || !(s >= 0 && s < ST_N) || !(from >= 0) || !(dur > 0)) continue;
+        const slot = parseInt(f[0], 36), s = v2 ? parseInt(f[1], 36) : Number(f[1]), dur = parseInt(f[3], 36) / 10;
+        let from = parseInt(f[2], 36) / 10;
+        if (v2) { from += prev.get(slot) || 0; prev.set(slot, from); }
+        if (!(slot >= 1 && slot <= 12) || !(s >= 0 && s < (v2 ? ST_N : ST_N_SP1)) || !(from >= 0) || !(dur > 0)) continue;
         const ab = f[4] !== "" && f[4] !== undefined ? abil[parseInt(f[4], 36)] || "" : "";
         const by = f[5] ? parseInt(f[5], 36) || 0 : 0;
         if (!bySlot.has(slot)) bySlot.set(slot, []);
-        bySlot.get(slot).push({ s, from, to: from + dur, ab, by });
+        bySlot.get(slot).push({ s, from, to: from + dur, ab, by, tier: stTier(s, ab), est: s >= ST_EST });
         count++;
       }
       for (const list of bySlot.values()) list.sort((a, b) => a.from - b.from || a.to - b.to);
@@ -739,11 +746,17 @@
       return null;
     }
   }
-  // the spans of a hero active at t, the main one first: CUBE, STUN, SLEEP, SILENCE, ABILITY MOVEMENT (a later start first
-  // within a state)
-  const ST_N = 5, ST_RANK = [1, 3, 2, 0, 4]; // by state: 0 stun, 1 silence, 2 sleep, 3 cube, 4 ability movement
-  const ST_NAMES = ["Stun", "Silence", "Sleep", "Cube", "Move"];
+  // the spans of a hero active at t, the main one first: TIER (the cube 0, an ultimate 1, a game-changing ability 2, the rest
+  // 3), then how much the state disables (ST_SEV), then the later start. Tier 1 and 2 come from RP_TABLES.tiers (the span's
+  // ability), so an ultimate's slow beats a plain stun, and a cube beats everything.
+  const ST_N_SP1 = 5, ST_N = 17, ST_EST = 13;
+  const ST_NAMES = ["Stun", "Silence", "Sleep", "Cube", "Move", "Curse", "Root", "Hex", "Chain", "Night", "Drag", "Pulldown", "Fear", "Blind", "Crow", "Disarm", "Bleed"];
+  // by state: 0 most disabling (stun, sleep, hex, fear, pulled down, dragged, curse, root, chained, silence, eternal night,
+  // ability movement, then the estimated blind, disarm, crow, bleed)
+  const ST_SEV = [0, 9, 1, 0, 11, 6, 7, 2, 8, 10, 5, 4, 3, 12, 14, 13, 15];
   const ST_NONE = [];
+  const stTier = (s, ab) => (s === 3 ? 0 : (TABLES.tiers && TABLES.tiers[ab]) || 3);
+  const stOrder = (a, b) => a.tier - b.tier || ST_SEV[a.s] - ST_SEV[b.s] || b.from - a.from;
   function statusAt(slot, t) {
     const list = R.st && R.st.bySlot.get(slot);
     if (!list) return ST_NONE;
@@ -753,7 +766,7 @@
       if (t < x.to) (out || (out = [])).push(x);
     }
     if (!out) return ST_NONE;
-    if (out.length > 1) out.sort((a, b) => ST_RANK[a.s] - ST_RANK[b.s] || b.from - a.from);
+    if (out.length > 1) out.sort(stOrder);
     return out;
   }
   // an ability or item icon path of the generated tables, "" when there is none
@@ -1808,10 +1821,11 @@
       // the status's glyph at the ring's lower left and the applying ability at its upper right (relay op st). Placed by
       // margins on the button (flow-children: none): a zero-height box holding them drew nothing (live 2026-12-21)
       mk("Panel", p, "", "RPHeroStMark", {});
+      const stEst = mk("Label", p, "", "RPHeroStEst", { text: "~" }); // beside the glyph while the status is an estimate
       const badge = mk("Panel", p, "", "RPHeroStBadge", {});
       const badgeImg = mk("Image", badge, "", "RPHeroStImg", { scaling: "stretch-to-fit-preserve-aspect" });
       const urn = mk("Panel", p, "", "RPHeroUrn", {}); // last: drawn over the ring's lower right while he carries it
-      marks.heroes.push({ panel: p, fill, urn, badge, badgeImg, pl, shown: null, x: "", y: "", hp: -1, low: null, carry: null, dying: null, op: "",
+      marks.heroes.push({ panel: p, fill, urn, badge, badgeImg, stEst, pl, shown: null, x: "", y: "", hp: -1, low: null, carry: null, dying: null, op: "",
         stKey: "" });
     }
     // the mid-boss and bridge buff times, made last so they draw over the heroes
@@ -2343,6 +2357,7 @@
     const icon = x ? stIcon(x.ab) : "";
     if (icon && ok(m.badgeImg)) m.badgeImg.SetImage(`file://{images}/${icon}`);
     m.panel.SetHasClass("RPStAb", !!icon);
+    m.panel.SetHasClass("RPStEst", !!x && x.est); // an estimated state (blind, crow, disarm, bleed): the end is the base duration
     const by = x && x.by ? R.data.bySlot.get(x.by) : null;
     m.panel.SetHasClass("RPStByAmber", !!by && by.team === 0);
     m.panel.SetHasClass("RPStBySapphire", !!by && by.team === 1);
@@ -2358,12 +2373,14 @@
         const glyph = mk("Panel", panel, "", "RPStGlyph", {});
         const img = mk("Image", panel, "", "RPStImg", { scaling: "stretch-to-fit-preserve-aspect" });
         const n = mk("Label", panel, "", "RPStN", {});
-        r.chips.push({ panel, img, n, txt: "" });
+        r.chips.push({ panel, img, n, txt: "", est: false });
       }
       r.chips.forEach((c, i) => {
         const x = list[i] || null;
         c.panel.SetHasClass("RPStOn", !!x);
         c.panel.SetHasClass("RPStMain", !!x && i === 0);
+        c.panel.SetHasClass("RPStEst", !!x && x.est);
+        c.est = !!x && x.est;
         for (let s = 0; s < ST_N; s++) c.panel.SetHasClass(`RPSt${ST_NAMES[s]}`, !!x && x.s === s);
         const icon = x ? stIcon(x.ab) : "";
         if (icon) c.img.SetImage(`file://{images}/${icon}`);
@@ -2376,7 +2393,7 @@
     }
     list.forEach((x, i) => {
       const rem = x.to - R.t;
-      const txt = rem >= 10 ? String(Math.ceil(rem)) : Math.max(0, rem).toFixed(1);
+      const txt = (r.chips[i].est ? "~" : "") + (rem >= 10 ? String(Math.ceil(rem)) : Math.max(0, rem).toFixed(1));
       if (txt !== r.chips[i].txt) { setText(r.chips[i].n, txt); r.chips[i].txt = txt; }
     });
   }
