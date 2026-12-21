@@ -2777,6 +2777,9 @@ check("replay: the demo events reach the feed, the side panels and the map (dead
   // the circle should fill the bg"): the ring filled gold, the urn over its lower right
   const carryCss = read("panorama/styles/detailed_postgame/pg_replay.css");
   assert.match(cssBody(carryCss, ".RPHero.RPCarry .RPHeroRing"), /background-color: #F5C518;/);
+  // every hero's ring filled with his team's colour (user 2026-12-21: "I want all to be filled")
+  assert.match(cssBody(carryCss, ".RPHero.RPTeam0 .RPHeroRing"), /background-color: #E8920C;/);
+  assert.match(cssBody(carryCss, ".RPHero.RPTeam1 .RPHeroRing"), /background-color: #4D7FE0;/);
   assert.match(cssBody(carryCss, ".RPHeroUrn"), /margin-top: -30px;[\s\S]*soul_jar_marker_psd\.vtex/);
   const kids = heroes[1].children;
   assert.ok(kids[kids.length - 1].classes.has("RPHeroUrn"), "the urn drawn last, over the ring");

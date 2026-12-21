@@ -102,6 +102,11 @@
 }
 
 .RPHero.RPTeam1 .RPHeroRing { border: 3px solid ohBoardSapphire; }
+/* the ring filled with the team's colour behind the face, as the game's minimap draws heroes (user 2026-12-21: "I want
+   all to be filled"); a dead hero's fill greys with his face */
+.RPHero.RPTeam0 .RPHeroRing { background-color: ohBoardAmber; }
+.RPHero.RPTeam1 .RPHeroRing { background-color: ohBoardSapphire; }
+.RPHero.RPDying .RPHeroRing { background-color: #3a3a3a; }
 .RPHero.RPFollow .RPHeroRing { border: 3px solid ohWhite; }
 
 .RPHeroImg {
@@ -1096,8 +1101,8 @@
 	background-image: url("s2r://panorama/images/minimap/soul_jar_marker_psd.vtex");
 	background-size: 80% 80%;
 }
-.RPTickRejuv.RPTeam0, .RPTickUrn.RPTeam0 { border: 1px solid ohBoardAmber; }
-.RPTickRejuv.RPTeam1, .RPTickUrn.RPTeam1 { border: 1px solid ohBoardSapphire; }
+.RPTickRejuv.RPTeam0, .RPTickUrn.RPTeam0 { border: 1px solid ohBoardAmber; background-color: ohBoardAmber; }
+.RPTickRejuv.RPTeam1, .RPTickUrn.RPTeam1 { border: 1px solid ohBoardSapphire; background-color: ohBoardSapphire; }
 
 /* a death: the dead hero's face in his team's ring, a row further out, only while the track is hovered */
 .RPTick.RPTickKill {
@@ -1108,8 +1113,8 @@
 }
 .RPLane0 .RPTick.RPTickKill { margin-bottom: 22px; }
 .RPLane1 .RPTick.RPTickKill { margin-top: 22px; }
-.RPTickKill.RPVictim0 { border: 2px solid ohBoardAmber; }
-.RPTickKill.RPVictim1 { border: 2px solid ohBoardSapphire; }
+.RPTickKill.RPVictim0 { border: 2px solid ohBoardAmber; background-color: ohBoardAmber; }
+.RPTickKill.RPVictim1 { border: 2px solid ohBoardSapphire; background-color: ohBoardSapphire; }
 .RPRoot.RPBarHover .RPTick.RPTickKill { width: 19px; height: 19px; margin-left: -9px; opacity: 1; }
 .RPTickFace { width: 100%; height: 100%; border-radius: 50%; }
 /* the menu's key to them, in white */
