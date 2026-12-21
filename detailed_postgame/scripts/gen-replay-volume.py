@@ -16,14 +16,14 @@ Layers are cleaned (outside the playable outline cleared; smoothed, then pieces 
 get the steep faces as thin walls (add_walls), are tidied across layers (tidy: diagonal-only texel contacts joined,
 one-layer gaps in thin walls filled, ledges thinner than LEDGE texels beside the layer above raised into it; each of
 those drew speckles or light lines on the walls, live 2026-12-20) and
-packed one bit per layer into the ALPHA channel of seven textures at RES px, rp_vol_0..6: alpha bit k of texture t
-is layer 7t + k (k 0..7: the last bit repeats the next texture's first layer). Panorama decodes a texture's RGB as sRGB but not its alpha, so the building shader
-(scripts/shader/buildings.hlsl) reads exact bytes with one GatherAlpha: it ray-marches each layer's slab per screen
-pixel and its sample loop must stay small (2,272 bytes). RGB is 0 (unused).
+packed one layer a texture, rp_vol_0..46 at OUT px (+ PAD on every side): red the layer's coverage (a distance to
+its outline, 0.5 on it), green its value (how high it is solid), blue the light on its tops (see "Packing"). The
+building shader (scripts/shader/buildings.hlsl) ray-marches each layer's slab per screen pixel with bilinear samples,
+and its code must stay small (2,272 bytes a slot).
 
 Input: maps/dl_midtown/world_physics.vmdl_c exported to .glb by Source2Viewer-CLI into .tmp/dlm/phys (as
 test/minimap3d_massing/generate.py does; reused when present), and the stock minimap image for the playable outline.
-Output: panorama/images/detailed_postgame/replay/rp_vol_0..6 (.png + .vtex), the REPLAY-VOL block in
+Output: panorama/images/detailed_postgame/replay/rp_vol_0..46 (.png + .vtex), the REPLAY-VOL block in
 pg_replay.js, previews in .tmp/replay_volume/ (cut_<z>.png: the layers cut at world height z, from above).
 Usage: py detailed_postgame/scripts/gen-replay-volume.py [--deadlock F:/SteamLibrary/steamapps/common/Deadlock]
 Needs: numpy, scipy, pillow, moderngl; Source2Viewer-CLI at .tmp/source2viewer-cli/ (only for the export).
@@ -58,23 +58,36 @@ PEELS = 40
 # (199..314): with it near a layer's top, the ground a few units higher fell in the next layer and every kerb and slope
 # cast a shadow.
 Z0, DZ, LAYERS = -1066.0, 115.0, 47
-# Packing: texture t holds layers 2t and 2t + 1 in its R and G and their surfaces' light in B (alpha 255: Panorama
-# premultiplies RGB by alpha and decodes it as sRGB, so each byte is the sRGB encoding of the value the shader should
-# read; 3 layers a texture, 16 textures, to 2026-12-21). One value per layer and
-# texel says what the layer holds there and how high (user 2026-12-21: a ramp "became like 2 steps block"; with one
-# bit per layer every surface was drawn at its layer's top, so a ramp climbing two layers was two flat blocks):
-#   0          nothing;
-#   V_VIRTUAL  nothing, but the surface just under this layer meets a low ramp of this layer: just under V_BASE (its
-#              sRGB byte, 186, decodes to 0.491), so the ramp's first texels blend down to the layer's bottom there (a
-#              slope that continues the layer below) and the value changes by under the shader's JUMP across the foot.
-#              At 0.27 (to 2026-12-21) the foot was a blend of 0.25 or more a texel: the shader drew it as a wall, a
-#              dark line across the ramp at every layer it climbed through (user: a ramp "reads as 2 flat steps");
+# Packing (build 8, 2026-12-21): one texture a layer, OUT px over the map (the layers are made at RES and written
+# smaller: a distance field keeps an outline straight between texels, so 0.75 of RES draws cleaner than RES did), alpha
+# 255 (Panorama premultiplies RGB by alpha and decodes it as sRGB, so each byte is the sRGB encoding of the value the
+# shader should read). Before: two layers a texture, each ONE value that was both the outline and the height, so a
+# roof's edge was the contour of a bilinear blend from the height down to 0: square-cornered at the roof's own level
+# and smooth only at the slab's bottom, which drew one hair per texel jog under every diagonal or round roof rim (user
+# 2026-12-21: "pixel-steppy outlines", the comb). Now the outline and the height are apart:
+# Red, the coverage: 0.5 + d / (2 COV_S), d the signed distance in OUT texels to the layer's outline, + inside. A
+#   bilinear sample of a distance is exact on a straight edge at any angle (Green 2007, "Improved alpha-tested
+#   magnification for vector textures and special effects"), so the shader's test "over 0.5" draws a straight edge,
+#   and the distance is also how far the march may step. The outline is the 0.5 contour of the layer's mask blurred by
+#   COV_SIGMA OUT texels (the distance from the blur: sigma sqrt(2) erfinv(2 g - 1), exact for a straight edge, good to
+#   about 2.5 sigma). The mask is the layer's solid plus its virtual texels (a low ramp's foot, below: the ramp's zero
+#   line is then found by its height inside the outline, not as a wall), with parts 2 to 3 texels thin grown by one
+#   texel (thicken: add_walls' facades are WALL_PX wide, 2.2 OUT texels, and about 10 pieces a layer vanished and 80 to
+#   110 broke up in the smaller texture; grown, none vanish; the grown outline is pulled back THIN_IN so a facade is
+#   not drawn fat; a 1-texel speck is not grown).
+# Green, the value: what the layer holds there and how high, with no outline in it (every top's value is spread past
+#   the outline, so a hit at a roof's rim reads the roof's own height):
+#   V_VIRTUAL  nothing, but the surface just under this layer meets a low ramp of this layer: just under V_BASE, so
+#              the ramp runs down to the layer's bottom there (a slope that continues the layer below);
 #   V_BASE + V_SPAN h  solid up to h of the layer's height (0 < h <= 1): its top is in this layer (a roof, the street,
-#              a ramp), or the layer above stands on it only a little (the foot of a ramp: no rim line there);
+#              a ramp), or the layer above stands on it only a little (the foot of a ramp);
 #   V_COVER    solid, and the layer above stands on it.
-# The shader samples it bilinearly, so a ramp's height is smooth between texels: a point is solid at depth d into the
-# slab (0 its top, 1 its bottom) when the value reaches V_BASE + V_SPAN (1 - d).
-# B, the light (shade_value): half the factor a roof's colour is multiplied by, 0.5 on flat ground. A hillshade fixed
+#   Where the layer above stands on it the value climbs to V_COVER as a ramp over the covered part's own distance D
+#   (cover_ramp), not as a jump from one texel to the next (whose bilinear contour had the same square corners):
+#   a low top's face rises to VTOP over one texel and ends RAMP_IN of a texel under the wall above (its top edge
+#   hidden); a top within RAMP_H of the layer's top has no face and the value passes VTOP .. VCOV (the shader's
+#   highlight band) in the half texel before the wall's foot. Far from any top the value is V_COVER.
+# Blue, the light (shade_value): half the factor a roof's colour is multiplied by, 0.5 on flat ground. A hillshade fixed
 # on the map (user 2026-12-21, after a flat-coloured ramp "not a ramp looks like" and a light that turned with the
 # camera) from the collision mesh's own face normals, which the peel records with every top: a ramp is one tone, a
 # pitched roof two, a kerb's top none. (From differences of the smoothed heights, the first try the same day, the
@@ -90,21 +103,35 @@ Z0, DZ, LAYERS = -1066.0, 115.0, 47
 # one channel serves both; a top the cleaning set takes the nearest face's normal (H_FILL texels, else flat); and
 # each top's light is copied, not blurred, SH_SPREAD texels past the tops, so the shader's bilinear sample at an
 # outline blends a roof's light with its own (no halo).
-PER_TEX = 2
-TEXTURES = 24
-# The textures are PAD texels wider than the map on every side (nothing there: value 0, the light 0.5). The game only
+# Under the wall above the light falls to the walls' tone (cover_ramp), so the top of a face does not show lit under
+# the overhang; each top's light is spread SH_SPREAD texels (the coverage's outline lies up to 2 texels past a top).
+PER_TEX = 1
+TEXTURES = 47
+OUT = 1536                           # the textures' side over the map (RES x 0.75)
+COV_S = 2.0                          # OUT texels of distance over half the coverage's range
+COV_SIGMA = 1.0                      # OUT texels: the blur whose 0.5 contour is the outline
+RAMP_H, RAMP_T = 0.7, 0.08           # a top's value from which (over RAMP_T) it counts as at the layer's top
+RAMP_IN = 0.25                       # OUT texels a low top's face ends under the wall above
+RAMP_OUT = 0.5                       # OUT texels before the wall's foot the band starts, for a top at the layer's top
+THIN_IN = 0.35                       # OUT texels a grown part's outline is pulled back in (grown 0.75, so + 0.4 a side)
+WALL_TONE = 0.09                     # 0.5 x gen-replay-shader.py W0: the light under a wall
+# The textures are PAD texels wider than the map on every side (nothing there: coverage 0, the light 0.5). The game only
 # draws a layer's panel over its texture, and the shader's march starts at the pixel and runs up the screen across the
-# layer's slab, tan(tilt) x 11 texels: under a building nearer the map's edge than that, the pixels whose march would
+# layer's slab, tan(tilt) x 8.2 texels: under a building nearer the map's edge than that, the pixels whose march would
 # start outside the texture were never drawn, the upper layers lost their lower part there and the layers under them
 # showed through: light dashes up a base's back towers at a steep tilt (user 2026-12-21, live at 76 degrees: the
-# tower 18 texels from the south edge). PAD covers pg_replay.js PITCH_MAX (tan(76) x 10.95 = 44; the validator
+# tower 18 texels from the south edge). PAD covers pg_replay.js PITCH_MAX (tan(76) x 8.21 = 33; the validator
 # checks); the panel is laid out that much larger (pg_replay.js volPanel, VOL.pad).
-PAD = 48
+PAD = 36
 SH_AZ = 315.0                        # the light's compass direction: from the north-west (degrees clockwise from north)
 SH_K, SH_D = 1.0, 0.4                # the weights: towards the light, and of the slope itself
 SH_DEAD = 0.10                       # slope (rise over run) under which a top is flat ground
+# the light is median-filtered over SH_MEDIAN texels: a roof's raised rim (a parapet, a kerb's slope: one or two
+# texels) keeps the roof's light. To build 7 the outline's blend hid the rim texels; with the outline drawn where it is
+# (build 8) every roof had a dark line along the rims that face away from the light and a light one along the others
+SH_MEDIAN = 5
 SH_MIN, SH_MAX = 0.6, 1.4            # the factor's range (half of it is the byte: at most 1)
-SH_SPREAD = 2
+SH_SPREAD = 4
 V_VIRTUAL, V_BASE, V_SPAN, V_COVER = 0.49, 0.5, 0.4, 1.0
 LOW = 0.25             # a top under this much of its layer over the layer below continues that surface (a ramp's foot)
 H_SMOOTH = 1.0         # the heights are smoothed (masked Gaussian, texels): kerbs and peel noise, not ramps
@@ -485,23 +512,25 @@ def ground_grid(vol):
     return {"n": GROUND_N, "abc": GROUND_ABC, "rle": ".".join(out)}
 
 
-def srgb_byte(v):
+def srgb_byte(v, up=False):
     """Linear 0..1 -> the sRGB byte Panorama decodes back to it (live 2026-12-21: the bytes as linear values drew
-    every roof too low)."""
+    every roof too low). up: the byte at or over the value (a top at its layer's top, V_BASE + V_SPAN, rounded to the
+    byte under it, 0.896: 1 world unit under the layer above, and at a steep tilt the layer under a low slab showed
+    through that slit as light dashes)."""
     v = np.clip(v, 0, 1)
     s = np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(v, 1 / 2.4) - 0.055)
-    return np.clip(np.rint(s * 255), 0, 255).astype(np.uint8)
+    return np.clip(np.ceil(s * 255 - 1e-3) if up else np.rint(s * 255), 0, 255).astype(np.uint8)
 
 
 def unpack():
-    """The layers back from the rp_vol textures (pack's inverse, solid where the value is at least V_BASE)."""
+    """The layers back from the rp_vol textures (about: inside the coverage's outline where the value is at least
+    V_BASE, resized to RES; a thickened wall comes back a texel wider)."""
     vol = np.zeros((LAYERS, RES, RES), bool)
     cut = int(srgb_byte(np.float32(V_VIRTUAL)))             # V_VIRTUAL's byte (186) is nothing; a solid's start at 188
-    for t in range(TEXTURES):
-        rgb = np.array(Image.open(os.path.join(IMG, f"rp_vol_{t}.png")).convert("RGBA"))[PAD:PAD + RES, PAD:PAD + RES]
-        for k in range(PER_TEX):
-            if PER_TEX * t + k < LAYERS:
-                vol[PER_TEX * t + k] = rgb[..., k] > cut
+    for L in range(LAYERS):
+        rgb = Image.open(os.path.join(IMG, f"rp_vol_{L}.png")).convert("RGB").crop((PAD, PAD, PAD + OUT, PAD + OUT))
+        rgb = np.asarray(rgb.resize((RES, RES), Image.BILINEAR))
+        vol[L] = (rgb[..., 0] > cut + 1) & (rgb[..., 1] > cut)
     return vol
 
 
@@ -553,7 +582,7 @@ def layer_value(vol, H, L):
 
 
 def shade_value(H, t):
-    """Texture t's light per texel (see Packing), linear 0..1: 0.5 x the factor on its two layers' tops."""
+    """Texture t's light per texel (see Packing), linear 0..1: 0.5 x the factor on its layer's tops."""
     lo = PER_TEX * t
     f = np.ones((RES, RES), np.float32)
     own = np.zeros((RES, RES), bool)
@@ -571,25 +600,90 @@ def shade_value(H, t):
         f[top] = np.where(flat, 1, np.clip(lit, SH_MIN, SH_MAX))[top]
         own |= top
     if own.any():
+        f = ndi.median_filter(f, SH_MEDIAN)
         d, (iy, ix) = ndi.distance_transform_edt(~own, return_indices=True)
         f = np.where(d <= SH_SPREAD, f[iy, ix], 1)
     return (0.5 * f).astype(np.float32)
 
 
-def pack(vol, H, t):
-    """Texture t: R, G = layers PER_TEX t + 0, 1 (sRGB bytes of their values), B = their light; alpha 255."""
-    rgba = np.zeros((RES, RES, 4), np.uint8)
-    rgba[..., 3] = 255
-    for k in range(PER_TEX):
-        L = PER_TEX * t + k
-        if L < LAYERS:
-            rgba[..., k] = srgb_byte(layer_value(vol, H, L))
-    rgba[..., 2] = srgb_byte(shade_value(H, t))
-    wide = np.zeros((RES + 2 * PAD, RES + 2 * PAD, 4), np.uint8)
+DIAMOND = ndi.iterate_structure(ndi.generate_binary_structure(2, 1), 2)
+
+
+def thicken(mask):
+    """The mask with its parts 2 to 3 texels thin (facades) grown by a texel; 1-texel specks stay as they are."""
+    thin = mask & ~(ndi.binary_opening(mask, np.ones((4, 4), bool)) | ndi.binary_opening(mask, DIAMOND))
+    thin &= ndi.binary_opening(mask, np.ones((2, 2), bool))
+    return mask | ndi.binary_dilation(thin, ndi.generate_binary_structure(2, 1))
+
+
+def distance(mask):
+    """Signed distance in OUT texels (+ inside) to the 0.5 contour of the mask blurred by COV_SIGMA OUT texels."""
+    from scipy import special
+    sigma = COV_SIGMA * RES / OUT
+    g = ndi.gaussian_filter(mask.astype(np.float32), sigma, mode="constant")
+    return (COV_SIGMA * np.sqrt(2.0) * special.erfinv(np.clip(2.0 * g - 1.0, -0.99999, 0.99999))).astype(np.float32)
+
+
+def small(a):
+    """RES -> OUT (bilinear, the filter as wide as the step)."""
+    return np.asarray(Image.fromarray(np.ascontiguousarray(a, np.float32), "F").resize((OUT, OUT), Image.BILINEAR))
+
+
+def pack(vol, H, L):
+    """Layer L's texture (see Packing): R coverage, G value, B light as sRGB bytes; alpha 255; PAD texels wider."""
+    v = layer_value(vol, H, L)
+    light = shade_value(H, L)
+    mask = v > 0                                            # solid, and a ramp's foot (V_VIRTUAL)
+    wide = np.zeros((OUT + 2 * PAD, OUT + 2 * PAD, 4), np.uint8)
     wide[..., 2] = srgb_byte(np.float32(0.5))
     wide[..., 3] = 255
-    wide[PAD:PAD + RES, PAD:PAD + RES] = rgba
+    if not mask.any():
+        return wide
+    thick = thicken(mask)
+    cover = v >= V_COVER
+    top = mask & ~cover
+    grown = thick & ~mask
+    if grown.any():                                         # a grown texel is what the part it grew from is
+        _, (iy, ix) = ndi.distance_transform_edt(~mask, return_indices=True)
+        cover = cover | (grown & cover[iy, ix])
+    far = np.ones(mask.shape, bool)
+    h = np.full(mask.shape, V_BASE + V_SPAN, np.float32)
+    if top.any():
+        d, (iy, ix) = ndi.distance_transform_edt(~top, return_indices=True)
+        far = d > 8 * RES / OUT
+        # smoothed a texel: the nearest top's value changes in blocks, and a face's ramp over them drew ribs
+        h = ndi.gaussian_filter(np.where(far, V_BASE + V_SPAN, v[iy, ix]).astype(np.float32), 1.0)
+    val = h
+    if cover.any():
+        val, light = cover_ramp(h, distance(cover), light)
+    val = np.where(far, V_COVER, val)
+    val = np.where(ndi.distance_transform_edt(~thick) <= 4 * RES / OUT, val, 0)
+    rgba = np.zeros((OUT, OUT, 4), np.uint8)
+    d = distance(mask)
+    if grown.any():
+        d = np.maximum(d, distance(thick) - THIN_IN)
+    rgba[..., 0] = srgb_byte(0.5 + small(d) / (2 * COV_S))
+    rgba[..., 1] = srgb_byte(small(val), up=True)
+    rgba[..., 2] = srgb_byte(small(light))
+    rgba[..., 3] = 255
+    wide[PAD:PAD + OUT, PAD:PAD + OUT] = rgba
     return wide
+
+
+def cover_ramp(h, D, light):
+    """The value and the light where the layer above stands on this one, from the nearest top's value h and the
+    signed distance D (OUT texels, + under the layer above) to the covered part's outline (see Packing)."""
+    t = np.clip((h - RAMP_H) / RAMP_T, 0, 1)                # 0 a low top (a face), 1 a top at the layer's top
+    d0 = RAMP_IN - (RAMP_IN + RAMP_OUT) * t                 # where the value passes VTOP
+    vtop = V_BASE + V_SPAN
+    # past VTOP: 0.05 a texel for a top at the layer's top, so the band VTOP .. VCOV is the half texel before the
+    # wall's foot and everything under the wall is over VCOV; 0.3 for a face (no band under the wall above: seen from
+    # under the overhang at a steep tilt it was a light line along the top of the face)
+    val = h + (vtop - h) * np.clip(D - d0 + 1, 0, 1) + np.clip((D - d0) * (0.3 - 0.25 * t), 0, V_COVER - vtop)
+    # the light falls to the walls' tone from half a texel under the wall above: a solid the HEIGHT cut goes through is
+    # dark top-down too, and the sliver of a covered top the perspective shows round a building in 2D is not
+    rho = np.clip(D - 0.5, 0, 1)
+    return val.astype(np.float32), (light * (1 - rho) + WALL_TONE * rho).astype(np.float32)
 
 
 VTEX = None
@@ -639,11 +733,11 @@ def main():
             if re.match(r"rp_vol_.*\.(png|vtex)$", name):
                 os.remove(os.path.join(IMG, name))
         H = Heights(vol, tops, nrm)
-        for t in range(TEXTURES):
-            write_texture(f"rp_vol_{t}", pack(vol, H, t))
-    info = {"z0": Z0, "dz": DZ, "layers": LAYERS, "perTex": PER_TEX, "textures": TEXTURES, "tex": RES + 2 * PAD, "pad": PAD,
+        for L in range(LAYERS):
+            write_texture(f"rp_vol_{L}", pack(vol, H, L))
+    info = {"z0": Z0, "dz": DZ, "layers": LAYERS, "perTex": PER_TEX, "textures": TEXTURES, "tex": OUT + 2 * PAD, "pad": PAD,
             "roof": int((STREET_Z - Z0) // DZ) + 1}
-    assert PER_TEX * TEXTURES >= LAYERS and PER_TEX == 2, "every layer has its texture, red or green; blue is the light"
+    assert PER_TEX == 1 and TEXTURES == LAYERS, "one texture a layer: coverage, value, light"
     zips = load_ziplines()
     print("ziplines:", ", ".join(f"lane {z['lane']} {len(z['pts']) // 3} points {len(z['zones'])} zones" for z in zips))
     block = ("  // REPLAY-VOL:START (generated by detailed_postgame/scripts/gen-replay-volume.py; do not edit)\r\n"

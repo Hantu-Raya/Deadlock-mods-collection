@@ -1,6 +1,6 @@
 """The MATCH REPLAY's building shader for pak11: the game's Panorama pixel shader file with the `hue` blend mode's
 textured variants replaced by scripts/shader/buildings.hlsl (each wall and roof panel of the replay's 3D stack cut and
-shaded from rp_city's heights).
+shaded from the layer's rp_vol_L texture: its outline as a distance, its height, its light).
 
 Output: detailed_postgame/raw/shaders/vfx/panorama_pc_50_ps.vcs, tracked and shipped as it is by
 build_detailed_postgame.ps1 (the build does not compile shaders).
@@ -33,12 +33,14 @@ SHADERS_VPK = os.path.join(GAME, "core", "shaders_pc_dir.vpk")
 STOCK_PATH = "shaders/vfx/panorama_pc_50_ps.vcs"
 STOCK_MD5 = "9f68f36bcb6cfe792c50a3de8a9cb59c"   # builds 6913 and 6915
 
-# The layer textures (gen-replay-volume.py rp_vol_0..23, pg_replay.js VOL): VOL_TEX px over the map square (21,504
-# world units), LAYERS layers of DZ world units, layer PT t + c in colour channel c of texture t. Layer GS is the first
-# above the street (layer 11 holds the street at about 256) and the first in the roof colours; below it, street colour.
-VOL_TEX, LAYERS, PT, GS = 2144, 47, 2, 12
-VOL_PAD = 48                       # of VOL_TEX, on every side, is past the map (gen-replay-volume.py PAD, pg_replay.js VOL.pad)
-MAP_TEX = VOL_TEX - 2 * VOL_PAD    # texels across the map square
+# The layer textures (gen-replay-volume.py rp_vol_0..46, pg_replay.js VOL): VOL_TEX px, VOL_PAD of them past the map
+# square (21,504 world units) on every side, LAYERS layers of DZ world units, PT = 1 layer a texture (red its coverage,
+# green its value, blue its light). Layer GS is the first above the street (layer 11 holds the street at about 256):
+# the colour ramp's street level.
+VOL_TEX, LAYERS, PT, GS = 1608, 47, 1, 12
+VOL_PAD = 36                       # of VOL_TEX, on every side, is past the map (gen-replay-volume.py PAD, pg_replay.js VOL.pad)
+MAP_TEX = VOL_TEX - 2 * VOL_PAD    # texels across the map square (gen-replay-volume.py OUT)
+COV_S = 2.0                        # gen-replay-volume.py COV_S: texels of distance over half the coverage's range
 DZ, WORLD = 115.0, 21504.0
 
 
@@ -76,34 +78,33 @@ LOOK = {
     # (v = (uv.y VOL_TEX - VOL_PAD) / MAP_TEX: the texture is wider than the map)
     "TINTM": "float3(%.5f,%.5f,%.5f)" % tuple(x * VOL_TEX / MAP_TEX for x in TINT_M),
     "TINTM0": "float3(%.5f,%.5f,%.5f)" % tuple(1 - 0.5 * x - x * VOL_PAD / MAP_TEX for x in TINT_M),
-    "W0": "0.18",                       # a wall: its layer's colour x W0 (linear; 0.45 before 2026-12-21)
-    # a wall's dark fades in with the tilt: x max(1 - WK n, W0), n = tan(incidence) x SPP (full from about 10 degrees).
-    # Top-down an outline's lean (under half a texel) is not a wall to see, and the test's texel back along the ray
-    # drew a dark line under every roof (2026-12-21); a solid the HEIGHT cut goes through (over VCOV) stays W0
-    "WK": "0.41",
-    # highlight = the blend towards the layer above (VTOP .. VCOV, half a texel beside a full-height roof) x
-    # saturate(screen px per texel x tan(incidence) x EK - EK0): none top-down, and it thins out with the zoom (under
-    # a px a texel the RIM-px line of 2026-12-20 broke into dots: live 2026-12-21 with EK 4, EK0 0.3). Was EK 1.2,
-    # EK0 0.5; now from 0.33 px a texel x tan(incidence), full from 1
-    "EK": "1.5", "EK0": "0.5",
+    # a wall, a face inside an outline, a solid the HEIGHT cut goes through: the colour x W0 (linear; 0.45 before
+    # 2026-12-21). gen-replay-volume.py WALL_TONE = 0.5 W0 is the light under a wall.
+    "W0": "0.18",
+    # the walls' tone fades in with the tilt: a hit is at least saturate(1 - WK n) a roof, n = tan(incidence) x SPP
+    # (all roof top-down, none from n = 2, about 14 degrees). In 2D the perspective shows a sliver of every wall away
+    # from the screen's centre, and a face inside an outline is no wall from above: dark lines round every building
+    # without it (2026-12-21, the GPU port)
+    "WK": "0.5",
+    # highlight = the band VTOP .. VCOV (the half texel before the foot of the wall above, gen-replay-volume.py
+    # cover_ramp) x saturate(min(the value's rise along the ray x EJ, screen px per texel x tan(incidence) x EK)):
+    # none top-down, none on a wall's foot seen edge-on (the band rises 0.031 over the probe towards the wall: full
+    # from 0.02), and it fades with the zoom (under a px a texel a line breaks into dots: 0.24 at the reset view, full
+    # from 2.5 px a texel x tan; no offset EK0 any more: the code is 2,260 B with none to spare)
+    "EK": "0.4", "EJ": "50.0",
     "SPP": f"{DZ / WORLD * MAP_TEX:.4f}",  # samples per unit tan(incidence): one per texel across the slab
-    # the layer values (gen-replay-volume.py V_*): solid from VBASE (the slab's bottom) to VTOP (its top), VCOV the
-    # layer above on it; the rim's field ends under VLINE (V_VIRTUAL, 0.49, is inside: a ramp's foot draws no line)
-    "VTOP": "0.9", "VBASE": "0.5", "VSPAN": "0.4", "VCOV": "0.95", "VLINE": "0.2",
-    # a roof where the value a step back along the ray is within JUMP (a ramp's changes by under 0.04 a texel; an
-    # outline's by 0.5 to 0.9)
-    "JUMP": "0.15",
-    # the same slope across the ray, measured over GO of a texel (the value is bilinear: its slope inside a texel is
-    # exact; a wider probe paints a dark band inside a roof along one side)
-    "GO": "0.25",
-    # the march's step beside a solid, texels (one texel through empty space): the teeth along a wall's edge are one
-    # step long, 0.75 px at 3 px a texel. Emulated on the real textures (.tmp/m1/emu.py, 2026-12-21): 8 to 10 % more
-    # samples at a 50 degree tilt, 50 % more top-down (where a pixel takes under 2 a layer)
-    # 0.125 since build 6 (was 0.25): at a quarter the light line along a wall's foot (a band 0.05 of value wide) was
-    # dashed and the roof rims a little hairier (live 2026-12-21, zoom 10); an eighth costs 8 to 13 % more samples
-    # again at a tilt (emulated over all panels: 622 -> 670 a pixel at 50 degrees, 1270 -> 1437 at 74)
-    "HS": "0.125",
-    # v1 carries (layer + 1) / LAYERS in the layer's channel (pg_replay.js volWash): the shader's values are x U
+    # the layer values (gen-replay-volume.py V_*): solid from VBASE (the slab's bottom) to VTOP (its top); over VCOV
+    # the layer above stands on it, and VTOP .. VCOV is the highlight's band (0.925: the value climbs 0.05 a texel
+    # there, so the band is half a texel)
+    "VTOP": "0.9", "VBASE": "0.5", "VSPAN": "0.4", "VCOV": "0.925",
+    # the march's step: outside the outline the distance to it (the coverage under 0.5 x 2 COV_S texels) x 0.9, at
+    # least HS; inside, HS of a texel down to the surface (a face's contour is as fine as the step)
+    "SD2": f"{2 * COV_S * 0.9:.2f}", "HS": "0.125",
+    # a roof's weight = saturate(JB - JA x rise), the rise from the previous sample (HS back) to half a texel ahead:
+    # 1 up to J0 = 0.045 (a ramp's rise is under 0.033, the highlight band's 0.031), 0 from J1 = 0.075 (a face of 0.15
+    # or more: 43 world units)
+    "JA": f"{1 / (0.075 - 0.045):.2f}", "JB": f"{0.075 / (0.075 - 0.045):.2f}",
+    # v1 carries (layer + 1) / LAYERS in one channel (pg_replay.js volWash); U scales a value to SB's unit
     "LAYERS": f"{LAYERS}.0", "U": "(1.0 / LAYERS)",
     "TEX": f"{VOL_TEX:.1f}",
 }
