@@ -5117,7 +5117,7 @@ check("standalone: the credit strip (donate link) sits under the page nav, shows
   const board = read("panorama/layout/detailed_postgame/pg_board.xml");
   const js = read("panorama/scripts/detailed_postgame/pg_board.js");
   const css = read("panorama/styles/detailed_postgame/pg_board.css");
-  assert.match(js, /const MOD_VERSION = "4";/);
+  assert.match(js, /const MOD_VERSION = "5";/);
   assert.match(js, /const CREDIT_TEXT = `DETAILED POSTGAME V\$\{MOD_VERSION\} BY HANTURAYA`;/);
   const strip = board.match(/<Panel id="NSCredit"[\s\S]*?\n\t\t<\/Panel>/);
   assert.ok(strip, "strip in the layout");
@@ -5136,7 +5136,7 @@ check("standalone: the credit strip (donate link) sits under the page nav, shows
   const host = w.boardHost();
   const credit = host.FindChildTraverse("NSCredit");
   const donate = host.FindChildTraverse("NSCreditDonate");
-  assert.equal(w.text("NSCreditText"), "DETAILED POSTGAME V4 BY HANTURAYA");
+  assert.equal(w.text("NSCreditText"), "DETAILED POSTGAME V5 BY HANTURAYA");
   assert.ok(!credit.BHasClass("NSOn") && !credit.BHasClass("NSIntro"), "hidden before the board shows");
   present(w, pgMatch(121685912));
   w.advance(20000);
@@ -5148,7 +5148,7 @@ check("standalone: the credit strip (donate link) sits under the page nav, shows
   assert.ok(credit.BHasClass("NSOn") && credit.BHasClass("NSIntro"), "on the Scoreboard screen: shown, in the same intro as the frame");
   assert.ok(host.FindChildTraverse("NSFrame").BHasClass("NSIntro"));
   assert.equal(typeof donate.events.onactivate, "function", "DONATE takes the click");
-  assert.equal(w.text("NSCreditText"), "DETAILED POSTGAME V4 BY HANTURAYA");
+  assert.equal(w.text("NSCreditText"), "DETAILED POSTGAME V5 BY HANTURAYA");
   donate.events.onactivate();
   deq(w.copy.urls, ["https://ko-fi.com/hantuaraya"], "one ExternalBrowserGoToURL with the Ko-fi page");
   // another post-game screen: the frame loses NSIntro and so does the strip (DONATE collapses with it, so it takes no click)

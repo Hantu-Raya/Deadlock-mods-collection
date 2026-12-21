@@ -9,7 +9,7 @@
 
   const TAG = "[DPS]";
   // STANDALONE ONLY (pak11): credit + donate strip under the stock page nav; observer_hud has its own branding and none of this.
-  const MOD_VERSION = "4";
+  const MOD_VERSION = "5";
   const CREDIT_TEXT = `DETAILED POSTGAME V${MOD_VERSION} BY HANTURAYA`;
   const DONATE_URL = "https://ko-fi.com/hantuaraya";
   // Checks run at once on CitadelMatchDetailsUpdated and CitadelPostGameSelectScreenIndex, otherwise once a second; while hidden

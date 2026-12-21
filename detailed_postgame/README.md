@@ -1,4 +1,4 @@
-# Detailed Post Scoreboard Menu (Detailed Postgame v4)
+# Detailed Post Scoreboard Menu (Detailed Postgame v5)
 
 A detailed stats board on the post-game **Scoreboard** screen. It appears whenever the stock post-game page opens a match.
 
