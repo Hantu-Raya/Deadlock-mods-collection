@@ -81,6 +81,8 @@
 				<Panel id="RPStatusFill" class="RPStatusFill" hittest="false" />
 			</Panel>
 			<Label id="RPRetry" class="RPBtn RPRetry" text="TRY AGAIN" hittest="true" />
+			<!-- Start before everything is in (pg_replay.js openGate): shown once the positions are loaded. -->
+			<Label id="RPBegin" class="RPBtn RPBegin" text="BEGIN NOW!" hittest="true" />
 		</Panel>
 		<!-- The kill feed (pg_replay.js writeFeed) and the demo events' state under it. -->
 		<Panel id="RPFeed" class="RPFeed" hittest="false" />
@@ -92,7 +94,7 @@
 		<Panel id="RPTeam1" class="RPTeam RPTeamLeft" hittest="false" />
 		<Panel id="RPTeam2" class="RPTeam RPTeamRight" hittest="false" />
 		<Label id="RPHint" class="RPHint" text="" hittest="false" />
-		<Panel class="RPBar" hittest="false">
+		<Panel class="RPBar" hittest="true">
 			<Button id="RPPlay" class="RPIconBtn RPPlay" hittest="true">
 				<Panel class="RPPlayIcon" hittest="false" />
 			</Button>
@@ -160,12 +162,13 @@
 					<Label id="RPDrawClear" class="RPBtn RPSegBtn" text="CLEAR" hittest="true" />
 				</Panel>
 			</Panel>
-			<!-- MARKERS: what the play bar's marks are (pg_replay.js buildTicks), in the colour of the team they count for -->
+			<!-- MARKERS: what the play bar's marks are (pg_replay.js buildTicks), on the side of the team they count for;
+			     deaths show while the bar is hovered -->
 			<Panel class="RPTrailSet RPToolRow" hittest="false">
 				<Label class="RPTrailTitle RPMenuLabel" text="MARKERS" hittest="false" />
 				<Panel class="RPLegend" hittest="false">
 					<Panel class="RPLegendMark RPLegendKill" hittest="false" />
-					<Label class="RPLegendText" text="KILL" hittest="false" />
+					<Label class="RPLegendText" text="DEATH (HOVER)" hittest="false" />
 					<Panel class="RPLegendMark RPLegendObj" hittest="false" />
 					<Label class="RPLegendText" text="BUILDING" hittest="false" />
 					<Panel class="RPLegendMark RPLegendRejuv" hittest="false" />

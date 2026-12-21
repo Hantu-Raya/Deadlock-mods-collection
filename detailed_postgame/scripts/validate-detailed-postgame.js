@@ -2122,7 +2122,7 @@ function replayWorld({ api = { [REPLAY_ID]: replayMeta() }, apiDown = false, dem
   runInVm(script("pg_replay.js"), vmContext, "pg_replay.js");
   lastLogs = harness.logs;
   const advance = (ms) => harness.scheduler.runFor(ms, 100000);
-  const show = () => { screen.AddClass("Focused"); advance(3000); };
+  const show = () => { screen.AddClass("Focused"); advance(6000); }; // (past the start gate when there is no demo: its answer comes on the second poll)
   const leaves = () => f("RPView").children;
   // the camera, read back from the ground leaf's transform (Panorama applies the list left to right)
   const camera = () => {
@@ -2224,6 +2224,9 @@ check("replay: the page sends the match in chunks, the map is built and the play
   w.f("RPShaderOff").events.onactivate();
   // 2D, paused at 30 s: each hero marker sits on its deadlock-api position (top-down, no height)
   w.f("RPMode2D").events.onactivate();
+  // the start gate waits for the demo job's answer (here: no demo, on the second poll)
+  w.advance(6000);
+  assert.ok(w.logs.some((l) => /^\[DPS\] replay: begin \(all loaded\)/.test(l)), "begins once all is in");
   assert.ok(w.f("RPPlay").classes.has("RPPlaying"), "it plays on its own once loaded");
   w.f("RPPlay").events.onactivate();
   assert.ok(!w.f("RPPlay").classes.has("RPPlaying"), "paused");
@@ -2348,6 +2351,47 @@ check("replay: a left or right drag turns and tilts, a middle drag and W A S D m
   w.press("key_space");
   assert.equal(playing(), !was, "SPACE plays or pauses");
   for (const l of w.logs.filter((l) => /^\[DPS\] replay: (drag|key|wheel)/.test(l))) assert.doesNotMatch(l, /NaN|Infinity/);
+});
+
+check("replay: it waits under one progress bar for the positions, the demo events and the cooldowns, then starts; BEGIN NOW! starts it once the positions are in", () => {
+  // How it could fail: it starts before the demo events (user 2026-12-21: "before starting the replay it should have a
+  // progress bar to wait for all to be completed first but at some point there will be a button Begin now! to start it
+  // without waiting"); the bar goes back; BEGIN NOW! shows before there is anything to play, or does not start it.
+  const job = replayCdJob();
+  const w = replayWorld({ demo: replayDemo(), cdJob: job });
+  w.web.apiDelay = 1500;
+  w.show();
+  const root = w.f("RPView").GetParent();
+  const fill = () => parseFloat(w.f("RPStatusFill").style.width);
+  const seen = [];
+  let canBeginEarly = false;
+  for (let i = 0; i < 80 && !w.logs.some((l) => /replay: begin/.test(l)); i++) {
+    if (!w.logs.some((l) => /loaded match/.test(l)) && root.classes.has("RPCanBegin")) canBeginEarly = true;
+    if (root.classes.has("RPBusy")) seen.push(fill());
+    w.advance(250);
+  }
+  assert.ok(!canBeginEarly, "no BEGIN NOW! before the positions");
+  assert.ok(seen.length > 4 && seen.every((f, i) => !i || f >= seen[i - 1] - 1e-9), `the bar only grows: ${seen.slice(0, 12).map((f) => f.toFixed(1)).join(" ")} ...`);
+  const begin = w.logs.find((l) => /replay: begin/.test(l));
+  assert.ok(/begin \(all loaded\)/.test(begin), begin);
+  const order = (re) => w.logs.findIndex((l) => re.test(l));
+  assert.ok(order(/demo events for/) < order(/replay: begin/) && order(/exact cooldowns for/) < order(/replay: begin/), "after the events and the cooldowns");
+  assert.ok(w.f("RPPlay").classes.has("RPPlaying") && !root.classes.has("RPBusy") && !root.classes.has("RPCanBegin"), "playing, the bar gone");
+  // BEGIN NOW!: offered while the demo job runs, it starts at once; the job still fills in
+  const w2 = replayWorld({ demo: replayDemo(), cdJob: job });
+  w2.web.apiDelay = 1500;
+  w2.show();
+  const root2 = w2.f("RPView").GetParent();
+  for (let i = 0; i < 40 && !root2.classes.has("RPCanBegin"); i++) w2.advance(250);
+  assert.ok(root2.classes.has("RPCanBegin") && root2.classes.has("RPBusy"), "BEGIN NOW! once the positions are in");
+  assert.ok(!w2.f("RPPlay").classes.has("RPPlaying"), "not playing yet");
+  assert.ok(/^LOADING (DEMO EVENTS|EXACT COOLDOWNS)/.test(w2.f("RPStatusText").text), w2.f("RPStatusText").text);
+  w2.f("RPBegin").events.onactivate();
+  assert.ok(w2.f("RPPlay").classes.has("RPPlaying") && !root2.classes.has("RPBusy"), "BEGIN NOW! starts it");
+  assert.ok(w2.logs.some((l) => /replay: begin \(begin now\)/.test(l)));
+  w2.advance(20000);
+  assert.ok(w2.logs.some((l) => /demo events for/.test(l)), "the events still come in");
+  assert.ok(noBoardErrors(w) && noBoardErrors(w2));
 });
 
 check("replay: no match on deadlock-api, deadlock-api down, or an old page without op mp: the screen says which, and TRY AGAIN asks again", () => {
@@ -3006,7 +3050,7 @@ check("replay: Z keeps the camera's tilt; the burger button opens TRAILS, BUILDI
   assert.ok(noBoardErrors(w));
 });
 
-check("replay: the play bar marks kills, buildings destroyed, rejuvenators taken and urns delivered in the team's colour", () => {
+check("replay: the play bar marks buildings destroyed and rejuvenators taken with their stock icons, urns delivered, and the dead heroes' faces only while hovered (it grows)", () => {
   // How it could fail: only deaths and objectives are marked (user 2026-12-21: "the playbar markers should also [show]
   // player died, rejuv claimed, buildings destroyed and urn deposited"); a mark in the wrong team's colour or place.
   // The synthetic demo: slot 1 (Amber) killed at 99.4 s; rejuvenators taken by slot 3 (Amber) at 130 s and slot 9
@@ -3016,13 +3060,28 @@ check("replay: the play bar marks kills, buildings destroyed, rejuvenators taken
   w.advance(12000);
   const marks = (cls) => findAll(w.f("RPTicks"), "Panel").filter((p) => p.classes.has(cls));
   const at = (p) => parseFloat(p.style.x);
+  // user 2026-12-21: "the rejuv icon being claimed and the hero icon to mark their death ... on hover on the playbar it
+  // expands a bit ... when not on hover it will not show heroes icon ... only the buildings icon and rejuv"
   const kills = marks("RPTickKill");
   assert.equal(kills.length, 1);
   assert.ok(kills[0].classes.has("RPTeam1") && Math.abs(at(kills[0]) - 99.4 / 2.4) < 0.3, `Sapphire's kill at 99.4 s: ${kills[0].style.x}`);
-  const objs = marks("RPTickObj"), gems = marks("RPTickGem");
-  assert.ok(objs.length >= 1 && gems.length === objs.length, `buildings: ${objs.length} lines, ${gems.length} diamonds`);
+  assert.ok(kills[0].parent.classes.has("RPLane1"), "in Sapphire's half");
+  const face = findAll(kills[0], "CitadelHeroImage")[0];
+  assert.ok(face && face.heroId === 1 && kills[0].classes.has("RPVictim0"), "slot 1's face (hero 1) in Amber's ring");
+  const objs = marks("RPTickObj");
+  assert.equal(marks("RPTickGem").length, 0, "no diamonds");
   const guardian = objs.find((p) => Math.abs(at(p) - 150 / 2.4) < 0.3);
-  assert.ok(guardian && guardian.classes.has("RPTeam1"), "the Guardian at 150 s, Sapphire's");
+  assert.ok(guardian && guardian.classes.has("RPTeam1") && guardian.classes.has("RPT1") && guardian.classes.has("RPOwner0") &&
+    rpPanels(guardian, "RPTickObjFill").length === 1, "Amber's Guardian at 150 s: the stock Guardian button, on Sapphire's side");
+  const css = read("panorama/styles/detailed_postgame/pg_replay.css");
+  assert.match(cssBody(css, ".RPTickObj.RPT1"), /minimap\/boss_health_psd\.vtex/);
+  assert.match(cssBody(css, ".RPTickRejuv"), /minimap\/rejuv_crystal_psd\.vtex/);
+  // the faces: hidden on the bar, shown with the bar grown while it is hovered
+  assert.match(cssBody(css, ".RPTick.RPTickKill"), /opacity: 0;/);
+  assert.match(cssBody(css, ".RPBar:hover .RPTick.RPTickKill"), /opacity: 1;/);
+  assert.match(cssBody(css, ".RPBar:hover"), /height: 104px;/, "the hovered bar grows");
+  assert.match(cssBody(css, ".RPBar:hover .RPTrack"), /height: 84px;/);
+  assert.match(read("panorama/layout/detailed_postgame/pg_replay.xml"), /<Panel class="RPBar" hittest="true">/, "the bar takes the hover");
   const rejuv = marks("RPTickRejuv");
   assert.equal(rejuv.length, 2, "two rejuvenators");
   assert.ok(rejuv.some((p) => p.classes.has("RPTeam0") && Math.abs(at(p) - 130 / 2.4) < 0.3), "Amber's at 130 s");
@@ -3179,8 +3238,17 @@ check("replay: side panels show learned abilities with their upgrades, the items
   assert.equal(tiles().length, 1, "Cold Front owned");
   assert.ok(tiles()[0].classes.has("RPCatSpirit"));
   assert.equal(findAll(tiles()[0], "Image")[0].src, "file://{images}/items/spirit/cold_front.psd");
+  // the stock HUD's button (user 2026-12-21: "the abilities on the side panel should be like the base game"): the light
+  // frame, the art washed dark on it, the key number 1-4 under it; the frame's notched rim with two upgrades
+  deq(abil.map((a) => rpPanels(a, "RPAbilFrame").length), [1, 1, 1, 1], "a frame each");
+  deq(abil.map((a) => findAll(a, "Label").find((l) => l.classes.has("RPAbilKeyN")).text), ["1", "2", "3", "4"], "the key numbers");
+  const css = read("panorama/styles/detailed_postgame/pg_replay.css");
+  assert.match(cssBody(css, ".RPAbilFrame"), /ability_frame_0\.vsvg[\s\S]*wash-color: #e8e4ea;/, "the stock frame in keybindBGColor");
+  assert.match(cssBody(css, ".RPAbil.RPLearned .RPAbilImg"), /wash-color: #10130D;/, "the art in offBlack");
+  assert.ok(!abil[0].classes.has("RPTier2") && !abil[0].classes.has("RPTier3"), "plain rim before the upgrades");
   rpSeek(w, 65);
   assert.equal(rpPanels(abil[0], "RPPip").filter((p) => p.classes.has("RPPipOn")).length, 2, "two upgrades (the mask, not a count of rows)");
+  assert.ok(abil[0].classes.has("RPTier2") && !abil[0].classes.has("RPTier3"), "the notched rim with two upgrades");
   assert.ok(abil[3].classes.has("RPLearned"), "the ultimate at 60 s");
   rpSeek(w, 210);
   assert.equal(tiles().length, 0, "sold at 200 s");

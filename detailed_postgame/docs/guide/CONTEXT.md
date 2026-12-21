@@ -194,7 +194,7 @@ _Avoid_: log, event list
 
 **Settings menu**: The menu the burger button at the play bar's right end opens (`#RPMenuBtn`, `#RPMenu`): TRAILS, BUILDINGS, HEIGHT, DRAW and the markers' key.
 
-**Play bar markers**: The marks on the time track (`#RPTicks`, `buildTicks`): kills, buildings destroyed, rejuvenators taken, urns delivered, each in the colour of the team it counts for.
+**Play bar markers**: The marks on the time track (`#RPTicks`, `buildTicks`): buildings destroyed, rejuvenators taken and urns delivered as icons, and deaths as the dead heroes' faces while the bar is hovered, each on the side of the team it counts for.
 
 **Drawing (strokes)**: The coach's lines on the map (`#RPDraw`): Z on / off, X colour, C undo, CLEAR. A stroke is a list of street points, so it stays put as the camera moves.
 

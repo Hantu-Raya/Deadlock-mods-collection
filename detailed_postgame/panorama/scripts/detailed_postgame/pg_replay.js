@@ -179,7 +179,7 @@
     trailLabel: null, trailMinus: null, trailPlus: null };
   // the replay: id (match), data (decoded), t (match seconds), playing, speed index
   const R = { id: "", data: null, t: 0, playing: false, speed: SPEED_START, gen: 0, state: "", error: "", chunks: [], n: 0,
-    askedAt: 0, loadMs: 0, autoplay: true,
+    askedAt: 0, loadMs: 0, autoplay: true, gate: false, evProg: null, cdProg: null,
     // demo events (relay op ev): "" (not asked), "wait", "done", "nodemo", "fail"; ev = the decoded EV1
     evState: "", evInfo: "", ev: null, evChunks: [], evN: 0, evAskedAt: 0 };
   // camera now (cam) and where it is going (goal); x, y = the focus on the map (0..1), hf = height factor (0 in 2D)
@@ -245,6 +245,7 @@
     UI.root = ctx.FindChildTraverse("RPView") ? f("RPView").GetParent() : ctx;
     Object.assign(UI, { view: f("RPView"), marks: f("RPMarks"), input: f("RPInput"), pad: f("RPPad"), mid: f("RPMid"),
       bind: f("RPBind"), status: f("RPStatus"), statusText: f("RPStatusText"), statusFill: f("RPStatusFill"), retry: f("RPRetry"),
+      begin: f("RPBegin"),
       clock: f("RPClock"), matchId: f("RPMatchId"), hint: f("RPHint"), play: f("RPPlay"), speed: f("RPSpeed"), time: f("RPTime"),
       track: f("RPTrack"), trackFill: f("RPTrackFill"), ticks: f("RPTicks"), knob: f("RPKnob"), mode2: f("RPMode2D"),
       mode3: f("RPMode3D"), reset: f("RPReset"), trails: f("RPTrails"), feed: f("RPFeed"), evStatus: f("RPEvStatus"), evRetry: f("RPEvRetry"),
@@ -283,6 +284,7 @@
     writeDrawTools();
     setShader(view.shader);
     if (ok(UI.retry)) UI.retry.SetPanelEvent("onactivate", () => { R.state = ""; load(); });
+    if (ok(UI.begin)) UI.begin.SetPanelEvent("onactivate", () => openGate("begin now"));
     if (ok(UI.evRetry)) UI.evRetry.SetPanelEvent("onactivate", evRetryNow);
     if (ok(UI.trailMinus)) UI.trailMinus.SetPanelEvent("onactivate", () => setTrailStep(trail.step - 1));
     if (ok(UI.trailPlus)) UI.trailPlus.SetPanelEvent("onactivate", () => setTrailStep(trail.step + 1));
@@ -418,7 +420,10 @@
     R.chunks = [];
     R.n = 0;
     R.askedAt = Date.now();
-    status(`LOADING PLAYER POSITIONS FROM DEADLOCK-API`, 0.02);
+    R.gate = true;
+    R.evProg = null;
+    R.cdProg = null;
+    status(`LOADING PLAYER POSITIONS FROM DEADLOCK-API`, 0.01);
     log(`asking for match ${R.id}`);
     relayStart({ o: "mp", m: R.id, k: 0, gen: R.gen });
   }
@@ -442,7 +447,7 @@
     }
     R.n = reply.n;
     R.chunks[op.k] = reply.d;
-    status(`LOADING PLAYER POSITIONS FROM DEADLOCK-API  ${op.k + 1} / ${R.n}`, (op.k + 1) / R.n);
+    status(`LOADING PLAYER POSITIONS FROM DEADLOCK-API  ${op.k + 1} / ${R.n}`, GATE_POS * (op.k + 1) / R.n);
     if (op.k + 1 < R.n) {
       relayOp({ o: "mp", m: op.m, k: op.k + 1, gen: op.gen });
       return;
@@ -456,7 +461,6 @@
     R.data = data;
     R.state = "done";
     R.loadMs = Date.now() - R.askedAt;
-    status("", 1);
     const samples = data.players.reduce((a, p) => a + p.n, 0);
     log(`loaded match ${R.id}: ${data.players.length} players, ${samples} samples, ${data.deaths.length} deaths, ${data.objs.length} objectives, ${R.n} chunks in ${R.loadMs} ms`);
     $.Msg(`${TAG} data replay ${JSON.stringify({ match: R.id, dur: data.dur, iv: data.iv, chunks: R.n, chars: text.length, ms: R.loadMs,
@@ -465,6 +469,49 @@
     onData();
     if (relay.ops.indexOf("ev") >= 0) evStart(op);
     else { relayDone(); evFailed("fail", "the replay page has no demo events yet", true); }
+    gateUpdate();
+  }
+
+  // ---------- the start gate: the replay waits for everything (positions, demo events, cooldowns and troopers) ----------
+  // under one progress bar, then starts; BEGIN NOW! starts it as soon as the positions are in (the rest goes on and
+  // fills in while it plays). A demo job that fails or has no demo counts as done.
+  const GATE_POS = 0.15, GATE_EV = 0.55; // the bar's share: positions, demo events; the cooldowns' job the rest
+  const GATE_CREEP_MS = 15000; // a job's "reading the demo" step: the bar creeps toward its end with this time constant
+  // a demo job's progress 0..1 from its last reply: { s: stage, at: when the stage began, k, n: chunks downloaded }
+  function jobFrac(p) {
+    if (!p) return 0;
+    if (p.n > 0) return 0.85 + 0.15 * p.k / p.n;
+    const s = String(p.s || "");
+    if (/fetch|build/.test(s)) return 0.82;
+    if (/running/.test(s)) return 0.15 + 0.65 * (1 - Math.exp(-(Date.now() - p.at) / GATE_CREEP_MS));
+    if (/queued/.test(s)) return 0.12;
+    return 0.05;
+  }
+  function jobStage(prev, s) { return prev && prev.s === s ? prev : { s, at: Date.now(), k: 0, n: 0 }; }
+  const evSettled = () => R.evState === "done" || R.evState === "nodemo" || R.evState === "fail" || R.evState === "retry";
+  const cdSettled = () => R.evState !== "done" || R.cdState === "done" || R.cdState === "none" || R.cdState === "fail";
+  function gateUpdate() {
+    if (!R.gate || !R.data) return;
+    if (evSettled() && cdSettled()) { openGate("all loaded"); return; }
+    const ev = evSettled() ? 1 : jobFrac(R.evProg), cd = evSettled() && cdSettled() ? 1 : R.evState === "done" ? jobFrac(R.cdProg) : 0;
+    const text = R.evState !== "done" ? `LOADING DEMO EVENTS: ${R.evInfo || "ASKING"}` : `LOADING EXACT COOLDOWNS AND TROOPERS: ${R.cdInfo || "ASKING"}`;
+    status(text, GATE_POS + GATE_EV * ev + (1 - GATE_POS - GATE_EV) * cd);
+    if (ok(UI.root)) UI.root.SetHasClass("RPCanBegin", true);
+    const gen = R.gen;
+    if (!R.gateTick) {
+      R.gateTick = true;
+      $.Schedule(0.25, () => { R.gateTick = false; if (!stopped && gen === R.gen) gateUpdate(); });
+    }
+  }
+  function openGate(why) {
+    if (!R.gate) return;
+    R.gate = false;
+    if (ok(UI.root)) UI.root.SetHasClass("RPCanBegin", false);
+    status("", 1);
+    evStatus();
+    log(`begin (${why}) after ${Date.now() - R.askedAt} ms`);
+    if (R.autoplay && active()) setPlaying(true);
+    wakeLoop();
   }
 
   // ---------- demo events (relay op ev): the feed's soul bags, urn, rejuvenators, assists; casts, ult cooldowns ----------
@@ -494,6 +541,7 @@
       return;
     }
     if (reply.x !== 1) {
+      R.evProg = jobStage(R.evProg, reply.s);
       R.evInfo = EV_STAGE[reply.s] || "WORKING";
       if (reply.w > 0) R.evInfo += ` · ABOUT ${clock(reply.w)}`;
       evStatus();
@@ -510,6 +558,7 @@
     }
     R.evN = reply.n;
     R.evChunks[op.k] = reply.d;
+    R.evProg = { s: "fetch", at: Date.now(), k: op.k + 1, n: reply.n };
     R.evInfo = `DOWNLOADING ${op.k + 1} / ${R.evN}`;
     evStatus();
     if (op.k + 1 < R.evN) { relayOp({ o: "ev", m: op.m, k: op.k + 1, gen: op.gen }); return; }
@@ -559,6 +608,7 @@
     if (op.gen !== R.gen) { relayDone(); return; }
     if (reply.ok !== true) { relayDone(); cdFailed(String(reply.e || "?")); return; }
     if (reply.x !== 1) {
+      R.cdProg = jobStage(R.cdProg, reply.s);
       R.cdInfo = EV_STAGE[reply.s] || "WORKING";
       if (reply.w > 0) R.cdInfo += ` · ABOUT ${clock(reply.w)}`;
       evStatus();
@@ -570,6 +620,7 @@
     if (typeof reply.d !== "string" || reply.k !== op.k || !(reply.n > 0) || reply.n > 2000) { relayDone(); cdFailed("a bad chunk"); return; }
     R.cdN = reply.n;
     R.cdChunks[op.k] = reply.d;
+    R.cdProg = { s: "fetch", at: Date.now(), k: op.k + 1, n: reply.n };
     R.cdInfo = `DOWNLOADING ${op.k + 1} / ${R.cdN}`;
     evStatus();
     if (op.k + 1 < R.cdN) { relayOp({ o: "ev", v: op.v, m: op.m, k: op.k + 1, gen: op.gen }); return; }
@@ -683,8 +734,9 @@
       : R.evState === "nodemo" ? "NO DEMO FOR THIS MATCH: NO SOUL BAGS, URN, REJUVENATORS OR COOLDOWNS"
         : R.evState === "retry" ? `DEMO EVENTS NOT REACHED · ASKING AGAIN IN ${clock(left)} (${R.evTries} / ${EV_RETRY_S.length})`
           : R.evState === "fail" ? "DEMO EVENTS NOT REACHED: NO SOUL BAGS, URN, REJUVENATORS OR COOLDOWNS" : "";
-    setText(UI.evStatus, text);
-    if (ok(UI.evStatus)) UI.evStatus.SetHasClass("RPEvOn", !!text);
+    setText(UI.evStatus, R.gate ? "" : text);
+    if (ok(UI.evStatus)) UI.evStatus.SetHasClass("RPEvOn", !!text && !R.gate);
+    gateUpdate();
     // (not while it asks again on its own: the page holds a failure 30 s, a click then would get the same)
     const retry = !!R.data && R.evState === "fail";
     if (ok(UI.evRetry)) UI.evRetry.SetHasClass("RPEvRetryOn", retry);
@@ -1957,10 +2009,13 @@
       const abils = mk("Panel", kit, "", "RPAbils", {});
       const ab = (pl.abil || []).map((a, i) => {
         const box = mk("Panel", abils, "", `RPAbil${i === 3 ? " RPUlt" : ""}`, {});
+        mk("Panel", box, "", "RPAbilFrame", {});
         const img = mk("Image", box, "", "RPAbilImg", { scaling: "stretch-to-fit-preserve-aspect" });
         if (a.img) img.SetImage(`file://{images}/${a.img}`);
         const cd = mk("Panel", box, "", "RPAbilCd", {});
         const n = mk("Label", box, "", "RPAbilCdN", {});
+        const key = mk("Panel", box, "", "RPAbilKey", {});
+        setText(mk("Label", key, "", "RPAbilKeyN", {}), String(i + 1));
         const chg = mk("Label", box, "", "RPAbilChg", {}); // the charges left, bottom right like the stock HUD's
         const pips = mk("Panel", box, "", "RPPips", {});
         const pip = [0, 1, 2].map(() => mk("Panel", pips, "", "RPPip", {}));
@@ -2155,6 +2210,9 @@
       const lv = levelAt(x.a, t);
       if (lv !== x.lv) {
         x.box.SetHasClass("RPLearned", lv > 0);
+        // the stock frame's notched rim: ability_frame_2 with two upgrades, _3 with three
+        x.box.SetHasClass("RPTier2", lv === 3);
+        x.box.SetHasClass("RPTier3", lv >= 4);
         x.pip.forEach((p, j) => p.SetHasClass("RPPipOn", lv - 1 > j));
         x.lv = lv;
       }
@@ -2665,8 +2723,9 @@
       if (troops.dots[j].shown !== false) { troops.dots[j].panel.style.visibility = "collapse"; troops.dots[j].shown = false; }
     }
   }
-  // the play bar's marks from the feed, in the colour of the team they count for: a kill tick, a building line and
-  // diamond, a rejuvenator circle, an urn square
+  // the play bar's marks from the feed, on the side of the team they count for (Amber above the line, Sapphire below):
+  // a destroyed building as the stock minimap's button in its owner's colour, a rejuvenator taken as the stock crystal,
+  // an urn delivered as a square, and a death as the dead hero's face, shown only while the bar is hovered (it grows)
   function buildTicks() {
     if (!ok(UI.ticks)) return;
     UI.ticks.RemoveAndDeleteChildren();
@@ -2674,15 +2733,28 @@
     if (!data) return;
     const dur = data.dur;
     const n = { kill: 0, obj: 0, rejuv: 0, urn: 0 };
+    const lanes = [0, 1].map((team) => mk("Panel", UI.ticks, "", `RPLane RPLane${team}`, {}));
     const add = (t, cls, team) => {
       if (!(t >= 0) || !(team === 0 || team === 1)) return null;
-      const p = mk("Panel", UI.ticks, "", `RPTick ${cls} RPTeam${team}`, {});
+      const p = mk("Panel", lanes[team], "", `RPTick ${cls} RPTeam${team}`, {});
       p.style.x = `${(100 * t / dur).toFixed(2)}%`;
       return p;
     };
     for (const r of data.feed || []) {
-      if (r.kind === "kill") { if (add(r.t, "RPTickKill", 1 - teamOf(data, r.victim))) n.kill++; }
-      else if (r.kind === "obj") { if (add(r.t, "RPTickObj", 1 - r.team)) { add(r.t, "RPTickGem", 1 - r.team); n.obj++; } } else if (r.kind === "rejuv") { if (add(r.t, "RPTickRejuv", teamOf(data, r.slot))) n.rejuv++; }
+      if (r.kind === "kill") {
+        const victim = data.bySlot.get(r.victim);
+        const p = add(r.t, `RPTickKill RPVictim${victim ? victim.team : 0}`, 1 - teamOf(data, r.victim));
+        if (!p) continue;
+        n.kill++;
+        const img = $.CreatePanel("CitadelHeroImage", p, "", { heroimagestyle: "minimap_icon", hittest: "false" });
+        img.AddClass("RPTickFace");
+        try { if (victim) img.SetHeroID(victim.hero); } catch (e) { /* no face */ }
+      } else if (r.kind === "obj") {
+        const p = add(r.t, `RPTickObj ${OBJ_CLASS[r.obj] || "RPT1"} RPOwner${r.team === 1 ? 1 : 0}`, 1 - r.team);
+        if (!p) continue;
+        n.obj++;
+        mk("Panel", p, "", "RPTickObjFill", {});
+      } else if (r.kind === "rejuv") { if (add(r.t, "RPTickRejuv", teamOf(data, r.slot))) n.rejuv++; }
       else if (r.kind === "urnReturn") { if (add(r.t, "RPTickUrn", r.team)) n.urn++; }
     }
     const key = `${n.kill}.${n.obj}.${n.rejuv}.${n.urn}`;
@@ -2701,6 +2773,7 @@
     if (ok(UI.statusFill) && frac >= 0) UI.statusFill.style.width = `${(clamp(frac, 0, 1) * 100).toFixed(1)}%`;
   }
   function setPlaying(on) {
+    if (on && R.gate && R.data) { openGate("play"); return; }
     if (on && R.data && R.t >= R.data.dur) R.t = 0;
     R.playing = !!on && !!R.data;
     if (ok(UI.play)) UI.play.SetHasClass("RPPlaying", R.playing);
@@ -3044,7 +3117,7 @@
     buildTicks();
     R.t = 0;
     writeHud(true);
-    if (R.autoplay && active()) setPlaying(true);
+    if (R.autoplay && active() && !R.gate) setPlaying(true);
     wakeLoop();
   }
   function reset(id) {
@@ -3079,6 +3152,8 @@
     clearFeed();
     if (ok(UI.ticks)) UI.ticks.RemoveAndDeleteChildren();
     view.follow = -1;
+    R.gate = false;
+    if (ok(UI.root)) UI.root.SetHasClass("RPCanBegin", false);
     status("", 0);
     setText(UI.matchId, id ? `MATCH ${id}` : "");
     setText(UI.kills[0], "");
@@ -3136,7 +3211,8 @@
           if (R.state === "" || (R.state === "failed" && !R.data && Date.now() - R.askedAt > 60000)) load();
           try { UI.pad.SetFocus(); } catch (e) { /* no focus */ }
           if (input.centre === null) recentre();
-          if (R.data && R.autoplay && R.t === 0) setPlaying(true);
+          if (R.data && R.autoplay && R.t === 0 && !R.gate) setPlaying(true);
+          gateUpdate();
           wakeLoop();
         }
         if (on && input.centre === null && !input.recentring) recentre();

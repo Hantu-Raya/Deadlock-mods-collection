@@ -610,6 +610,17 @@
 
 .RPRoot.RPFailed .RPRetry { visibility: visible; }
 
+.RPBegin {
+	horizontal-align: center;
+	margin-top: 10px;
+	color: ohOffBlack;
+	background-color: ohBoardTan;
+	visibility: collapse;
+}
+
+.RPBegin:hover { color: ohOffBlack; background-color: ohOffWhite; }
+.RPRoot.RPBusy.RPCanBegin .RPBegin { visibility: visible; }
+
 /* ---------- rosters ---------- */
 /* A row: the trail colour bar on the outer edge, the face (low-health flash, respawn seconds), then the name and
    K / D / A, the health bar, the four abilities (stock icon tile: learned or not, the stock upgrade pips, the cooldown
@@ -743,34 +754,74 @@
 
 .RPTeamRight .RPAbils { flow-children: left; }
 
-/* an ability: the round stock tile (CitadelAbilityIcon: round art, 2 px apart) */
+/* an ability: the stock HUD's button (hud_abilities.css): the light frame (.ability_bg, ability_frame_<tier>.vsvg washed
+   keybindBGColor; its notched rim grows with the upgrades), the art washed offBlack at 47 % (.ability_image), the key
+   number on the stock key backer under it, our upgrade pips below */
 .RPAbil {
-	width: 30px;
-	height: 44px;
-	margin-right: 2px;
+	width: 32px;
+	height: 48px;
+	margin-right: 3px;
 	flow-children: none;
 }
 
-.RPTeamRight .RPAbil { margin-right: 0px; margin-left: 2px; }
+.RPTeamRight .RPAbil { margin-right: 0px; margin-left: 3px; }
 
-.RPAbilImg {
-	width: 30px;
-	height: 30px;
-	border-radius: 50%;
-	background-color: #000000aa;
-	opacity: 0.35;
+.RPAbilFrame {
+	width: 32px;
+	height: 32px;
+	background-image: url("s2r://panorama/images/hud/core/ability_frame_0.vsvg");
+	background-size: 100% 100%;
+	wash-color: #e8e4ea;
+	opacity: 0.18;
 	saturation: 0;
-	transition-property: opacity;
+	transition-property: opacity, wash-color;
 	transition-duration: 0.2s;
 }
 
-.RPAbil.RPLearned .RPAbilImg { opacity: 1; saturation: 1; }
-.RPAbil.RPUlt .RPAbilImg { border: 1px solid #CE90FF88; }
+.RPAbil.RPTier2 .RPAbilFrame { background-image: url("s2r://panorama/images/hud/core/ability_frame_2.vsvg"); }
+.RPAbil.RPTier3 .RPAbilFrame { background-image: url("s2r://panorama/images/hud/core/ability_frame_3.vsvg"); }
+.RPAbil.RPLearned .RPAbilFrame { opacity: 1; saturation: 1; }
+
+.RPAbilImg {
+	width: 16px;
+	height: 16px;
+	margin-top: 8px;
+	horizontal-align: center;
+	wash-color: #ffffff;
+	opacity: 0.2;
+	transition-property: opacity, wash-color;
+	transition-duration: 0.2s;
+}
+
+.RPAbil.RPLearned .RPAbilImg { wash-color: #10130D; opacity: 0.95; }
+
+/* the key number (stock .hotkeyReminder: a dark key, light text) */
+.RPAbilKey {
+	width: 14px;
+	height: 12px;
+	margin-top: 29px;
+	horizontal-align: center;
+	border-radius: 2px;
+	background-color: #2b2d31;
+}
+
+.RPAbilKeyN {
+	width: 100%;
+	horizontal-align: center;
+	vertical-align: center;
+	margin-top: 1px;
+	text-align: center;
+	font-family: ohFaceBlock;
+	font-size: 10px;
+	line-height: 11px;
+	font-weight: bold;
+	color: #e8e4ea;
+}
 
 /* the time left, darkest where the stock HUD's own sweep is; an estimate (not the ultimate) is lighter */
 .RPAbilCd {
-	width: 30px;
-	height: 30px;
+	width: 32px;
+	height: 32px;
 	border-radius: 50%;
 	background-color: #000000c8;
 	clip: radial(50% 50%, 0deg, 0deg);
@@ -781,11 +832,11 @@
 .RPAbil.RPCooling.RPEst .RPAbilCd { background-color: #00000088; }
 
 .RPAbilCdN {
-	width: 30px;
-	height: 30px;
+	width: 32px;
+	height: 32px;
 	text-align: center;
 	vertical-align: top;
-	padding-top: 7px;
+	padding-top: 8px;
 	font-family: ohFaceBlock;
 	font-size: 13px;
 	font-weight: bold;
@@ -799,7 +850,7 @@
 	min-width: 12px;
 	height: 12px;
 	horizontal-align: right;
-	margin-top: 19px;
+	margin-top: 21px;
 	padding: 0px 2px 0px 2px;
 	border-radius: 6px;
 	background-color: #000000d8;
@@ -815,18 +866,16 @@
 .RPAbil.RPChgEmpty .RPAbilChg { color: #e0453a; }
 .RPTeamRight .RPAbilChg { horizontal-align: right; }
 
-/* a cast: a short wash (opacity only) */
-.RPAbil.RPCast .RPAbilImg { brightness: 1.6; }
-/* cast or channelling, its cooldown not started yet (pg_replay.js cooldownAt: the cast delay, a channel whose end starts
-   the cooldown): lit with a teal ring instead of a sweep */
-.RPAbil.RPActive .RPAbilImg { brightness: 1.35; }
-.RPAbil.RPActive { box-shadow: 0px 0px 6px 1px #5cf2d8aa; }
+/* a cast flashes the frame, cast or channelling (pg_replay.js cooldownAt: the cast delay, a channel whose end starts the
+   cooldown) holds it lit, the stock .active .ability_bg colour, instead of a sweep */
+.RPAbil.RPCast .RPAbilFrame, .RPAbil.RPActive .RPAbilFrame { wash-color: #dab0ff; }
 
 /* the stock read-only pips (.readOnlyPip): black when empty, deadlockGreen when bought */
 .RPPips {
 	width: 30px;
-	height: 6px;
-	margin-top: 34px;
+	height: 5px;
+	horizontal-align: center;
+	margin-top: 42px;
 	flow-children: right;
 }
 
@@ -1000,40 +1049,102 @@
 .RPTicks {
 	width: 100%;
 	height: 100%;
+	overflow: noclip;
 }
+
+/* Hovering the play bar grows it upward (54 -> 104 px, the track 34 -> 84 px) and shows the deaths. */
+.RPBar {
+	transition-property: height;
+	transition-duration: 0.12s;
+}
+.RPBar:hover { height: 104px; }
+.RPTrack {
+	overflow: noclip;
+	transition-property: height;
+	transition-duration: 0.12s;
+}
+.RPBar:hover .RPTrack { height: 84px; }
+
+/* the marks (pg_replay.js buildTicks) sit in their team's half, Amber above the line, Sapphire below, next to it;
+   x is the time, each centred on it by a negative left margin */
+.RPLane {
+	width: 100%;
+	height: 50%;
+	overflow: noclip;
+}
+.RPLane0 { vertical-align: top; }
+.RPLane1 { vertical-align: bottom; }
 
 .RPTick {
-	width: 2px;
-	height: 8px;
+	width: 13px;
+	height: 13px;
+	margin-left: -6px;
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	transition-property: width, height, margin, opacity;
+	transition-duration: 0.12s;
 }
+.RPLane0 .RPTick { vertical-align: bottom; margin-bottom: 3px; }
+.RPLane1 .RPTick { vertical-align: top; margin-top: 3px; }
+.RPBar:hover .RPTick { width: 18px; height: 18px; margin-left: -9px; }
 
-.RPTick.RPTeam0 { background-color: ohBoardAmber; vertical-align: top; }
-.RPTick.RPTeam1 { background-color: ohBoardSapphire; vertical-align: bottom; }
-/* the marks by kind (pg_replay.js buildTicks), after the team rules: a building's line across with a diamond on it, a
-   rejuvenator taken a ringed circle, an urn delivered a ringed square (on top for Amber, below for Sapphire) */
-.RPTick.RPTickObj { width: 3px; height: 34px; vertical-align: center; opacity: 0.7; }
-.RPTick.RPTickGem {
-	width: 9px;
-	height: 9px;
-	margin-left: -3px;
-	vertical-align: center;
-	transform: rotateZ(45deg);
-	border: 1px solid #000000c0;
-}
-.RPTick.RPTickRejuv {
-	width: 11px;
-	height: 11px;
-	margin-left: -5px;
+/* a destroyed building: the stock minimap button (as on the map), in its owner's colour; the stock art is mostly
+   margin, so it is drawn scaled up about its centre (the map's OBJ_PX proportions) */
+.RPTickObjFill { width: 100%; height: 100%; background-size: 100% 100%; }
+.RPTickObj { pre-transform-scale2d: 2.4; }
+.RPTickObj.RPT2 { pre-transform-scale2d: 2.9; }
+.RPTickObj.RPShrine { pre-transform-scale2d: 2.2; }
+.RPTickObj.RPTitan { pre-transform-scale2d: 3.1; }
+.RPTickObj.RPT1, .RPTickObj.RPBase { background-image: url("s2r://panorama/images/minimap/boss_health_psd.vtex"); }
+.RPTickObj.RPT1 .RPTickObjFill, .RPTickObj.RPBase .RPTickObjFill { background-image: url("s2r://panorama/images/minimap/boss_health_fill_psd.vtex"); }
+.RPTickObj.RPT2, .RPTickObj.RPShrine { background-image: url("s2r://panorama/images/minimap/boss_health_t2_psd.vtex"); }
+.RPTickObj.RPT2 .RPTickObjFill, .RPTickObj.RPShrine .RPTickObjFill { background-image: url("s2r://panorama/images/minimap/boss_health_fill_t2_psd.vtex"); }
+.RPTickObj.RPTitan { background-image: url("s2r://panorama/images/minimap/boss_health_final_psd.vtex"); }
+.RPTickObj.RPTitan .RPTickObjFill { background-image: url("s2r://panorama/images/minimap/boss_health_final_fill_psd.vtex"); }
+.RPTickObj.RPTitan.RPOwner0 { transform: rotateZ(180deg); }
+.RPTickObj.RPOwner0, .RPTickObj.RPOwner0 .RPTickObjFill { wash-color: #E7B659; }
+.RPTickObj.RPOwner1, .RPTickObj.RPOwner1 .RPTickObjFill { wash-color: #5B79E6; }
+
+/* a rejuvenator taken: the stock crystal (the map's pit icon) in a ring of the taking team's colour */
+.RPTickRejuv {
+	background-image: url("s2r://panorama/images/minimap/rejuv_crystal_psd.vtex");
+	background-size: 150% 150%;
+	background-position: 50% 50%;
 	border-radius: 50%;
-	border: 2px solid #9CFFB8;
+	background-color: #0b0d12;
 }
+.RPTick.RPTickRejuv { width: 15px; height: 15px; margin-left: -7px; }
+.RPBar:hover .RPTick.RPTickRejuv { width: 21px; height: 21px; margin-left: -10px; }
+.RPTickRejuv.RPTeam0 { border: 1px solid ohBoardAmber; }
+.RPTickRejuv.RPTeam1 { border: 1px solid ohBoardSapphire; }
+
+/* an urn delivered: a ringed square */
 .RPTick.RPTickUrn {
 	width: 10px;
 	height: 10px;
-	margin-left: -4px;
+	margin-left: -5px;
 	border-radius: 2px;
 	border: 2px solid #F6E27A;
 }
+.RPTickUrn.RPTeam0 { background-color: ohBoardAmber; }
+.RPTickUrn.RPTeam1 { background-color: ohBoardSapphire; }
+.RPBar:hover .RPTick.RPTickUrn { width: 13px; height: 13px; margin-left: -6px; }
+
+/* a death: the dead hero's face in his team's ring, a row further out, only while the bar is hovered */
+.RPTick.RPTickKill {
+	width: 19px;
+	height: 19px;
+	margin-left: -9px;
+	border-radius: 50%;
+	background-color: #0b0d12;
+	opacity: 0;
+}
+.RPLane0 .RPTick.RPTickKill { margin-bottom: 22px; }
+.RPLane1 .RPTick.RPTickKill { margin-top: 22px; }
+.RPTickKill.RPVictim0 { border: 2px solid ohBoardAmber; }
+.RPTickKill.RPVictim1 { border: 2px solid ohBoardSapphire; }
+.RPBar:hover .RPTick.RPTickKill { width: 19px; height: 19px; margin-left: -9px; opacity: 1; }
+.RPTickFace { width: 100%; height: 100%; border-radius: 50%; }
 /* the menu's key to them, in white */
 .RPLegend {
 	height: 100%;
@@ -1052,9 +1163,22 @@
 	letter-spacing: 1px;
 	color: ohOffWhiteA67;
 }
-.RPLegendKill { width: 2px; height: 10px; }
-.RPLegendObj { width: 8px; height: 8px; transform: rotateZ(45deg); }
-.RPLegendRejuv { width: 10px; height: 10px; border-radius: 50%; border: 2px solid #9CFFB8; background-color: #6b6b6b; }
+.RPLegendKill { width: 11px; height: 11px; border-radius: 50%; border: 2px solid ohOffWhite; background-color: #0b0d12; }
+.RPLegendObj {
+	width: 13px;
+	height: 13px;
+	background-color: #00000000;
+	background-image: url("s2r://panorama/images/minimap/boss_health_psd.vtex");
+	background-size: 100% 100%;
+	wash-color: ohOffWhite;
+}
+.RPLegendRejuv {
+	width: 13px;
+	height: 13px;
+	background-color: #00000000;
+	background-image: url("s2r://panorama/images/minimap/rejuv_crystal_psd.vtex");
+	background-size: 100% 100%;
+}
 .RPLegendUrn { width: 10px; height: 10px; border-radius: 2px; border: 2px solid #F6E27A; background-color: #6b6b6b; }
 
 .RPKnob {
