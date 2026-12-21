@@ -2769,8 +2769,19 @@ check("replay: the demo events reach the feed, the side panels and the map (dead
   // the urn: slot 2 stands on it at 145 s; Amber delivers at 200 s
   rpSeek(w, 146);
   assert.ok(rpFeed(w).some((r) => r.classes.has("RPFeed_urnTake")), "picked up");
-  const heroes = findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHero"));
+  // the markers by slot (the carrier moves to the end of RPMarks), slot 1 is hero 1, slot 2 hero 2
+  const heroes = [1, 2].map((id) => findAll(w.f("RPMarks"), "Panel").find((p) => p.classes.has("RPHero") &&
+    findAll(p, "CitadelHeroImage")[0].heroId === id));
   assert.ok(heroes[1].classes.has("RPCarry"), "slot 2 carries the urn");
+  // as the stock minimap (user 2026-12-21: "the urn when sticking to the map button player it should show like this and
+  // the circle should fill the bg"): the ring filled gold, the urn over its lower right
+  const carryCss = read("panorama/styles/detailed_postgame/pg_replay.css");
+  assert.match(cssBody(carryCss, ".RPHero.RPCarry .RPHeroRing"), /background-color: #F5C518;/);
+  assert.match(cssBody(carryCss, ".RPHeroUrn"), /margin-top: -30px;[\s\S]*soul_jar_marker_psd\.vtex/);
+  const kids = heroes[1].children;
+  assert.ok(kids[kids.length - 1].classes.has("RPHeroUrn"), "the urn drawn last, over the ring");
+  const heroOrder = w.f("RPMarks").children.filter((c) => c.classes.has("RPHero"));
+  assert.equal(heroOrder[heroOrder.length - 1], heroes[1], "the carrier drawn after the other heroes");
   assert.ok(!heroes[0].classes.has("RPCarry"));
   rpSeek(w, 201);
   const back = rpFeed(w).find((r) => r.classes.has("RPFeed_urnReturn"));

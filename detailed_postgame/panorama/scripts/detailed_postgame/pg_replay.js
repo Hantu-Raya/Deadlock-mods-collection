@@ -1677,9 +1677,9 @@
       img.AddClass("RPHeroImg");
       try { img.SetHeroID(pl.hero); } catch (e) { log(`hero image ${pl.hero}: ${e}`); }
       mk("Panel", ring, "", "RPHeroSkull", {}); // over the face while the hero lies dead (RPDying)
-      const urn = mk("Panel", p, "", "RPHeroUrn", {});
       const hp = mk("Panel", p, "", "RPHeroHp", {});
       const fill = mk("Panel", hp, "", "RPHeroHpFill", {});
+      const urn = mk("Panel", p, "", "RPHeroUrn", {}); // last: drawn over the ring's lower right while he carries it
       marks.heroes.push({ panel: p, fill, urn, pl, shown: null, x: "", y: "", hp: -1, low: null, carry: null, dying: null, op: "" });
     }
     // the mid-boss and bridge buff times, made last so they draw over the heroes
@@ -1785,7 +1785,14 @@
       const low = !!s && s.hp < LOW_HP;
       if (low !== m.low) { m.panel.SetHasClass("RPLowHp", low); m.low = low; }
       const carry = !!urn && urn.carrier === m.pl.slot;
-      if (carry !== m.carry) { m.panel.SetHasClass("RPCarry", carry); m.carry = carry; }
+      if (carry !== m.carry) {
+        m.panel.SetHasClass("RPCarry", carry);
+        m.carry = carry;
+        // the carrier last among the heroes, so the heroes beside him do not hide his gold ring and the urn (Panorama
+        // draws siblings in order; z-index did not change it, live 2026-12-21)
+        const last = marks.heroes[marks.heroes.length - 1].panel;
+        if (carry && last !== m.panel) { try { UI.marks.MoveChildAfter(m.panel, last); } catch (e) { /* stays */ } }
+      }
       m.panel.SetHasClass("RPFollow", view.follow === m.pl.slot);
     }
     writeStems(stems);
