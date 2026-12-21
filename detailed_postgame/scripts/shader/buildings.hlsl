@@ -15,7 +15,8 @@
 //   - sample 0 solid: the layer's top. A roof where the layer above (its bilinear weight, the same outline that layer
 //     draws its wall from) does not stand on it: the layer's colour (wash g, street .. top); else, and at any later
 //     sample, wall: that colour x W0 (look B: dark flat walls, light roofs);
-//   - NPR highlight (look B's light lines, EDGE added): on a roof, within RIM screen px of where it drops off. The
+//   - NPR highlight (look B's light lines, EDGE added): on a roof, within RIM screen px of where it drops off or of
+//     where the layer above rises from it (the foot of a wall: the street and the wall in front of it read apart). The
 //     distance comes from the 2 x 2 texels' own slope (screen derivatives of the hit mix neighbours that hit other
 //     samples or layers: dashed, doubled lines, live 2026-12-20), x screen px per texel x sin(tilt): none top-down,
 //     none while a texel is under a pixel, full from about zoom 4;
@@ -65,12 +66,18 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1) : SV_Target0
         c = dot(o, w);
     }
     if (c <= 0.5) discard;                                  // a miss: the layers below show
-    bool roof = i == 0 && dot((q >> 1) & 1, w) < 0.5;
-    // the weight's slope in texels from the 2 x 2 texels; texels inside the drop = (c - 0.5) / |slope|, x px per texel
+    // the roof region: this layer's bit where the layer above's is not (the same outline that layer draws its wall from).
+    // Sample 0 in it is a roof, any other hit a wall; c - 0.5 > i says both at once (i is 0 or at least the sample
+    // step). Its edge is where the roof drops off (the top of this layer's wall) or where the layer above rises (the
+    // foot of that layer's wall: user 2026-12-21, "the glow at the wedge"), so one slope draws both lines.
+    o -= o * ((q >> 1) & 1);
+    c = dot(o, w) - 0.5;
+    bool roof = i < c;
+    // the weight's slope in texels from the 2 x 2 texels; texels inside the region's edge = c / |slope|, x px per texel
     float4 e = o.yzxy - o.xwwz;
     float2 gr = e.yz + (e.xw - e.yz) * f.yx;
     // (negated, the sign in the constant: RIM + nd spares the neg modifier's operand token, 4 B of the slot)
-    float nd = (c - 0.5) * rsqrt(dot(gr, gr)) * rb * (-1 / TEX);    // (flat: rsqrt(0) = inf, no line; saturate(NaN) = 0)
+    float nd = c * rsqrt(dot(gr, gr)) * rb * (-1 / TEX);    // (flat: rsqrt(0) = inf, no line; saturate(NaN) = 0)
     // the layer's colour, the teams' tint (the Archmother's sapphire in the north, v 0, the Hidden King's amber in the
     // south, v 1; user 2026-12-20: "the gradient color of the 3d map of the arch mother and the hidden king"), x W0 on
     // a wall; the rim adds EDGE

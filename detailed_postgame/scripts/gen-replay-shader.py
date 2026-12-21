@@ -51,17 +51,22 @@ def lin(c):
 TINT_M = (1.0, 0.2, -1.0)          # per unit of v: x 1.5 red, x 0.5 blue at the south edge, the other way in the north (0.8 read faint live)
 LOOK = {
     # grey-brown, not blue (user 2026-12-20: "change the base world to grey brownish dark")
-    "ROOF_HI": lin((0.50, 0.47, 0.43)), "STREET": lin((0.135, 0.125, 0.112)),
+    # the street lifted from (0.135, 0.125, 0.112) and the walls darkened from 0.45 (user 2026-12-21: "the floor is too
+    # dark to diff at the wall or the floor"): street and wall at street level were 1.00 : 1 to 1.14 : 1 in luminance;
+    # the street stays dark enough for the Sapphire ring (#4D7FE0) at 3.0 : 1
+    "ROOF_HI": lin((0.50, 0.47, 0.43)), "STREET": lin((0.24, 0.222, 0.199)),
     # the rim is added to the roof: about the light cream (0.78, 0.75, 0.70) on a mid roof
     "EDGE": "float3(%.4f,%.4f,%.4f)" % tuple(0.7 * x for x in (0.5711, 0.5225, 0.4480)),
     # the teams' tint, x (v TINTM + TINTM0) with v 0 north .. 1 south: sapphire for the Archmother's north, amber for
     # the Hidden King's south (user 2026-12-20: "the gradient color of the 3d map of the arch mother and the hidden king")
     "TINTM": "float3(%.4f,%.4f,%.4f)" % TINT_M,
     "TINTM0": "float3(%.4f,%.4f,%.4f)" % tuple(1 - 0.5 * x for x in TINT_M),
-    "W0": "0.45",                       # a wall: its layer's colour x W0 (linear)
-    # highlight = roof rim within RIM screen px of the drop x saturate(screen px per texel x sin(tilt) x EK - EK0):
-    # none top-down, from zoom 2, full from 4
-    "RIM": "1.75", "EK": "1.2", "EK0": "0.5",
+    "W0": "0.18",                       # a wall: its layer's colour x W0 (linear; 0.45 before 2026-12-21)
+    # highlight = roof rim within RIM screen px of the drop x saturate(screen px per texel x tan(incidence) x EK - EK0):
+    # none top-down. The slope is only known within a texel of the edge, so a line is at most a texel wide: under about
+    # a screen px a texel it breaks into dots (live 2026-12-21 with EK 4, EK0 0.3: dotted at the reset view's 0.34 px a
+    # texel). Was EK 1.2, EK0 0.5; now from 0.33 px a texel x tan(incidence), full from 1
+    "RIM": "1.75", "EK": "1.5", "EK0": "0.5",
     "SPP": f"{DZ / WORLD * VOL_TEX:.4f}",  # samples per unit tan(incidence): one per texel across the slab
     "TEX": f"{VOL_TEX:.1f}",
 }
