@@ -143,7 +143,8 @@ function demoDownload(web, url) {
   // one UNION ALL with a column k (0 the spawner, 1 the announcement)
   const qs = web.evPost ? web.evPost.queries : [];
   const merged = qs.length === 16 && /UNION ALL/.test(qs[13] || "");
-  const rows = !web.demo ? null : merged && i === 13
+  // a version 7 job's query 10 is the paths' (EV7_PT), answered from web.demo.pt
+  const rows = !web.demo ? null : /"tick" % 8 = 0/.test(qs[i] || "") ? web.demo.pt || [] : merged && i === 13
     ? web.demo[13].map((r) => ({ tick: r.tick, e: r.e, dt: r.dt, k: 0 })).concat(web.demo[14].map((r) => ({ tick: r.tick, e: -1, dt: "", k: 1 })))
     : web.demo[merged && i > 13 ? i + 1 : i];
   if (!rows) return { ok: false, status: 404 };
@@ -2046,7 +2047,7 @@ function replayDemo() {
   const urn = replayWorldPos(2, 145);
   const cell = (x) => Math.floor((x + 32768) / 512);
   const urnRow = { e: 900, tm: 4, cx: cell(urn[0]), cy: cell(urn[1]), vx: urn[0] + 32768 - cell(urn[0]) * 512, vy: urn[1] + 32768 - cell(urn[1]) * 512 };
-  return [
+  const rows = [
     [{ tick: tk(99.4), v: 101, a: 107, s: [108], ab: 3133377790, g: 500, fb: true }],
     [{ tick: tk(120), p: h(2), o: h(1), g: 300 }, { tick: tk(125), p: h(8), o: h(1), g: 450 }],
     [{ tick: tk(130), p: h(3), ty: 4, ut: 2, kt: 2 }, { tick: tk(131), p: h(9), ty: 4, ut: 3, kt: 2 }],
@@ -2064,6 +2065,26 @@ function replayDemo() {
     ...replayDemoEv3(GST, 240),
     replayDemoEv4(GST)
   ];
+  rows.pt = replayDemoPaths();
+  return rows;
+}
+// The synthetic demo's paths, as the rows of the version 7 job's query 10 (EV7_PT): every 8th tick of every alive
+// pawn (100 + slot) on replayMeta's circles, x y in 4 units and z in 8, slot 3 up at 1504 from 100 s to 140 s (Z's
+// 1500 on the grid), slot 1 dead from its kill at 99.4 s to 120 s. Between the metadata's seconds slot 6 sidesteps
+// 400 units east from 20.25 s to 20.75 s, and slot 4 teleports 3000 units east at 30.5 s and back at 40 s.
+const RP_DODGE = 400, RP_TELEPORT = 3000;
+function replayDemoPaths() {
+  const out = [];
+  for (let slot = 1; slot <= 12; slot++) {
+    for (let t = 0; t <= 240 * 8; t++) {
+      const s = t / 8;
+      if (slot === 1 && s >= 99.4 && s < 120) continue;
+      const [x, y] = replayWorldPos(slot, s);
+      const dx = slot === 6 && s >= 20.25 && s < 20.75 ? RP_DODGE : slot === 4 && s >= 30.5 && s < 40 ? RP_TELEPORT : 0;
+      out.push({ t, e: 100 + slot, x: Math.round((x + dx) / 4), y: Math.round(y / 4), z: Math.round((slot === 3 && s >= 100 && s < 140 ? 1500 : 256) / 8) });
+    }
+  }
+  return out;
 }
 const REPLAY_ID = "200000001";
 function replayWorld({ api = { [REPLAY_ID]: replayMeta() }, apiDown = false, demo = null, cdJob = null } = {}) {
@@ -2487,6 +2508,68 @@ check("replay: heroes stand at their height from the demo; following one cuts th
   assert.equal(shownTop(), 46, "ALL");
   assert.equal(w.f("RPCutText").text, "ALL");
   assert.ok(noBoardErrors(w));
+});
+
+check("replay: heroes move on the demo's path between the metadata's seconds and jump at a teleport (EV5); without it the metadata's seconds, its inserted ability samples dropped (RP3)", () => {
+  // How it could fail: the page is asked for RP2 / EV4 (no paths); the paths decode off by a key or a second; a teleport
+  // slides; an inserted pair of the metadata is taken as two seconds (the hero runs 2 s late from there on).
+  const hero = (w, slot) => { const m = rpMarker(findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHero"))[slot - 1]); return [m.x + 20, m.y + 23]; };
+  const screen = (x, y) => [960 + x / 21504 * RP_M, 540 - y / 21504 * RP_M];
+  const near = (a, b, why) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1, `${why}: ${a.map((v) => v.toFixed(1))} vs ${b.map((v) => v.toFixed(1))}`);
+  const meta = replayMeta();
+  for (const p of meta.match_info.match_paths.paths) p.move_type = p.x_pos.map(() => 0);
+  const p7 = meta.match_info.match_paths.paths.find((p) => p.player_slot === 7);
+  p7.x_pos.splice(51, 0, p7.x_pos[50], p7.x_pos[50]);
+  p7.y_pos.splice(51, 0, p7.y_pos[50], 0);
+  p7.health.splice(51, 0, 100, 100);
+  p7.move_type.splice(51, 0, 1, 1);
+  const w = replayWorld({ api: { [REPLAY_ID]: meta } });
+  w.show();
+  w.advance(9000);
+  const asks = (w.web.urls || []).filter((u) => u.includes("%22o%22%3A%22mp%22")).map((u) => JSON.parse(decodeURIComponent(u.split("#")[1])));
+  assert.ok(asks.length && asks.every((a) => a.v === 3), "mp asks for RP3");
+  w.f("RPMode2D").events.onactivate();
+  w.f("RPPlay").events.onactivate();
+  rpSeek(w, 200);
+  near(hero(w, 7), screen(...replayWorldPos(7, 200)), "slot 7 at 200 s after the inserted pair");
+  rpSeek(w, 20.5);
+  near(hero(w, 6), screen(...replayWorldPos(6, 20.5)), "the metadata alone: slot 6 on its seconds' line");
+  // the demo: one events job of 16 queries, query 10 the paths'; slot 6 sidesteps between two seconds, slot 4 teleports
+  const w2 = replayWorld({ demo: replayDemo() });
+  w2.show();
+  w2.advance(9000);
+  const evPosts = (w2.web.posts || []).filter((p) => !isCdJob(p));
+  assert.equal(evPosts.length, 1, "one events job");
+  assert.equal(evPosts[0].queries.length, 16);
+  assert.ok(/CCitadelPlayerPawn/.test(evPosts[0].queries[10]) && /"tick" % 8 = 0/.test(evPosts[0].queries[10]), "query 10 reads the paths");
+  const got = w2.logs.find((l) => l.startsWith("[DPS] replay: demo events for 200000001"));
+  assert.ok(got && /paths for 12 heroes/.test(got), `the paths are in: ${got}`);
+  w2.f("RPMode2D").events.onactivate();
+  w2.f("RPPlay").events.onactivate();
+  rpSeek(w2, 20.5);
+  const [x6, y6] = replayWorldPos(6, 20.5);
+  near(hero(w2, 6), screen(x6 + RP_DODGE, y6), "slot 6 mid-sidestep");
+  rpSeek(w2, 30.45);
+  near(hero(w2, 4), screen(...replayWorldPos(4, 30.375)), "slot 4 holds before the teleport (no slide)");
+  rpSeek(w2, 30.6);
+  const [x4, y4] = replayWorldPos(4, 30.6);
+  near(hero(w2, 4), screen(x4 + RP_TELEPORT, y4), "slot 4 after the teleport");
+  // between keys a curve, not the chord: slot 9 on its circle (keys about 2.5 s apart, a chord up to 8 units = 0.35 px
+  // inside the arc) stays on the arc
+  const off = [];
+  for (let t = 60; t < 75; t += 0.25) {
+    rpSeek(w2, t);
+    const [x9, y9] = screen(...replayWorldPos(9, t));
+    const at9 = hero(w2, 9);
+    off.push(Math.hypot(at9[0] - x9, at9[1] - y9));
+  }
+  const meanOff = off.reduce((a, b) => a + b, 0) / off.length;
+  assert.ok(meanOff < 0.12, `slot 9 on the arc between keys: mean ${meanOff.toFixed(3)} px off`);
+  rpSeek(w2, 110);
+  assert.equal(rpMarker(findAll(w2.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHero"))[0]).shown, false, "slot 1 dead in the path's gap");
+  rpSeek(w2, 125);
+  near(hero(w2, 1), screen(...replayWorldPos(1, 125)), "slot 1 back on his path after the respawn");
+  for (const l of w2.logs) assert.doesNotMatch(l, /NaN/);
 });
 
 check("replay: the lane cables follow the troopers' push from the demo's zipline nodes (EV4), not only the Guardians", () => {

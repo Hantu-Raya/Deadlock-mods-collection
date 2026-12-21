@@ -12,7 +12,7 @@ Detailed Postgame is the standalone post-game stats board for any player, shippe
 
 ## Status
 
-`MOD_VERSION` is `4` (`pg_board.js`; the credit strip and the archive name read it). v4 was released 2026-12-10 (live build 6899, hash `2166464d`). MATCH REPLAY is built on top of v4 and not released: the dev build `69e8b46d` was seen live on build 6913, the shader build `4def81f1` the volume build v5 (`1674bc1c`, 3,179,881 B, 43 assets) and the v6 shader build (3,304,213 B, 46 assets) on build 6915, all on 2026-12-20, and the newest dev build `95720389` (3,416,865 B, 46 assets; exact cooldowns, charges, troopers, drawing, settings menu, markers) on build 6915 on 2026-12-21, with `MOD_VERSION` still 4. Every area below is covered by validator checks (VM) and, where marked, seen live.
+`MOD_VERSION` is `4` (`pg_board.js`; the credit strip and the archive name read it). v4 was released 2026-12-10 (live build 6899, hash `2166464d`). MATCH REPLAY is built on top of v4 and not released: the dev build `69e8b46d` was seen live on build 6913, the shader build `4def81f1` the volume build v5 (`1674bc1c`, 3,179,881 B, 43 assets) and the v6 shader build (3,304,213 B, 46 assets) on build 6915, all on 2026-12-20, the dev build `95720389` (3,416,865 B, 46 assets; exact cooldowns, charges, troopers, drawing, settings menu, markers) on build 6915 and the dev build `5425dfbf` (3,420,536 B, 46 assets; heroes on the demo's paths, the metadata's inserted samples dropped) and the newest dev build `676233cd` (3,421,807 B, 46 assets; the paths on a curve through their keys) on build 6916, both on 2026-12-21, with `MOD_VERSION` still 4. Every area below is covered by validator checks (VM) and, where marked, seen live.
 
 | Area | Validator checks | Live |
 |---|---|---|
@@ -27,7 +27,7 @@ Detailed Postgame is the standalone post-game stats board for any player, shippe
 | Footer toaster and foot zone | VM | 2026-12-10 |
 | Credit strip | VM | 2026-11-13 |
 | Standalone inventory, page override against the pin | `standalone:` check | |
-| MATCH REPLAY: map (SHADER volume layers and LAYERS), interiors, hero heights, the HEIGHT cut, ziplines at height and pushed by the troopers, stock-size buttons, camera, playback, side panels (exact or estimated cooldowns, charge counters, item seconds), trails at the players' heights, feed, troopers, drawing, settings menu, play bar markers | `replay:` checks against the real relay page (needs op `mp` v2 and `ev` v2), demo jobs mocked | 2026-12-20 |
+| MATCH REPLAY: map (SHADER volume layers and LAYERS), interiors, hero heights, the HEIGHT cut, ziplines at height and pushed by the troopers, stock-size buttons, camera, playback, side panels (exact or estimated cooldowns, charge counters, item seconds), trails at the players' heights, feed, troopers, drawing, settings menu, play bar markers, heroes on the demo's paths (EV5) and the metadata's seconds without its inserted samples (RP3) | `replay:` checks against the real relay page (needs op `mp` v2 and `ev` v2; the paths need op `pt`), demo jobs mocked | 2026-12-20, paths 2026-12-21 |
 
 See [LIVE-VERIFIED.md](LIVE-VERIFIED.md) for each row's evidence.
 
@@ -40,6 +40,7 @@ See [LIVE-VERIFIED.md](LIVE-VERIFIED.md) for each row's evidence.
 - The commend button shows only in a match the viewer played (`.CanCommendPlayers`).
 - The late item-fill timing (names filled after the first read) was not seen live yet (2026-12-10).
 - Purchase times, the replay's positions and demo events need deadlock-api and a match it already has; a very new match, or one whose demo Valve no longer keeps, shows a message or a quiet line instead.
+- Replay: the paths come with the demo events (one job): until they arrive, and for a match without a demo, heroes move on the metadata's seconds (straight lines between them; a hero with many ability moves can be a second off between deaths). The paths add about 1.5-1.8 MB to the job's download and 370-520 KB of relay text.
 - Replay: exact cooldowns and charges need the second demo job (relay op `ev` version 5/6). Its tables vary by match: 157672819 had 111 records, 151652821 only Mirage's ultimate. Whatever is missing is estimated (`~`). Left and right drags cannot be told apart in Panorama, so while drawing both draw and the middle drag turns. Metadata has no bridge pickup times (a buff is taken when a path passes within 260 units). deadlock-api's `objective_positions` sit about 0.05 map sides off, so building positions come from the demo's entities. The map costs about 70 MB of BGRA textures while open.
 - The replay's map and its engine constraints (no mouse button on events, the wheel only through a scroll panel, no global key binds, 3D transforms flatten and clip children) are in [SCRIPT-DECISIONS.md](../guide/SCRIPT-DECISIONS.md#engine-facts).
 - The default relay clone `D:/hpv2-store` is stale (2026-12-20): it lacks ops `mp` and `ev` (and `ev` v2, the heroes' heights), so the validator's `replay:` checks need `DPS_PREFS_PAGE` pointing at a current dps/v1 page (on this PC `.tmp/hpv2-store/dps/v1/index.html`; see [BUILD.md](../BUILD.md#check)).
@@ -49,12 +50,12 @@ See [LIVE-VERIFIED.md](LIVE-VERIFIED.md) for each row's evidence.
 
 Where the MATCH REPLAY work stands (2026-12-21) and what a new session needs:
 
-- **State**: everything above is built, passes the validator (67 checks) and was seen live (LIVE-VERIFIED, newest row). pak11 is not released; `MOD_VERSION` is still 4.
+- **State**: everything above is built, passes the validator (68 checks) and was seen live (LIVE-VERIFIED, newest row). pak11 is not released; `MOD_VERSION` is still 4.
 - **Files**: `panorama/scripts/detailed_postgame/pg_replay.js` (the whole replay), `pg_replay_tables.js` (generated, `scripts/gen-replay-tables.py`), `panorama/layout/detailed_postgame/pg_replay.xml`, `panorama/styles/detailed_postgame/pg_replay.css`, and the replay checks in `scripts/validate-detailed-postgame.js` (`replay:`).
 - **Relay page**: hpv2-store `dps/v1/index.html`. Edit it in the worktree `D:/hpv2-store-rift-koth` and push with `git push origin HEAD:main`. Its tests are in `.tmp/re/` ([BUILD.md](../BUILD.md#relay-tests)). After a push, `git pull` `.tmp/hpv2-store` and build with `DPS_PREFS_PAGE` pointing at it. Bump `?ev=N` in `PAGE_URL` when the page's ops change.
 - **Live loop**: build with `build_detailed_postgame.ps1`, copy `dist/.../pak11_dir.vpk` to the game's `addons/` and restart the game. In VConsole, `disconnect` then `citadel_match_details 150434964` (Ivy, many charge abilities, troopers). Open the MATCH REPLAY tab (the last nav icon). Click the map once before pressing keys (key binds need the pad's focus). Helpers for windowed launch, VConsole and the log are in `.tmp/hm_live/live_helpers.py`.
 - **Test matches**: 151652821 (zipline push, rifts), 157672819 (111 exact cooldown records), 150434964 (Ivy's Air Drop holds, troopers, charges), 144484186 (switching matches).
-- **Git**: the replay, its generators and assets, the docs and the screenshots the docs cite are committed on `main` ("Detailed Postgame: MATCH REPLAY page ...", 2026-12-21), not pushed. The other debug screenshots in `shots/live/` stay untracked on purpose. The relay page is committed and pushed (hpv2-store `98928f2`).
+- **Git**: the replay, its generators and assets, the docs and the screenshots the docs cite are committed on `main` ("Detailed Postgame: MATCH REPLAY page ...", 2026-12-21), not pushed. The other debug screenshots in `shots/live/` stay untracked on purpose. The relay page is committed and pushed (hpv2-store `7d25259`: RP3, EV5 paths, CD on the version 7 job; `PAGE_URL` `?ev=7`). The paths work is committed on `main` ("Detailed Postgame: MATCH REPLAY on the demo's paths ...", 2026-12-21), not pushed.
 - **Open ideas, not asked yet**: release notes and `MOD_VERSION` 5 for the replay; move `.tmp/re` (the relay tests and fixtures) into the hpv2-store repository; trooper and drawing settings saved across sessions (the BUILDINGS choice already is).
 
 ## Version history

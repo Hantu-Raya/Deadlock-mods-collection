@@ -33,7 +33,7 @@
   // (the query names the page version this script needs: GitHub Pages lets CEF keep a page 10 minutes, and a cached
   // page from before EV4 answered the new request with a 400 from deadlock-api, live 2026-12-20; a new version, a new
   // URL, fetched fresh)
-  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=6";
+  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=7";
   const PAGE_PREFIX = "DPS1:";
   const WORLD = 21504; // the minimap square's side, world units
   const H_EXAG = 1.0; // building heights x true scale
@@ -84,7 +84,7 @@
   const OBJ_H = 260;
   const SKULL_H = 60;
   const SKULL_S = 8; // a death marker stays this long (match seconds)
-  const JUMP = 0.11; // a move longer than this (map sides) in one sample is a teleport: no sliding between the two
+  const JUMP = 0.19; // |du| + |dv| (map sides) in one metadata second: more is a teleport, no sliding between the two
   const ORBIT_YAW = 0.3; // degrees per px
   const ORBIT_PITCH = 0.22;
   const WHEEL_ZOOM = 0.0028; // zoom x e^(this x layout px scrolled)
@@ -341,15 +341,17 @@
     }
     $.Schedule(HELLO_S, () => hello(gen));
   }
-  // op: { o: "mp" | "ev", m: match id, k: chunk, gen: R.gen }. mp asks for RP2, ev for EV4 (an older page answers
-  // RP1, EV1).
+  // op: { o: "mp" | "ev", m: match id, k: chunk, gen: R.gen, v: the cooldowns' version }. A page with op pt: mp asks
+  // for RP3, ev for EV5 and the cooldowns for version 8; else RP2, EV4, version 6 or 5 (an older page answers RP1, EV1).
+  const hasOp = (name) => relay.ops.indexOf(name) >= 0;
+  const cdOp = (op) => !!op && op.o === "ev" && op.v >= 5 && op.v !== 7;
   function relayOp(op) {
     const gen = ++relay.gen;
     relay.phase = "op";
     relay.cur = op;
     relay.id = `${op.o}${++relay.seq}`;
     try {
-      relaySend({ i: relay.id, o: op.o, m: op.m, k: op.k, v: op.o === "ev" ? op.v || 4 : 2 });
+      relaySend({ i: relay.id, o: op.o, m: op.m, k: op.k, v: op.o === "ev" ? op.v || (hasOp("pt") ? 7 : 4) : hasOp("pt") ? 3 : 2 });
     } catch (e) {
       relayFail(`the replay page could not be asked (${e})`);
       return;
@@ -369,7 +371,7 @@
     const op = relay.cur;
     relayDone();
     if (!op || op.gen !== R.gen) return;
-    if (op.o === "ev" && op.v >= 5) cdFailed(why);
+    if (cdOp(op)) cdFailed(why);
     else if (op.o === "ev") evFailed("fail", why);
     else loadFailed(why, "net");
   }
@@ -391,7 +393,7 @@
         const op = relay.cur;
         relayDone();
         if (op && op.gen === R.gen) {
-          if (want === "ev" && op.v >= 5) cdFailed("the replay page has no cooldowns");
+          if (cdOp(op)) cdFailed("the replay page has no cooldowns");
           else if (want === "ev") evFailed("fail", "the replay page has no demo events yet", true);
           else loadFailed("the replay page is out of date (no positions op)", "old");
         }
@@ -402,7 +404,7 @@
     }
     const op = relay.cur;
     if (relay.phase !== "op" || !op || reply.o !== op.o) return;
-    if (op.o === "ev" && op.v >= 5) onCdReply(op, reply);
+    if (cdOp(op)) onCdReply(op, reply);
     else if (op.o === "ev") onEvReply(op, reply);
     else onChunk(op, reply);
   }
@@ -521,7 +523,7 @@
     log(`demo events for ${R.id} in ${Date.now() - R.evAskedAt} ms: ${ev.kills.length} kills, ${ev.bags.length} soul bags, ` +
       `${ev.rejuv.length} rejuvenator rows, ${ev.bosses.length} bosses, ${ev.urn.length} urn rows, ${ev.casts.length} casts, ` +
       `${ev.ults.length} ult cooldowns, heights for ${ev.heights.size} heroes, ${ev.rifts.length} rifts, ` +
-      `net worth ${ev.nw ? "yes" : "no"}, ${ev.zn.length} zipline nodes (calib ${ev.calib})`);
+      `net worth ${ev.nw ? "yes" : "no"}, ${ev.zn.length} zipline nodes, paths for ${ev.paths ? ev.paths.size : 0} heroes (calib ${ev.calib})`);
     derive(R.data);
     buildRows(); // the rows hold the old ability records
     buildTicks(); // the demo's rejuvenators, urn deliveries and exact kill times
@@ -547,8 +549,9 @@
     R.cdN = 0;
     R.cdAskedAt = Date.now();
     evStatus();
-    // version 6 (CD2) adds the troopers; a page without op tr makes version 5 (CD1) only
-    const op = { o: "ev", v: relay.ops.indexOf("tr") >= 0 ? 6 : 5, m: R.id, k: 0, gen: R.gen };
+    // version 6 (CD2) adds the troopers, version 8 is CD2 on the positions' job (version 7); a page without op tr makes
+    // version 5 (CD1) only
+    const op = { o: "ev", v: hasOp("pt") ? 8 : hasOp("tr") ? 6 : 5, m: R.id, k: 0, gen: R.gen };
     if (chain && relay.phase === "op") relayOp(op);
     else { if (chain) relayDone(); relayStart(op); }
   }
@@ -694,7 +697,8 @@
   // worth per 5 s (team.i0.samples, 4 base-36 digits a sample from bucket i0).
   function decodeEv(text) {
     const parts = String(text).split("|");
-    const v4 = parts.length === 15 && parts[0] === "EV4";
+    const v5 = parts.length === 16 && parts[0] === "EV5";
+    const v4 = v5 || (parts.length === 15 && parts[0] === "EV4");
     const v3 = v4 || (parts.length === 14 && parts[0] === "EV3");
     const v2 = v3 || (parts.length === 11 && parts[0] === "EV2");
     if (!v2 && (parts.length !== 10 || parts[0] !== "EV1")) return null;
@@ -750,14 +754,92 @@
           zn.push({ lane: n(f[0]), node: n(f[1]), x: n(f[2]), y: n(f[3]), z: n(f[4]), tl });
         }
       }
-      return { calib: parts[1], kills, bags, rejuv, bosses, urn, dict, casts, ults, heights, rifts, nw, zn, zipMap: null };
+      return { calib: parts[1], kills, bags, rejuv, bosses, urn, dict, casts, ults, heights, rifts, nw, zn, zipMap: null,
+        paths: v5 ? decodePaths(parts[15]) : null };
     } catch (e) {
       log(`EV1 decode: ${e}`);
       return null;
     }
   }
-  // a hero's world height at match time t (the demo's, once a second, eased between), or null without the demo's
+  // EV5 |PT: per slot "slot.keys", varints of 5 bits (32 = more follows) in the B64 alphabet: the first key t, zz(x),
+  // zz(y), zz(z), each next dt * 2 + cut, zz(dx), zz(dy), zz(dz); t in 1/8 s, x y in 4 world units, z in 8; cut: no
+  // line from the key before. -> Map slot -> { t (s), u, v (map), z (world), cut }
+  function decodePaths(section) {
+    const out = new Map();
+    for (const rec of section.split(",")) {
+      const dot = rec.indexOf(".");
+      if (dot < 1) continue;
+      const nums = [];
+      let val = 0, mul = 1;
+      for (let i = dot + 1; i < rec.length; i++) {
+        const d = B64V[rec.charCodeAt(i)];
+        if (!(d >= 0)) { nums.length = 0; break; }
+        val += (d & 31) * mul;
+        if (d & 32) mul *= 32; else { nums.push(val); val = 0; mul = 1; }
+      }
+      const n = nums.length >> 2;
+      if (!n || nums.length % 4) continue;
+      const tr = { t: new Float64Array(n), u: new Float32Array(n), v: new Float32Array(n), z: new Float32Array(n), cut: new Uint8Array(n) };
+      const zz = (x) => (x % 2 ? -(x + 1) / 2 : x / 2);
+      let t = 0, x = 0, y = 0, z = 0;
+      for (let k = 0; k < n; k++) {
+        const a = nums[4 * k];
+        if (k) { t += Math.floor(a / 2); tr.cut[k] = a % 2; } else { t = a; tr.cut[k] = 1; }
+        x += zz(nums[4 * k + 1]); y += zz(nums[4 * k + 2]); z += zz(nums[4 * k + 3]);
+        tr.t[k] = t / 8;
+        tr.u[k] = 0.5 + x * 4 / WORLD;
+        tr.v[k] = 0.5 - y * 4 / WORLD;
+        tr.z[k] = z * 8;
+      }
+      out.set(Number(rec.slice(0, dot)), tr);
+    }
+    return out;
+  }
+  // the demo's path of a slot at t: [u, v, z] on a curve through the keys around t, the key before a cut held until
+  // the cut (a teleport), null outside the path or in a gap (dead)
+  const PATH_HOLD = 0.25; // s: a cut this close after its key is a teleport, a longer one a gap
+  const PATH_TAN_MAX = 3; // a key's speed: at most this x the slower of its two chords
+  // the path's velocity at key k, world units a second [x, y, z]
+  function pathTangent(tr, k) {
+    const n = tr.t.length;
+    const prev = k > 0 && !tr.cut[k] ? k - 1 : -1, next = k + 1 < n && !tr.cut[k + 1] ? k + 1 : -1;
+    const chord = (a, b) => {
+      const h = tr.t[b] - tr.t[a];
+      return [(tr.u[b] - tr.u[a]) * WORLD / h, -(tr.v[b] - tr.v[a]) * WORLD / h, (tr.z[b] - tr.z[a]) / h];
+    };
+    if (prev < 0 && next < 0) return [0, 0, 0];
+    if (prev < 0) return chord(k, next);
+    if (next < 0) return chord(prev, k);
+    const a = chord(prev, k), b = chord(k, next);
+    if (a[0] * b[0] + a[1] * b[1] <= 0) return [0, 0, 0];
+    const m = chord(prev, next);
+    const cap = PATH_TAN_MAX * Math.min(Math.hypot(a[0], a[1], a[2]), Math.hypot(b[0], b[1], b[2]));
+    const len = Math.hypot(m[0], m[1], m[2]);
+    return len > cap ? m.map((x) => x * cap / len) : m;
+  }
+  function pathAt(slot, t) {
+    const tr = R.ev && R.ev.paths ? R.ev.paths.get(slot) : null;
+    if (!tr) return null;
+    const n = tr.t.length;
+    if (t < tr.t[0] || t > tr.t[n - 1]) return null;
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (tr.t[mid] <= t) lo = mid; else hi = mid; }
+    if (tr.t[lo] > t) return null;
+    const j = Math.min(lo + 1, n - 1);
+    if (j === lo || t === tr.t[lo]) return [tr.u[lo], tr.v[lo], tr.z[lo]];
+    if (tr.cut[j]) return tr.t[j] - tr.t[lo] > PATH_HOLD ? null : [tr.u[lo], tr.v[lo], tr.z[lo]];
+    const h = tr.t[j] - tr.t[lo], s = (t - tr.t[lo]) / h, s2 = s * s, s3 = s2 * s;
+    const h00 = 2 * s3 - 3 * s2 + 1, h10 = (s3 - 2 * s2 + s) * h, h01 = 3 * s2 - 2 * s3, h11 = (s3 - s2) * h;
+    const m0 = pathTangent(tr, lo), m1 = pathTangent(tr, j);
+    return [tr.u[lo] * h00 + tr.u[j] * h01 + (m0[0] * h10 + m1[0] * h11) / WORLD,
+      tr.v[lo] * h00 + tr.v[j] * h01 - (m0[1] * h10 + m1[1] * h11) / WORLD,
+      tr.z[lo] * h00 + tr.z[j] * h01 + m0[2] * h10 + m1[2] * h11];
+  }
+  // a hero's world height at match time t (the demo's path, else its heights once a second eased between), or null
+  // without the demo's
   function heroZ(slot, t) {
+    const at = pathAt(slot, t);
+    if (at) return at[2];
     const hz = R.ev && R.ev.heights ? R.ev.heights.get(slot) : null;
     if (!hz) return null;
     const i = clamp(t - hz.s0, 0, hz.z.length - 1), k = Math.floor(i), f = i - k;
@@ -775,7 +857,7 @@
   // RP1|duration|interval|players|deaths|objectives|positions (see dps/v1 replayText)
   function decode(text) {
     const parts = String(text).split("|");
-    const v2 = parts.length === 9 && parts[0] === "RP2";
+    const v2 = parts.length === 9 && (parts[0] === "RP2" || parts[0] === "RP3");
     if (!v2 && (parts.length !== 7 || parts[0] !== "RP1")) return null;
     const dur = Number(parts[1]), iv = Number(parts[2]) || 1;
     const players = parts[3].split(",").filter(Boolean).map((s) => {
@@ -843,12 +925,19 @@
     }
     return { dur, iv, players, deaths, objs, bySlot, midboss, v2 };
   }
-  // a player at match second t: { u, v, hp (0..1) } or null while dead / before the path starts
+  // a player at match second t: { u, v, hp (0..1) } or null while dead / before the path starts. The demo's path (8
+  // keys a second where needed) when it has him, else the metadata's samples, a second apart.
   function sampleAt(p, t) {
     const s = t / R.data.iv;
     if (s < 0 || p.n < 1) return null;
     let i = Math.floor(s);
     if (i >= p.n - 1) i = p.n - 1;
+    const tr = R.ev && R.ev.paths ? R.ev.paths.get(p.slot) : null;
+    if (tr && t >= tr.t[0] && t <= tr.t[tr.t.length - 1]) {
+      // inside the demo's path a gap is death (its rows are the alive ones)
+      const at = pathAt(p.slot, t);
+      return at ? { u: at[0], v: at[1], hp: (p.hp[i] || p.hp[Math.min(p.n - 1, i + 1)] || 63) / 63 } : null;
+    }
     if (!p.hp[i]) return null;
     let j = Math.min(i + 1, p.n - 1);
     let f = Math.min(s - i, 1);
@@ -2346,13 +2435,14 @@
       let n = 0;
       if (trailOn(p.slot)) {
         used.add(p.slot);
-        // the path's points (whole samples from t0, then now; a gap breaks it), each at the height of his button
+        // the path's points (whole seconds from t0, then now, where his button stood; a gap breaks it), each at the
+        // height of his button
         const at = (s) => { const z = heroZ(p.slot, s); return (z === null ? 0 : z - Z_REF) + HERO_H; };
         const pts = [];
         for (let s = Math.ceil(t0 / step) * step; s < t; s += step) {
-          const i = Math.floor(s / iv);
-          if (i >= p.n) break;
-          pts.push(p.hp[i] ? [p.x[i], p.y[i], s, at(s)] : null);
+          if (Math.floor(s / iv) >= p.n) break;
+          const q = sampleAt(p, s);
+          pts.push(q ? [q.u, q.v, s, at(s)] : null);
         }
         const now = sampleAt(p, t);
         pts.push(now ? [now.u, now.v, t, at(t)] : null);

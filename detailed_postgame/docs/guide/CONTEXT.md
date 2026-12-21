@@ -102,6 +102,9 @@ _Avoid_: the server, the store, hosted store page (Observer HUD's card store), b
 
 **RP1**: The decoded replay record of op `mp` v1: every player's position once a second for the whole match, `death_details`, objectives.
 **RP2**: RP1 plus every `items[]` row (`slot.t.id.upgradeId.sold.info`) and the mid-boss kills (op `mp` with `v: 2`).
+**RP3**: RP2 with each path cut to its samples on the 1 s grid: the metadata inserts pairs of Ability samples off the grid (op `mp` with `v: 3`).
+**EV5**: EV4 plus PT, every hero's **path** (op `ev` with `v: 7`).
+**Path**: A hero's positions from the demo's pawn rows, 8 a second, kept as the keys a straight line between keys needs (within 8 units), drawn as a smooth curve through the keys; a cut key is a teleport or a gap (dead). The replay draws heroes on it once it is in, on the metadata's seconds before.
 **EV1**: The decoded demo events of op `ev`: kills with assists, soul bags, rejuvenator rows, bosses, urn spawns / drops / pickups / deliveries, the cast dictionary and casts, ultimate cooldowns; times in match deciseconds. Contract text: `.tmp/replay_v2/CONTRACT.md`, kept in the page's comments.
 
 **CD1 / CD2**: The replies of op `ev` versions 5 and 6, from a second deadlock-api job the page posts once the events are in. CD1 is the exact cooldown windows read with their ticks (`slot.kind.id.gap.len...`, base 36 deciseconds; kinds 0-3 abilities and the ultimate, 4-7 recharges, 9 active items, 13 item recharges) and the charges left (kinds 20-23). CD2 is `CD2|CD1 records|troopers` (op `tr`).

@@ -71,12 +71,13 @@ The icon tables `pg_damage_icons.js` and `pg_item_icons.js` are not generated he
 
 ## Relay tests
 
-The dps/v1 page has its own tests outside the repo, under `D:/Deadlock-mods-collection/.tmp/re/` (git-ignored scratch). They run the real page in `node:vm` against deadlock-api jobs recorded in each folder's `fixtures/` and compare the reply text. Run all three after any page change (`cd` into the folder, `node <test>`; each prints `ALL ASSERTIONS PASSED`):
+The dps/v1 page has its own tests outside the repo, under `D:/Deadlock-mods-collection/.tmp/re/` (git-ignored scratch). They run the real page in `node:vm` against deadlock-api jobs recorded in each folder's `fixtures/` and compare the reply text. Run all four after any page change (`cd` into the folder, `node <test>`; each prints `ALL ASSERTIONS PASSED`):
 
 | Test | Checks |
 |---|---|
 | `rift/test-relay-ev3.js` | op `ev` versions 1 to 3 against the page before them, byte for byte |
 | `zipline/test-relay-ev4.js` | version 4 (EV4, 16 queries, zipline nodes); versions 1 to 3 unchanged |
+| `positions/test-relay-pt.js` | op `mp` version 3 (RP3: every path `duration_s` + 1 samples) and op `ev` version 7 (EV5, PT the paths: one job of 16 queries, query 10 the pawns' rows, within `PT_EPS` of the 8 Hz rows, in place and time with RP3) for 151652821 (its recorded version 7 job), 150434964 and 157672819; version 8 = version 6's CD2 |
 | `cooldowns/test-relay-cd.js` | versions 5 (CD1) and 6 (CD2) against an independent reading of the recorded rows (`referenceCD`) for 157672819, 151652821 and 150434964 (Ivy's Air Drop: one window per cast); version 6's troopers decode back to every minimap row; versions 1 to 4 byte-identical to `fixtures/index.parent.html` |
 
 A change to the page's queries makes the recorded jobs stale. `GENQ=1 node test-relay-cd.js` writes the queries the page now posts (`cdw/cd_queries_<match>.json`, `cdw/cd6_queries_<match>.json`). Then `node record-job.js <match> fixtures/cd_<match> cdw/cd_queries_<match>.json` records each job from deadlock-api (about 15 to 70 s each). `live-texts.js <match>` fetches a real match's EV4 and CD texts through the page into `live/`.
