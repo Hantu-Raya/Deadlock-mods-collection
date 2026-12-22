@@ -1,8 +1,8 @@
 # Taste
 
-What the owner asked for on the post-game board, collected 2026-12-10. The general visual principles are the hackathon repository's `docs/guide/TASTE.md` (`D:/deadlock-night-shift-hackathon-init`): this mod follows them, and the notes below are only what the user added for this board. How they became rules: [DESIGN.md](DESIGN.md).
+What the user asked for on the post-game board, collected 2026-12-10. The general visual principles are the hackathon repository's `docs/guide/TASTE.md` (`D:/deadlock-night-shift-hackathon-init`): this mod follows them, and the notes below are only what the user added for this board. How they became rules: [DESIGN.md](DESIGN.md).
 
-## User taste (collected 2026-12-10)
+## The user's notes
 
 - Minimal: one number per place at a time. When the hover chip shows a value, the end tag steps aside; nothing repeats what is already on screen (the `+40K` scale labels went once the axis showed the scale).
 - Numbers in K (`20K`, `+34.0K`, `PEAK +11.7K`), not full numbers with commas ("in k like 20k for more minimalism").

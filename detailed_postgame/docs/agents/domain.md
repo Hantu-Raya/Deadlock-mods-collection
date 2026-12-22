@@ -4,9 +4,9 @@ How the engineering skills should consume this module's domain documentation whe
 
 ## Before exploring, read these
 
-- **`docs/guide/CONTEXT.md`**: the glossary. It sits under `docs/guide/` beside the other guide documents. Read it, and write new terms to it.
+- **`docs/guide/CONTEXT.md`**: the glossary. Skills that ask for a root `GLOSSARY.md` or `CONTEXT.md` mean this file. Read it, and write new terms to it.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in. New decisions go here, one numbered file each (`0001-<slug>.md`).
-- **`docs/guide/SCRIPT-DECISIONS.md`**: the decisions recorded before `docs/adr/` existed (they were the bullets of the old `AGENTS.md`). Treat a section that touches your area as you would an ADR.
+- **`docs/guide/SCRIPT-DECISIONS.md`** (the board) and **`docs/guide/REPLAY-DECISIONS.md`** (MATCH REPLAY): the reasons, rules, and failed approaches per topic. Treat a section that touches your area as you would an ADR.
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
 
@@ -19,7 +19,8 @@ detailed_postgame/
 ├── docs/
 │   ├── guide/
 │   │   ├── CONTEXT.md             ← the glossary
-│   │   └── SCRIPT-DECISIONS.md    ← decisions before docs/adr/
+│   │   ├── SCRIPT-DECISIONS.md    ← reasons and rules, board
+│   │   └── REPLAY-DECISIONS.md    ← reasons and rules, MATCH REPLAY
 │   └── adr/                       ← new decisions, created lazily
 │       └── 0001-<slug>.md
 ├── panorama/                      ← the mod
@@ -34,6 +35,6 @@ If the concept you need isn't in the glossary yet, that's a signal: either you'r
 
 ## Flag ADR conflicts
 
-If your output contradicts an existing ADR (or a section of `SCRIPT-DECISIONS.md`), surface it explicitly rather than silently overriding:
+If your output contradicts an existing ADR (or a section of the two decisions files), surface it explicitly rather than silently overriding:
 
 > _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_

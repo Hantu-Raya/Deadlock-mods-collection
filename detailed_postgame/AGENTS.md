@@ -1,42 +1,46 @@
 # AGENTS.md
 
-Detailed Postgame: pak11, a standalone post-game stats board and MATCH REPLAY page for Deadlock's stock post-game screen, for any player. What it does: [docs/guide/README.md](docs/guide/README.md).
+Detailed Postgame (pak11, v5) is a stats board and a MATCH REPLAY page on Deadlock's stock post-game page, for any player. It began as a fork of Observer HUD's board. MATCH REPLAY exists only here.
+
+## Read for your task
+
+Paths are relative to `detailed_postgame/`. Read the row that fits your task, not all of them.
+
+| Task | Read |
+|---|---|
+| Continue work on MATCH REPLAY | `docs/reference/MAP.md#picking-up-the-work`, then the topic in `docs/guide/REPLAY-DECISIONS.md` |
+| Change the board | the topic in `docs/guide/SCRIPT-DECISIONS.md` |
+| Check what the mod should do | `docs/guide/SPEC.md` |
+| Change how something looks | `docs/guide/DESIGN.md`, `docs/guide/TASTE.md` |
+| Change data, the relay, or the shader pipeline | `docs/ARCHITECTURE.md` |
+| Build, validate, or test in the game | `docs/BUILD.md` |
+| Fix the mod after a Deadlock update | `docs/guide/UPDATING.md` |
+| Name something | `docs/guide/CONTEXT.md` |
+| Find a file | `docs/reference/CATALOG.md` |
+
+## Boundaries
+
+- Edit `panorama/`, `scripts/`, `docs/`, and `../build_detailed_postgame.ps1`. Build output is never edited: `../_detailed_postgame_build/`, `../dist/`, VPKs, archives.
+- Generated files come from their generators: `pg_replay_tables.js`, the replay images, `raw/`, and the `REPLAY-ART` and `REPLAY-VOL` blocks in `pg_replay.js`. `pg_damage_icons.js` and `pg_item_icons.js` are generated in `observer_hud/` and copied here.
+- Leave `observer_hud/` alone. The one exception is the board's own `pg_*` files and its validator, when a fix to shared board code goes into both forks (`docs/guide/SCRIPT-DECISIONS.md#fork-of-observer-huds-board`).
+- `pg_board.js`, `pg_board.css`, and the validator mix CRLF and LF lines. Edit them with exact-match replacements.
+
+## Before you call a change done
+
+- The validator passes. It needs `DPS_PREFS_PAGE` set (`docs/BUILD.md#check`).
+- A visual change has been seen in the running game. The validator cannot prove rendering.
+- Launching Deadlock needs the user's consent. Another agent may be testing Observer HUD in the same game: if its pak10 is loaded, wait for the game to exit.
+- What you saw in the game is a new row in `docs/reference/LIVE-VERIFIED.md`. Validator results do not go there.
+
+## Where writing goes
+
+- **Comments.** Keep one only if a reader of that file alone would break something without it: an engine behaviour the code works around, a unit, or a contract the code cannot show. One line.
+- **Reasons.** `docs/guide/SCRIPT-DECISIONS.md` for the board, `docs/guide/REPLAY-DECISIONS.md` for MATCH REPLAY.
+- **Behaviour.** `docs/guide/SPEC.md`. When behaviour changes, replace the old statement instead of adding a new one after it.
+- Each fact has one home. Link to it from other documents.
 
 ## Agent skills
 
-### Issue tracker
-
-Issues live as local markdown files under `detailed_postgame/.scratch/<feature>/` (ignored by git: `detailed_postgame/.gitignore`). See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-The five default triage roles, each label equal to its role name. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: the glossary is `docs/guide/CONTEXT.md`, decisions go in `docs/adr/`. See `docs/agents/domain.md`.
-
-## Comments
-
-Minimal. The code explains itself; prose goes in the docs. A comment stays only if deleting it would let someone reading that one file break something: a non-obvious engine behaviour the code works around, a unit a name cannot carry, or a contract the code cannot show, in one line. Reasons, history and behaviour notes go to `docs/guide/SCRIPT-DECISIONS.md` (one bullet per function or constant), `docs/guide/DESIGN.md` or `docs/guide/SPEC.md`. Do not put design history in `pg_*.js` comments; `pg_board.js`, `pg_board.css` and the validator are CRLF (some lines LF): edit with exact-match replacements.
-
-## Before you edit
-
-- Edit only `detailed_postgame/panorama/`, `detailed_postgame/scripts/` and `build_detailed_postgame.ps1`. Never edit `_detailed_postgame_build/`, `dist/`, VPKs or archives. Never edit `observer_hud/` for this mod except the board's own `pg_*` files and its validator, to keep the two boards in sync. See `docs/BUILD.md#source-boundaries`.
-- `pg_damage_icons.js` and `pg_item_icons.js` are generated in `observer_hud`: never edit them here.
-- Verify every visual change live; launching Deadlock needs the user's consent. See `docs/BUILD.md#live-checks`.
-
-## Picking up the work
-
-A new session on MATCH REPLAY starts at `docs/reference/MAP.md#picking-the-replay-up-again`: the state, the files, the relay page and its tests, the live loop and the test matches.
-
-## Documents
-
-All paths are relative to `detailed_postgame/`.
-
-- `README.md`: the user-facing page (GameBanana text source).
-- `docs/guide/`: `README.md` (what the mod does), `CONTEXT.md` (terms), `SPEC.md` (behaviour), `SCRIPT-DECISIONS.md` (decisions per script, rules and mistakes), `DESIGN.md` and `TASTE.md` (look), `UPDATING.md` (after a game update).
-- `docs/ARCHITECTURE.md` (modules, data flow, the relay), `docs/BUILD.md` (validator, build, generators, live checks), `docs/INSTALL.md`.
-- `docs/reference/`: `CATALOG.md` (every file), `MAP.md` (status, limits, version history), `LIVE-VERIFIED.md` (what was seen in the game).
-- `docs/agents/`: issue tracker, triage labels, domain docs.
-- `promo/`: store texts and promo images; not documentation of the code.
+- **Issue tracker.** Local markdown files under `.scratch/<feature>/`, ignored by git. See `docs/agents/issue-tracker.md`.
+- **Triage labels.** The five default roles, each label equal to its role name. See `docs/agents/triage-labels.md`.
+- **Domain docs.** One context. The glossary is `docs/guide/CONTEXT.md`, and new decisions go in `docs/adr/`. See `docs/agents/domain.md`.

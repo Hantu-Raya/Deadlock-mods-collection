@@ -2,7 +2,7 @@
 
 Detailed Postgame is a Panorama mod: XML layouts, CSS-like styles and JavaScript compiled into Deadlock's resource format and loaded from one VPK, `pak11_dir.vpk`. A mod cannot call the game's code. It can replace stock UI files, add its own, and its scripts can read and write panels. Everything here follows from that.
 
-Paths are relative to `detailed_postgame/panorama/` unless they start with another folder. [CATALOG.md](reference/CATALOG.md) lists every file; [SPEC.md](guide/SPEC.md) specifies behaviour; [CONTEXT.md](guide/CONTEXT.md) defines the terms.
+Paths are relative to `detailed_postgame/panorama/` unless they start with another folder. [CATALOG.md](reference/CATALOG.md) lists every file, [SPEC.md](guide/SPEC.md) specifies behaviour and [CONTEXT.md](guide/CONTEXT.md) defines the terms.
 
 ```mermaid
 flowchart LR
@@ -17,83 +17,271 @@ flowchart LR
   end
   S[stock post-game page and its graphs] --> P
   BJ <-- "DPS1 fragment / title" --> R[relay: hpv2-store dps/v1]
-  RJ <-- "op mp, ev" --> R
+  RJ <-- "DPS1 fragment / title" --> R
   R --> API[deadlock-api.com]
 ```
 
 ## The page override
 
-Panorama loads `panorama/layout/<name>.xml` from the first pak that has it. The mod ships exactly one stock path: `layout/post_game/citadel_db_page_post_game_new.xml`. It is the pinned stock page plus the `pg_loader.vjs_c` include and our own `#ReplayScreen` (after `#GraphsScreen`), minus the Play Again flame `src` (the loader sets it again with `SetMovie`). The validator checks the page against the pin in `observer_hud/stock-pin.json` (SHA-256 of the page with our additions taken out). When that pin moves, port the stock change into the override by hand ([UPDATING.md](guide/UPDATING.md)).
-
-Every other pak path is under `detailed_postgame/` (layouts, scripts, styles, images), so pak10's files are never mixed in. Only one pak can own the page; see [INSTALL.md](INSTALL.md#pak-numbering). Notes: [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#citadel_db_page_post_game_newxml-the-page-override).
+- Panorama loads `panorama/layout/<name>.xml` from the first pak that has it.
+- The mod ships exactly one stock path: `layout/post_game/citadel_db_page_post_game_new.xml`.
+- That file is the pinned stock page plus the `pg_loader.vjs_c` include and our own `#ReplayScreen` (after `#GraphsScreen`), minus the Play Again flame `src`. The loader sets the flame video again with `SetMovie`.
+- The validator checks the page against the pin in `observer_hud/stock-pin.json` (SHA-256 of the page with our additions taken out). When the pin moves, port the stock change by hand ([UPDATING.md](guide/UPDATING.md)).
+- Every other pak path is under `detailed_postgame/` (layouts, scripts, styles, images), so pak10's files are never mixed in. The one exception is the raw shader below.
+- Only one pak can own the page ([INSTALL.md](INSTALL.md#pak-numbering)).
+- Notes: [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#citadel_db_page_post_game_newxml-the-page-override).
 
 ## Modules
 
 | Module | Role |
 |---|---|
-| `scripts/detailed_postgame/pg_loader.js` | Runs in the page context. Loads `pg_board.xml` into `#ScoreboardScreen` (host `NSHost`) and `pg_replay.xml` into `#ReplayScreen` (host `RPHost`), and restores the Play Again flame video. |
-| `layout/detailed_postgame/pg_board.xml`, `styles/.../pg_board.css`, `pg_tokens.css` | The board: header, label column, columns host, lead graph (frame, over layer, axis), credit strip, footer zone. |
+| `scripts/detailed_postgame/pg_loader.js` | Runs in the page context. Loads `pg_board.xml` into `#ScoreboardScreen` (host `NSHost`) and `pg_replay.xml` into `#ReplayScreen` (host `RPHost`). Restores the Play Again flame video. |
+| `layout/detailed_postgame/pg_board.xml`, `styles/detailed_postgame/pg_board.css`, `pg_tokens.css` | The board: header, label column, columns host, lead graph (frame, over layer, axis), credit strip, footer zone. `pg_column.xml` and `pg_replay.xml` include `pg_tokens.css` too. |
 | `layout/detailed_postgame/pg_column.xml` | One player's column: plate, portrait, cells, souls by source, damage list. Instanced twelve times inside the stock scoreboard rows. |
 | `scripts/detailed_postgame/pg_board.js` | The board: scan of the stock page and graphs, rows and row stats, items and slots, lead graph, stat timeline, damage breakdown, footer toaster, relay client. |
-| `pg_damage_icons.js`, `pg_item_icons.js` | Generated ability / item English name to icon tables, copied from Observer HUD byte for byte. |
-| `layout/detailed_postgame/pg_replay.xml`, `styles/.../pg_replay.css` | The MATCH REPLAY page. |
-| `scripts/detailed_postgame/pg_replay.js` | The replay: relay client for `mp` and `ev`, decoder (RP2, EV1), the 3D map as leaves, markers, camera and input, playback, side panels, trails, the feed. |
-| `scripts/detailed_postgame/pg_replay_tables.js` | Generated `RP_TABLES`: hero abilities, ability and item records from GameTracking vdata (`gen-replay-tables.py`). |
-| `images/detailed_postgame/replay/` | 72 generated map textures (`.png` + `.vtex` pairs): `rp_ground`, `rp_lanes`, `rp_nav`, the level images `rp_roof_01..11` and `rp_wall_01..11` (`gen-replay-map.py`) and the volume textures `rp_vol_0..46` (`gen-replay-volume.py`: one layer a texture, its outline as a distance in red, its heights in green, the roofs' light in blue). |
-| `raw/shaders/vfx/panorama_pc_50_ps.vcs` | The building shader: the game's Panorama pixel shader with the `hue` blend mode's textured variants replaced (`gen-replay-shader.py`, `scripts/shader/buildings.hlsl`; 12,640 B file; the buildings code is 2,260 B, padded to the 2,272 B of each replaced slot). Copied into the pak by the build as it is. |
+| `pg_damage_icons.js`, `pg_item_icons.js` | Generated ability and item English name to icon tables, copied from Observer HUD ([UPDATING.md](guide/UPDATING.md#3-icon-tables)). |
+| `layout/detailed_postgame/pg_replay.xml`, `styles/detailed_postgame/pg_replay.css` | The MATCH REPLAY page. |
+| `styles/detailed_postgame/pg_snow.css` | A verbatim copy of the game's winter snow sheet, included by the replay page. |
+| `scripts/detailed_postgame/pg_replay.js` | The replay: relay client, decoders (RP, EV, CD, SP), the 3D map as leaves, lane cables, markers, camera and input, playback, side panels, trails, drawing, the feed. |
+| `scripts/detailed_postgame/pg_replay_tables.js` | Generated `RP_TABLES`: hero abilities, ability and item records and status tiers from GameTracking vdata (`gen-replay-tables.py`). |
+| `images/detailed_postgame/replay/` | 72 generated map textures (`.png` + `.vtex` pairs): `rp_ground`, `rp_lanes`, `rp_nav`, `rp_roof_01..11` and `rp_wall_01..11` (`gen-replay-map.py`), and `rp_vol_0..46` (`gen-replay-volume.py`). |
+| `raw/shaders/vfx/panorama_pc_50_ps.vcs` | The building shader: the game's Panorama pixel shader with the textured variants of the `hue` blend mode replaced (`gen-replay-shader.py`, `scripts/shader/buildings.hlsl`). The build copies it into the pak as it is. |
 
 ## Data flow: the board
 
 1. `CitadelMatchDetailsUpdated` or `CitadelPostGameSelectScreenIndex` wakes the board. While hidden it checks `PageVisible` once a second.
-2. The scan reads the stock scoreboard rows (bound values and the healing split), tooltips (souls by source, item names) and, on the Graphs screen, every graph column (the stat timeline). Stock panels are restyled in place; the board's own panels are created inside the rows from `pg_column.xml`.
-3. The rows' saved stat choices and the item purchase times come from the relay: `r` and `w` for the rows, `it` for times (first hover of the lead graph or a player's items).
-4. The footer toaster and the foot zone use inline styles and panel events on the page's own panels, because the board's stylesheet does not reach them.
+2. The scan reads the stock scoreboard rows (bound values and the healing split), the tooltips (souls by source, item names) and, on the Graphs screen, every graph column (the stat timeline).
+3. The board restyles stock panels in place and creates its own panels inside the rows from `pg_column.xml`.
+4. The relay supplies the saved stat choice of each row (ops `r` and `w`) and the item purchase times (op `it`, on the first hover of the lead graph or a player's items).
+5. The footer toaster and the foot zone use inline styles and panel events on the page's own panels, because the board's stylesheet does not reach them.
 
 ## Data flow: MATCH REPLAY
 
-1. The first show of `#ReplayScreen` builds the map under `#RPView` plus the markers layer `#RPMarks`: 48 leaves in SHADER mode (47 layer Images and the ziplines Image), 109 in LAYERS mode. Both BUILDINGS modes use the same 3D stack and camera; only the walls and roofs differ (below). The camera is a free orbit: pitch 0 to `PITCH_MAX` 76 degrees, zoom `ZOOM_MIN` 0.6 to `ZOOM_MAX` 10 (the wheel also works while paused).
-2. `hello` on the relay must list `mp`. Op `mp` returns the match metadata in 3,500-character chunks in the title (live 0.4 to 0.9 s for 32 chunks): RP3 (`v: 3`, a page whose `hello` lists `pt`), each path cut to its samples on the 1 s grid, or RP2 (`v: 2`) on an older page.
-3. Op `ev` then runs the events job on the same loaded page (no second metadata download). The replay asks for version 7 (version 4 on a page without op `pt`): EV5, from one deadlock-api demo job of 16 queries (deadlock-api's cap). It carries kills, soul bags, rejuvenators, bosses, the urn, casts, the controller's ultimate rows, every player's height once a second, rifts, net worth, the zipline nodes' owners and (EV5's PT) every hero's path from the pawns' rows 8 times a second, cut to the keys a straight line needs. EV4's job reads the same pawn table for the heights, so the paths cost no extra request. The replay plays on the metadata's seconds while it works and moves the heroes onto the paths when they arrive. It takes seconds for a demo deadlock-api has read before, and up to a few minutes otherwise.
-4. Once the events are in, op `ev` version 8 (6 on a page without op `pt`, 5 without op `tr`) posts a second job on the same page: the cooldown tables of the players' abilities and items (1 to 2 queries, chosen through `CD_IDS`), plus `CCitadelTrooperMinimap` sampled every 33 ticks. The reply is CD2 (`CD2|records|troopers`; version 5 sends `CD1|records`), decoded by `decodeCd` and `decodeTroopers`. It gives exact cooldown windows read with their ticks (kinds 0-3 abilities and the ultimate, 4-7 recharges, 9 active items, 13 item recharges), charges left (kinds 20-23) and trooper tracks. Version 9 (the hello lists `cdd`) adds a discovery of the tables the demo has, asked beside the events' job and read by a third job when it finds tables of the players' ids that `CD_IDS` lacks. A failed cooldown job is asked again after 32 s and 60 s; nothing is estimated while it is pending. Only when the match has no such data, cooldowns are estimated from the casts and `pg_replay_tables.js` (shown with `~`, and the line under the feed says so).
-5. Once the cooldowns are in, op `st` (hello lists `st`) posts a third job on the same page (it keeps the version 7 job, so a blank page would run the 16 queries again): the pawns' status bits, the notify rows with a status flag and the cube casts, built on the events' clock and slots. The mod asks `v: 2` when the hello lists `st2`; the reply is `SP2|ids|records` (SP1 from an older page, same decoder; [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#match-replay-hero-statuses-sp2-op-st-version-2)), decoded by `decodeSt` into per-slot spans with a tier from `RP_TABLES.tiers`; `statusAt` picks a hero's active spans at the replay time, main first (tier, disable severity, newer start). A page without `st`, a failed job or a match without a demo leaves the map and the rows as they are.
-6. `pg_replay_tables.js` (generated by `scripts/gen-replay-tables.py`) turns ids into hero abilities, cooldowns per level, charges per level, cast timing and item modifiers. Positions of buildings come from the demo-derived table in `pg_replay.js`.
-7. Closing the page drops the map (about 70 MB of BGRA textures); the decoded match stays until another match opens. The coach's drawing is cleared when another match opens.
+1. The first show of `#ReplayScreen` builds the map under `#RPView` and the markers layer `#RPMarks`.
+   - SHADER mode (default) has 47 leaves (one Image per layer). LAYERS mode has 109.
+   - The lane cables are one `UICanvas`, the first child of `#RPMarks`, so they draw on top of the map and under every marker.
+   - Both BUILDINGS modes use the same 3D stack and camera. Only the walls and roofs differ.
+   - The camera is a free orbit: pitch 0 to `PITCH_MAX` 76 degrees, zoom `ZOOM_MIN` 0.6 to `ZOOM_MAX` 10. The wheel also works while paused.
+2. `hello` on the relay must list `mp`.
+3. Op `mp` returns the match metadata as text in 3,500-character chunks in the page title (live 0.4 to 0.9 s for 32 chunks). A page whose `hello` lists `pt` sends RP3 (each path cut to its samples on the 1 s grid). An older page sends RP2.
+4. Op `ev` runs the events job on the same loaded page, so there is no second metadata download.
+   - The replay asks for version 7 (EV5), or version 4 (EV4) on a page without `pt`.
+   - EV5 is one deadlock-api demo job of 16 queries (deadlock-api's cap): kills, soul bags, rejuvenators, bosses, the urn, casts, the controller's ultimate rows, every player's height once a second, rifts, net worth, the zipline nodes' owners and `PT`.
+   - `PT` is every hero's path from the pawns' rows 8 times a second, cut to the keys a straight line needs. It reads the same pawn table as the heights of EV4, so the paths cost no extra request.
+   - The replay plays on the metadata's seconds while the job works, and moves the heroes onto the paths when they arrive.
+   - The job takes seconds for a demo deadlock-api has read before, and up to a few minutes otherwise.
+5. The cooldowns job is a second op `ev` request on the same page.
+   - It reads the cooldown tables of the players' abilities and items (1 to 2 queries, chosen through `CD_IDS` on the page) and `CCitadelTrooperMinimap` sampled every 33 ticks.
+   - The mod asks for version 9 when `hello` lists `cdd`, else 8 (`pt`), else 6 (`tr`), else 5.
+   - Version 9 also discovers the tables the demo has. The discovery runs beside the events job (request field `d: 1`), and a third job reads any table of the players' ids that `CD_IDS` lacks.
+   - `decodeCd` and `decodeTroopers` decode the reply. It gives exact cooldown windows read with their ticks (kinds 0 to 3 abilities and the ultimate, 4 to 7 recharges, 9 active items, 13 item recharges), charges left (kinds 20 to 23) and trooper tracks.
+   - A failed cooldown job is asked again after 32 s and 60 s. Nothing is estimated while it is pending.
+   - Only when the match has no such data, `pg_replay.js` estimates cooldowns from the casts and `pg_replay_tables.js`. Estimates show with `~`, and the line under the feed says so.
+6. Op `st` posts the status job on the same page.
+   - The page keeps the version 7 job, so a blank page would run the 16 queries again.
+   - It reads the pawns' status bits, the notify rows with a status flag and the cube casts, on the events' clock and slots.
+   - The mod asks `v: 2` (SP2) when `hello` lists `st2`. An older page answers SP1, which the same decoder reads ([REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#hero-statuses)).
+   - `decodeSt` makes per-slot spans with a tier from `RP_TABLES.tiers`. `statusAt` picks a hero's active spans at the replay time, main first (tier, disable severity, newer start).
+   - A page without `st`, a failed job or a match without a demo leaves the map and the rows as they are.
+7. `pg_replay_tables.js` turns ids into hero abilities, cooldowns per level, charges per level, cast timing and item modifiers. Building positions come from the demo-derived `BUILDINGS` table in `pg_replay.js`.
+8. Closing the page drops the map. The decoded match stays until another match opens, and the coach's drawing is cleared then.
+   - Texture memory of the volume is 486 MB if the textures stay uncompressed RGBA (not measured; [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#textures-and-packing-final-build-8)).
 
-Details and the evidence behind each choice: [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#pg_replayjs).
+Details and evidence for each choice: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md).
 
 ## How the buildings are drawn
 
-- **SHADER** (default): the map is dl_midtown's collision mesh as 47 world-height layers (115 units each, `Z0` = -1066, so the street at about 256 sits mid layer 11), drawn as a stack of 48 leaves painted bottom to top: one layer per `Image` (`volPanel`), and one ziplines `Image` among them. Every layer is a **bare `Image`** of its own `rp_vol_L.vtex` with `-s2-mix-blend-mode: hue` (`.RPCityImg`), which makes Panorama use the building shader in `raw/`; a bare transformed Image is drawn straight to the screen per pixel, whereas a transformed Panel with children is rasterised into its own render target at layout size and then stretched (blurred when zoomed; 3x layout on 239 panels also lost the device). Evidence: `.tmp/re/panorama/FINDINGS.md`. See the data flow below.
-- **LAYERS**: the level images (`rp_wall_NN` washed by height, `rp_roof_NN`), no shader. Use it on Vulkan: the shader file is read by DirectX 11 only, and a script cannot tell which renderer runs. The switch rebuilds the map. LAYERS is unchanged by the volume work: the level images, 109 leaves, the ziplines at `LANES_H` 100.
-- **Indoors**: rooms are opened in the level data itself (`gen-replay-map.py --open-indoors`), so both modes show them; `rp_ground` draws them in a lighter floor colour.
-- **Shipping**: the shader file replaces the stock Panorama pixel shader for every draw while pak11 is installed. Blend mode 0 (every stock panel) is byte-identical to stock; the other variants of modes 1-8 are a plain alpha-over stub (stock CSS uses none of them). Each DXBC blob must keep its stock size (2,272 bytes for each replaced `hue` variant; the buildings code is 2,260 B, padded: the pad chunk needs 12 B, so the code may be up to 2,260 B or exactly 2,272; a different size breaks every Panorama draw), so the shader is small. Evidence and rules: [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#match-replay-v3) and the repository's `docs/2026-12-19-panorama-custom-shader-research.md`.
-
-## The relay and deadlock-api
-
-The relay is the hpv2-store page `dps/v1` (<https://hantu-raya.github.io/hpv2-store/dps/v1/>, local clone `D:/hpv2-store`), loaded in a hidden `CitadelHTMLPanel`. The board sends a request as `DPS1:` plus JSON in the URL fragment and reads the reply from the page title (the game cuts `HTMLTitle` at 4096 characters, so long replies are chunked). The page keeps the saved rows in `localStorage` (key `hantu.detailed_postgame.v1/prefs`, at most 512 characters) in Steam's CEF profile and is the only part that reaches the network, at `https://api.deadlock-api.com/v1/matches/` (15 s timeout). It also carries the item-name table (`ITEM_NAMES`, written by `gen-item-names.js`). The same page is used by Observer HUD's board (pak10), so a change to it must keep both boards working.
-
-The paths need a relay whose `hello` lists `pt` (mp v3, ev v7 and v8, hpv2-store 2026-12-21); an older page still gives the replay on the metadata's seconds. The mod needs a relay with op `mp` v2 and op `ev` (hpv2-store commit 5738333, 2026-12-20). An older page makes the replay say "THE REPLAY PAGE IS OUT OF DATE". Version 9 of op `ev` (hello lists `cdd`, hpv2-store f6887a3, 2026-12-22) reads the demo's own cooldown tables. The exact cooldowns need op `cd` (version 5, 88a14db) and the troopers op `tr` (version 6, 98928f2, 2026-12-21). `hello` lists them (`r,w,it,mp,ev,cd,tr`), and the replay asks only for what the page lists. `pg_replay.js` loads the page as `dps/v1/?ev=11`. Bump that number whenever the page's ops change: CEF keeps a GitHub Pages page about 10 minutes, and an older cached page answers a new request badly.
-
-Working on the page: edit the worktree `D:/hpv2-store-rift-koth` (branch `rift-koth`) and push it with `git push origin HEAD:main`. GitHub Pages serves main within a minute. Then `git pull` the validator's clone at `.tmp/hpv2-store` (the build reads it through `DPS_PREFS_PAGE`). A request for an older version must give the same text byte for byte: the relay tests in `.tmp/re/` check that ([BUILD.md](BUILD.md#relay-tests)).
+- **SHADER** (default): the map is dl_midtown's collision mesh as 47 world-height layers, 115 units each, from `Z0` = -1066, so the street at about 256 sits in the middle of layer 11.
+  - The layers are 47 leaves painted bottom to top, one per `Image` (`volPanel`).
+  - Every layer is a bare `Image` of its own `rp_vol_L.vtex` with `-s2-mix-blend-mode: hue` (`.RPCityImg`), which makes Panorama use the building shader in `raw/`.
+  - The Image must stay bare. A bare transformed Image is drawn straight to the screen per pixel. A transformed Panel with children is rasterised into its own render target at layout size and then stretched: blurred when zoomed, and 3x layout on 239 panels also lost the device. Evidence: `.tmp/re/panorama/FINDINGS.md`.
+- **LAYERS**: the level images (`rp_wall_NN` washed by height, `rp_roof_NN`), no shader, over `rp_ground` and `rp_lanes` (at `LANES_H` 100).
+  - Use it on Vulkan. Only DirectX 11 reads the shader file, and a script cannot tell which renderer runs.
+  - The switch rebuilds the map.
+- **Lane cables**: `ZIPS`, the three zipline paths from the map's entity lump, drawn in both modes at their real height (user 2026-12-20: "make the ziplines also have elevation").
+  - They draw on top of the map (user: "the lane should also render on top of the 3d map"). Drawn between the layers, stretches behind taller blocks went missing.
+  - The HEIGHT cut and FOLLOW never cut them (user: "lanes should not get cut on the height follow").
+- **Indoors**: rooms are opened in the level data itself (`gen-replay-map.py --open-indoors`), so both modes show them. `rp_ground` draws them in a lighter floor colour.
+- **Controls**: BUILDINGS (SHADER or LAYERS), HEIGHT, TRAILS and DRAW are in the settings menu (`#RPMenu`), opened by the burger button at the right end of the control bar. The bar holds play, speed, time, track, 2D, 3D and RESET VIEW.
+- **Shipping**: the shader file replaces the stock Panorama pixel shader for every draw while pak11 is installed.
+  - Blend mode 0 (every stock panel) is byte-identical to stock.
+  - The other variants of modes 1 to 8 are a plain alpha-over stub. Stock CSS uses none of them.
+  - Each DXBC blob must keep its stock size, or every Panorama draw breaks: 2,272 bytes for each replaced `hue` variant.
+  - The buildings code is 2,260 B. The pad chunk needs 12 B, so the code may be up to 2,260 B or exactly 2,272. The shader must therefore stay small.
+  - Evidence and rules: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#shipping-the-shader-and-the-two-modes) and the repository's `docs/2026-12-19-panorama-custom-shader-research.md`.
 
 ### Data flow: the map's volume (SHADER)
 
-1. `scripts/gen-replay-volume.py` reads the game's `maps/dl_midtown/world_physics.vmdl_c` (exported to `.glb` by Source2Viewer-CLI) and depth-peels the solid collision groups from below in plan view at 2048 px, so floors under roofs, rooms, tunnels and the decks under bridges are kept (one height per point, the first map, lost them, and a hero's elevation means nothing without them). A top that follows another top with no bottom face between them (a bridge deck lying on a pier) is kept as a slab `THIN` 16 units thick, like any lone up-facing plane; the peel dropped it until 2026-12-21, which left holes in the mid bridge. With every top the peel records its height inside its layer and its face's normal. Cleaning, in order: the playable outline clears everything outside it; each layer is smoothed (Gaussian, sigma `SMOOTH` 2 texels, cut at 0.5) and pieces and holes under 300 texels (`MIN_TEXELS`, about 180 x 180 world units) are dropped, which removes railings and posts; `add_walls` draws the steep collision faces (|normal z| < 0.3, at least 120 units tall, long side at least 48 units: 85,774 faces) 3 texels wide into every layer they span; `tidy()` joins diagonal-only texel contacts (4,841 texels), fills one-layer gaps in thin walls (58,992) and raises tops narrower than `LEDGE` 4 texels beside the layer above (within `LEDGE_NEAR` 3) into it, bottom up (608,370). `add_walls` exists because the facades are one-sided, zero-thickness vertical planes that a plan-view depth peel cannot see, although physics holds them (93 % of the render mesh's wall voxels below z 1700 are covered by the solid groups used; the render meshes add only trim and signs above about 1700): `.tmp/re/midtown/FINDINGS.md`. `tidy()` exists because the speckles, light lines and one-texel ledges it removes drew live on walls (replay16/17). The tops' heights are smoothed (`H_SMOOTH` 1 texel, masked: kerbs and peel noise, not ramps), and a top the cleaning set takes the nearest measured height within `H_FILL` 4 texels, else its layer's full height.
-2. It packs one layer a texture into 47 textures `rp_vol_0..46` (`PER_TEX` 1, `TEXTURES` 47; 1608 x 1608: `OUT` 1536 texels over the map, 0.75 of the 2048 the layers are made at, plus `PAD` 36 empty ones on every side), alpha 255. **Red, the coverage**: 0.5 + d / (2 `COV_S`), d the signed distance in texels to the layer's outline (+ inside, `COV_S` 2). The outline is the 0.5 contour of the layer's mask blurred by `COV_SIGMA` 1 texel, and the distance is taken from the blur (sigma sqrt(2) erfinv(2 g - 1)). A bilinear sample of a distance is exact on a straight edge at any angle, so the shader's test "over 0.5" draws a line where one value for outline and height drew a comb. The mask is the layer's solid plus the virtual texels at a ramp's foot; parts 2 to 3 texels thin (the `add_walls` facades) are grown by a texel and pulled back `THIN_IN` 0.35 (`thicken`), so they survive the smaller texture. **Green, the value**, with no outline in it (every top's value is spread past the outline): `V_VIRTUAL` 0.49 = nothing, at the foot of a low ramp; `V_BASE` 0.5 + `V_SPAN` 0.4 x h = solid up to h of the layer's height; `V_COVER` 1.0 = solid with the layer above standing on it. Where the layer above stands on it the value climbs as a ramp over the covered part's own distance (`cover_ramp`): a low top's face rises to 0.9 over one texel and ends `RAMP_IN` 0.25 under the wall above; a top at the layer's top passes 0.9 to 0.925 (the shader's highlight band) in the half texel before the wall's foot (`RAMP_OUT` 0.5). The value's bytes are rounded up (a full top rounded down sat 1 world unit under the layer above: a slit at a steep tilt). **Blue, the light**: half the factor a roof's colour is multiplied by (0.5 on flat ground), a hillshade from the collision mesh's own face normals under a light fixed in the north-west (`SH_AZ` 315, weights `SH_K` 1.0 and `SH_D` 0.4, range 0.6 to 1.4, a slope under `SH_DEAD` 0.10 is flat), median-filtered over 5 texels (a roof's raised rim keeps the roof's light: with the outline drawn where it is, every rim was a dark or a light line), copied `SH_SPREAD` 4 texels past each top, and falling to `WALL_TONE` 0.09 from half a texel under the wall above. Panorama decodes RGB as sRGB and premultiplies it by alpha, so every byte is the sRGB encoding of the value the shader should read. It writes the `REPLAY-VOL` block in `pg_replay.js` (`VOL`: `z0`, `dz`, `layers`, `perTex`, `textures`, `tex`, `pad`, `roof`). `--from-textures` reads the layers back from the coverage and the value (about: a grown facade comes back a texel wider). The earlier packings (v6: one bit per layer in the alpha of seven textures; three layers a texture; build 7: two layers a texture, one value for outline and height) are history in [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#match-replay-volume-builds-1-to-7) and [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#match-replay-volume-build-8).
-3. `pg_replay.js` builds the layer Images from `VOL` and gives each the wash colour below. `scripts/shader/buildings.hlsl` (compiled into the pak's shader by `gen-replay-shader.py`, whose constants must equal `VOL`) marches each screen pixel through the layer's slab (below) and shades the hit. The validator compares `VOL`, the generators' constants and the shader.
+```mermaid
+flowchart LR
+  W[world_physics.vmdl_c] -- Source2Viewer-CLI --> G[glb in .tmp/dlm/phys]
+  G -- gen-replay-volume.py --> T[rp_vol_0..46 + VOL block in pg_replay.js]
+  T --> J[pg_replay.js: one Image per layer, wash = layer number]
+  H[buildings.hlsl] -- gen-replay-shader.py --> V[raw/.../panorama_pc_50_ps.vcs]
+  J --> D[screen: the shader marches each pixel]
+  V --> D
+```
 
-**The wash encoding** (`wash-color`, sRGB-encoded in the script so the shader gets the linear values, `hexLinear`; `volWash`): the red channel carries (layer + 1) / 47 and the other two are 0: `#280000` for layer 0, `#8a0000` for the street's layer 11, `#ff0000` for layer 46. The shader takes the layer's number from the channels' sum (rounded: the wash is 8 bits of sRGB); a layer has its own texture, so there is no channel to pick. The vertex shader receives CPU-projected clip x, y, w and interpolates perspective-correct (`.tmp/re/panorama/FINDINGS.md`).
+1. `scripts/gen-replay-volume.py` reads the game's `maps/dl_midtown/world_physics.vmdl_c`, exported to `.glb` by Source2Viewer-CLI.
+   - It depth-peels the solid collision groups from below in plan view at 2048 px, so floors under roofs, rooms, tunnels and the decks under bridges are kept. One height per point, the first map, lost them, and a hero's elevation means nothing without them.
+   - A top that follows another top with no bottom face between them (a bridge deck lying on a pier) is kept as a slab `THIN` 16 units thick, like any lone up-facing plane. The peel dropped it until 2026-12-21, which left holes in the mid bridge.
+   - With every top the peel records its height inside its layer and its face's normal.
+   - Cleaning, in order: the playable outline clears every piece outside it, `add_walls` adds the render-mesh facades, `tidy()` removes speckles, light lines and one-texel ledges (they drew live on walls, replay16/17).
+   - The facades are needed because they are one-sided, zero-thickness vertical planes that a plan-view depth peel cannot see, although physics holds them. The solid groups used cover 93 % of the render mesh's wall voxels below z 1700, and the render meshes add only trim and signs above about 1700 (`.tmp/re/midtown/FINDINGS.md`).
+   - The tops' heights are smoothed (`H_SMOOTH` 1 texel, masked: kerbs and peel noise, not ramps). A top set by the cleaning takes the nearest measured height within `H_FILL` 4 texels, else its layer's full height.
+2. It packs one layer a texture into 47 textures `rp_vol_0..46` (`PER_TEX` 1, `TEXTURES` 47), alpha 255.
+   - Size: 1608 x 1608. `OUT` 1536 texels cover the map (0.75 of the 2048 the layers are made at), plus `PAD` 36 empty texels on every side.
+3. **Red, the coverage**: 0.5 + d / (2 `COV_S`), where d is the signed distance in texels to the layer's outline (+ inside, `COV_S` 2).
+   - The outline is the 0.5 contour of the layer's mask blurred by `COV_SIGMA` 1 texel. The distance is taken from the blur (sigma sqrt(2) erfinv(2 g - 1)).
+   - A bilinear sample of a distance is exact on a straight edge at any angle. One value for outline and height drew a comb instead of a line.
+   - The mask is the layer's solid plus the virtual texels at a ramp's foot.
+   - Parts 2 to 3 texels thin (the `add_walls` facades) are grown by a texel and pulled back `THIN_IN` 0.35 (`thicken`), so they survive the smaller texture.
+4. **Green, the value**, with no outline in it (every top's value is spread past the outline).
+   - `V_VIRTUAL` 0.49 is nothing, at the foot of a low ramp.
+   - `V_BASE` 0.5 + `V_SPAN` 0.4 x h is solid up to h of the layer's height.
+   - `V_COVER` 1.0 is solid with the layer above standing on it.
+   - Where the layer above stands on it, the value climbs as a ramp over the covered part's own distance (`cover_ramp`). A low top's face rises to 0.9 over one texel and ends `RAMP_IN` 0.25 under the wall above. A top at the layer's top passes 0.9 to 0.925 (the shader's highlight band) in the half texel before the wall's foot (`RAMP_OUT` 0.5).
+   - The value's bytes are rounded up: a full top rounded down sat 1 world unit under the layer above, a slit at a steep tilt.
+5. **Blue, the light**: half the factor a roof's colour is multiplied by (0.5 on flat ground).
+   - It is a hillshade from the collision mesh's own face normals under a light fixed in the north-west (`SH_AZ` 315, weights `SH_K` 1.0 and `SH_D` 0.4, range 0.6 to 1.4, a slope under `SH_DEAD` 0.10 is flat).
+   - It is median-filtered over 5 texels, copied `SH_SPREAD` 4 texels past each top, and falls to `WALL_TONE` 0.09 from half a texel under the wall above.
+   - A roof's raised rim keeps the roof's light: with the outline drawn where it is, every rim was a dark or a light line.
+6. Panorama decodes RGB as sRGB and premultiplies it by alpha, so every byte is the sRGB encoding of the value the shader should read.
+7. The generator writes the `REPLAY-VOL` block in `pg_replay.js` (`VOL`: `z0`, `dz`, `layers`, `perTex`, `textures`, `tex`, `pad`, `roof`). `--from-textures` reads the layers back from the coverage and the value (approximately: a grown facade comes back a texel wider).
+8. `pg_replay.js` builds the layer Images from `VOL` and gives each the wash colour below.
+9. `scripts/shader/buildings.hlsl` (compiled into the pak's shader by `gen-replay-shader.py`, whose constants must equal `VOL`) marches each screen pixel through the layer's slab and shades the hit. The validator compares `VOL`, the generators' constants and the shader.
 
-**The per-pixel march** (`buildings.hlsl`). For each screen pixel and layer: tan(incidence) from |ddy(uv)| / |ddx(uv)|; n = tan x `SPP` 8.2143 texels across the slab, with no cap (`PITCH_MAX` 76 keeps n under 33 at the centre of the view). The march runs along -ddy(uv) from the slab's top to its bottom, the last sample on the bottom. Each sample is one bilinear `SampleLevel` of coverage, value and light. At depth d into the slab (0 its top, 1 its bottom) a sample is solid when the coverage is at least 0.5 and the value reaches `VTOP` 0.9 - `VSPAN` 0.4 x d. Outside the outline the step is the distance to it x 0.9 (`SD2`: sphere tracing, so the march lands on the outline and takes about half the samples of build 7); inside, `HS` 0.125 of a texel. A hit whose previous sample was outside the outline came in through the side: a **wall**, the height colour x `W0` 0.18. Otherwise it came down onto a surface: a **roof**, the height colour x the light, weighted by saturate(`JB` - `JA` x rise), the rise of the value from the previous sample to half a texel ahead (1 up to 0.045, 0 from 0.075): a **face** inside an outline (a setback under the layer above, a kerb) gets the walls' tone, and so does a solid the HEIGHT cut goes through (over `VCOV` 0.925). The walls' tone fades in with the tilt: every hit is at least saturate(1 - `WK` 0.5 x n) a roof, so 2D shows no dark slivers of walls away from the screen's centre and no face lines (a cut solid is dark there by its light). On a roof in the band `VTOP`..`VCOV` the **highlight** `EDGE` is added, x saturate(min(rise x `EJ` 50, screen px per texel x tan x `EK` 0.4)): none top-down, and none on a wall's foot seen edge-on (the value does not rise along the ray there). A hit is opaque and a miss is discarded. The layers paint bottom to top, so a higher layer's hit covers a lower one's. Known limits: an edge is hit or discard (one pixel of aliasing); corners are rounded by about a texel (14 world units); details in [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#match-replay-volume-build-8).
+Earlier packings (one bit per layer in the alpha of seven textures, three layers a texture, two layers a texture with one value for outline and height) failed: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#rejected-and-superseded-approaches).
 
-**The look** is in [DESIGN.md](guide/DESIGN.md#buildings-look-shader). The colour follows the true height through every layer (`SA`, `SB`, `SC` in `gen-replay-shader.py`: the street's colour at the street, darker under it, `ROOF_HI` at the top of the top layer), x the teams' tint along the map's north-south axis (`TINTM`, `TINTM0`: sapphire north, amber south; they map the padded texture's v back to the map's). v6's NPR rim (a line within `RIM` px of a roof's drop) was replaced by the highlight above; the walls' tone still fades in with the tilt (`WK`), for 2D.
+**The wash encoding** (`wash-color`, sRGB-encoded in the script so the shader gets the linear values, `hexLinear`, `volWash`):
 
-**One Image per layer.** The walls are not stacked copies of the footprint any more (v5 drew 6 panels per layer, 239 leaves, to hide the gaps a tilted stack shows): the shader marches the slab per pixel, so walls are solid from any pitch up to `PITCH_MAX` 76, and a layer is one bare Image. Panorama keeps an Image's texture at the panel's own pixel size: a debug shader read `GetDimensions` back live (2026-12-20) as about 800 px for the 2048 px `rp_vol_t` in a 929 px layout at 1600 x 900, so v6's bit-packed alpha was averaged along every edge (speckles, white streaks) and the map blurred when zoomed; `texturewidth` / `textureheight` did not change it. Each volume Image (and the ziplines) is therefore laid out k = texture px / (map px x ui scale) times larger, texel for pixel, and `writeLeaves` moves it k times as far and scales it by zoom / k (`texK`); the fetched bits then matched the PNG exactly and isolated-pixel noise at zoom 4 fell from about 35,000 to 300 pixels. The panel is the whole texture, so it is `VOL.pad` texels wider than the map on every side and centred (`volPanel`: side = map px x `tex` / (`tex` - 2 `pad`)). The game draws a layer only over its panel, and the march starts up to tan(76) x 8.21 = 33 texels before what it hits: while the panel was exactly the map (build 6, 2048 px), a tower 18 texels from the south edge lost the lower part of its upper layers at a steep tilt and the layers under them showed through as light dashes (live 2026-12-21; [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#match-replay-volume-builds-1-to-7)). Since build 8 the textures are 1608 px (the map's 1536 plus `pad` 36). v5's panel-per-layer text is history in [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#match-replay-v5).
+- The red channel carries (layer + 1) / 47 and the other two are 0.
+- Layer 0 is `#280000`, the street's layer 11 is `#8a0000`, layer 46 is `#ff0000`.
+- The shader takes the layer's number from the channels' sum, rounded (the wash is 8 bits of sRGB). A layer has its own texture, so there is no channel to pick.
+- The vertex shader receives CPU-projected clip x, y, w and interpolates perspective-correct (`.tmp/re/panorama/FINDINGS.md`).
 
-**Ziplines.** In SHADER mode the ziplines leaf sits at `ZIP_H` 750 above the street (world 1006), placed in the stack after layer 17's top (1004), where the zipline medians from deadlock-api's `zipline_paths` are (1008, 1024, 1248); at the old height of 100 the buildings hid 70 to 88 % of them. In LAYERS mode they stay at `LANES_H`.
+**The per-pixel march** (`buildings.hlsl`), for each screen pixel and layer:
 
-**The tools panel.** BUILDINGS (SHADER / LAYERS) and HEIGHT sit in `.RPMapTools`, a panel at the top right over the right team (404 px wide, `margin-top` 168 px), not in the control bar, so the bar's time track keeps its room. The bar holds play, speed, time, track, 2D, 3D, RESET VIEW and TRAILS.
+- tan(incidence) comes from |ddy(uv)| / |ddx(uv)|. n = tan x `SPP` 8.2143 texels across the slab, with no cap (`PITCH_MAX` 76 keeps n under 33 at the centre of the view).
+- The march runs along -ddy(uv) from the slab's top to its bottom, the last sample on the bottom. Each sample is one bilinear `SampleLevel` of coverage, value and light.
+- At depth d into the slab (0 its top, 1 its bottom) a sample is solid when the coverage is at least 0.5 and the value reaches `VTOP` 0.9 - `VSPAN` 0.4 x d.
+- Outside the outline the step is the distance to it x 0.9 (`SD2`, sphere tracing), so the march lands on the outline and takes about half the samples of build 7. Inside, the step is `HS` 0.125 of a texel.
+- **Wall**: a hit whose previous sample was outside the outline came in through the side. It gets the height colour x `W0` 0.18.
+- **Roof**: otherwise the hit came down onto a surface. It gets the height colour x the light, weighted by saturate(`JB` - `JA` x rise), where rise is the rise of the value from the previous sample to half a texel ahead (1 up to 0.045, 0 from 0.075).
+- **Face**: a hit inside an outline whose value climbs (a setback under the layer above, a kerb) gets the walls' tone. So does a solid cut by HEIGHT (over `VCOV` 0.925).
+- The walls' tone fades in with the tilt: every hit is at least saturate(1 - `WK` 0.5 x n) a roof. 2D therefore shows no dark slivers of walls away from the screen's centre and no face lines. A cut solid is dark there by its light.
+- **Highlight**: on a roof in the band `VTOP` to `VCOV`, `EDGE` is added, x saturate(min(rise x `EJ` 50, screen px per texel x tan x `EK` 0.4)). There is none top-down, and none on a wall's foot seen edge-on (the value does not rise along the ray there).
+- A hit is opaque and a miss is discarded. The layers paint bottom to top, so a higher layer's hit covers a lower one's.
+- Known limits: an edge is hit or discard (one pixel of aliasing), and corners are rounded by about a texel (14 world units). Details: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#the-march-and-the-look-final).
+
+**The look** is in [DESIGN.md](guide/DESIGN.md#buildings-look-shader).
+
+- The colour follows the true height through every layer (`SA`, `SB`, `SC` in `gen-replay-shader.py`): the street's colour at the street, darker under it, `ROOF_HI` at the top of the top layer.
+- It is multiplied by the teams' tint along the map's north-south axis (`TINTM`, `TINTM0`: sapphire north, amber south). These map the padded texture's v back to the map's.
+
+**One Image per layer.**
+
+- The shader marches the slab per pixel, so walls are solid at any pitch up to `PITCH_MAX` 76. Stacking copies of the footprint to hide the gaps is not needed (it took 239 leaves).
+- Panorama keeps an Image's texture at the panel's own pixel size. A debug shader read `GetDimensions` back live (2026-12-20) as about 800 px for the 2048 px `rp_vol_t` in a 929 px layout at 1600 x 900. Bit-packed alpha was therefore averaged along every edge (speckles, white streaks) and the map blurred when zoomed. `texturewidth` and `textureheight` did not change it.
+- So each volume Image is laid out k = texture px / (map px x ui scale) times larger, texel for pixel, and `writeLeaves` moves it k times as far and scales it by zoom / k (`texK`). The fetched bits then matched the PNG exactly, and isolated-pixel noise at zoom 4 fell from about 35,000 to 300 pixels.
+- The panel is the whole texture, so it is `VOL.pad` texels wider than the map on every side and centred (`volPanel`: side = map px x `tex` / (`tex` - 2 `pad`)).
+- The padding is needed because the game draws a layer only over its panel, and the march starts up to tan(76) x 8.21 = 33 texels before what it hits. With the panel exactly the map (2048 px), a tower 18 texels from the south edge lost the lower part of its upper layers at a steep tilt, and the layers under them showed through as light dashes (live 2026-12-21; [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#rejected-and-superseded-approaches)).
+
+## The relay and deadlock-api
+
+The relay is the hpv2-store page `dps/v1` (<https://hantu-raya.github.io/hpv2-store/dps/v1/>), loaded in a hidden `CitadelHTMLPanel`.
+
+- A request is `DPS1:` plus JSON in the URL fragment. The reply is read from the page title.
+- The game cuts `HTMLTitle` at 4096 characters. The replay's long replies are chunked; the board's are not ([reply sizes](#reply-sizes)).
+- The page keeps the saved rows in `localStorage` (key `hantu.detailed_postgame.v1/prefs`, at most 512 characters) in Steam's CEF profile.
+- The page is the only part that reaches the network: `https://api.deadlock-api.com/v1/matches/` (15 s timeout), its `demo/query` jobs and `demo/schema`.
+- It also carries the item-name table (`ITEM_NAMES`, written by `gen-item-names.js`).
+
+| Op | Current version | Returns | Asked by | Payload tag |
+|---|---|---|---|---|
+| `hello` | protocol 1 | `o: "ready"`, the protocol, the record size limit, the page URL and the list of ops and capabilities | board, replay | none (JSON) |
+| `r` | none | the saved row record, or `x: 0` | board | none (JSON record, `v: 1`) |
+| `w` | none | `ok` after storing the record sent in `c` | board | none (JSON) |
+| `it` | none | one hero's purchases `[item class, bought s, sold s]` (0 = kept), or `x: 0`. A reply too long for a title keeps only the items held to the end | board | none (JSON) |
+| `mp` | 3 (2 without `pt`) | the match metadata as replay text, in chunks: positions, deaths, objectives, and from RP2 every purchase and the mid-boss kills | replay | `RP3` (`RP2`) |
+| `ev`, events | 7 (4 without `pt`) | demo events, hero heights, rifts, net worth, zipline node owners and, from version 7, hero paths, in chunks | replay | `EV5` (`EV4`) |
+| `ev`, cooldowns | 9 (8, 6 or 5 on older pages) | exact cooldown windows, charges and, from version 6, trooper tracks, in chunks | replay | `CD2` (`CD1` for version 5) |
+| `st` | 2 (1 without `st2`) | per-hero status spans with the applying ability and caster, in chunks | replay | `SP2` (`SP1`) |
+
+- `hello` lists `r,w,it,mp,ev,cd,tr,pt,st,st2,cdd`. `cd`, `tr`, `pt`, `st2` and `cdd` are capabilities that select a version, not ops.
+- The replay asks only for what the page lists.
+- A page without `mp` makes the replay say "THE REPLAY PAGE IS OUT OF DATE".
+- The full paths need a page that lists `pt` (hpv2-store, 2026-12-21). An older page still gives the replay on the metadata's seconds.
+- Op history on hpv2-store: `mp` v2 and `ev` in commit 5738333, `cd` (version 5) in 88a14db, `tr` (version 6) in 98928f2, `pt` (`mp` v3, `ev` v7) in 7d25259, `st` in 1498b84, `st2` in 49ac2a4, `cdd` (version 9) in 2cba4b0 and f6887a3.
+- A request for an older version must give the same text byte for byte. The relay tests check that ([BUILD.md](BUILD.md#relay-tests)).
+
+**Page URL.** `pg_replay.js` loads `dps/v1/?ev=11` (`PAGE_URL`). Bump that number whenever the page's ops change: CEF keeps a GitHub Pages page about 10 minutes, and an older cached page answers a new request badly. The board loads the same page without a query string (`PREFS_URL`).
+
+**Observer HUD.** Board builds of Observer HUD that use `dps/v1` (the local `observer_hud/` copy in this repository does) share the page, so keep `r`, `w` and `it` compatible. Current Observer HUD source (repository `deadlock-night-shift-hackathon`) points its board at `observer-hud-store/board/`.
+
+### Reply sizes
+
+| Transport | Size | Rule |
+|---|---|---|
+| Board (`r`, `w`, `it`) | one title per reply, no chunks | The page's `MAX_TITLE` is 3,800 characters (`DPS1:` plus the JSON). Only `it` is checked against it: a longer reply drops the sold items and is not measured again. The saved record is at most 512 characters (`MAX_RECORD`) |
+| Replay (`mp`, `ev`, `st`) | 3,500 characters of text per chunk (`REPLAY_CHUNK` for `mp`, `EV_CHUNK` for `ev` and `st`) | The request names the chunk `k`; the reply gives the count `n`, `k` and the text `d`. `pg_replay.js` asks for `k` = 0 to `n` - 1 and joins them. It waits 25 s for chunk 0 and 8 s for each later one |
+
+### Record layouts
+
+A payload is `|`-separated sections, and a list section holds `,`-separated records of `.`-separated fields. The page's encoders define them; the decoders are in `pg_replay.js`.
+
+**RP2 and RP3** (`replayText`, `decode`), all numbers decimal:
+`RP3|duration_s|interval_s|players|deaths|objectives|positions|buys|midboss`
+
+| Section | Record |
+|---|---|
+| players | `slot.hero.team.account.n` (`n` = position samples) |
+| deaths | `victim.t.killer.x.y` (seconds; `killer` -1 if the metadata names none; world units) |
+| objectives | `id.team.t` |
+| positions | no separators: 5 characters of the URL-safe base64 alphabet per sample, players in order: x (2), y (2, 0 = north edge), health 0 to 63 (0 = dead) |
+| buys | `slot.t.id.upgradeId.sold.info` |
+| midboss | `t.killed.claimed` (team 0 or 1, 9 = none) |
+
+- A buys record is one `players[].items[]` row of the metadata, abilities and shop items alike, in metadata order: `t` is `game_time_s`, `id` is `item_id`, `upgradeId` is `upgrade_id`, `sold` is `sold_time_s` (0 = kept), `info` is `upgrade_info`. On an ability's rows the number of bits set in `info >> 16` is its level.
+- RP3 differs from RP2 only in the positions: each path is cut to its samples on the 1 s grid.
+
+**CD1** (`cdBuild`, `decodeCd`): `CD1|record,record,...`
+
+- A window record is `slot.kind.id.gap.len.gap.len...`. `slot`, `kind` and `id` (the MurmurHash2 id) are decimal. `gap` and `len` are base 36, in match deciseconds. `gap` counts from the previous window's end (the first from 0), `len` is the window's length.
+- `kind`: 0 to 2 ability slots 1 to 3, 3 the ultimate, 4 to 7 the recharges of slot `kind` - 4, 9 an active item, 13 an item's recharges.
+- A charges record is `slot.kind.id.d0.n0.d1.n1...` with `kind` 20 to 23 (slot `kind` - 20): `d` is the time since the previous change (the first from 0), `n` the charges from then on, both base 36.
+- The decoder keys a record by `slot.kind`, and by `slot.kind.id` for kinds 9 and 13.
+- CD2 is `CD2|` + CD1's records + `|` + the trooper tracks. The client passes the records to `decodeCd` and the tracks to `decodeTroopers`.
+
+**SP1 and SP2** (`stBuild`, `stBuild2`, `decodeSt`): `SP1|ids|records` or `SP2|ids|records`
+
+- `ids` are the ability ids the records name, base 36.
+- A record is `slot.state.start.dur.ab.caster`. Every field is base 36, so slots 10 to 12 are `a` to `c`.
+- `start` and `dur` are match deciseconds. SP1's `start` is the time itself. SP2's is the gap from the same slot's previous record's start (the first from 0). `dur` is at least 1.
+- `ab` is an index into `ids` and `caster` a slot. Both are empty when no ability was found, and `caster` also when it is unknown.
+
+| State | SP1 and SP2 | State | SP2 only |
+|---|---|---|---|
+| `0` | stun | `5` to `9` | curse, root, hex, chained, Eternal Night |
+| `1` | silence | `a`, `b`, `c` | dragged, pulled down, fear |
+| `2` | sleep | `d`, `e` | blind, crow (estimated) |
+| `3` | cube | `f`, `g` | disarm, bleed (estimated) |
+| `4` | ability movement | | |
+
+For an estimated state (13 to 16) the start is exact and the end is the ability's base duration, cut at the victim's death.
+
+**Working on the page.**
+
+1. Edit the worktree `D:/hpv2-store-rift-koth` (branch `rift-koth`).
+2. Run the relay tests ([BUILD.md](BUILD.md#relay-tests)).
+3. Push with `git -C D:/hpv2-store-rift-koth push origin HEAD:main`. GitHub Pages serves main within a minute.
+4. Update the validator's clone with `git -C D:/Deadlock-mods-collection/.tmp/hpv2-store pull`.
+
+The clone `D:/hpv2-store` is stale. Do not read the page from it.
 
 ## Fork of Observer HUD's board
 
-The board is a fork of Observer HUD's Night Shift board (`observer_hud/panorama/**/observer_hud/pg_*`, forked 2026-10-29 from commit 5b0c767) and the two are kept in sync both ways by hand; the sync rules and the removed parts are in [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#fork-of-observer-huds-board). `pg_tokens.css`, the icon copies and the validator's synthetic dashboard VM come from there. The MATCH REPLAY page, the credit strip and the relay's replay ops are pak11 only.
+- The board is a fork of Observer HUD's Night Shift board (`observer_hud/panorama/**/observer_hud/pg_*`, forked 2026-10-29 from commit 5b0c767).
+- The two are kept in sync both ways by hand. The sync rules and the removed parts are in [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#fork-of-observer-huds-board).
+- `pg_tokens.css`, the icon copies and the validator's synthetic dashboard VM come from there.
+- The MATCH REPLAY page, the credit strip and the relay's replay ops are pak11 only.
