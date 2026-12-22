@@ -11,7 +11,7 @@ A Deadlock mod that shows player ranks in game and adds profile charts.
 - **Hover card:** for players without Deadlock's own stats row, favorite hero, matches and kills.
 - **Missing enemies**, first eight minutes: a `MISSING` portrait label and an announcement with hero icons.
 - **Profile page:** `VS COMMUNITY`, `Rank History`, playstyle radar. If match history fails, up to nine recent matches still appear. Missing stats are filled from public match records.
-- **Shortcuts:** StatLocker, Player Profile and Copy Account ID in player menus; clickable names on the post-game scoreboard; a Watch button in Escape.
+- **Shortcuts:** StatLocker, Player Profile and Copy Account ID in player menus; clickable names on the post-game scoreboard.
 - **Switch:** `Top bar rank icons` ON / OFF on profiles, remembered. Averages stay.
 
 ## Editions

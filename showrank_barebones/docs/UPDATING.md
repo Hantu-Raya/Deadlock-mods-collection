@@ -25,7 +25,7 @@ The eight layouts in `panorama/layout/` are stock files plus the additions below
 | --- | --- | --- |
 | `citadel_hud_top_bar.xml` `77b86229` (6871) | `SRNotificationRoot` (missing lane); `SRSettingsPage`; `SRMatchSensor`; `SRTeamAverageLayer` with `SRAverage{Friendly,Enemy}Image` and each `...ImageBadge` (holds a `CitadelRankedBadgeMini`) | Script, CSS, announcement CSS (missing lane) |
 | `citadel_hud_top_bar_player.xml` `37c2518b` (6905) | `SRTopbarPlayerName` (`{s:player_name}`), `SRTopbarRankImage`, `SRTopbarRankImageBadge` (mini badge, scale 18.75% inline), `SRTopbarRankSpinner`, `SRMissingIndicator` and its label (missing lane) | CSS; root `onload` calls `SRCardAdded` |
-| `hud_escape_menu.xml` `37c2518b` (6905) | `SREscapeSensor`, a Watch button, `SRPartyBridge` (root's last child) | Script, CSS; `SREscapeOpen` on load and mouseover |
+| `hud_escape_menu.xml` `37c2518b` (6905) | `SREscapeSensor`, `SRPartyBridge` (root's last child) | Script, CSS; `SREscapeOpen` on load and mouseover |
 | `players_list_entry.xml` `573a4129` (6728) | `SRPlayerListRankImage`, `SRPlayerListRankImageBadge`, `SRPartyStack` (six icons) | CSS; row class `SRPlayerRow` |
 | `post_game/citadel_db_post_game_scoreboard_new.xml` `cc187883` (6828) | none | CSS, script; class `SRScoreboardName` on `PlayerName`; `SRScoreboardBind` on mouseover of it and `ScoreboardScrollContainer` |
 | `profile_card.xml` `573a4129` (6728) | `SRRankImage`, `SRRankImageBadge`; `SRCardStats` with `SRCard{Hero,HeroName,Matches,Kills}`; hidden `SRAccount`, `PSCContextAccount` | Script, CSS; class `SRProfileCard`; `SRRefresh` on mouseover |
@@ -54,7 +54,7 @@ The tests use a fake engine, so they still pass if Deadlock changes these.
 | --- | --- |
 | Events `StyleClassesChanged` (also for changes below the panel, none for text), `PanelStyleChanged` (bubbles), `ImageLoaded`, `ImageFailedLoad`, `HTMLTitle`, `HTMLURLChanged` | Nothing updates, or wakes constantly |
 | Events `CitadelShowProfilePageForAccount`, `CitadelShowProfilePage`, `CitadelMatchHistoryUpdated` (first argument: account) | Profile page and switch stay stale |
-| Dispatches `Activated`, `DismissAllContextMenus`, `DropInputFocus`, `CitadelShowMatchDetails`, `CitadelProfileShowMatchHistoryTab`, `CitadelShowWatchPage`, `CopyStringToClipboard`, `ExternalBrowserGoToURL` | That click or Escape pass does nothing |
+| Dispatches `Activated`, `DismissAllContextMenus`, `DropInputFocus`, `CitadelShowMatchDetails`, `CitadelProfileShowMatchHistoryTab`, `CopyStringToClipboard`, `ExternalBrowserGoToURL` | That click or Escape pass does nothing |
 | `TooltipVisible` on the `CitadelTooltip*` host | Hover cards show no rank |
 | `HealthVisible`, `Dead`, `Disconnected` on top bar cards; `GameTime` text `[-]m:ss`; `connectedToHideout`; `ShowEscapeMenu` on `CitadelHud` | Wrong MISSING marks; hideout or Escape not detected |
 | `HeroBadge.heroid` readable on top bar cards and Escape rows; `HeroImage` reloads for a new hero | No Escape ranks; stale card after a hero change |

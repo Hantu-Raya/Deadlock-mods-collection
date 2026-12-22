@@ -134,9 +134,6 @@
 					<Button id="Unstick" class="nav_menu_item minor" onactivate="CitadelConCommand( &apos;unstick&apos; );" onmouseover="CitadelUIShowTextTooltip( &apos;#DevMenu_UnstickHeroTooltip&apos; )" onmouseout="CitadelUIHideTextTooltip()">
 						<Label text="#DevMenu_UnstickHero" class="menuButtonLabel" />
 					</Button>
-					<Button class="nav_menu_item minor" onactivate="CitadelShowWatchPage( true )">
-						<Label text="#menu_watch" class="menuButtonLabel" />
-					</Button>
 				</Panel>
 				<Button id="changehero" class="nav_menu_item primary" onactivate="CitadelEscapeMenuChangeHero()">
 					<Label text="#menu_changehero" class="menuButtonLabel" />

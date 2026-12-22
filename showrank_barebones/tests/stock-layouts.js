@@ -47,12 +47,6 @@ const DELTAS = {
     })),
     { wrapper: 'ProfileStatsCommunityHeroScroll', reason: 'VS Community button and panel beside the hero list' },
   ],
-  'layout/hud_escape_menu.xml': [
-    {
-      added: (node) => !node.attributes.id && node.attributes.onactivate === 'CitadelShowWatchPage( true )',
-      reason: 'Watch button',
-    },
-  ],
 };
 
 // Where stock shows the team kill counts, from citadel_hud_top_bar.css. The layout tests keep our team averages below.

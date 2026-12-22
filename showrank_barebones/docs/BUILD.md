@@ -47,7 +47,7 @@ Restart Deadlock; watch VConsole for script errors.
 - **Hover sweep:** over many names, no card shows another player's data.
 - **Reused profile page:** open several players in turn, including a private one; nothing carries over. Check Rank History, VS Community and match blocks.
 - **Idle:** leave hideout, match, profile and Escape untouched; nothing flickers, reloads or logs.
-- **Links:** player menu, scoreboard names, Watch button.
+- **Links:** player menu, scoreboard names.
 
 ## A real match without the Watch page
 
