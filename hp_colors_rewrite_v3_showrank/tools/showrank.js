@@ -20,13 +20,18 @@ const OUTPUTS = { menu: MENU, topbar: TOPBAR };
 const SCRIPT = 's2r://panorama/scripts/showrank_barebones.vjs_c';
 const PIECES = {
   menuRoot: 'CitadelHudEscapeMenu',
-  handlers: ['onload', 'onmouseover', 'onmouseout'],
+  handlers: ['onload', 'onmouseover'],
+  menuStyles: ['showrank_barebones_topbar'],
+  // First Escape child: its style changes with .ShowEscapeMenu, which tells ShowRank the menu opened or closed.
+  sensorId: 'ShowRankBarebonesEscapeSensor',
   bridgeId: 'ShowRankBarebonesPartyBridge',
   topbarStyles: ['citadel_hud_game_announcements', 'showrank_barebones_topbar'],
-  notificationId: 'ShowRankBarebonesNotificationRoot',
+  // The topbar's leading ShowRank panels, in order and side by side, right before GradientBacker.
+  topbarHead: [['ShowRankBarebonesNotificationRoot', 'notification root'], ['ShowRankBarebonesSettingsPage', 'settings page'], ['ShowRankBarebonesMatchSensor', 'match sensor']],
   averageId: 'ShowRankBarebonesTeamAverageLayer',
   // Anchors in the stock topbar (the same stock layout tools/lib/stock-layouts.js patches); ShowRank is an unpinned live
   // dependency guarded by these anchors, so drift fails closed in readPieces/compose.
+  sensorAnchor: '\t\t<Panel id="EscapeBackground" ',
   notificationAnchor: '\t\t<Panel id="GradientBacker" />\n',
   averageAnchor: '\t\t<Panel id="StretBrawlContainer">\n',
 };
@@ -65,31 +70,43 @@ function block(text, id, label) {
 // from the structural spot this lane injects it at.
 function readPieces(srMenu, srTopbar) {
   srMenu = lf(srMenu); srTopbar = lf(srTopbar);
-  const scripts = [...section(srMenu, 'scripts', 'script includes').matchAll(/^\t\t<include src="[^"]+" \/>\n/gm)].map(match => match[0]);
-  if (!scripts.some(line => line.includes(SCRIPT))) throw new Error('ShowRank Escape layout lacks its script include ' + SCRIPT);
+  const scriptsOf = (text, label) => {
+    const lines = [...section(text, 'scripts', label + ' script includes').matchAll(/^\t\t<include src="[^"]+" \/>\n/gm)].map(match => match[0]);
+    if (!lines.some(line => line.includes(SCRIPT))) throw new Error('ShowRank ' + label + ' layout lacks its script include ' + SCRIPT);
+    return lines;
+  };
+  const stylesOf = (text, label, names) => {
+    const sheets = section(text, 'styles', label + ' style includes');
+    return names.map(name => {
+      const line = '\t\t<include src="s2r://panorama/styles/' + name + '.vcss_c" />\n';
+      if (!sheets.includes(line)) throw new Error('ShowRank ' + label + ' layout lacks its style include ' + name);
+      return line;
+    });
+  };
+  const scripts = scriptsOf(srMenu, 'Escape'), topbarScripts = scriptsOf(srTopbar, 'topbar');
+  const menuStyles = stylesOf(srMenu, 'Escape', PIECES.menuStyles), styles = stylesOf(srTopbar, 'topbar', PIECES.topbarStyles);
   const root = once(srMenu, new RegExp('<' + PIECES.menuRoot + '\\b[^>]*>'), 'Escape root');
   const handlers = {};
   for (const name of PIECES.handlers) {
     handlers[name] = attrOf(root, name);
     if (handlers[name] === null || !handlers[name].includes('ShowRankBarebones')) throw new Error('ShowRank Escape root lacks its ' + name + ' handler');
   }
+  const sensor = block(srMenu, PIECES.sensorId, 'Escape sensor');
+  if (!sensor.after.startsWith(PIECES.sensorAnchor)) throw new Error('ShowRank Escape sensor no longer precedes EscapeBackground; review where the lane injects it');
   const bridge = block(srMenu, PIECES.bridgeId, 'party bridge');
   if (!bridge.after.startsWith('\t</' + PIECES.menuRoot + '>')) throw new Error('ShowRank party bridge is no longer the last Escape child; review where the lane injects it');
 
-  const sheets = section(srTopbar, 'styles', 'topbar style includes');
-  const styles = PIECES.topbarStyles.map(name => {
-    const line = '\t\t<include src="s2r://panorama/styles/' + name + '.vcss_c" />\n';
-    if (!sheets.includes(line)) throw new Error('ShowRank topbar layout lacks its style include ' + name);
-    return line;
-  });
   // ShowRank's no-missing edition wraps optional pieces in `<!-- [no-missing: cut …] -->` comment lines
   // (2026-10-20); a comment line between a piece and its anchor does not move the piece.
   const skipComments = text => text.replace(/^(\t*<!--[^\n]*-->\n)+/, '');
-  const notification = block(srTopbar, PIECES.notificationId, 'notification root');
-  if (!skipComments(notification.after).startsWith(PIECES.notificationAnchor)) throw new Error('ShowRank notification root no longer precedes GradientBacker; review where the lane injects it');
+  const head = PIECES.topbarHead.map(([id, label]) => ({ label, ...block(srTopbar, id, label) }));
+  head.forEach((piece, i) => {
+    const next = i + 1 < head.length ? head[i + 1].text : PIECES.notificationAnchor;
+    if (!skipComments(piece.after).startsWith(next)) throw new Error('ShowRank ' + piece.label + ' no longer precedes ' + (head[i + 1] ? 'the ' + head[i + 1].label : 'GradientBacker') + '; review where the lane injects it');
+  });
   const average = block(srTopbar, PIECES.averageId, 'team-average layer');
   if (!skipComments(average.after).startsWith(PIECES.averageAnchor)) throw new Error('ShowRank team-average layer no longer precedes StretBrawlContainer; review where the lane injects it');
-  return { scripts, handlers, bridge: bridge.text, styles, notification: notification.text, average: average.text };
+  return { scripts, menuStyles, handlers, sensor: sensor.text, bridge: bridge.text, topbarScripts, styles, head: head.map(piece => piece.text), average: average.text };
 }
 
 // v3 handler first (its cancel-before-resume and boot stay intact), ShowRank's guarded call after.
@@ -100,7 +117,7 @@ function setAttr(tag, name, value) {
 }
 
 // Attributes v3 owns and the composition rewrites: exempt only when comparing the ShowRank source to the result.
-const HOOKS = { CitadelHudEscapeMenu: ['onload', 'oncancel', 'onmouseover', 'onmouseout'], CitadelHudTopBar: ['class'], '#EscapeBackground': ['onactivate'], '#EscapeButton': ['onactivate'] };
+const HOOKS = { CitadelHudEscapeMenu: ['onload', 'oncancel', 'onmouseover'], CitadelHudTopBar: ['class'], '#EscapeBackground': ['onactivate'], '#EscapeButton': ['onactivate'] };
 function signature(node) { return nodeSignature(node, HOOKS, true); }
 // Every ShowRank node appears in the composed layout in order, at the same depth and under the
 // counterpart of its parent; v3 nodes may only sit between them.
@@ -126,20 +143,23 @@ function guard(label, v3, composed, pieces) {
 function compose(v3, showrank) {
   const pieces = readPieces(showrank.menu, showrank.topbar);
   let menu = lf(v3.menu);
+  menu = patch(menu, '\t</styles>\n', pieces.menuStyles.join('') + '\t</styles>\n', 'menu styles');
   menu = patch(menu, '\t</scripts>\n', pieces.scripts.join('') + '\t</scripts>\n', 'menu scripts');
   const root = once(menu, new RegExp('<' + PIECES.menuRoot + '\\b[^>]*>'), 'v3 Escape root');
   let rewritten = root;
   for (const name of PIECES.handlers) rewritten = setAttr(rewritten, name, chain(attrOf(root, name), pieces.handlers[name]));
   menu = patch(menu, root, rewritten, 'menu root');
+  menu = patch(menu, PIECES.sensorAnchor, pieces.sensor + PIECES.sensorAnchor, 'menu sensor');
   menu = patch(menu, '\t</' + PIECES.menuRoot + '>\n', pieces.bridge + '\t</' + PIECES.menuRoot + '>\n', 'menu bridge');
-  guard('Escape menu', lf(v3.menu), menu, [...pieces.scripts, pieces.bridge]);
+  guard('Escape menu', lf(v3.menu), menu, [...pieces.menuStyles, ...pieces.scripts, pieces.sensor, pieces.bridge]);
   structure('Escape menu', lf(showrank.menu), menu);
 
   let topbar = lf(v3.topbar);
   topbar = patch(topbar, '\t</styles>\n', pieces.styles.join('') + '\t</styles>\n', 'topbar styles');
-  topbar = patch(topbar, PIECES.notificationAnchor, pieces.notification + PIECES.notificationAnchor, 'topbar notification');
+  topbar = patch(topbar, '\t</scripts>\n', pieces.topbarScripts.join('') + '\t</scripts>\n', 'topbar scripts');
+  topbar = patch(topbar, PIECES.notificationAnchor, pieces.head.join('') + PIECES.notificationAnchor, 'topbar notification');
   topbar = patch(topbar, PIECES.averageAnchor, pieces.average + PIECES.averageAnchor, 'topbar team-average');
-  guard('topbar', lf(v3.topbar), topbar, [...pieces.styles, pieces.notification, pieces.average]);
+  guard('topbar', lf(v3.topbar), topbar, [...pieces.styles, ...pieces.topbarScripts, ...pieces.head, pieces.average]);
   structure('topbar', lf(showrank.topbar), topbar);
   return { [MENU]: menu, [TOPBAR]: topbar };
 }

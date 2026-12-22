@@ -11,10 +11,13 @@
 	<scripts>
 		<include src="s2r://panorama/scripts/hp_colors_v3_world_settings.vjs_c" />
 		<include src="s2r://panorama/scripts/hp_colors_v3_timers_hud.vjs_c" />
+		<include src="s2r://panorama/scripts/showrank_barebones.vjs_c" />
 	</scripts>
 	<CitadelHudTopBar class="HPColorsV3TimersTopBar" hittest="false">
 		<GlobalClassListener classes="gDetailView gShopOpen gScoreboardOpen gStreetBrawl gPVE" />
 		<Panel id="ShowRankBarebonesNotificationRoot" hittest="false" />
+		<CitadelHTMLPanel id="ShowRankBarebonesSettingsPage" class="ShowRankBarebonesTotalsChart" visible="false" hittest="false" acceptsfocus="false" />
+		<Panel id="ShowRankBarebonesMatchSensor" hittest="false" />
 		<Panel id="GradientBacker" />
 		<Panel class="GameClock">
 			<Label class="GameTime" id="GameTime" text="{s:game_clock}" />
@@ -38,7 +41,13 @@
 		</Panel>
 		<Panel id="ShowRankBarebonesTeamAverageLayer" class="ShowRankBarebonesTeamAverageLayer" hittest="false">
 			<Image id="ShowRankBarebonesAverageFriendlyImage" class="ShowRankBarebonesTeamAverageRankImage ShowRankBarebonesTeamAverageFriendlyImage ShowRankBarebonesTeamAverageRankVisible" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
+			<Panel id="ShowRankBarebonesAverageFriendlyImageBadge" class="ShowRankBarebonesTeamAverageRankImage ShowRankBarebonesTeamAverageFriendlyImage ShowRankBarebonesTeamAverageRankVisible" style="visibility: collapse;" hittest="false" hittestchildren="false">
+				<CitadelRankedBadgeMini class="ShowRankBarebonesGameBadge" />
+			</Panel>
 			<Image id="ShowRankBarebonesAverageEnemyImage" class="ShowRankBarebonesTeamAverageRankImage ShowRankBarebonesTeamAverageEnemyImage ShowRankBarebonesTeamAverageRankVisible" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
+			<Panel id="ShowRankBarebonesAverageEnemyImageBadge" class="ShowRankBarebonesTeamAverageRankImage ShowRankBarebonesTeamAverageEnemyImage ShowRankBarebonesTeamAverageRankVisible" style="visibility: collapse;" hittest="false" hittestchildren="false">
+				<CitadelRankedBadgeMini class="ShowRankBarebonesGameBadge" />
+			</Panel>
 		</Panel>
 		<Panel id="StretBrawlContainer">
 			<Label class="roundTitle" text="#Citadel_StreetBrawl_RoundTitle" />

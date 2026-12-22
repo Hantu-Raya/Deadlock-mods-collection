@@ -72,6 +72,11 @@ Feature tickets through 24 are implemented and VM-verified: Core, Indicators, Un
 
 Versions follow `settings/record.json` `release` (see [SPEC](SPEC.md#implementation-decisions)): fixes bump the patch, user-visible features the minor. Raise `hpv3` in hpv2-store `latest.json` only once a release can be downloaded.
 
+### Unreleased
+
+- **Fixed:** the ShowRank variant builds against ShowRank Barebones 1.1.0 again (release pak md5 `0c5a5e0d`). 1.1.0 dropped the Escape root's `onmouseout` and added a style include and `ShowRankBarebonesEscapeSensor` to the Escape menu, plus its script include, `ShowRankBarebonesSettingsPage` and `ShowRankBarebonesMatchSensor` to the top bar; the composer now carries all of them. Checked in game on 6916 with ShowRank 1.1.0 as pak89: no console errors, the enemy missing alert shows, and the HP COLORS menu opens with saved settings. ShowRank's Escape player rows were not checked (hero testing has only bots). The packed 3.7.3 ShowRank archive (`4ec1398a`) predates this, so do not upload it for ShowRank 1.1.0.
+- **Faster:** staging runs Closure in parallel, and the suite takes about two minutes instead of four.
+
 ### 3.7.3 (2026-12-11; built, not uploaded yet; release pak md5 normal `68c9f6d3`, QOLLOCK `ee7021b8`, ShowRank `4ec1398a`; archives in `dist/hp_colors_v3_7_3/` md5 normal `ce6eb609`, QOLLOCK `64fd5522`, ShowRank `649b5aea`; against 3.7.2 only `hud_escape_menu.vxml_c` and `hp_colors_v3_settings.vjs_c` changed in each pak; decompiled Escape menus carry the snow include and layer, QOLLOCK also the five announcer includes; tests 840/840; hpv2-store `latest.json` not raised; not tested in game)
 
 - **Fixed:** pin rebased to game **6905** (SteamTracking commit `37c2518b18fb`). `heroes.vdata` and `abilities.vdata` drifted (balance) and the stock Escape menu gained the holiday `xmas_2026_snow` sheet and an `XmasSnow` layer; every other vendored layout and stylesheet matched. `tools/lib/stock-layouts.js` suffixes the snow include as `.vcss_c` through an optional step (both profiles), so the patch stays valid when Valve removes it.
