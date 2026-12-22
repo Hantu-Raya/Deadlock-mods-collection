@@ -63,7 +63,7 @@ The 47 PNGs take 11.7 MB.
 
 | File | What it does |
 |---|---|
-| `validate-detailed-postgame.js` | The validator. Writes `.tmp/detailed-postgame-validate.json`. Mixes CRLF and LF lines. |
+| `validate-detailed-postgame.js` | The validator: runs the checks in `tests/`, all or by name. Writes `.tmp/detailed-postgame-validate.json`. |
 | `verify-timeline-live.js` | Checks a live stat timeline against deadlock-api metadata, end to end. |
 | `gen-replay-nav.py` | Writes `rp_nav`. |
 | `gen-replay-volume.py` | Turns `dl_midtown`'s collision mesh into `rp_vol_0..46` and the `REPLAY-VOL` block (`VOL`, `ZIPS`, `GROUND`). `--from-textures` rebuilds only the block from the existing textures, so the layers come back approximate, with a grown facade a texel wider. Needs numpy, scipy, pillow, moderngl, and Source2Viewer-CLI. |
@@ -74,6 +74,23 @@ The 47 PNGs take 11.7 MB.
 | `shader/stock_combos.txt` | The stock file's combo list (Source2Viewer-CLI `--shader_list_combos`). |
 | `gen-item-names.js` | Writes item class names into the relay page. |
 | `../build_detailed_postgame.ps1` | The build, in the repository root. |
+
+## Checks (`tests/`)
+
+The validator loads these files; a file runs its checks when it is loaded. Put a new check in the file of the part it covers. Fixtures live in the two `-world` files, never in a check file another one needs.
+
+| File | What it covers |
+|---|---|
+| `harness.js` | Shared by all: the Panorama VM, the fake relay page and web, the layout loader, the cost counters, `check()`. |
+| `board-world.js`, `replay-world.js` | Fixtures: a stock post-game page with a match on it, and replay metadata, demo events and cooldowns. |
+| `board-read.js` | Building per match, the graph scan, retries, and what the board costs. |
+| `board-page.js` | Surfaces, header, lead graph, commend button, damage breakdown, footer, sizes. |
+| `board-items.js` | Item cells: tooltips, late icons, slots, more than 12 items. |
+| `board-rows.js` | Stat rows: the hover timeline, row choices, healing. |
+| `replay-page.js` | Replay loading, camera, drawing, trails, play bar, look. |
+| `replay-demo.js` | What the demo puts on the map and in the feed. |
+| `replay-abilities.js` | Hero statuses, cooldowns, charges, side panels, and the `DPS_REAL_*` diagnoses. |
+| `package.js` | The shipped files, the credit strip, no observer extras, the replay shader. |
 
 ## Sources and evidence
 

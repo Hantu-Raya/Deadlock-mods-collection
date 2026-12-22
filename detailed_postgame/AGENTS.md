@@ -20,10 +20,10 @@ Paths are relative to `detailed_postgame/`. Read the row that fits your task, no
 
 ## Boundaries
 
-- Edit `panorama/`, `scripts/`, `docs/`, and `../build_detailed_postgame.ps1`. Build output is never edited: `../_detailed_postgame_build/`, `../dist/`, VPKs, archives.
+- Edit `panorama/`, `scripts/`, `tests/`, `docs/`, and `../build_detailed_postgame.ps1`. Build output is never edited: `../_detailed_postgame_build/`, `../dist/`, VPKs, archives.
 - Generated files come from their generators: `pg_replay_tables.js`, the replay images, `raw/`, and the `REPLAY-ART` and `REPLAY-VOL` blocks in `pg_replay.js`. `pg_damage_icons.js` and `pg_item_icons.js` are generated in `observer_hud/` and copied here.
 - Leave `observer_hud/` alone. The one exception is the board's own `pg_*` files and its validator, when a fix to shared board code goes into both forks (`docs/guide/SCRIPT-DECISIONS.md#fork-of-observer-huds-board`).
-- `pg_board.js`, `pg_board.css`, and the validator mix CRLF and LF lines. Edit them with exact-match replacements.
+- `pg_board.js` and `pg_board.css` mix CRLF and LF lines. Edit them with exact-match replacements.
 
 ## Before you call a change done
 

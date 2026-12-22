@@ -122,7 +122,7 @@ Its engine facts, failed approaches and behaviour notes are there.
 
 ## Mistakes not to repeat
 
-- Line endings: `pg_board.js`, `pg_board.css` and the validator are CRLF (some lines LF). Never split on a detected newline and rejoin. Edit with exact-match replacements, and give multi-line Python literals the file's own line ending (a `\n` literal silently fails to match a CRLF file). A rejoin once deleted a chunk of `pg_board.js`, which came back by decompiling the built pak (`Source2Viewer-CLI -d` on `dist\...\pak11_dir.vpk`).
+- Line endings: `pg_board.js` and `pg_board.css` are CRLF (some lines LF). Never split on a detected newline and rejoin. Edit with exact-match replacements, and give multi-line Python literals the file's own line ending (a `\n` literal silently fails to match a CRLF file). A rejoin once deleted a chunk of `pg_board.js`, which came back by decompiling the built pak (`Source2Viewer-CLI -d` on `dist\...\pak11_dir.vpk`).
 - A panel past its parent's box inside the fading frame (`NSFrame` / `NSGraph` opacity animations) is laid out but never drawn: margins, transforms and `overflow: noclip` do not help. Put it in a layer of the board root (`#NSGraphOver`) and place it from `GetPositionWithinWindow()` and `actualuiscale_x`.
 - A layer outside the frame is not hidden by the frame's states. Gate it on the board being shown (`tagOn`), the reveal, the view and the hover, and hide it at teardown and on page hide.
 - Hover on a hidden (opacity 0) stock panel never fired live. Use an own hit strip ([footStrip](#footer-toaster-and-lead-graph)).
