@@ -95,8 +95,8 @@ A patch can also rename things the board reads from the stock page. Check these 
    py detailed_postgame/scripts/gen-replay-shader.py
    ```
 
-6. If buildings moved, edit `BUILDINGS` in `pg_replay.js` by hand. Its positions came from one demo (match 151652821).
-7. If the patch notes mention the mid-boss, rejuvenator or bridge buffs, re-check their timing constants in `pg_replay.js` against `misc.vdata` (`neutral_camp_midboss`, `citadel_item_powerup_spawner`).
+6. If buildings moved, edit `BUILDINGS` in `pg_replay_model.js` by hand. Its positions came from one demo (match 151652821).
+7. If the patch notes mention the mid-boss, rejuvenator or bridge buffs, re-check their timing constants in `pg_replay_model.js` against `misc.vdata` (`neutral_camp_midboss`, `citadel_item_powerup_spawner`).
 10. If the game's winter snow sheet changed, copy it again into `pg_snow.css`.
 
 ## 2b. The stock Panorama shader

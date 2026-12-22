@@ -21,7 +21,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const FILES = ["board-read", "board-page", "board-items", "board-rows", "replay-page", "replay-demo", "replay-abilities", "package"];
+const FILES = ["board-read", "board-page", "board-items", "board-rows", "replay-model", "replay-page", "replay-demo", "replay-abilities", "package"];
 const wanted = process.argv.slice(2);
 const matches = (file, name) => file === name || file.startsWith(`${name}-`);
 const unknown = wanted.filter((name) => !FILES.some((file) => matches(file, name)));
