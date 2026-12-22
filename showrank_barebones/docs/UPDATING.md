@@ -25,7 +25,7 @@ The eight layouts in `panorama/layout/` are stock files plus the additions below
 | --- | --- | --- |
 | `citadel_hud_top_bar.xml` `77b86229` (6871) | `SRNotificationRoot` (missing lane); `SRSettingsPage`; `SRMatchSensor`; `SRTeamAverageLayer` with `SRAverage{Friendly,Enemy}Image` and each `...ImageBadge` (holds a `CitadelRankedBadgeMini`) | Script, CSS, announcement CSS (missing lane) |
 | `citadel_hud_top_bar_player.xml` `37c2518b` (6905) | `SRTopbarPlayerName` (`{s:player_name}`), `SRTopbarRankImage`, `SRTopbarRankImageBadge` (mini badge, scale 18.75% inline), `SRTopbarRankSpinner`, `SRMissingIndicator` and its label (missing lane) | CSS; root `onload` calls `SRCardAdded` |
-| `hud_escape_menu.xml` `37c2518b` (6905) | `SREscapeSensor`, a Watch button, `SRPartyBridge` (root's last child) | Script, CSS; `SREscapeOpen` on load and mouseover. Stock `PrivilegedFeatures` is left out, reason unknown |
+| `hud_escape_menu.xml` `37c2518b` (6905) | `SREscapeSensor`, a Watch button, `SRPartyBridge` (root's last child) | Script, CSS; `SREscapeOpen` on load and mouseover |
 | `players_list_entry.xml` `573a4129` (6728) | `SRPlayerListRankImage`, `SRPlayerListRankImageBadge`, `SRPartyStack` (six icons) | CSS; row class `SRPlayerRow` |
 | `post_game/citadel_db_post_game_scoreboard_new.xml` `cc187883` (6828) | none | CSS, script; class `SRScoreboardName` on `PlayerName`; `SRScoreboardBind` on mouseover of it and `ScoreboardScrollContainer` |
 | `profile_card.xml` `573a4129` (6728) | `SRRankImage`, `SRRankImageBadge`; `SRCardStats` with `SRCard{Hero,HeroName,Matches,Kills}`; hidden `SRAccount`, `PSCContextAccount` | Script, CSS; class `SRProfileCard`; `SRRefresh` on mouseover |

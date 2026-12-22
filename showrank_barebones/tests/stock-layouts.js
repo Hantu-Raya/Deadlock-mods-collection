@@ -22,7 +22,6 @@ const isOwn = (node) => OWN_ID.test(node.attributes.id || '')
 
 // Every way a copy may differ from stock beyond plain additions under our own names. Each entry must still apply,
 // and `stock` must still be what the game has.
-//   remove:  a stock element we leave out
 //   change:  a stock attribute we rewrite
 //   wrapper: our element around stock ones
 //   added:   our element that has no id or class of ours
@@ -52,10 +51,6 @@ const DELTAS = {
     {
       added: (node) => !node.attributes.id && node.attributes.onactivate === 'CitadelShowWatchPage( true )',
       reason: 'Watch button',
-    },
-    {
-      remove: 'CitadelPrivilegedFeatures#PrivilegedFeatures',
-      reason: 'left out since 012e447; why was never recorded (docs/UPDATING.md)',
     },
   ],
 };
@@ -138,18 +133,9 @@ function withoutAdditions(node, deltas, used) {
   return { tag: node.tag, attributes, children };
 }
 
-// Applies the listed removals and changes to the stock tree and to our copy, so that both can be compared exactly.
+// Applies the listed changes to the stock tree and to our copy, so that both can be compared exactly.
 function applyDeltas(stock, ours, deltas, used, problems) {
   for (const delta of deltas) {
-    if (delta.remove) {
-      walk(stock, (node) => {
-        const at = node.children.findIndex((child) => nameOf(child) === delta.remove);
-        if (at >= 0) {
-          node.children.splice(at, 1);
-          used.add(delta);
-        }
-      });
-    }
     if (delta.change) {
       let found = false;
       walk(stock, (node) => {
@@ -212,7 +198,7 @@ function differences(stockSource, ourSource, deltas = []) {
   applyDeltas(stock, copy, deltas, used, problems);
   compare(stock, withoutAdditions(copy, deltas, used), 'root', problems);
   for (const delta of deltas) {
-    if (!used.has(delta) && !delta.optional) problems.push(`the listed delta no longer applies: ${delta.remove || delta.change || delta.wrapper || delta.reason}`);
+    if (!used.has(delta) && !delta.optional) problems.push(`the listed delta no longer applies: ${delta.change || delta.wrapper || delta.reason}`);
   }
   return problems;
 }

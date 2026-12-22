@@ -173,6 +173,7 @@
 				</Panel>
 			</Panel>
 		</Panel>
+		<CitadelPrivilegedFeatures id="PrivilegedFeatures" />
 		<CitadelBindingButton id="EscapeButton" action="MenuBack" onactivate="CitadelResumePlaying()" text="#menu_resume" />
 		<Panel id="RightSideBlur" hittest="false" />
 		<Panel id="RightSide" hittest="false">
