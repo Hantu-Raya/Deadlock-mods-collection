@@ -2,6 +2,8 @@ param(
     [switch]$Install,
     [switch]$Diagnostics,
     [switch]$NoMissing,
+    # Build both editions, one after the other.
+    [switch]$Both,
     [switch]$Archive,
     [switch]$KeepStaging,
     # Default: the installed Deadlock's citadel\addons (Get-DeadlockAddonsPath in scripts\source2_package_pipeline.ps1).
@@ -11,6 +13,15 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $root = $PSScriptRoot
+
+if ($Both) {
+    if ($Install -or $NoMissing -or $Diagnostics -or $KeepStaging) {
+        throw '-Both only combines with -Archive: the editions share pak89_dir.vpk and the staging folder.'
+    }
+    & $PSCommandPath -Archive:$Archive -AddonsPath $AddonsPath
+    & $PSCommandPath -NoMissing -Archive:$Archive -AddonsPath $AddonsPath
+    return
+}
 . (Join-Path $root 'scripts\source2_package_pipeline.ps1')
 if (-not $AddonsPath) { $AddonsPath = Get-DeadlockAddonsPath }
 if ($Install -and -not $AddonsPath) { throw 'Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder' }
@@ -21,11 +32,13 @@ if ($Diagnostics -and $NoMissing) {
 if ($Diagnostics -and $Archive) {
     throw 'Diagnostics builds are not release archives.'
 }
-# -NoMissing packs the committed showrank_barebones_no_missing tree, derived by scripts/showrank-barebones-editions.js.
-$barebonesRoot = Join-Path $root $(if ($NoMissing) { 'showrank_barebones_no_missing' } else { 'showrank_barebones' })
+$barebonesRoot = Join-Path $root 'showrank_barebones'
+$editionsScript = Join-Path $root 'scripts\showrank-barebones-editions.js'
 $compositionScript = Join-Path $root 'scripts\profile-stats-community-composition.js'
 $buildRoot = Join-Path $root '_showrank_barebones_build'
 $stageSource = Join-Path $buildRoot 'src'
+# -NoMissing stages from an edition derived into the build folder, never from a committed tree.
+$editionRoot = if ($NoMissing) { Join-Path $buildRoot 'no_missing' } else { $barebonesRoot }
 $stageCompiled = Join-Path $buildRoot 'src_compiled'
 $vpkOutputName = if ($Diagnostics) { 'showrank_barebones_diagnostics_dir.vpk' } elseif ($NoMissing) { 'showrank_barebones_no_missing_dir.vpk' } else { 'showrank_barebones_dir.vpk' }
 $vpkOutput = Join-Path $root $vpkOutputName
@@ -345,13 +358,18 @@ if (Test-Path -LiteralPath $vpkOutput) {
 
 try {
     New-Item -ItemType Directory -Path $stageSource -Force | Out-Null
+    if ($NoMissing) {
+        & node $editionsScript --out $editionRoot
+        if ($LASTEXITCODE -ne 0) { throw "No-missing edition derivation failed with exit code $LASTEXITCODE" }
+        Assert-BarebonesAssetSet -Actual (Get-BarebonesAssetPaths -RootPath $editionRoot) -ExpectedAssets $requiredSourceAssets -Label 'Derived no-missing source'
+    }
     foreach ($asset in $requiredSourceAssets) {
-        $sourcePath = Join-Path $barebonesRoot ($asset -replace '/', '\\')
+        $sourcePath = Join-Path $editionRoot ($asset -replace '/', '\\')
         $stagedPath = Join-Path $stageSource ($asset -replace '/', '\\')
         New-Item -ItemType Directory -Path (Split-Path -Parent $stagedPath) -Force | Out-Null
         Copy-Item -LiteralPath $sourcePath -Destination $stagedPath -Force
     }
-    & node $compositionScript --host-root $barebonesRoot $stageSource
+    & node $compositionScript --host-root $editionRoot $stageSource
     if ($LASTEXITCODE -ne 0) { throw "Profile Stats Community composition failed with exit code $LASTEXITCODE" }
     Assert-BarebonesAssetSet -Actual (Get-BarebonesAssetPaths -RootPath $stageSource) -ExpectedAssets $requiredSourceAssets -Label 'Composed barebones source'
     $readableRuntime = Join-Path $buildRoot 'showrank_barebones.readable.js'
@@ -382,22 +400,22 @@ try {
         }
     }
 
-    $hadRuntimeOverride = Test-Path Env:SHOWRANK_BAREBONES_RUNTIME
-    $previousRuntimeOverride = $env:SHOWRANK_BAREBONES_RUNTIME
+    $testEnvironment = @{
+        SHOWRANK_BAREBONES_RUNTIME = $stagedRuntime
+        SHOWRANK_BAREBONES_HOST_ROOT = $editionRoot
+        SHOWRANK_BAREBONES_EDITION = $(if ($NoMissing) { 'no-missing' } else { $null })
+    }
+    $previousEnvironment = @{}
+    foreach ($name in $testEnvironment.Keys) { $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name) }
     try {
-        $env:SHOWRANK_BAREBONES_RUNTIME = $stagedRuntime
+        foreach ($name in $testEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $testEnvironment[$name]) }
         & node (Join-Path $barebonesRoot 'tests\showrank-barebones-runtime.test.js')
         if ($LASTEXITCODE -ne 0) { throw "Minified barebones runtime test failed with exit code $LASTEXITCODE" }
         & node (Join-Path $barebonesRoot 'tests\profile-stats-community-runtime.test.js')
         if ($LASTEXITCODE -ne 0) { throw "Minified Profile Stats Community runtime test failed with exit code $LASTEXITCODE" }
     } finally {
-        if ($hadRuntimeOverride) {
-            $env:SHOWRANK_BAREBONES_RUNTIME = $previousRuntimeOverride
-        } else {
-            Remove-Item Env:SHOWRANK_BAREBONES_RUNTIME -ErrorAction SilentlyContinue
-        }
+        foreach ($name in $previousEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name]) }
     }
-
 
     if (-not (Test-Path -LiteralPath $compiler)) {
         throw "Source2 compiler not found: $compiler"

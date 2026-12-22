@@ -83,7 +83,6 @@ CitadelProfilePage #ProfileInfo
 	wash-color: offWhite&99;
 }
 
-
 #ProfileStatsCommunityPanel
 {
 	ignore-parent-flow: true;
@@ -132,13 +131,12 @@ CitadelProfilePage #ProfileInfo
 
 .ProfileStatsCommunityDonateButton
 {
-	width: 72px;
+	width: 84px;
 	height: 26px;
 	padding: 0px 8px;
 	vertical-align: center;
-	background-color: offWhite&03;
-	border: 1px solid #9D824044;
-	transition-property: background-color, border;
+	background-color: offWhite&0d;
+	transition-property: background-color;
 	transition-duration: 0.12s;
 }
 
@@ -146,39 +144,35 @@ CitadelProfilePage #ProfileInfo
 {
 	horizontal-align: center;
 	vertical-align: center;
-	font-size: 10px;
+	font-size: 12px;
 	font-weight: bold;
-	letter-spacing: 1px;
-	color: #BDA66A;
+	color: offWhite&cc;
 	white-space: nowrap;
 }
 
 .ProfileStatsCommunityDonateButton:hover,
 .ProfileStatsCommunityDonateButton:focus
 {
-	background-color: #51432066;
-	border: 1px solid #9D824088;
+	background-color: offWhite&22;
 }
 
 .ProfileStatsCommunityDonateButton:hover Label,
 .ProfileStatsCommunityDonateButton:focus Label
 {
-	color: #E9D799;
+	color: offWhite;
 }
 
 .ProfileStatsCommunityDonateButton:active
 {
-	background-color: #514320;
+	background-color: offWhite&33;
 }
-
 
 #ProfileStatsCommunityHeader
 {
 	width: 100%;
-	height: 72px;
+	height: 64px;
 	flow-children: right;
 	padding-bottom: 10px;
-	border-bottom: 1px solid offWhite&18;
 }
 
 .ProfileStatsCommunityTitleBlock
@@ -213,9 +207,8 @@ CitadelProfilePage #ProfileInfo
 .ProfileStatsCommunityStatLockerLink Label
 {
 	vertical-align: center;
-	font-size: 10px;
+	font-size: 12px;
 	font-weight: medium;
-	letter-spacing: 1px;
 	color: offWhite&88;
 	white-space: nowrap;
 	transition-property: color;
@@ -231,7 +224,7 @@ CitadelProfilePage #ProfileInfo
 .ProfileStatsCommunityStatLockerLink:hover Label,
 .ProfileStatsCommunityStatLockerLink:focus Label
 {
-	color: #C77782;
+	color: offWhite;
 }
 
 #ProfileStatsCommunityFilters
@@ -240,61 +233,17 @@ CitadelProfilePage #ProfileInfo
 	vertical-align: center;
 	flow-children: right;
 }
-.ProfileStatsCommunityDisplayToggle
-{
-	height: 42px;
-	margin-right: 12px;
-	flow-children: right;
-	background-color: #ffffff08;
-	border: 1px solid offWhite&18;
-}
-
-.ProfileStatsCommunityDisplayTab
-{
-	height: 40px;
-	padding: 0px 10px;
-	background-color: #00000000;
-	transition-property: background-color;
-	transition-duration: 0.12s;
-}
-
-.ProfileStatsCommunityDisplayTab:hover
-{
-	background-color: #ffffff0d;
-}
-
-.ProfileStatsCommunityDisplayTab:selected
-{
-	background-color: offWhite&22;
-}
-
-.ProfileStatsCommunityDisplayTab Label
-{
-	vertical-align: center;
-	font-size: 11px;
-	font-weight: bold;
-	letter-spacing: 0.5px;
-	color: offWhite&77;
-	text-overflow: shrink;
-	white-space: nowrap;
-}
-
-.ProfileStatsCommunityDisplayTab:selected Label
-{
-	color: offWhite;
-}
 
 .ProfileStatsCommunityModeTabs
 {
-	height: 42px;
+	height: 36px;
 	flow-children: right;
-	background-color: #ffffff08;
-	border: 1px solid offWhite&18;
+	background-color: offWhite&0d;
 }
 
 .ProfileStatsCommunityModeTab
 {
-	height: 40px;
+	height: 36px;
 	padding: 0px 16px;
 	background-color: #00000000;
 	transition-property: background-color;
@@ -303,7 +252,7 @@ CitadelProfilePage #ProfileInfo
 
 .ProfileStatsCommunityModeTab:hover
 {
-	background-color: #ffffff0d;
+	background-color: offWhite&12;
 }
 
 .ProfileStatsCommunityModeTab:selected
@@ -314,7 +263,7 @@ CitadelProfilePage #ProfileInfo
 .ProfileStatsCommunityModeTab Label
 {
 	vertical-align: center;
-	font-size: 14px;
+	font-size: 13px;
 	font-weight: bold;
 	color: offWhite&77;
 }
@@ -326,26 +275,24 @@ CitadelProfilePage #ProfileInfo
 
 #ProfileStatsCommunityMatchCount
 {
-	width: 184px;
-	height: 42px;
-	margin-left: 12px;
-	background-color: #ffffff0d;
-	border: 1px solid offWhite&22;
+	width: 160px;
+	height: 36px;
+	margin-left: 8px;
+	background-color: offWhite&0d;
 }
 
 #ProfileStatsCommunityMatchCount Label
 {
 	vertical-align: center;
-	font-size: 14px;
+	font-size: 13px;
 	font-weight: bold;
 	color: offWhite&cc;
 }
 
 #ProfileStatsCommunityMatchCountDropDownMenu
 {
-	width: 184px;
-	background-color: #17191b;
-	border: 1px solid offWhite&22;
+	width: 160px;
+	background-color: #1D1F19;
 }
 
 .ProfileStatsCommunityMatchOption
@@ -357,14 +304,14 @@ CitadelProfilePage #ProfileInfo
 
 .ProfileStatsCommunityMatchOption:hover
 {
-	background-color: #ffffff12;
+	background-color: offWhite&12;
 }
 
 #ProfileStatsCommunityStatus
 {
 	width: 100%;
-	min-height: 28px;
-	margin-top: 8px;
+	min-height: 24px;
+	margin-top: 4px;
 	font-size: 14px;
 	font-weight: semi-bold;
 	color: offWhite&99;
@@ -389,38 +336,36 @@ CitadelProfilePage #ProfileInfo
 .ProfileStatsCommunityMetricHeading
 {
 	width: fill-parent-flow(1);
-	font-size: 10px;
+	font-size: 12px;
 	font-weight: bold;
-	letter-spacing: 1px;
-	color: offWhite&44;
+	color: offWhite&00;
 	text-transform: uppercase;
 }
 
 .ProfileStatsCommunityValueHeading
 {
-	width: 92px;
-	font-size: 10px;
+	width: 64px;
+	font-size: 12px;
 	font-weight: bold;
 	text-align: right;
-	color: offWhite&44;
-	text-overflow: shrink;
+	color: offWhite&aa;
+	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 .ProfileStatsCommunityPercentileHeading
 {
-	width: 92px;
-	font-size: 10px;
+	width: 112px;
+	font-size: 12px;
 	font-weight: bold;
 	text-align: right;
-	color: offWhite&44;
-	text-overflow: shrink;
+	color: offWhite&aa;
+	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-
 .ProfileStatsCommunityGridGap
 {
-	width: 24px;
+	width: 36px;
 	height: 100%;
 }
 
@@ -452,62 +397,33 @@ CitadelProfilePage #ProfileInfo
 	width: fill-parent-flow(1);
 	height: 100%;
 	min-height: 0px;
-	padding: 5px 6px 4px 6px;
+	padding: 0px;
 	flow-children: down;
 	overflow: clip;
-	border-top: 1px solid offWhite&0d;
 }
 
 .ProfileStatsCommunityGroupHeader
 {
 	width: 100%;
-	height: 18px;
-	margin-bottom: 1px;
+	height: 28px;
+	margin-bottom: 2px;
 	flow-children: right;
 }
 
 .ProfileStatsCommunityGroupTitle
 {
 	width: fill-parent-flow(1);
-	height: 16px;
-	font-size: 11px;
+	height: 26px;
+	font-size: 18px;
 	font-weight: bold;
-	letter-spacing: 1px;
-	color: offWhite&66;
-	text-transform: uppercase;
-}
-
-.ProfileStatsCommunityGroupAverageLabel
-{
-	width: 72px;
-	height: 16px;
-	font-size: 8px;
-	font-weight: bold;
-	letter-spacing: 0.5px;
-	text-align: right;
-	color: offWhite&44;
-	text-overflow: shrink;
-	white-space: nowrap;
-}
-
-.ProfileStatsCommunityGroupBadge
-{
-	width: 92px;
-	margin-left: 4px;
-	padding: 1px 4px;
-	font-size: 10px;
-	font-weight: bold;
-	text-align: center;
 	color: offWhite;
-	background-color: #ffffff0d;
-	text-overflow: shrink;
-	white-space: nowrap;
+	text-transform: uppercase;
 }
 
 .ProfileStatsCommunityMetricRow
 {
 	width: 100%;
-	height: 24px;
+	height: 30px;
 	flow-children: right;
 	padding: 2px 0px;
 }
@@ -515,73 +431,134 @@ CitadelProfilePage #ProfileInfo
 .ProfileStatsCommunityMetricLabel
 {
 	width: fill-parent-flow(1);
-	font-size: 13px;
+	font-size: 16px;
 	font-weight: semi-bold;
 	color: offWhite&cc;
-	text-overflow: shrink;
+	text-overflow: ellipsis;
 	white-space: nowrap;
+	vertical-align: center;
 }
 
 .ProfileStatsCommunityValue
 {
-	width: 92px;
-	font-size: 14px;
+	width: 64px;
+	font-size: 18px;
 	font-weight: bold;
 	text-align: right;
 	color: offWhite;
-	text-overflow: shrink;
+	text-overflow: ellipsis;
 	white-space: nowrap;
+	vertical-align: center;
 }
 
-.ProfileStatsCommunityPercentileBadge
+.ProfileStatsCommunityAverage
 {
-	width: 92px;
-	height: 20px;
-	margin-left: 4px;
-	padding: 1px 4px;
-	font-size: 10px;
+	font-size: 16px;
+	font-weight: semi-bold;
+	color: offWhite&aa;
+}
+
+.ProfileStatsCommunityValueHeading.ProfileStatsCommunityAverage
+{
+	font-size: 12px;
 	font-weight: bold;
-	text-align: center;
-	color: offWhite;
-	background-color: #ffffff0d;
-	text-overflow: shrink;
-	white-space: nowrap;
 }
 
-.ProfileStatsCommunityPercentileTop
+/* The track spans every community match. Its middle tick is the median match. */
+.ProfileStatsCommunityTrack
 {
-	color: #8FD3A2;
-	background-color: #4D956422;
+	width: 98px;
+	height: 13px;
+	margin-left: 14px;
+	vertical-align: center;
 }
 
-.ProfileStatsCommunityPercentileBottom
+.ProfileStatsCommunityTrackLine
 {
-	color: #D68A96;
-	background-color: #A84E5A22;
+	width: 100%;
+	height: 3px;
+	vertical-align: center;
+	background-color: offWhite&22;
 }
 
-.ProfileStatsCommunityPercentileUnavailable
+.ProfileStatsCommunityTrackMiddle
 {
-	color: offWhite&44;
-	background-color: #ffffff05;
+	width: 2px;
+	height: 100%;
+	horizontal-align: center;
+	background-color: offWhite&66;
+}
+
+/* Joins the median to the mark. The runtime sets its position and width. */
+.ProfileStatsCommunityFill
+{
+	width: 0%;
+	height: 5px;
+	margin-top: 4px;
+	background-color: offWhite&88;
+}
+
+.ProfileStatsCommunityMark
+{
+	width: 5px;
+	height: 100%;
+	margin-left: -2px;
+	background-color: offWhite;
+}
+
+.ProfileStatsCommunityMark.ProfileStatsCommunityPercentileTop,
+.ProfileStatsCommunityFill.ProfileStatsCommunityPercentileTop
+{
+	background-color: #69E799;
+}
+
+.ProfileStatsCommunityValue.ProfileStatsCommunityPercentileTop
+{
+	color: #69E799;
+}
+
+.ProfileStatsCommunityMark.ProfileStatsCommunityPercentileAbove,
+.ProfileStatsCommunityFill.ProfileStatsCommunityPercentileAbove
+{
+	background-color: #A8FFC9;
+}
+
+.ProfileStatsCommunityValue.ProfileStatsCommunityPercentileAbove
+{
+	color: #A8FFC9;
+}
+
+.ProfileStatsCommunityMark.ProfileStatsCommunityPercentileBelow,
+.ProfileStatsCommunityFill.ProfileStatsCommunityPercentileBelow
+{
+	background-color: #EC9719;
+}
+
+.ProfileStatsCommunityValue.ProfileStatsCommunityPercentileBelow
+{
+	color: #EC9719;
+}
+
+.ProfileStatsCommunityMark.ProfileStatsCommunityPercentileBottom,
+.ProfileStatsCommunityFill.ProfileStatsCommunityPercentileBottom
+{
+	background-color: #EE5945;
+}
+
+.ProfileStatsCommunityValue.ProfileStatsCommunityPercentileBottom
+{
+	color: #EE5945;
+}
+
+.ProfileStatsCommunityMark.ProfileStatsCommunityPercentileUnavailable,
+.ProfileStatsCommunityFill.ProfileStatsCommunityPercentileUnavailable
+{
+	visibility: collapse;
 }
 
 .ProfileStatsCommunityValueUnavailable
 {
 	color: offWhite&44;
-}
-.ProfileStatsCommunityMetricRow.SubMetric .ProfileStatsCommunityMetricLabel,
-.ProfileStatsCommunityMetricRow.SubMetric .ProfileStatsCommunityValue
-{
-	font-size: 12px;
-	font-weight: medium;
-	color: offWhite&88;
-}
-
-.ProfileStatsCommunityMetricRow.SubMetric .ProfileStatsCommunityPercentileBadge
-{
-	font-size: 10px;
-	font-weight: bold;
 }
 
 .ProfileStatsCommunityMetadata
@@ -590,7 +567,6 @@ CitadelProfilePage #ProfileInfo
 	height: 24px;
 	margin-top: 4px;
 	flow-children: right;
-	border-top: 1px solid offWhite&12;
 }
 
 .ProfileStatsCommunityMetadataText
@@ -598,8 +574,8 @@ CitadelProfilePage #ProfileInfo
 	width: fill-parent-flow(1);
 	height: 24px;
 	vertical-align: center;
-	font-size: 11px;
-	color: offWhite&55;
+	font-size: 12px;
+	color: offWhite&88;
 	text-overflow: shrink;
 	white-space: nowrap;
 }
@@ -610,7 +586,7 @@ CitadelProfilePage #ProfileInfo
 	height: 24px;
 	padding: 0px 8px;
 	vertical-align: center;
-	opacity: 0.55;
+	opacity: 0.8;
 	transition-property: opacity;
 	transition-duration: 0.12s;
 }
@@ -620,9 +596,8 @@ CitadelProfilePage #ProfileInfo
 	width: 100%;
 	horizontal-align: right;
 	vertical-align: center;
-	font-size: 10px;
+	font-size: 12px;
 	font-weight: medium;
-	letter-spacing: 1px;
 	text-align: right;
 	color: offWhite&77;
 	text-overflow: shrink;
@@ -640,13 +615,7 @@ CitadelProfilePage #ProfileInfo
 .ProfileStatsCommunityPoweredByLink:hover Label,
 .ProfileStatsCommunityPoweredByLink:focus Label
 {
-	color: #C77782;
-}
-
-#ProfileStatsCommunityGenerated
-{
-	horizontal-align: right;
-	text-align: right;
+	color: offWhite;
 }
 
 #ProfileStatsCommunityRetry
@@ -654,8 +623,7 @@ CitadelProfilePage #ProfileInfo
 	horizontal-align: left;
 	margin-top: 8px;
 	padding: 7px 14px;
-	background-color: #ffffff0a;
-	border: 1px solid offWhite&22;
+	background-color: offWhite&0d;
 	transition-property: background-color, opacity;
 	transition-duration: 0.12s;
 	opacity: 0.8;
@@ -663,7 +631,7 @@ CitadelProfilePage #ProfileInfo
 
 #ProfileStatsCommunityRetry:hover
 {
-	background-color: #ffffff18;
+	background-color: offWhite&22;
 	opacity: 1;
 }
 

@@ -6,9 +6,10 @@ const path = require('path');
 const vm = require('vm');
 const repositoryDir = path.join(__dirname, '..', '..');
 const composition = require(path.join(repositoryDir, 'scripts', 'profile-stats-community-composition'));
-// SHOWRANK_BAREBONES_HOST_ROOT points the suite at an edition's module root (layouts, package.json, runtime template).
+// SHOWRANK_BAREBONES_HOST_ROOT points the suite at a derived edition's root (layouts, runtime template);
+// SHOWRANK_BAREBONES_EDITION=no-missing swaps the missing-lane scenarios for no-missing assertions.
 const hostRoot = process.env.SHOWRANK_BAREBONES_HOST_ROOT || path.join(__dirname, '..');
-const NO_MISSING = path.basename(hostRoot) === 'showrank_barebones_no_missing';
+const NO_MISSING = process.env.SHOWRANK_BAREBONES_EDITION === 'no-missing';
 const runtimePath = process.env.SHOWRANK_BAREBONES_RUNTIME;
 const source = runtimePath
   ? fs.readFileSync(runtimePath, 'utf8')
@@ -103,6 +104,7 @@ class Panel {
     }
     return found;
   }
+  SetDialogVariableInt(name, value) { this.dialogInts = { ...this.dialogInts, [name]: value }; }
   SetPanelEvent(name, callback) { countBoundary(this, 'SetPanelEvent'); this.panelEvents[name] = callback; }
   GetChildCount() { countBoundary(this, 'GetChildCount'); return this.children.length; }
   GetChild(index) { countBoundary(this, 'GetChild'); return this.children[index] || null; }
@@ -197,7 +199,7 @@ function profilePage(account, options = {}) {
       ['HeroList', 'StatsLeft', 'StatsRight', 'SelfName', 'ProfileStatsCommunityTitle', 'ProfileStatsCommunityPlayerHeadingLeft', 'ProfileStatsCommunityPlayerHeadingRight'].forEach((id) => add(id));
       add('StatsBlock');
       add('StatsTitle').add(new Panel('Label', { classes: ['statSectionName'], text: 'All Heroes' }));
-      ['ProfileStatsCommunityStatLocker', 'ProfileStatsCommunityRanked', 'ProfileStatsCommunityStandard', 'ProfileStatsCommunityDisplayCommunity', 'ProfileStatsCommunityDisplayPercentile'].forEach((id) => add(id, 'Button'));
+      ['ProfileStatsCommunityStatLocker', 'ProfileStatsCommunityRanked', 'ProfileStatsCommunityStandard'].forEach((id) => add(id, 'Button'));
       add('ProfileStatsCommunityMatchCount', 'DropDown');
       add('ProfileStatsCommunityAccount', 'Label', { text: account });
       parts.communityPanel = add('ProfileStatsCommunityPanel');
@@ -212,7 +214,18 @@ function profilePage(account, options = {}) {
   const status = host.add(new Panel('Label', { id: 'ShowRankBarebonesRankHistoryStatus', text: '' }));
   const groups = Object.fromEntries([1, 5, 10, 25].map((size) => [size, host.add(new Panel('Button', { id: `ShowRankBarebonesRankHistoryGroup${size}` }))]));
   const chart = host.add(new Panel('CitadelHTMLPanel', { id: 'ShowRankBarebonesRankHistoryChart' }));
-  return { ...parts, asyncHistory, host, status, groups, chart };
+  const matchesTab = rightPanel.add(new Panel('Label', { id: 'ShowRankBarebonesMatchesLabel' }));
+  const matchesStatus = rightPanel.add(new Panel('Label', { id: 'ShowRankBarebonesMatchesStatus', text: '' }));
+  const matchesBar = rightPanel.add(new Panel('Panel', { id: 'ShowRankBarebonesMatchesBar' }));
+  const matchesRetry = rightPanel.add(new Panel('Button', { id: 'ShowRankBarebonesMatchesRetry' }));
+  const blocks = Array.from({ length: options.matchBlocks === undefined ? 9 : options.matchBlocks }, (_, index) => {
+    const block = rightPanel.add(new Panel('Button', { id: `ShowRankBarebonesMatch${index}` }));
+    const parts = { block, hero: block.add(new Panel('CitadelHeroImage', { id: 'ShowRankBarebonesMatchHero' })) };
+    parts.hero.SetHeroID = (id) => { parts.hero.heroIds = [...(parts.hero.heroIds || []), id]; };
+    (index < 3 ? ['Result', 'Mode', 'Duration', 'Date', 'Souls'] : ['Result']).forEach((name) => { parts[name] = block.add(new Panel('Label', { id: `ShowRankBarebonesMatch${name}`, text: '' })); });
+    return parts;
+  });
+  return { ...parts, asyncHistory, host, status, groups, chart, matchesTab, matchesStatus, matchesBar, matchesRetry, blocks };
 }
 function setProfilePageAccount(page, account) { page.witness.text = account; page.root.attributes.accountid = account; delete page.root.attributes.steamid; }
 function topbar(hero, id = `Topbar-${hero}`) {
@@ -258,7 +271,11 @@ function harness(options = {}) {
   const averageFriendly = documentRoot.add(new Panel('Image', { id: 'ShowRankBarebonesAverageFriendlyImage', visible: false }));
   const averageEnemy = documentRoot.add(new Panel('Image', { id: 'ShowRankBarebonesAverageEnemyImage', visible: false }));
   const gameClock = documentRoot.add(new Panel('Label', { id: 'GameTime', text: '8:00', classes: ['GameTime'] }));
+  const openedMatches = [];
+  const signals = {};
+  const messages = [];
   function dispatch(event, first, second) {
+    if (event === 'CitadelShowMatchDetails') { openedMatches.push(first); return; }
     if (event === 'ExternalBrowserGoToURL') {
       if (options.externalBrowserEvent === false) throw new Error('external browser event unavailable');
       assert.strictEqual(typeof first, 'string', 'external browser receives the URL as its only payload');
@@ -349,7 +366,7 @@ function harness(options = {}) {
     };
   }
   return {
-    documentRoot, gameClock, averageFriendly, averageEnemy, events, dollars, openedUrls, openedProfiles, copiedAccounts, closedContexts, nativeContextDismissals, trace,
+    documentRoot, gameClock, averageFriendly, averageEnemy, events, openedMatches, signals, messages, dollars, openedUrls, openedProfiles, copiedAccounts, closedContexts, nativeContextDismissals, trace,
     attach(panel) {
       panel.setWork(work);
       if (!panel.parent) documentRoot.add(panel);
@@ -361,6 +378,9 @@ function harness(options = {}) {
         GetContextPanel: () => panel,
         Schedule: (delay, callback) => enqueue(delay, callback, dollar),
         DispatchEvent: dispatch,
+        Localize: (token) => token,
+        Msg: (text) => { messages.push(text); },
+        RegisterForUnhandledEvent: (name, handler) => { if (options.noSignals) throw new Error('no signals'); (signals[name] = signals[name] || []).push(handler); return 1; },
         CreatePanel: (type, parent, id) => options.createPanel ? options.createPanel(type, parent, id) : parent.add(new Panel(type, { id })),
         RegisterEventHandler: (name, panel, callback) => { assert.ok(panel instanceof Panel, 'HTML events register on a local panel'); panel.htmlEvents[name] = callback; },
       };
@@ -1194,7 +1214,7 @@ for (const playerCount of [6, 12]) {
     captureBaseline('baseline.escape-cache-recreated-topbars-12', h);
     assertTopbarEvidenceBudget(
       replayWork,
-      { heroReads: 24, rowHeroReads: 0, textReads: 24, findChild: 39, getParent: 23 },
+      { heroReads: 24, rowHeroReads: 0, textReads: 24, findChild: 63, getParent: 35 },
       'twelve-player cache replay',
     );
   }
@@ -1383,7 +1403,7 @@ for (const playerCount of [6, 12]) {
   );
   assertTopbarEvidenceBudget(
     delayedWork,
-    { heroReads: 24, rowHeroReads: 48, textReads: 120, findChild: 429, getParent: 157 },
+    { heroReads: 24, rowHeroReads: 48, textReads: 120, findChild: 489, getParent: 157 },
     'delayed twelve-player pass',
   );
   const delayedScans = rootRosterScans(delayedWork);
@@ -1422,7 +1442,7 @@ for (const playerCount of [6, 12]) {
   );
   assertTopbarEvidenceBudget(
     completedWork,
-    { heroReads: 24, rowHeroReads: 48, textReads: 120, findChild: 429, getParent: 157 },
+    { heroReads: 24, rowHeroReads: 48, textReads: 120, findChild: 489, getParent: 157 },
     'complete twelve-player pass',
   );
   const completedRoster = h.documentRoot.__showrank_barebones_state_v1.completedRoster;
@@ -1576,7 +1596,7 @@ for (const playerCount of [6, 12]) {
   captureBaseline('baseline.escape-duplicate-heroes', h);
   assertTopbarEvidenceBudget(
     duplicateWork,
-    { heroReads: 2, rowHeroReads: 3, textReads: 9, findChild: 51, getParent: 23 },
+    { heroReads: 2, rowHeroReads: 3, textReads: 9, findChild: 54, getParent: 23 },
     'duplicate top-bar heroes',
   );
   assert.deepStrictEqual(first.image.images.filter(Boolean), [], 'duplicate topbar hero does not render');
@@ -1654,7 +1674,8 @@ for (const playerCount of [6, 12]) {
 // chart; a chart that never answers; group buttons refetching the wrong account; a watcher that never stops.
 const RANK_HISTORY_URL = 'https://hantu-raya.github.io/deadlock-stats-bridge/rank-history.html';
 function rankHistoryPage(options = {}) {
-  const h = harness(); const page = profilePage(options.account || '487348881', { rankHistory: true, ...options });
+  const h = harness({ noSignals: options.noSignals }); const page = profilePage(options.account || '487348881', { rankHistory: true, ...options });
+  if (options.hidden) page.root.classes.delete('PageVisible');
   const dollar = h.evaluate(page.root);
   const state = (name) => page.root.classes.has(`ShowRankBarebonesRankHistory${name}`);
   return {
@@ -1679,7 +1700,7 @@ function rankHistoryPage(options = {}) {
   r.page.root.ShowRankBarebonesRankHistoryOn();
   assert.strictEqual(r.state('On'), true, 'the tab selects Rank History through an owned class');
   const first = r.lastRequest();
-  assert.deepStrictEqual(Object.fromEntries(first.searchParams), { protocol: '1', request: first.searchParams.get('request'), account_id: '487348881', group: '5' }, 'manual open requests the viewed account with five-game groups');
+  assert.deepStrictEqual(Object.fromEntries(first.searchParams), { protocol: '1', request: first.searchParams.get('request'), account_id: '487348881', group: '5', matches: '9' }, 'manual open requests the viewed account with five-game groups');
   assert.ok(r.page.groups[5].classes.has('ShowRankBarebonesRankHistorySelected'), 'the default group button is selected');
   assert.strictEqual(r.page.status.text, 'LOADING RANK HISTORY');
   r.fire('HTMLTitle', 'Deadlock Rank History');
@@ -1746,6 +1767,362 @@ function rankHistoryPage(options = {}) {
   r.page.root.classes.delete('PageVisible'); r.h.advance(30);
   r.page.root.valid = false; r.h.advance(4);
   assert.strictEqual(r.h.pending(), 0, 'a destroyed page stops every callback');
+}
+// Match roster: a hidden copy of a stock panel gives every account at match start. How this could break: a rank on the
+// wrong hero (renamed player, equal or unloaded names, a placeholder hero); ranks waiting for Escape;
+// Escape opening cards for players already known, or skipping one that is not; panels left behind; work in the hideout;
+// the leading top-bar context dying; the previous match's accounts surviving into the next.
+function matchRosterPage(options = {}) {
+  const heroes = options.heroes || STANDARD_HEROES;
+  const roster = playerRoster(heroes, options.prefix || 'Auto');
+  const all = roster.bars.map((bar, index) => ({ bar, name: `Player ${index}`, account: String(301 + index), team: index < heroes.length / 2 ? 1 : 2 }));
+  all.forEach((player, index) => {
+    player.bar.root.id = `TopBarPlayer${index}`;
+    player.label = player.bar.root.add(new Panel('Label', { id: 'ShowRankBarebonesTopbarPlayerName', text: player.name }));
+  });
+  const created = [];
+  const h = harness({ createPanel: (type, parent, id) => {
+    const panel = parent.add(new Panel(type, { id })); panel.DeleteAsync = () => { panel.valid = false; parent.children.splice(parent.children.indexOf(panel), 1); };
+    created.push(panel);
+    if (type === 'CitadelHudRankedPlayerSummary') {
+      const teams = [1, 2].map((team) => panel.add(new Panel('Panel', { id: `Team${team}Players` })));
+      // The game does not list players in top-bar order.
+      all.slice().reverse().forEach((player) => {
+        const user = teams[player.team - 1].add(new Panel('Panel')).add(new Panel('CitadelUserName', { id: 'UserName' }));
+        Object.defineProperty(user, 'accountid', { get: () => player.connected === false ? '0' : player.account });
+        const badge = user.parent.add(new Panel('CitadelRankedBadgeMini', { id: 'RankedBadge' }));
+        Object.defineProperty(badge, 'rank', { get: () => (player.rank || [0, 0])[0] }); Object.defineProperty(badge, 'subRank', { get: () => (player.rank || [0, 0])[1] });
+        user.add(new Panel('Label', { text: player.steamName || player.name })); // as in game: a panel never updates a name it has shown
+      });
+    }
+    return panel;
+  } });
+  if (options.hideout) h.documentRoot.classes.add('connectedToHideout');
+  h.attach(roster.friendly); h.attach(roster.enemy);
+  const page = {
+    h, roster, all, created,
+    contexts: [],
+    start() { this.contexts = all.map((player) => h.evaluate(player.bar.root)); },
+    ranks: () => all.map((player) => player.bar.image.visible ? (/players\/(\d+)\/rank/.exec(player.bar.image.images.at(-1)) || [])[1] || '?' : ''),
+    accounts: () => all.map((player) => player.account),
+    live: () => created.filter((panel) => panel.valid).length,
+    openEscape(cardFor) {
+      const card = profile('101'), menu = escapeMenu(), opened = [];
+      h.evaluate(card.root);
+      roster.rows.forEach((player, index) => { h.evaluate(player.root); h.on(player.mainContents, () => { opened.push(index); setProfileAccount(card, cardFor ? cardFor(index) : all[index].account); }); });
+      const dollar = h.evaluate(menu.root); h.documentRoot.classes.add('ShowEscapeMenu'); dollar.ShowRankBarebonesEscapeOpen(); h.advance(10);
+      return opened;
+    },
+  };
+  return page;
+}
+{
+  const p = matchRosterPage(); p.start(); p.h.advance(1);
+  assert.deepStrictEqual(p.ranks(), p.accounts(), 'every rank shows within 1 s of the match HUD, without Escape');
+  p.h.advance(5);
+  assert.strictEqual(p.live(), 0, 'the hidden panel is gone once every player is known');
+  assert.strictEqual(p.created.length, 1, 'one context leads; the other eleven create nothing');
+  assert.ok(p.created.every((panel) => panel.visible === false), 'the panel is never shown');
+  assert.deepStrictEqual(p.h.messages.filter((line) => /match \d/.test(line)).map((line) => (/account=(\d+) by=name/.exec(line) || [])[1]).sort(), p.accounts().sort(), 'the console names each player once, with the evidence');
+  const images = p.all.map((player) => player.bar.image.images.length);
+  assert.deepStrictEqual(p.openEscape(), [], 'Escape opens no card when every player is known');
+  assert.deepStrictEqual(p.ranks(), p.accounts());
+  assert.deepStrictEqual(p.all.map((player) => player.bar.image.images.length), images, 'opening Escape does not reload the top-bar ranks');
+  assert.deepStrictEqual(p.roster.rows.map((player) => (/players\/(\d+)\/rank/.exec(player.image.images.at(-1)) || [])[1]), p.accounts(), 'the Escape rows show the ranks too');
+}
+{
+  // Live on 2026-12-22 the unit indicators listed players in another order than the top bar, and three heroes got a
+  // teammate's rank. Steam also loads strangers' names late. Only names may link; the rest waits.
+  const p = matchRosterPage(); p.all.forEach((player, index) => { if (index !== 6) player.steamName = '...'; }); p.start(); p.h.advance(3);
+  const want = p.accounts().map((account, index) => (index === 6 ? account : ''));
+  assert.deepStrictEqual(p.ranks(), want, 'unloaded names link nobody');
+  assert.deepStrictEqual([...new Set(p.created.map((panel) => panel.paneltype))], ['CitadelHudRankedPlayerSummary'], 'the unit indicators are not used');
+  p.all.forEach((player) => { player.steamName = ''; }); p.all[1].steamName = 'Renamed A'; p.all[3].steamName = 'Renamed B'; p.h.advance(5);
+  want.splice(0, 12, ...p.accounts()); want[1] = ''; want[3] = '';
+  assert.deepStrictEqual(p.ranks(), want, 'names that load later are used; two unknown players on one team are not guessed');
+  const q = matchRosterPage(); q.all[1].steamName = 'Renamed A'; q.start(); q.h.advance(3);
+  assert.deepStrictEqual(q.ranks(), q.accounts(), 'the only one left on a full team is known');
+}
+{
+  const p = matchRosterPage(); p.all[2].name = p.all[4].name = 'Same'; p.all[2].label.text = p.all[4].label.text = 'Same'; p.start(); p.h.advance(3);
+  const want = p.accounts(); want[2] = ''; want[4] = '';
+  assert.deepStrictEqual(p.ranks(), want, 'equal names are not used');
+  assert.deepStrictEqual(p.openEscape(), [2, 4], 'Escape opens cards only for the players still missing');
+  assert.deepStrictEqual(p.ranks(), p.accounts());
+}
+{
+  // Equal names on opposite teams: each is the only one left on their own team.
+  const p = matchRosterPage(); [2, 8].forEach((index) => { p.all[index].name = p.all[index].label.text = 'Same'; }); p.start(); p.h.advance(3);
+  assert.deepStrictEqual(p.ranks(), p.accounts(), 'equal names on opposite teams are told apart by team');
+  // Two alike on one team and one on the other: the pair waits for Escape, the single one is known.
+  const q = matchRosterPage(); [2, 4, 8].forEach((index) => { q.all[index].name = q.all[index].label.text = 'Same'; }); q.start(); q.h.advance(3);
+  const want = q.accounts(); want[2] = ''; want[4] = '';
+  assert.deepStrictEqual(q.ranks(), want, 'no guess between two alike on one team');
+  assert.deepStrictEqual(q.openEscape(), [2, 4]);
+  assert.deepStrictEqual(q.ranks(), q.accounts(), 'Escape tells them apart by their cards');
+}
+{
+  // The player clicks someone else while Escape probes: that card shows an account that already has a hero.
+  const p = matchRosterPage(); p.all[2].name = p.all[4].name = 'Same'; p.all[2].label.text = p.all[4].label.text = 'Same'; p.start(); p.h.advance(3);
+  p.openEscape((index) => (index === 2 ? p.all[0].account : p.all[index].account));
+  const want = p.accounts(); want[2] = '';
+  assert.deepStrictEqual(p.ranks(), want, "a known player's card is not taken for the probed one, and the others keep their ranks");
+}
+{
+  // The top bar names a placeholder hero first, and a player connects late.
+  const p = matchRosterPage(); p.all[7].bar.heroLabel.text = 'DEADMAN DANNY'; p.all[9].connected = false; p.start(); p.h.advance(0.15);
+  p.all[7].bar.heroLabel.text = STANDARD_HEROES[7]; p.h.advance(20);
+  const want = p.accounts(); want[9] = '';
+  assert.deepStrictEqual(p.ranks(), want);
+  assert.strictEqual(p.all[7].bar.image.images.filter((url) => /rank/.test(url)).length, 1, 'the placeholder hero loads nothing');
+  p.all[9].connected = true; p.h.advance(3);
+  assert.deepStrictEqual(p.ranks(), p.accounts(), 'a player who connects late is added');
+}
+{
+  const p = matchRosterPage({ hideout: true }); p.start(); p.h.advance(30);
+  assert.deepStrictEqual([p.created.length, p.ranks().join('')], [0, ''], 'the hideout creates and shows nothing');
+  p.h.evaluate(topbar('Late Guest').root); // another hideout context resets the shared state
+  p.h.documentRoot.classes.delete('connectedToHideout'); p.h.advance(3);
+  assert.deepStrictEqual(p.ranks(), p.accounts(), 'contexts that carry over from the hideout still start');
+}
+{
+  const p = matchRosterPage(); p.all.forEach((player) => { player.connected = false; }); p.start(); p.h.advance(0.5);
+  const leader = p.all.find((player) => player.bar.root.children.some((child) => child.paneltype === 'CitadelHudRankedPlayerSummary'));
+  leader.bar.root.valid = false; p.all.forEach((player) => { player.connected = true; }); p.h.advance(8);
+  assert.strictEqual(p.ranks().filter(Boolean).length >= 11, true, 'another context takes over when the leading one dies');
+}
+{
+  // Deadlock rebuilds the HUD about 0.14 s after a match loads, which deletes the first leading context (seen in game).
+  const p = matchRosterPage(); p.all.forEach((player) => { player.connected = false; }); p.start(); p.h.advance(0.14);
+  p.all[0].bar.root.valid = false; p.all.forEach((player) => { player.connected = true; }); p.h.advance(0.5);
+  assert.strictEqual(p.ranks().filter(Boolean).length >= 11, true, 'the takeover is quick at match start');
+}
+{
+  // The HUD rebuild can also end the leading script while its panel stays: live on 2026-12-22 the ranks then took 4.4 s.
+  const p = matchRosterPage(); p.all.forEach((player) => { player.connected = false; }); p.start(); p.h.advance(0.14);
+  p.h.killContext(p.contexts[0]); p.all.forEach((player) => { player.connected = true; }); p.h.advance(1.1);
+  assert.deepStrictEqual(p.ranks(), p.accounts(), 'a silent leader is replaced within about 0.6 s');
+}
+{
+  // Live on 2026-12-22: strangers' names are "..." in the first panel and complete in one created a second later.
+  const p = matchRosterPage(); p.all.forEach((player, index) => { if (index > 1) player.steamName = '...'; }); p.start(); p.h.advance(0.9);
+  p.all.forEach((player) => { player.steamName = ''; }); p.h.advance(1.1);
+  assert.deepStrictEqual(p.ranks(), p.accounts(), 'every rank shows within about 2 s when the names load after 1 s');
+  assert.ok(p.live() <= 1 && p.created.length <= 5, `one panel at a time, few re-creations: ${p.created.length}`);
+  const q = matchRosterPage(); q.all[1].steamName = q.all[3].steamName = '...'; q.start(); q.h.advance(600);
+  assert.ok(q.created.length <= 45, `a name that never loads does not re-create the panel forever: ${q.created.length}`);
+}
+{
+  // Live on 2026-12-22: a pass left running for minutes in the testing map looked only every 5 s, and the match that
+  // followed joined it: ranks after 10.9 s.
+  const p = matchRosterPage(); p.all.forEach((player) => { player.steamName = '...'; }); p.start(); p.h.advance(200);
+  p.all.forEach((player, index) => { player.steamName = ''; player.account = String(801 + index); });
+  p.all.slice(1).forEach((player) => p.h.evaluate(player.bar.root)); p.h.advance(0.6);
+  assert.deepStrictEqual(p.ranks(), p.accounts(), 'a new match starts its own quick pass');
+}
+{
+  // "..." is Steam's text for a name it has not loaded, also when only one is left.
+  const p = matchRosterPage(); p.all[1].label.text = p.all[1].name = '...'; p.all[1].steamName = 'Somebody'; p.all[3].steamName = '...'; p.start(); p.h.advance(3);
+  const want = p.accounts(); want[1] = ''; want[3] = '';
+  assert.deepStrictEqual(p.ranks(), want, 'an unloaded name is not a name');
+}
+{
+  // A second match with the same heroes and other players.
+  const p = matchRosterPage(); p.start(); p.h.advance(10);
+  p.all.forEach((player, index) => { player.account = String(801 + index); });
+  p.all.slice(1).forEach((player) => p.h.evaluate(player.bar.root)); p.h.advance(2); // the first match's leading context does not start again
+  assert.deepStrictEqual(p.ranks(), p.accounts(), "the previous match's accounts do not survive");
+}
+// Deadlock's own rank. How this could break: both badges drawn, or none; the service image still downloaded; a rank of 0
+// drawn as a badge; one player's badge left for the next; rows, cards and averages using another source than the top bar.
+{
+  const withBox = (image) => { const box = image.parent.add(new Panel('Panel', { id: `${image.id}Badge` })); const badge = box.add(new Panel('CitadelRankedBadgeMini')); badge.numeral = badge.add(new Panel('Label', { classes: ['Subrank'] })); let state = false; /* the layout collapses it, yet .visible reads true (seen in game) */
+    Object.defineProperty(box, 'visible', { get: () => state === 'on' || state === false, set: (value) => { state = value ? 'on' : 'off'; } }); return { image, box, badge, on: () => state === 'on' }; };
+  const shown = ({ image, on, badge }) => (on() ? `game ${badge.rank}-${badge.subRank}` : '') + (image.visible ? `service ${(/players\/(\d+)\/rank/.exec(image.images.at(-1)) || [])[1]}` : '');
+  const downloads = (slot) => slot.image.images.filter(Boolean).length;
+  const p = matchRosterPage();
+  const ranks = p.all.map((player, index) => [index < 6 ? 11 : 8, 1 + (index % 6)]);
+  p.all.forEach((player, index) => { player.rank = ranks[index]; });
+  const bars = p.all.map((player) => withBox(player.bar.image)), rows = p.roster.rows.map((player) => withBox(player.image));
+  const averages = ['Friendly', 'Enemy'].map((side) => withBox(p.h.documentRoot.FindChildTraverse(`ShowRankBarebonesAverage${side}Image`)));
+  p.start(); p.h.advance(2);
+  assert.deepStrictEqual(bars.map(shown), ranks.map(([rank, sub]) => `game ${rank}-${sub}`), 'the top bar shows the rank Deadlock gives');
+  assert.strictEqual(bars.reduce((sum, slot) => sum + downloads(slot), 0), 0, 'nothing is downloaded for them');
+  assert.deepStrictEqual([bars[0].badge.numeral.style.margin, bars[6].badge.numeral.style.margin], ['16px 0px 0px -6px', '68px 0px 0px -2px'], 'the numeral sits in the middle of each rank\'s plate');
+  // Mean of subranks 1 to 6 is 3.5, which rounds up.
+  assert.deepStrictEqual(averages.map((slot) => [slot.on(), slot.badge.rank, slot.badge.subRank, downloads(slot)]), [[true, 11, 4, 0], [true, 8, 4, 0]], 'team averages come from the same ranks');
+  p.openEscape();
+  assert.deepStrictEqual(rows.map(shown), ranks.map(([rank, sub]) => `game ${rank}-${sub}`), 'the Escape rows show the same');
+  assert.strictEqual(rows.reduce((sum, slot) => sum + downloads(slot), 0), 0);
+  // The next match: no rank for one player, and another rank for the rest.
+  p.h.documentRoot.classes.delete('ShowEscapeMenu'); p.h.advance(3);
+  p.all.forEach((player, index) => { player.account = String(801 + index); player.rank = index === 3 ? [0, 0] : [2, 5]; });
+  p.start(); p.h.advance(4);
+  assert.deepStrictEqual(bars.map(shown), p.all.map((player, index) => (index === 3 ? 'service 804' : 'game 2-5')), 'only a player without a game rank uses the stats service');
+  assert.strictEqual(bars[0].badge.numeral.style.margin, '62px 0px 0px -2px', 'and moves when the rank changes');
+  assert.deepStrictEqual(averages.map((slot) => [slot.on(), (slot.image.images.at(-1) || '').includes('804')]), [[false, true], [true, false]], 'a team with an unknown rank uses the service average');
+  // A card in the match shows the same rank; the hideout forgets it.
+  const card = profile('802'); const slot = withBox(card.image); p.h.attach(card.root); p.h.evaluate(card.root); card.root.ShowRankBarebonesRefresh && card.root.ShowRankBarebonesRefresh(); p.h.advance(1);
+  assert.strictEqual(shown(slot), 'game 2-5', 'the clicked card agrees with the top bar');
+}
+// Match history from the API: when the stock history fails (a player who is not a friend), the Rank History page's
+// title also carries the nine latest matches, and native blocks show them. How this could break: a second request
+// per profile; blocks left from the previous player; a click opening the wrong match; a malformed row half-rendering;
+// an old page without matches leaving an empty strip; the chart unreachable, or shown under the blocks.
+{
+  const at = (day, hour, minute) => Math.floor(new Date(2026, 11, day, hour, minute).getTime() / 1000);
+  const rows = [[158642983, 63, at(22, 1, 33), 1814, 34999, 0, 1], [158625037, 7, at(9, 0, 5), 1958, 51000, 1, 4], [158609566, 7, at(1, 19, 57), 59, 999, 2, 9],
+    ...[4, 5, 6, 7, 8].map((id) => [id, 20 + id, at(1, 1, 1), 600, 1000, id % 2, id === 4 ? 2 : 1])];
+  const r = rankHistoryPage({ asyncState: 'AsyncFailureState' });
+  r.h.advance(0.5);
+  const url = r.lastRequest();
+  assert.strictEqual(url.searchParams.get('matches'), '9', 'the one page load asks for the matches too');
+  assert.strictEqual(r.page.matchesStatus.text, 'Loading match history');
+  assert.deepStrictEqual([r.state('Fallback'), r.state('On')], [true, false], 'match history is the first view, not the chart');
+  r.fire('HTMLTitle', r.title({ request: url.searchParams.get('request'), kind: 'ready', points: 3, matches: rows }));
+  const has = (name) => r.page.root.classes.has(name);
+  assert.strictEqual(has('ShowRankBarebonesMatchesOn'), true, 'the blocks show as soon as the title arrives');
+  assert.strictEqual(r.page.matchesStatus.text, '');
+  const [first, second, third] = r.page.blocks;
+  assert.deepStrictEqual([first.Result.text, first.Mode.text, first.Duration.text, first.Date.text, first.Souls.text],
+    ['#Citadel_MatchHistory_Loss', '#Citadel_MatchInfo_Mode_Standard', '30:14', '22/12/2026 01:33', '34k']);
+  assert.deepStrictEqual([second.Result.text, second.Mode.text, second.Date.text], ['#Citadel_MatchHistory_Win', '#Citadel_MatchInfo_Mode_Ranked', '09/12/2026 00:05']);
+  assert.deepStrictEqual([third.Result.text, third.Mode.text, third.Duration.text, third.Souls.text], ['#Citadel_MatchHistory_NotScored', '#Citadel_MatchInfo_Mode_StandardBrawl', '0:59', '999']);
+  assert.deepStrictEqual([first, second, third].map((entry) => ['Win', 'Loss', 'NotScored'].filter((name) => entry.block.classes.has(`ShowRankBarebonesMatch${name}`))), [['Loss'], ['Win'], ['NotScored']]);
+  assert.deepStrictEqual([first.hero.heroIds, first.block.dialogInts && first.block.dialogInts.hero_id], [[63], 63], 'the portrait and the localized name use the hero id');
+  assert.deepStrictEqual(r.page.blocks.map((entry) => entry.block.visible), [...Array(8).fill(true), false], 'a player with eight matches has no ninth block');
+  second.block.panelEvents.onactivate();
+  assert.deepStrictEqual(r.h.openedMatches, [158625037], 'a click opens that match');
+  // Deadlock refuses the details of a private lobby the viewer was not in, so that block must not offer them.
+  assert.deepStrictEqual([r.page.blocks[3].block.classes.has('ShowRankBarebonesMatchLocked'), first.block.classes.has('ShowRankBarebonesMatchLocked')], [true, false]);
+  r.page.blocks[3].block.panelEvents.onactivate();
+  assert.deepStrictEqual(r.h.openedMatches, [158625037], 'a private lobby opens nothing');
+  const loads = r.chartUrls().length;
+  r.page.root.ShowRankBarebonesRankHistoryOn();
+  assert.deepStrictEqual([r.state('On'), has('ShowRankBarebonesMatchesOn'), r.state('Fallback')], [true, false, true], 'the Rank History tab swaps the blocks for the chart');
+  r.page.root.ShowRankBarebonesRankHistoryOff();
+  assert.deepStrictEqual([r.state('On'), has('ShowRankBarebonesMatchesOn')], [false, true], 'the Match History tab swaps back');
+  assert.strictEqual(r.chartUrls().length, loads, 'switching tabs loads nothing');
+  setProfilePageAccount(r.page, '1424351890'); r.h.advance(2.5);
+  assert.deepStrictEqual([r.page.blocks.every((entry) => entry.block.classes.has('ShowRankBarebonesMatchPending')), r.page.matchesStatus.text], [true, 'Loading match history'], 'another player never shows the previous matches');
+  second.block.panelEvents.onactivate();
+  assert.deepStrictEqual(r.h.openedMatches, [158625037], 'a stale block opens nothing');
+}
+for (const [label, matches, status] of [
+  ['an old page without matches', undefined, 'Match history is unavailable'],
+  ['a player without matches', [], 'No matches found'],
+  ['a malformed row', [[1, 7, 1700000000, 60, 1000, 1, 1], [2, 'x', 1700000000, 60, 1000, 1, 1]], 'Match history is unavailable'],
+  ['too many rows', Array(10).fill([1, 7, 1700000000, 60, 1000, 1, 1]), 'Match history is unavailable']
+]) {
+  const r = rankHistoryPage({ asyncState: 'AsyncFailureState' });
+  r.h.advance(0.5);
+  r.fire('HTMLTitle', r.title({ request: r.lastRequest().searchParams.get('request'), kind: 'ready', points: 3, matches }));
+  assert.deepStrictEqual([r.state('Fallback'), r.state('On'), r.page.root.classes.has('ShowRankBarebonesMatchesOn'), r.page.matchesStatus.text], [true, true, false, status], `${label}: the chart is shown instead`);
+}
+// Feedback while the matches load. How this could break: a strip that stays blank until data arrives; a bar that never
+// ends, or shows with finished data; placeholders that open a match; remembered matches of another player; a Retry
+// that asks twice, or is offered when there is nothing to retry.
+{
+  const row = (id, hero = 7) => [id, hero, 1700000000 + id, 60, 1000, 1, 1];
+  const r = rankHistoryPage({ asyncState: 'AsyncFailureState' });
+  const bar = () => ['Start', 'Getting'].filter((name) => r.page.matchesBar.classes.has(`ShowRankBarebonesMatchesBar${name}`));
+  const pending = () => r.page.blocks.filter((entry) => entry.block.visible && entry.block.classes.has('ShowRankBarebonesMatchPending')).length;
+  const nonce = () => r.lastRequest().searchParams.get('request');
+  const loads = () => r.chartUrls().filter((url) => url !== 'about:blank').length;
+  const retry = () => r.page.matchesRetry.visible;
+  r.h.advance(0.5);
+  assert.deepStrictEqual([pending(), bar(), retry()], [9, ['Start'], false], 'nine placeholders and a moving bar show at once');
+  r.page.blocks[0].block.panelEvents.onactivate();
+  assert.deepStrictEqual(r.h.openedMatches, [], 'a placeholder opens nothing');
+  r.fire('HTMLTitle', r.title({ request: 'someone-else', kind: 'progress' }));
+  assert.deepStrictEqual(bar(), ['Start'], 'progress for another request is ignored');
+  r.fire('HTMLTitle', r.title({ request: nonce(), kind: 'progress' }));
+  assert.deepStrictEqual([bar(), r.page.matchesStatus.text], [['Getting'], 'Getting matches from Deadlock API']);
+  r.h.advance(9);
+  assert.strictEqual(r.page.matchesStatus.text, 'Still loading. The stats service is slow.', 'a long wait is explained');
+  r.fire('HTMLTitle', r.title({ request: nonce(), kind: 'ready', points: 1, matches: [row(1), row(2)] }));
+  assert.deepStrictEqual([pending(), bar(), r.page.matchesStatus.text, r.page.blocks.filter((entry) => entry.block.visible).length], [0, [], '', 2], 'finished data ends the bar and the placeholders');
+
+  setProfilePageAccount(r.page, '1424351890'); r.h.advance(2.5);
+  assert.strictEqual(pending(), 9, 'an unknown player starts with placeholders');
+  r.fire('HTMLTitle', r.title({ request: nonce(), kind: 'progress', matches: [row(5, 9)] }));
+  assert.deepStrictEqual([pending(), bar(), r.page.matchesStatus.text, r.page.blocks[0].hero.heroIds.at(-1)], [0, ['Getting'], 'Checking for new matches', 9], 'matches the page remembers show while it checks');
+  r.fire('HTMLTitle', r.title({ request: nonce(), kind: 'error', code: 'rate_limit' }));
+  assert.deepStrictEqual([r.page.root.classes.has('ShowRankBarebonesMatchesOn'), r.page.matchesStatus.text, retry()], [true, 'Could not check for new matches', true], 'a failed check keeps the remembered matches');
+
+  setProfilePageAccount(r.page, '487348881'); r.h.advance(2.5);
+  assert.deepStrictEqual([pending(), r.page.blocks[1].hero.heroIds.at(-1), bar()], [0, 7, ['Start']], 'a player seen before shows at once');
+  const before = loads();
+  r.fire('HTMLTitle', r.title({ request: nonce(), kind: 'ready', points: 1, matches: [] }));
+  assert.deepStrictEqual([r.page.matchesStatus.text, retry()], ['No matches found', false], 'an empty history is an answer, not a failure');
+
+  setProfilePageAccount(r.page, '1424351891'); r.h.advance(2.5);
+  r.fire('HTMLTitle', r.title({ request: nonce(), kind: 'error', code: 'network_error' }));
+  assert.deepStrictEqual([r.page.matchesStatus.text, retry(), bar()], ['Match history is unavailable', true, []]);
+  assert.strictEqual(loads(), before + 1);
+  r.page.root.ShowRankBarebonesMatchesRetry(); r.page.root.ShowRankBarebonesMatchesRetry();
+  assert.deepStrictEqual([loads(), pending(), bar(), retry()], [before + 2, 9, ['Start'], false], 'Retry asks once and shows the loading state again');
+}
+// Deadlock's own signals. How this could break: waiting for the 2-second sentinel although a signal came; the previous
+// player's failure, still on the page for about 0.4 s, loading the page twice or for a friend; a loading flicker
+// restarting the load; feedback left on screen after the stock history succeeds; no signals at all.
+{
+  const PENDING = 'ShowRankBarebonesHistoryPending';
+  const r = rankHistoryPage({ asyncState: 'AsyncSuccessState' });
+  const signal = (name, ...args) => (r.h.signals[name] || []).forEach((handler) => handler(...args));
+  const has = (name) => r.page.root.classes.has(name);
+  const loads = () => r.chartUrls().filter((url) => url !== 'about:blank').length;
+  const placeholders = () => r.page.blocks.filter((entry) => entry.block.visible && entry.block.classes.has('ShowRankBarebonesMatchPending')).length;
+  const rows = [[1, 7, 1700000000, 60, 1000, 1, 1]];
+  r.h.advance(5);
+  assert.deepStrictEqual([has(PENDING), loads()], [false, 0], 'a working stock history gets no feedback and no request');
+
+  // A friend: loading, then success.
+  setProfilePageAccount(r.page, '1424351890'); r.setAsync('AsyncLoadingState');
+  signal('CitadelShowProfilePageForAccount', 1424351890); r.h.advance(0.1);
+  assert.deepStrictEqual([has(PENDING), has('ShowRankBarebonesMatchesOn'), placeholders(), r.page.matchesBar.classes.has('ShowRankBarebonesMatchesBarStart'), loads()], [true, true, 9, true, 0], 'feedback shows within 0.1 s of opening, without a request');
+  r.setAsync('AsyncSuccessState'); signal('CitadelMatchHistoryUpdated', 1424351890, 0, 9); r.h.advance(0.1);
+  assert.deepStrictEqual([has(PENDING), has('ShowRankBarebonesMatchesOn'), loads()], [false, false, 0], 'a friend ends with the stock history and no request');
+
+  // Not a friend: failure.
+  setProfilePageAccount(r.page, '1424351891'); r.setAsync('AsyncLoadingState');
+  signal('CitadelShowProfilePageForAccount', 1424351891); r.h.advance(0.4);
+  r.setAsync('AsyncFailureState'); signal('CitadelMatchHistoryUpdated', 1424351891, 0, 0); r.h.advance(0.1);
+  assert.deepStrictEqual([loads(), r.state('Fallback'), has(PENDING)], [1, true, false], 'the failure is noticed within 0.1 s');
+  r.fire('HTMLTitle', r.title({ request: r.lastRequest().searchParams.get('request'), kind: 'ready', points: 1, matches: rows }));
+
+  // The next player: the previous failure is still on the page, then loading, then an own failure.
+  setProfilePageAccount(r.page, '1424351892');
+  signal('CitadelShowProfilePageForAccount', 1424351892); r.h.advance(0.1);
+  assert.deepStrictEqual([loads(), placeholders(), has(PENDING)], [1, 9, true], "the previous player's failure is not trusted");
+  assert.strictEqual(r.page.blocks.some((entry) => ['Win', 'Loss', 'NotScored', 'Locked'].some((name) => entry.block.classes.has(`ShowRankBarebonesMatch${name}`))), false, "placeholders keep none of the previous player's results");
+  r.h.advance(0.3); r.setAsync('AsyncLoadingState'); r.h.advance(0.3);
+  assert.strictEqual(loads(), 1);
+  r.setAsync('AsyncFailureState'); signal('CitadelMatchHistoryUpdated', 1424351892, 0, 0); r.h.advance(0.1);
+  assert.strictEqual(loads(), 2, 'one load per player');
+  r.setAsync('AsyncLoadingState'); r.h.advance(1); r.setAsync('AsyncFailureState'); r.h.advance(1);
+  assert.strictEqual(loads(), 2, 'a loading flicker does not restart the load');
+
+  // Back to a player whose history failed before: their matches at once.
+  setProfilePageAccount(r.page, '1424351891');
+  signal('CitadelShowProfilePageForAccount', 1424351891); r.h.advance(0.1);
+  assert.deepStrictEqual([placeholders(), r.page.blocks.filter((entry) => entry.block.visible).length, r.page.matchesStatus.text], [0, 1, 'Checking for new matches']);
+}
+{
+  // Deadlock creates the page hidden, shows it 0.05 s later and sends no signal we could have heard.
+  const r = rankHistoryPage({ asyncState: 'AsyncLoadingState', hidden: true });
+  r.page.root.classes.add('PageVisible'); r.h.advance(0.1);
+  assert.strictEqual(r.page.root.classes.has('ShowRankBarebonesHistoryPending'), true, 'the first profile shows feedback within 0.1 s');
+  // Two failures of different players with no loading state seen between them: accepted after the time limit.
+  r.setAsync('AsyncFailureState'); r.h.advance(3);
+  setProfilePageAccount(r.page, '1424351893'); (r.h.signals.CitadelShowProfilePageForAccount || []).forEach((handler) => handler(1424351893));
+  r.h.advance(1); assert.strictEqual(r.state('Fallback'), false);
+  r.h.advance(1.5); assert.strictEqual(r.state('Fallback'), true, 'an unchanged failure is accepted after 2 s');
+}
+{
+  const r = rankHistoryPage({ asyncState: 'AsyncLoadingState', noSignals: true });
+  r.h.advance(1); r.setAsync('AsyncFailureState'); r.h.advance(0.5);
+  assert.strictEqual(r.state('Fallback'), true, 'without signals the ticks still find the failure');
 }
 // One tick reads each native chart signal once: the idle sentinel hands its snapshot to the reconcile and to the
 // stored idle key, so an unchanged visible page costs exactly one PageVisible read per 2-second tick.

@@ -3,6 +3,7 @@
 ## Contexts
 
 - [HP Colors](./hp_colors/CONTEXT.md) — defines the player-facing language for the HP Colors Deadlock mod: healthbar coloring, presets, hero targeting, and runtime visual affordances.
+- [ShowRank Barebones](./showrank_barebones/GLOSSARY.md) — defines the language for predicted ranks, player evidence, the missing lane and the profile page additions.
 
 ## Relationships
 

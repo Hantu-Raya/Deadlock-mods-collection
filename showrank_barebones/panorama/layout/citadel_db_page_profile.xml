@@ -214,7 +214,6 @@
 						</AsyncDataPanel>
 						<Panel id="ShowRankBarebonesRankHistory" class="ShowRankBarebonesRankHistory">
 							<Panel class="ShowRankBarebonesRankHistoryBar">
-								<Label class="ShowRankBarebonesRankHistoryTitle smallTitle" text="Rank History" />
 								<Panel class="ShowRankBarebonesRankHistoryGroups">
 									<Label class="ShowRankBarebonesRankHistoryGroupBy" text="Group by" />
 									<Button id="ShowRankBarebonesRankHistoryGroup1" class="ShowRankBarebonesRankHistoryGroup" onactivate="if ($.GetContextPanel().ShowRankBarebonesRankHistoryGroup) $.GetContextPanel().ShowRankBarebonesRankHistoryGroup( 1 );"><Label text="GAME" /></Button>
@@ -225,6 +224,143 @@
 								<Label id="ShowRankBarebonesRankHistoryStatus" class="ShowRankBarebonesRankHistoryStatus" text="" />
 							</Panel>
 							<CitadelHTMLPanel id="ShowRankBarebonesRankHistoryChart" class="ShowRankBarebonesRankHistoryChart" hittest="false" acceptsfocus="false" />
+						</Panel>
+						<Panel class="ShowRankBarebonesMatchTabs">
+							<Label id="ShowRankBarebonesMatchesLabel" class="smallTitle" text="#Citadel_Profile_MatchHistory" onactivate="if ($.GetContextPanel().ShowRankBarebonesRankHistoryOff) $.GetContextPanel().ShowRankBarebonesRankHistoryOff();" />
+							<Label id="ShowRankBarebonesMatchesHistoryLabel" class="smallTitle" text="Rank History" onactivate="if ($.GetContextPanel().ShowRankBarebonesRankHistoryOn) $.GetContextPanel().ShowRankBarebonesRankHistoryOn();" />
+							<Label id="ShowRankBarebonesMatchesStatus" class="ShowRankBarebonesMatchesStatus" text="" />
+							<Button id="ShowRankBarebonesMatchesRetry" class="ShowRankBarebonesMatchesRetry" visible="false" onactivate="if ($.GetContextPanel().ShowRankBarebonesMatchesRetry) $.GetContextPanel().ShowRankBarebonesMatchesRetry();"><Label text="Retry" /></Button>
+						</Panel>
+						<Panel id="ShowRankBarebonesMatchesBar" class="ShowRankBarebonesMatchesBar" hittest="false">
+							<Panel class="ShowRankBarebonesMatchesBarFill" />
+						</Panel>
+						<Panel class="ShowRankBarebonesMatches">
+							<Button id="ShowRankBarebonesMatch0" class="ShowRankBarebonesMatch ShowRankBarebonesMatchLarge" visible="false">
+								<Panel class="ShowRankBarebonesMatchStripe" />
+								<Panel class="ShowRankBarebonesMatchContent">
+									<Panel class="ShowRankBarebonesMatchInfo">
+										<Panel class="ShowRankBarebonesMatchResultRow">
+											<Label id="ShowRankBarebonesMatchResult" class="ShowRankBarebonesMatchResult" text="" />
+											<Label id="ShowRankBarebonesMatchMode" class="ShowRankBarebonesMatchMode" text="" />
+										</Panel>
+										<Label class="ShowRankBarebonesMatchHeroName" text="{g:citadel_hero_name:hero_id}" />
+										<Label id="ShowRankBarebonesMatchDuration" class="ShowRankBarebonesMatchDuration" text="" />
+										<Label id="ShowRankBarebonesMatchDate" class="ShowRankBarebonesMatchDate" text="" />
+									</Panel>
+									<CitadelHeroImage id="ShowRankBarebonesMatchHero" class="ShowRankBarebonesMatchHero" />
+									<Label id="ShowRankBarebonesMatchSouls" class="ShowRankBarebonesMatchSouls" text="" />
+								</Panel>
+								<Panel class="ShowRankBarebonesMatchOverlay">
+									<Panel class="ShowRankBarebonesMatchDetails">
+										<Label text="#Citadel_Profile_MatchHistory_ViewDetails" />
+										<Panel class="ShowRankBarebonesMatchArrow" />
+									</Panel>
+								</Panel>
+							</Button>
+							<Button id="ShowRankBarebonesMatch1" class="ShowRankBarebonesMatch ShowRankBarebonesMatchLarge" visible="false">
+								<Panel class="ShowRankBarebonesMatchStripe" />
+								<Panel class="ShowRankBarebonesMatchContent">
+									<Panel class="ShowRankBarebonesMatchInfo">
+										<Panel class="ShowRankBarebonesMatchResultRow">
+											<Label id="ShowRankBarebonesMatchResult" class="ShowRankBarebonesMatchResult" text="" />
+											<Label id="ShowRankBarebonesMatchMode" class="ShowRankBarebonesMatchMode" text="" />
+										</Panel>
+										<Label class="ShowRankBarebonesMatchHeroName" text="{g:citadel_hero_name:hero_id}" />
+										<Label id="ShowRankBarebonesMatchDuration" class="ShowRankBarebonesMatchDuration" text="" />
+										<Label id="ShowRankBarebonesMatchDate" class="ShowRankBarebonesMatchDate" text="" />
+									</Panel>
+									<CitadelHeroImage id="ShowRankBarebonesMatchHero" class="ShowRankBarebonesMatchHero" />
+									<Label id="ShowRankBarebonesMatchSouls" class="ShowRankBarebonesMatchSouls" text="" />
+								</Panel>
+								<Panel class="ShowRankBarebonesMatchOverlay">
+									<Panel class="ShowRankBarebonesMatchDetails">
+										<Label text="#Citadel_Profile_MatchHistory_ViewDetails" />
+										<Panel class="ShowRankBarebonesMatchArrow" />
+									</Panel>
+								</Panel>
+							</Button>
+							<Button id="ShowRankBarebonesMatch2" class="ShowRankBarebonesMatch ShowRankBarebonesMatchLarge" visible="false">
+								<Panel class="ShowRankBarebonesMatchStripe" />
+								<Panel class="ShowRankBarebonesMatchContent">
+									<Panel class="ShowRankBarebonesMatchInfo">
+										<Panel class="ShowRankBarebonesMatchResultRow">
+											<Label id="ShowRankBarebonesMatchResult" class="ShowRankBarebonesMatchResult" text="" />
+											<Label id="ShowRankBarebonesMatchMode" class="ShowRankBarebonesMatchMode" text="" />
+										</Panel>
+										<Label class="ShowRankBarebonesMatchHeroName" text="{g:citadel_hero_name:hero_id}" />
+										<Label id="ShowRankBarebonesMatchDuration" class="ShowRankBarebonesMatchDuration" text="" />
+										<Label id="ShowRankBarebonesMatchDate" class="ShowRankBarebonesMatchDate" text="" />
+									</Panel>
+									<CitadelHeroImage id="ShowRankBarebonesMatchHero" class="ShowRankBarebonesMatchHero" />
+									<Label id="ShowRankBarebonesMatchSouls" class="ShowRankBarebonesMatchSouls" text="" />
+								</Panel>
+								<Panel class="ShowRankBarebonesMatchOverlay">
+									<Panel class="ShowRankBarebonesMatchDetails">
+										<Label text="#Citadel_Profile_MatchHistory_ViewDetails" />
+										<Panel class="ShowRankBarebonesMatchArrow" />
+									</Panel>
+								</Panel>
+							</Button>
+							<Button id="ShowRankBarebonesMatch3" class="ShowRankBarebonesMatch ShowRankBarebonesMatchSmall" visible="false">
+								<Panel class="ShowRankBarebonesMatchStripe" />
+								<Label id="ShowRankBarebonesMatchResult" class="ShowRankBarebonesMatchResult" text="" />
+								<CitadelHeroImage id="ShowRankBarebonesMatchHero" class="ShowRankBarebonesMatchHero" />
+								<Panel class="ShowRankBarebonesMatchOverlay">
+									<Panel class="ShowRankBarebonesMatchDetails">
+										<Panel class="ShowRankBarebonesMatchArrow" />
+									</Panel>
+								</Panel>
+							</Button>
+							<Button id="ShowRankBarebonesMatch4" class="ShowRankBarebonesMatch ShowRankBarebonesMatchSmall" visible="false">
+								<Panel class="ShowRankBarebonesMatchStripe" />
+								<Label id="ShowRankBarebonesMatchResult" class="ShowRankBarebonesMatchResult" text="" />
+								<CitadelHeroImage id="ShowRankBarebonesMatchHero" class="ShowRankBarebonesMatchHero" />
+								<Panel class="ShowRankBarebonesMatchOverlay">
+									<Panel class="ShowRankBarebonesMatchDetails">
+										<Panel class="ShowRankBarebonesMatchArrow" />
+									</Panel>
+								</Panel>
+							</Button>
+							<Button id="ShowRankBarebonesMatch5" class="ShowRankBarebonesMatch ShowRankBarebonesMatchSmall" visible="false">
+								<Panel class="ShowRankBarebonesMatchStripe" />
+								<Label id="ShowRankBarebonesMatchResult" class="ShowRankBarebonesMatchResult" text="" />
+								<CitadelHeroImage id="ShowRankBarebonesMatchHero" class="ShowRankBarebonesMatchHero" />
+								<Panel class="ShowRankBarebonesMatchOverlay">
+									<Panel class="ShowRankBarebonesMatchDetails">
+										<Panel class="ShowRankBarebonesMatchArrow" />
+									</Panel>
+								</Panel>
+							</Button>
+							<Button id="ShowRankBarebonesMatch6" class="ShowRankBarebonesMatch ShowRankBarebonesMatchSmall" visible="false">
+								<Panel class="ShowRankBarebonesMatchStripe" />
+								<Label id="ShowRankBarebonesMatchResult" class="ShowRankBarebonesMatchResult" text="" />
+								<CitadelHeroImage id="ShowRankBarebonesMatchHero" class="ShowRankBarebonesMatchHero" />
+								<Panel class="ShowRankBarebonesMatchOverlay">
+									<Panel class="ShowRankBarebonesMatchDetails">
+										<Panel class="ShowRankBarebonesMatchArrow" />
+									</Panel>
+								</Panel>
+							</Button>
+							<Button id="ShowRankBarebonesMatch7" class="ShowRankBarebonesMatch ShowRankBarebonesMatchSmall" visible="false">
+								<Panel class="ShowRankBarebonesMatchStripe" />
+								<Label id="ShowRankBarebonesMatchResult" class="ShowRankBarebonesMatchResult" text="" />
+								<CitadelHeroImage id="ShowRankBarebonesMatchHero" class="ShowRankBarebonesMatchHero" />
+								<Panel class="ShowRankBarebonesMatchOverlay">
+									<Panel class="ShowRankBarebonesMatchDetails">
+										<Panel class="ShowRankBarebonesMatchArrow" />
+									</Panel>
+								</Panel>
+							</Button>
+							<Button id="ShowRankBarebonesMatch8" class="ShowRankBarebonesMatch ShowRankBarebonesMatchSmall" visible="false">
+								<Panel class="ShowRankBarebonesMatchStripe" />
+								<Label id="ShowRankBarebonesMatchResult" class="ShowRankBarebonesMatchResult" text="" />
+								<CitadelHeroImage id="ShowRankBarebonesMatchHero" class="ShowRankBarebonesMatchHero" />
+								<Panel class="ShowRankBarebonesMatchOverlay">
+									<Panel class="ShowRankBarebonesMatchDetails">
+										<Panel class="ShowRankBarebonesMatchArrow" />
+									</Panel>
+								</Panel>
+							</Button>
 						</Panel>
 						<Panel id="GamesPlayed">
 							<Panel id="StatsContent">
@@ -271,13 +407,9 @@
 									<Panel id="ProfileStatsCommunityHeader" class="ProfileStatsCommunityHeader">
 										<Panel class="ProfileStatsCommunityTitleBlock">
 											<Label id="ProfileStatsCommunityTitle" class="ProfileStatsCommunityTitle" text="PLAYER VS COMMUNITY" />
-											<Button id="ProfileStatsCommunityStatLocker" class="ProfileStatsCommunityStatLockerLink"><Label text="STATLOCKER PROFILE" /></Button>
+											<Button id="ProfileStatsCommunityStatLocker" class="ProfileStatsCommunityStatLockerLink"><Label text="StatLocker profile" /></Button>
 										</Panel>
 										<Panel id="ProfileStatsCommunityFilters" class="ProfileStatsCommunityFilters">
-											<Panel id="ProfileStatsCommunityDisplayToggle" class="ProfileStatsCommunityDisplayToggle">
-												<TabButton id="ProfileStatsCommunityDisplayCommunity" class="ProfileStatsCommunityDisplayTab" group="profile_stats_community_display_mode" text="AVG" />
-												<TabButton id="ProfileStatsCommunityDisplayPercentile" class="ProfileStatsCommunityDisplayTab" group="profile_stats_community_display_mode" text="PERCENTILE" selected="true" />
-											</Panel>
 											<Panel class="ProfileStatsCommunityModeTabs">
 												<TabButton id="ProfileStatsCommunityRanked" class="ProfileStatsCommunityModeTab" group="profile_stats_community_mode" text="RANKED" selected="true" />
 												<TabButton id="ProfileStatsCommunityStandard" class="ProfileStatsCommunityModeTab" group="profile_stats_community_mode" text="STANDARD" />
@@ -293,73 +425,72 @@
 										<Panel class="ProfileStatsCommunityColumnHeadings">
 											<Label class="ProfileStatsCommunityMetricHeading" text="METRIC" />
 											<Label id="ProfileStatsCommunityPlayerHeadingLeft" class="ProfileStatsCommunityValueHeading" text="PLAYER" />
-											<Label id="ProfileStatsCommunityCommunityHeadingLeft" class="ProfileStatsCommunityValueHeading" text="COMMUNITY" visibility="collapse" />
-											<Label id="ProfileStatsCommunityPercentileHeadingLeft" class="ProfileStatsCommunityPercentileHeading" text="PERCENTILE" />
+											<Label class="ProfileStatsCommunityValueHeading ProfileStatsCommunityAverage" text="AVERAGE" />
+											<Label class="ProfileStatsCommunityPercentileHeading" text="VS MATCHES" />
 										</Panel>
 										<Panel class="ProfileStatsCommunityGridGap" />
 										<Panel class="ProfileStatsCommunityColumnHeadings">
 											<Label class="ProfileStatsCommunityMetricHeading" text="METRIC" />
 											<Label id="ProfileStatsCommunityPlayerHeadingRight" class="ProfileStatsCommunityValueHeading" text="PLAYER" />
-											<Label id="ProfileStatsCommunityCommunityHeadingRight" class="ProfileStatsCommunityValueHeading" text="COMMUNITY" visibility="collapse" />
-											<Label id="ProfileStatsCommunityPercentileHeadingRight" class="ProfileStatsCommunityPercentileHeading" text="PERCENTILE" />
+											<Label class="ProfileStatsCommunityValueHeading ProfileStatsCommunityAverage" text="AVERAGE" />
+											<Label class="ProfileStatsCommunityPercentileHeading" text="VS MATCHES" />
 										</Panel>
 									</Panel>
 									<Label id="ProfileStatsCommunityStatus" class="ProfileStatsCommunityStatus" text="" />
 									<Panel id="ProfileStatsCommunityMetrics" class="ProfileStatsCommunityMetrics" visibility="collapse">
 										<Panel id="ProfileStatsCommunityGridPerformanceScoreboard" class="ProfileStatsCommunityGridRow">
 											<Panel id="ProfileStatsCommunityGroupPerformance" class="ProfileStatsCommunityGroup">
-												<Panel class="ProfileStatsCommunityGroupHeader"><Label class="ProfileStatsCommunityGroupTitle" text="PERFORMANCE" /><Label class="ProfileStatsCommunityGroupAverageLabel" text="AVG PERCENTILE" /><Label id="PSCGroupPerformancePercentile" class="ProfileStatsCommunityGroupBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="KDA" /><Label id="PSCMetricKdaPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricKdaCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricKdaPercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="KILLS + ASSISTS" /><Label id="PSCMetricKillsPlusAssistsPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricKillsPlusAssistsCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricKillsPlusAssistsPercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="PLAYER DAMAGE / HEALTH" /><Label id="PSCMetricPlayerDamagePerHealthPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricPlayerDamagePerHealthCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricPlayerDamagePerHealthPercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
+												<Panel class="ProfileStatsCommunityGroupHeader"><Label class="ProfileStatsCommunityGroupTitle" text="PERFORMANCE" /></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="KDA" /><Label id="PSCMetricKdaPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricKdaCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricKdaPercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricKdaPercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Kills + assists" /><Label id="PSCMetricKillsPlusAssistsPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricKillsPlusAssistsCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricKillsPlusAssistsPercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricKillsPlusAssistsPercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Damage per health" /><Label id="PSCMetricPlayerDamagePerHealthPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricPlayerDamagePerHealthCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricPlayerDamagePerHealthPercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricPlayerDamagePerHealthPercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
 											</Panel>
 											<Panel class="ProfileStatsCommunityGridGap" />
 											<Panel id="ProfileStatsCommunityGroupScoreboard" class="ProfileStatsCommunityGroup">
-												<Panel class="ProfileStatsCommunityGroupHeader"><Label class="ProfileStatsCommunityGroupTitle" text="SCOREBOARD" /><Label class="ProfileStatsCommunityGroupAverageLabel" text="AVG PERCENTILE" /><Label id="PSCGroupScoreboardPercentile" class="ProfileStatsCommunityGroupBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="AVERAGE KILLS" /><Label id="PSCMetricAverageKillsPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricAverageKillsCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricAverageKillsPercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="AVERAGE DEATHS" /><Label id="PSCMetricAverageDeathsPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricAverageDeathsCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricAverageDeathsPercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="AVERAGE ASSISTS" /><Label id="PSCMetricAverageAssistsPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricAverageAssistsCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricAverageAssistsPercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
+												<Panel class="ProfileStatsCommunityGroupHeader"><Label class="ProfileStatsCommunityGroupTitle" text="SCOREBOARD" /></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Kills" /><Label id="PSCMetricAverageKillsPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricAverageKillsCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricAverageKillsPercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricAverageKillsPercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Deaths" /><Label id="PSCMetricAverageDeathsPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricAverageDeathsCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricAverageDeathsPercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricAverageDeathsPercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Assists" /><Label id="PSCMetricAverageAssistsPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricAverageAssistsCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricAverageAssistsPercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricAverageAssistsPercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
 											</Panel>
 										</Panel>
 										<Panel id="ProfileStatsCommunityGridAccuracyKdDamage" class="ProfileStatsCommunityGridRow">
 											<Panel id="ProfileStatsCommunityGroupAccuracyKd" class="ProfileStatsCommunityGroup">
-												<Panel class="ProfileStatsCommunityGroupHeader"><Label class="ProfileStatsCommunityGroupTitle" text="ACCURACY &amp; KD" /><Label class="ProfileStatsCommunityGroupAverageLabel" text="AVG PERCENTILE" /><Label id="PSCGroupAccuracyKdPercentile" class="ProfileStatsCommunityGroupBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="ACCURACY" /><Label id="PSCMetricAccuracyPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricAccuracyCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricAccuracyPercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="CRITICAL HIT RATE" /><Label id="PSCMetricCriticalHitRatePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricCriticalHitRateCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricCriticalHitRatePercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="K/D" /><Label id="PSCMetricKdPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricKdCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricKdPercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
+												<Panel class="ProfileStatsCommunityGroupHeader"><Label class="ProfileStatsCommunityGroupTitle" text="ACCURACY &amp; KD" /></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Accuracy" /><Label id="PSCMetricAccuracyPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricAccuracyCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricAccuracyPercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricAccuracyPercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Critical hits" /><Label id="PSCMetricCriticalHitRatePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricCriticalHitRateCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricCriticalHitRatePercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricCriticalHitRatePercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="K/D" /><Label id="PSCMetricKdPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricKdCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricKdPercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricKdPercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
 											</Panel>
 											<Panel class="ProfileStatsCommunityGridGap" />
 											<Panel id="ProfileStatsCommunityGroupDamage" class="ProfileStatsCommunityGroup">
-												<Panel class="ProfileStatsCommunityGroupHeader"><Label class="ProfileStatsCommunityGroupTitle" text="DAMAGE" /><Label class="ProfileStatsCommunityGroupAverageLabel" text="AVG PERCENTILE" /><Label id="PSCGroupDamagePercentile" class="ProfileStatsCommunityGroupBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="PLAYER DAMAGE / MIN" /><Label id="PSCMetricPlayerDamagePerMinutePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricPlayerDamagePerMinuteCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricPlayerDamagePerMinutePercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="DAMAGE TAKEN / MIN" /><Label id="PSCMetricDamageTakenPerMinutePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricDamageTakenPerMinuteCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricDamageTakenPerMinutePercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="OBJECTIVE DAMAGE / MIN" /><Label id="PSCMetricObjectiveDamagePerMinutePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricObjectiveDamagePerMinuteCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricObjectiveDamagePerMinutePercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
+												<Panel class="ProfileStatsCommunityGroupHeader"><Label class="ProfileStatsCommunityGroupTitle" text="DAMAGE PER MINUTE" /></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Player damage" /><Label id="PSCMetricPlayerDamagePerMinutePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricPlayerDamagePerMinuteCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricPlayerDamagePerMinutePercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricPlayerDamagePerMinutePercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Damage taken" /><Label id="PSCMetricDamageTakenPerMinutePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricDamageTakenPerMinuteCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricDamageTakenPerMinutePercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricDamageTakenPerMinutePercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Objective damage" /><Label id="PSCMetricObjectiveDamagePerMinutePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricObjectiveDamagePerMinuteCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricObjectiveDamagePerMinutePercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricObjectiveDamagePerMinutePercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
 											</Panel>
 										</Panel>
 										<Panel id="ProfileStatsCommunityGridEconomyHealing" class="ProfileStatsCommunityGridRow LastRow">
 											<Panel id="ProfileStatsCommunityGroupEconomy" class="ProfileStatsCommunityGroup">
-												<Panel class="ProfileStatsCommunityGroupHeader"><Label class="ProfileStatsCommunityGroupTitle" text="ECONOMY" /><Label class="ProfileStatsCommunityGroupAverageLabel" text="AVG PERCENTILE" /><Label id="PSCGroupEconomyPercentile" class="ProfileStatsCommunityGroupBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="NET WORTH / MIN" /><Label id="PSCMetricNetWorthPerMinutePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricNetWorthPerMinuteCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricNetWorthPerMinutePercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="AVERAGE LAST HITS" /><Label id="PSCMetricAverageLastHitsPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricAverageLastHitsCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricAverageLastHitsPercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="AVERAGE DENIES" /><Label id="PSCMetricAverageDeniesPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricAverageDeniesCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricAverageDeniesPercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
+												<Panel class="ProfileStatsCommunityGroupHeader"><Label class="ProfileStatsCommunityGroupTitle" text="ECONOMY" /></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Souls / min" /><Label id="PSCMetricNetWorthPerMinutePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricNetWorthPerMinuteCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricNetWorthPerMinutePercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricNetWorthPerMinutePercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Last hits" /><Label id="PSCMetricAverageLastHitsPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricAverageLastHitsCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricAverageLastHitsPercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricAverageLastHitsPercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Denies" /><Label id="PSCMetricAverageDeniesPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricAverageDeniesCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricAverageDeniesPercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricAverageDeniesPercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
 											</Panel>
 											<Panel class="ProfileStatsCommunityGridGap" />
 											<Panel id="ProfileStatsCommunityGroupHealing" class="ProfileStatsCommunityGroup">
-												<Panel class="ProfileStatsCommunityGroupHeader"><Label class="ProfileStatsCommunityGroupTitle" text="HEALING" /><Label class="ProfileStatsCommunityGroupAverageLabel" text="AVG PERCENTILE" /><Label id="PSCGroupHealingPercentile" class="ProfileStatsCommunityGroupBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="SELF HEALING / MIN" /><Label id="PSCMetricSelfHealingPerMinutePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricSelfHealingPerMinuteCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricSelfHealingPerMinutePercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="PLAYER HEALING / MIN" /><Label id="PSCMetricPlayerHealingPerMinutePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricPlayerHealingPerMinuteCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricPlayerHealingPerMinutePercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
-												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="HEAL PREVENTED" /><Label id="PSCMetricHealPreventedPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricHealPreventedCommunity" class="ProfileStatsCommunityValue" text="—" visibility="collapse" /><Label id="PSCMetricHealPreventedPercentile" class="ProfileStatsCommunityPercentileBadge ProfileStatsCommunityPercentileUnavailable" text="—" /></Panel>
+												<Panel class="ProfileStatsCommunityGroupHeader"><Label class="ProfileStatsCommunityGroupTitle" text="HEALING" /></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Self healing / min" /><Label id="PSCMetricSelfHealingPerMinutePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricSelfHealingPerMinuteCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricSelfHealingPerMinutePercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricSelfHealingPerMinutePercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Total healing / min" /><Label id="PSCMetricPlayerHealingPerMinutePlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricPlayerHealingPerMinuteCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricPlayerHealingPerMinutePercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricPlayerHealingPerMinutePercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
+												<Panel class="ProfileStatsCommunityMetricRow"><Label class="ProfileStatsCommunityMetricLabel" text="Healing prevented" /><Label id="PSCMetricHealPreventedPlayer" class="ProfileStatsCommunityValue" text="—" /><Label id="PSCMetricHealPreventedCommunity" class="ProfileStatsCommunityValue ProfileStatsCommunityAverage" text="—" /><Panel class="ProfileStatsCommunityTrack"><Panel class="ProfileStatsCommunityTrackLine" /><Panel class="ProfileStatsCommunityTrackMiddle" /><Panel id="PSCMetricHealPreventedPercentileFill" class="ProfileStatsCommunityFill ProfileStatsCommunityPercentileUnavailable" /><Panel id="PSCMetricHealPreventedPercentile" class="ProfileStatsCommunityMark ProfileStatsCommunityPercentileUnavailable" /></Panel></Panel>
 											</Panel>
 										</Panel>
 									</Panel>
 									<Panel id="ProfileStatsCommunityMetadata" class="ProfileStatsCommunityMetadata" visibility="collapse">
 										<Label id="ProfileStatsCommunitySample" class="ProfileStatsCommunityMetadataText" text="" />
-										<Label id="ProfileStatsCommunityGenerated" class="ProfileStatsCommunityMetadataText" text="" />
-										<Button id="ProfileStatsCommunityPoweredBy" class="ProfileStatsCommunityPoweredByLink" onactivate="$.DispatchEvent( &apos;ExternalBrowserGoToURL&apos;, &apos;https://deadlock-api.com/&apos; );"><Label text="POWERED BY DEADLOCK API" /></Button>
+										<Button id="ProfileStatsCommunityPoweredBy" class="ProfileStatsCommunityPoweredByLink" onactivate="$.DispatchEvent( &apos;ExternalBrowserGoToURL&apos;, &apos;https://deadlock-api.com/&apos; );"><Label text="Powered by Deadlock API" /></Button>
 									</Panel>
 									<Panel id="ProfileStatsCommunitySupportBar" class="ProfileStatsCommunitySupportBar">
 										<CitadelHTMLPanel id="ProfileStatsCommunitySupporterTicker" class="ProfileStatsCommunitySupporterTicker" visible="false" hittest="false" acceptsfocus="false" />
-										<Button id="ProfileStatsCommunityDonate" class="ProfileStatsCommunityDonateButton" onactivate="$.DispatchEvent( &apos;ExternalBrowserGoToURL&apos;, &apos;https://ko-fi.com/hantuaraya&apos; );"><Label text="DONATE" /></Button>
+										<Button id="ProfileStatsCommunityDonate" class="ProfileStatsCommunityDonateButton" onactivate="$.DispatchEvent( &apos;ExternalBrowserGoToURL&apos;, &apos;https://ko-fi.com/hantuaraya&apos; );"><Label text="Donate" /></Button>
 									</Panel>
 									<Button id="ProfileStatsCommunityRetry" class="ProfileStatsCommunityRetryButton" visibility="collapse"><Label text="Retry" /></Button>
 									<CitadelHTMLPanel id="ProfileStatsCommunityBridge" class="ProfileStatsCommunityBridge" visible="false" hittest="false" acceptsfocus="false" />
@@ -429,7 +560,7 @@
 				</Panel>
 			</Panel>
 			<Panel id="ShowRankBarebonesCredit" class="ShowRankBarebonesCredit">
-				<Label class="ShowRankBarebonesCreditText" text="ShowRank v1.0.3 · made by" hittest="false" />
+				<Label class="ShowRankBarebonesCreditText" text="ShowRank v1.1.0 · made by" hittest="false" />
 				<Label id="ShowRankBarebonesCreditLink" class="ShowRankBarebonesCreditText ShowRankBarebonesCreditLink" text="hanturaya" onactivate="$.DispatchEvent(&apos;ExternalBrowserGoToURL&apos;, &apos;https://x.com/hanturaya&apos;);" />
 			</Panel>
 		</AsyncDataPanel>

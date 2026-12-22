@@ -38,7 +38,13 @@
 		</Panel>
 		<Panel id="ShowRankBarebonesTeamAverageLayer" class="ShowRankBarebonesTeamAverageLayer" hittest="false">
 			<Image id="ShowRankBarebonesAverageFriendlyImage" class="ShowRankBarebonesTeamAverageRankImage ShowRankBarebonesTeamAverageFriendlyImage ShowRankBarebonesTeamAverageRankVisible" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
+			<Panel id="ShowRankBarebonesAverageFriendlyImageBadge" class="ShowRankBarebonesTeamAverageRankImage ShowRankBarebonesTeamAverageFriendlyImage ShowRankBarebonesTeamAverageRankVisible" style="visibility: collapse;" hittest="false" hittestchildren="false">
+				<CitadelRankedBadgeMini class="ShowRankBarebonesGameBadge" />
+			</Panel>
 			<Image id="ShowRankBarebonesAverageEnemyImage" class="ShowRankBarebonesTeamAverageRankImage ShowRankBarebonesTeamAverageEnemyImage ShowRankBarebonesTeamAverageRankVisible" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
+			<Panel id="ShowRankBarebonesAverageEnemyImageBadge" class="ShowRankBarebonesTeamAverageRankImage ShowRankBarebonesTeamAverageEnemyImage ShowRankBarebonesTeamAverageRankVisible" style="visibility: collapse;" hittest="false" hittestchildren="false">
+				<CitadelRankedBadgeMini class="ShowRankBarebonesGameBadge" />
+			</Panel>
 		</Panel>
 		<Panel id="StretBrawlContainer">
 			<Label class="roundTitle" text="#Citadel_StreetBrawl_RoundTitle" />

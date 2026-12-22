@@ -1,22 +1,23 @@
 #!/usr/bin/env node
 'use strict';
 
-// Derives showrank_barebones_no_missing/panorama from showrank_barebones/panorama by removing every
-// "[no-missing: cut begin]" ... "[no-missing: cut end]" line range (markers included). The derived tree is
-// committed because Show-rank-merger fetches it from GitHub raw URLs.
-//   node scripts/showrank-barebones-editions.js           write the no-missing tree
-//   node scripts/showrank-barebones-editions.js --check   fail if the committed tree is stale
+// Derives the no-missing edition from showrank_barebones/panorama by removing every
+// "[no-missing: cut begin]" ... "[no-missing: cut end]" line range (markers included). The result is never committed.
+//   node scripts/showrank-barebones-editions.js --out <dir>   write the edition to <dir>/panorama
+//   node scripts/showrank-barebones-editions.js --check       derive it in a temp folder and run both runtime suites on it
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
 const REPOSITORY_ROOT = path.resolve(__dirname, '..');
 const SOURCE_ROOT = path.join(REPOSITORY_ROOT, 'showrank_barebones', 'panorama');
-const OUTPUT_ROOT = path.join(REPOSITORY_ROOT, 'showrank_barebones_no_missing', 'panorama');
+const TESTS_ROOT = path.join(REPOSITORY_ROOT, 'showrank_barebones', 'tests');
 const CUT_BEGIN = '[no-missing: cut begin]';
 const CUT_END = '[no-missing: cut end]';
 
-// Show-rank-merger's no_missing contract (src/topbarRankPayload.js): none of these may appear, case-insensitively.
+// Missing-lane names that must not survive in the no-missing edition, matched case-insensitively.
 const FORBIDDEN_MARKERS = {
   'scripts/showrank_barebones.js': [
     'ShowRankBarebonesMissing', 'MISSING_', 'missingSession', 'missingLeader', 'missingRunning', 'missingChecks',
@@ -69,33 +70,34 @@ function deriveNoMissing() {
   return files;
 }
 
-function staleFiles(files) {
-  // Git may check either tree out with CRLF or LF, so line endings never count as staleness.
-  const lf = (text) => text.replace(/\r\n/g, '\n');
-  const existing = fs.existsSync(OUTPUT_ROOT) ? listFiles(OUTPUT_ROOT) : [];
-  const stale = existing.filter((file) => !files.has(file));
-  for (const [file, text] of files) {
-    const target = path.join(OUTPUT_ROOT, file);
-    if (!fs.existsSync(target) || lf(fs.readFileSync(target, 'utf8')) !== lf(text)) stale.push(file);
+function writeNoMissing(outputRoot) {
+  const target = path.join(path.resolve(outputRoot), 'panorama');
+  if (fs.existsSync(target)) throw new Error(`refusing to overwrite ${target}`);
+  for (const [file, text] of deriveNoMissing()) {
+    fs.mkdirSync(path.dirname(path.join(target, file)), { recursive: true });
+    fs.writeFileSync(path.join(target, file), text);
   }
-  return stale.sort();
+}
+
+function checkNoMissing() {
+  const hostRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'showrank-no-missing-'));
+  try {
+    writeNoMissing(hostRoot);
+    const env = { ...process.env, SHOWRANK_BAREBONES_EDITION: 'no-missing', SHOWRANK_BAREBONES_HOST_ROOT: hostRoot };
+    delete env.SHOWRANK_BAREBONES_RUNTIME;
+    const run = (...args) => execFileSync(process.execPath, args, { stdio: 'inherit', env });
+    run('--check', path.join(hostRoot, 'panorama', 'scripts', 'showrank_barebones.js'));
+    run(path.join(TESTS_ROOT, 'showrank-barebones-runtime.test.js'));
+    run(path.join(TESTS_ROOT, 'profile-stats-community-runtime.test.js'));
+  } finally {
+    fs.rmSync(hostRoot, { recursive: true, force: true });
+  }
 }
 
 function main(argv) {
-  const files = deriveNoMissing();
-  if (argv.includes('--check')) {
-    const stale = staleFiles(files);
-    if (stale.length) {
-      throw new Error(`showrank_barebones_no_missing/panorama is stale (${stale.join(', ')}); run node scripts/showrank-barebones-editions.js`);
-    }
-    return;
-  }
-  fs.rmSync(OUTPUT_ROOT, { recursive: true, force: true });
-  for (const [file, text] of files) {
-    const target = path.join(OUTPUT_ROOT, file);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, text);
-  }
+  if (argv.length === 1 && argv[0] === '--check') checkNoMissing();
+  else if (argv.length === 2 && argv[0] === '--out') writeNoMissing(argv[1]);
+  else throw new Error('Usage: node scripts/showrank-barebones-editions.js --check | --out <dir>');
 }
 
 if (require.main === module) {
@@ -107,4 +109,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { cutRegions, deriveNoMissing, FORBIDDEN_MARKERS };
+module.exports = { cutRegions, deriveNoMissing, writeNoMissing, FORBIDDEN_MARKERS };

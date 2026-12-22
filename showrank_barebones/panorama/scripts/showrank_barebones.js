@@ -250,6 +250,90 @@
     function teamAverageImageUrl(accounts) {
         return RANK_API_BASE_URL + "/rank/image?account_ids=" + accounts.join(",") + "&format=" + RANK_IMAGE_FORMAT;
     }
+    // Deadlock's own rank, drawn with its own badge. Each rank image has a box of the same size beside it, named after it.
+    function rankBadgeBox(image) {
+        var box = image.__showrankBarebonesBadgeBox;
+        if (box === undefined || box && !isValid(box)) {
+            try {
+                box = findChild(image.GetParent(), String(image.id) + "Badge");
+            } catch (ignore) {
+                box = null;
+            }
+            image.__showrankBarebonesBadgeBox = box || null;
+        }
+        return box || null;
+    }
+    // Numeral margins by rank (top, left; stock is 68, -2 unless listed). Ranks 9 to 11 are corrected: Deadlock's own values
+    // put the numeral off the middle of their diamond. Set for every rank, because a badge is reused.
+    var NUMERAL_MARGINS = {
+        2: [62, -2],
+        7: [42, -2],
+        9: [46, 5],
+        10: [35, 6],
+        11: [16, -6]
+    };
+    function centreNumeral(badge, rank) {
+        var labels;
+        var margin;
+        if (badge.__showrankBarebonesNumeral === rank) {
+            return;
+        }
+        labels = findByClass(badge, "Subrank");
+        if (labels && labels.length === 1) {
+            margin = NUMERAL_MARGINS[rank] || [68, -2];
+            labels[0].style.margin = margin[0] + "px 0px 0px " + margin[1] + "px";
+            badge.__showrankBarebonesNumeral = rank;
+        }
+    }
+    // Shows the badge for {rank, subRank}, or hides it for null. Returns true while it is shown.
+    function showRankBadge(image, rank) {
+        // A badge that was never looked up was never shown.
+        var box = rank || image.__showrankBarebonesBadgeBox ? rankBadgeBox(image) : null;
+        var badge;
+        if (!box) {
+            return false;
+        }
+        try {
+            if (rank) {
+                badge = box.GetChild(0);
+                if (badge.rank !== rank.rank) {
+                    badge.rank = rank.rank;
+                }
+                if (badge.subRank !== rank.subRank) {
+                    badge.subRank = rank.subRank;
+                }
+                centreNumeral(badge, rank.rank);
+            }
+            // The layout collapses the box, but its visible property still reads true, so the state is kept here.
+            if (box.__showrankBarebonesShown !== !!rank) {
+                box.visible = !!rank;
+                box.__showrankBarebonesShown = !!rank;
+            }
+            return !!rank;
+        } catch (ignore) {
+            return false;
+        }
+    }
+    function matchRanks(panel) {
+        var documentRoot = getDocumentRoot(panel);
+        var shared = documentRoot && documentRoot.__showrank_barebones_state_v1;
+        return shared && shared.matchRanks || {};
+    }
+    function averageRank(panel, accounts) {
+        var ranks = matchRanks(panel);
+        var sum = 0;
+        var index;
+        var rank;
+        for (index = 0; index < accounts.length; index += 1) {
+            rank = ranks[accounts[index]];
+            if (!rank) {
+                return null;
+            }
+            sum += rank.rank * 6 + rank.subRank - 1;
+        }
+        sum = accounts.length ? Math.round(sum / accounts.length) : 0;
+        return sum ? {rank: Math.floor(sum / 6), subRank: sum % 6 + 1} : null;
+    }
     function setRankImage(record, account) {
         var image;
         if (!record || !isValid(record.rankImage)) {
@@ -257,6 +341,15 @@
         }
         image = record.rankImage;
         try {
+            if (showRankBadge(image, account && rankBadgeBox(image) ? matchRanks(image)[account] : null)) {
+                if (image.visible !== false) {
+                    image.SetImage("");
+                    image.visible = false;
+                }
+                image.__showrankBarebonesRankAccount = null;
+                image.__showrankBarebonesRankHero = record.hero || "";
+                return;
+            }
             // Presentation cache only: accounts are authorized by the caller, never by this image.
             if (!account) {
                 if (image.__showrankBarebonesRankAccount || image.visible !== false) {
@@ -287,7 +380,8 @@
             }
         }
     }
-    function setTeamAverageImage(image, url) {
+    function setTeamAverageImage(image, url, rank) {
+        url = isValid(image) && showRankBadge(image, rank || null) ? "" : url;
         url = typeof url === "string" ? url: "";
         if (!isValid(image)) {
             return false;
@@ -299,7 +393,7 @@
                 }
                 image.__showrankBarebonesAverageUrl = url;
             }
-            return !!url;
+            return !!url || !!rank;
         } catch (ignore) {
             return false;
         }
@@ -356,6 +450,9 @@
             clearTopbars(shared);
         }
         shared.completedRoster = null;
+        shared.matchAccounts = null;
+        shared.matchRanks = null;
+        shared.matchAveraged = false;
         clearParty(shared);
         shared.escapeOpenLatched = false;
         shared.escapeRoot = null;
@@ -379,6 +476,10 @@
                     escape: null,
                     escapeRoot: null,
                     completedRoster: null,
+                    matchRoster: null,
+                    matchAccounts: null,
+                    matchRanks: null,
+                    matchAveraged: false,
                     party: null,
                     escapeRendered: false,
                     // [no-missing: cut begin]
@@ -548,8 +649,11 @@
         return !!(record && isValid(record.root) && isValid(record.accountLabel) && isValid(record.rankImage));
     }
     function refreshProfile(record) {
+        var account;
         if (record && isValid(record.root) && isValid(record.rankImage)) {
-            setRankImage(record, resolveProfileAccount(record));
+            account = resolveProfileAccount(record);
+            setRankImage(record, account);
+            logCardAccount(record, account);
         }
     }
     function refreshTopbar(record) {
@@ -1823,7 +1927,9 @@
             friendlyImage: friendlyImage,
             enemyImage: enemyImage,
             friendlyUrl: teamAverageImageUrl(accounts.friendly),
-            enemyUrl: teamAverageImageUrl(accounts.enemy)
+            enemyUrl: teamAverageImageUrl(accounts.enemy),
+            friendlyRank: averageRank(documentRoot, accounts.friendly),
+            enemyRank: averageRank(documentRoot, accounts.enemy)
         };
     }
     function cacheRosterWrites(roster, writes, complete) {
@@ -1944,8 +2050,8 @@
             setRankImage(plan.writes[index].record, plan.writes[index].account);
         }
         if (plan.average) {
-            setTeamAverageImage(plan.average.friendlyImage, plan.average.friendlyUrl);
-            setTeamAverageImage(plan.average.enemyImage, plan.average.enemyUrl);
+            setTeamAverageImage(plan.average.friendlyImage, plan.average.friendlyUrl, plan.average.friendlyRank);
+            setTeamAverageImage(plan.average.enemyImage, plan.average.enemyUrl, plan.average.enemyRank);
         } else if (terminal) {
             clearTeamAverages(session.shared.documentRoot);
         }
@@ -2376,6 +2482,16 @@
             probeNextRow(session);
         }
     }
+    // The player can click someone else while a row is probed; that card names an account that already has a hero.
+    function belongsToOtherHero(shared, hero, account) {
+        var other;
+        for (other in shared.matchAccounts) {
+            if (other !== hero && shared.matchAccounts[other] === account) {
+                return true;
+            }
+        }
+        return false;
+    }
     function inspectRow(session, record, snapshot, attempt) {
         var intent = classifyEscapeReadiness({
             source: "escape_continue",
@@ -2397,7 +2513,7 @@
             return;
         }
         account = changedProfileAccount(session.shared.documentRoot, snapshot);
-        if (account) {
+        if (account && !belongsToOtherHero(session.shared, record.hero, account)) {
             completeRowProbe(session, record, account);
         } else if (attempt < ESCAPE_WITNESS_DELAYS.length) {
             scheduleEscape(ESCAPE_WITNESS_DELAYS[attempt], session, session.token, function () {
@@ -2406,6 +2522,477 @@
         } else {
             completeRowProbe(session, record, null);
         }
+    }
+    // Match roster: every account at match start, without Escape. A hidden copy of the stock ranked player summary
+    // carries account, name and team for every player, but no hero; the top bar has hero and name. Only the name joins
+    // them. Panel order is not evidence: it gave three heroes a teammate's rank in a live match (2026-12-22).
+    // Console lines for checking accounts by hand: one per player and match, and one per opened card.
+    function logLine(text) {
+        try {
+            $.Msg("[ShowRank] " + text + "\n");
+        } catch (ignore) {
+        }
+    }
+    function rankText(rank) {
+        return rank ? rank.rank + "-" + rank.subRank + " (Deadlock)" : "from the stats service";
+    }
+    function logCardAccount(record, account) {
+        var documentRoot;
+        var shared;
+        var hero;
+        var found = "";
+        if (!account || record.loggedAccount === account) {
+            return;
+        }
+        record.loggedAccount = account;
+        documentRoot = getDocumentRoot(record.root);
+        shared = documentRoot && documentRoot.__showrank_barebones_state_v1;
+        for (hero in shared && shared.matchAccounts) {
+            if (shared.matchAccounts[hero] === account) {
+                found = hero;
+            }
+        }
+        logLine("card account=" + account + " match roster=" + (found || "not listed") + " rank=" + rankText(matchRanks(record.root)[account]));
+    }
+    var MATCH_NAME_ID = "ShowRankBarebonesTopbarPlayerName";
+    // The HUD is rebuilt just after a match loads. That deletes the leading context, or ends its script while the panel stays.
+    var MATCH_BACKSTOP_DELAYS = [0.1, 0.2, 0.3, 0.6, 1, 4, 8, 16];
+    var MATCH_HIDEOUT_DELAY = 2.0;
+    var MATCH_SETTLED_READS = 3;
+    var MATCH_DONE_READS = 5;
+    var MATCH_TIME_LIMIT = 600;
+    var MATCH_RENEW_FIRST = 0.4;
+    var MATCH_RENEW_LAST = 16;
+    function playerName(value) {
+        value = typeof value === "string" ? value.replace(/^\s+|\s+$/g, "") : "";
+        // Steam shows "..." for a name it has not loaded.
+        return value === "#" || value === "..." ? "" : value;
+    }
+    function childPanels(panel) {
+        var result = [];
+        var index;
+        var count;
+        try {
+            count = isValid(panel) ? panel.GetChildCount() : 0;
+            for (index = 0; index < count; index += 1) {
+                result.push(panel.GetChild(index));
+            }
+        } catch (ignore) {
+            return [];
+        }
+        return result;
+    }
+    function controlAccount(panel) {
+        try {
+            return isValid(panel) ? canonicalAccountOrNull(String(panel.accountid)) || "" : "";
+        } catch (ignore) {
+            return "";
+        }
+    }
+    // null while Deadlock gives no rank: players in placement, and modes without ranks.
+    function controlRank(badge) {
+        var rank;
+        var subRank;
+        try {
+            rank = Number(badge && badge.rank);
+            subRank = Number(badge && badge.subRank);
+        } catch (ignore) {
+            return null;
+        }
+        return rank >= 1 && rank <= 11 && subRank >= 1 && subRank <= 6 ? {rank: rank, subRank: subRank} : null;
+    }
+    function readSummaryPlayers(summary) {
+        var players = [];
+        var team;
+        var entries;
+        var index;
+        var user;
+        var account;
+        for (team = 1; team <= 2; team += 1) {
+            entries = childPanels(findChild(summary, "Team" + team + "Players"));
+            for (index = 0; index < entries.length; index += 1) {
+                user = findChild(entries[index], "UserName");
+                account = controlAccount(user);
+                if (account) {
+                    players.push({
+                        account: account,
+                        name: playerName(readText(childPanels(user)[0])),
+                        team: team,
+                        rank: controlRank(findChild(entries[index], "RankedBadge"))
+                    });
+                }
+            }
+        }
+        return players;
+    }
+    function countBy(list, key) {
+        var counts = Object.create(null);
+        var index;
+        for (index = 0; index < list.length; index += 1) {
+            counts[key(list[index])] = (counts[key(list[index])] || 0) + 1;
+        }
+        return counts;
+    }
+    // Returns one {account, by, conflict} per bar. bars: {name, side}. players: the summary.
+    function joinMatchRoster(bars, players) {
+        var nameOf = function (entry) { return entry.name; };
+        var barNames = countBy(bars, nameOf);
+        var playerNames = countBy(players, nameOf);
+        var byName = Object.create(null);
+        var teamOf = Object.create(null);
+        var sideOfTeam = Object.create(null);
+        var result = [];
+        var used = Object.create(null);
+        var index;
+        var bar;
+        var named;
+        var team;
+        var side;
+        for (index = 0; index < players.length; index += 1) {
+            teamOf[players[index].account] = players[index].team;
+            if (players[index].name && playerNames[players[index].name] === 1) {
+                byName[players[index].name] = players[index].account;
+            }
+        }
+        for (index = 0; index < bars.length; index += 1) {
+            bar = bars[index];
+            named = bar.name && barNames[bar.name] === 1 ? byName[bar.name] || "" : "";
+            result.push({account: named, conflict: false, by: "name"});
+            team = teamOf[named];
+            if (team && bar.side) {
+                if (sideOfTeam[team] && sideOfTeam[team] !== bar.side) {
+                    return [];
+                }
+                sideOfTeam[team] = bar.side;
+            }
+        }
+        for (index = 0; index < result.length; index += 1) {
+            used[result[index].account] = (used[result[index].account] || 0) + 1;
+        }
+        for (index = 0; index < result.length; index += 1) {
+            if (result[index].account && used[result[index].account] > 1) {
+                result[index].conflict = true;
+            }
+            if (result[index].conflict) {
+                result[index].account = "";
+            }
+        }
+        for (team = 1; team <= 2; team += 1) {
+            side = sideOfTeam[team];
+            if (side) {
+                fillLastPlayer(bars, players, result, used, team, side);
+            }
+        }
+        return result;
+    }
+    // One hero and one account left on a full team belong together.
+    function fillLastPlayer(bars, players, result, used, team, side) {
+        var openBars = [];
+        var openAccounts = [];
+        var barCount = 0;
+        var playerCount = 0;
+        var index;
+        for (index = 0; index < bars.length; index += 1) {
+            if (bars[index].side === side) {
+                barCount += 1;
+                if (result[index].conflict) {
+                    return;
+                }
+                if (!result[index].account) {
+                    openBars.push(index);
+                }
+            }
+        }
+        for (index = 0; index < players.length; index += 1) {
+            if (players[index].team === team) {
+                playerCount += 1;
+                if (!used[players[index].account]) {
+                    openAccounts.push(players[index].account);
+                }
+            }
+        }
+        if (barCount === playerCount && openBars.length === 1 && openAccounts.length === 1) {
+            result[openBars[0]].account = openAccounts[0];
+            result[openBars[0]].by = "last on team";
+        }
+    }
+    function topbarPosition(record) {
+        var match = /^TopBarPlayer(\d+)$/.exec(String(record.root.id || ""));
+        return match ? Number(match[1]) : -1;
+    }
+    function removeMatchPanel(pass) {
+        try {
+            if (isValid(pass.summary)) {
+                pass.summary.DeleteAsync(0);
+            }
+        } catch (ignore) {
+        }
+        pass.summary = null;
+    }
+    function createMatchPanel(pass, type, id) {
+        var panel;
+        try {
+            panel = $.CreatePanel(type, pass.root, id);
+            panel.visible = false;
+            panel.hittest = false;
+            return isValid(panel) ? panel : null;
+        } catch (ignore) {
+            return null;
+        }
+    }
+    function ensureMatchPanel(pass) {
+        var scene;
+        if (!isValid(pass.summary)) {
+            pass.summary = createMatchPanel(pass, "CitadelHudRankedPlayerSummary", "ShowRankBarebonesMatchSummary");
+            // The summary's 3D backdrop is never seen here.
+            scene = findChild(pass.summary, "HeroScenePanelBacker");
+            try {
+                if (scene) {
+                    scene.DeleteAsync(0);
+                }
+            } catch (ignore) {
+            }
+        }
+        return isValid(pass.summary);
+    }
+    // A summary never updates a name it has shown as "...", but a new one has every name Steam has loaded since.
+    function renewMatchPanel(pass, players) {
+        var unnamed = players.some(function (player) {
+            return !player.name;
+        });
+        if (unnamed && pass.elapsed - pass.renewedAt >= pass.renewAfter) {
+            removeMatchPanel(pass);
+            pass.renewedAt = pass.elapsed;
+            pass.renewAfter = Math.min(pass.renewAfter * 2, MATCH_RENEW_LAST);
+            ensureMatchPanel(pass);
+        }
+    }
+    function forgetMatchAccount(shared, account) {
+        var hero;
+        for (hero in shared.matchAccounts) {
+            if (shared.matchAccounts[hero] === account) {
+                delete shared.matchAccounts[hero];
+            }
+        }
+    }
+    function showMatchAverages(shared, evidence) {
+        var cached = [];
+        var writes;
+        var roster;
+        var average;
+        var hero;
+        for (hero in shared.matchAccounts) {
+            cached.push({hero: hero, account: shared.matchAccounts[hero]});
+        }
+        roster = buildRosterReadModel([], evidence, cached, true);
+        writes = roster.matches.map(function (match) {
+            return {record: match.topbar, hero: match.hero, account: match.account};
+        });
+        average = roster.readiness.cacheValid ? planTeamAverages(roster, writes, shared.documentRoot) : null;
+        if (average) {
+            setTeamAverageImage(average.friendlyImage, average.friendlyUrl, average.friendlyRank);
+            setTeamAverageImage(average.enemyImage, average.enemyUrl, average.enemyRank);
+            shared.matchAveraged = true;
+        }
+    }
+    function readMatchRoster(shared, pass) {
+        var evidence;
+        var bars;
+        var players;
+        var joined;
+        var heroCounts;
+        var known = 0;
+        var index;
+        var bar;
+        var key;
+        if (!ensureMatchPanel(pass)) {
+            pass.done = true;
+            return;
+        }
+        evidence = readTopbarEvidenceSnapshot(findByClass(shared.documentRoot, TOPBAR_PLAYER_CLASS));
+        players = readSummaryPlayers(pass.summary);
+        renewMatchPanel(pass, players);
+        players.forEach(function (player) {
+            if (player.rank) {
+                shared.matchRanks[player.account] = player.rank;
+            }
+        });
+        if (!players.length || !evidence.candidates.length) {
+            return;
+        }
+        hydrateTopbarSideEvidence(evidence);
+        bars = evidence.candidates.map(function (record) {
+            return {
+                record: record,
+                hero: record.hero,
+                position: topbarPosition(record),
+                side: record.teamSide,
+                name: playerName(readText(findChild(record.root, MATCH_NAME_ID, "Label")))
+            };
+        }).sort(function (left, right) {
+            return left.position - right.position;
+        });
+        heroCounts = countBy(bars, function (entry) { return entry.hero; });
+        joined = joinMatchRoster(bars, players);
+        if (joined.length !== bars.length) {
+            return;
+        }
+        for (index = 0; index < bars.length; index += 1) {
+            bar = bars[index];
+            key = bar.hero + "|" + joined[index].account + "|" + joined[index].conflict;
+            if (!pass.reads[bar.position] || pass.reads[bar.position].key !== key) {
+                pass.reads[bar.position] = {key: key, count: 0};
+            }
+            pass.reads[bar.position].count += 1;
+            if (!bar.hero || heroCounts[bar.hero] !== 1 || pass.reads[bar.position].count < MATCH_SETTLED_READS) {
+                continue;
+            }
+            if (pass.reads[bar.position].count === MATCH_SETTLED_READS) {
+                logLine("match " + bar.position + " " + bar.side + " hero=" + bar.hero + " name=" + bar.name + " account=" +
+                    (joined[index].account || "none") + " by=" + (joined[index].conflict ? "conflict" : joined[index].account ? joined[index].by : "nothing") +
+                    " rank=" + rankText(shared.matchRanks[joined[index].account]));
+            }
+            if (joined[index].conflict) {
+                delete shared.matchAccounts[bar.hero];
+                setRankImage(bar.record, null);
+            } else if (joined[index].account) {
+                if (shared.matchAccounts[bar.hero] !== joined[index].account) {
+                    forgetMatchAccount(shared, joined[index].account);
+                    shared.matchAccounts[bar.hero] = joined[index].account;
+                }
+                setRankImage(bar.record, joined[index].account);
+                shared.escapeRendered = true;
+                known += pass.reads[bar.position].count >= MATCH_DONE_READS ? 1 : 0;
+            }
+        }
+        if (known === bars.length && known === players.length) {
+            pass.done = true;
+            showMatchAverages(shared, evidence);
+        }
+    }
+    function runMatchRoster(shared, contextRoot) {
+        var pass = {
+            root: contextRoot,
+            elapsed: 0,
+            pulse: 0,
+            delay: 0,
+            waiting: false,
+            done: false,
+            fresh: true,
+            summary: null,
+            renewedAt: 0,
+            renewAfter: MATCH_RENEW_FIRST,
+            reads: Object.create(null)
+        };
+        function tick() {
+            if (shared.matchRoster !== pass || !isValid(contextRoot)) {
+                return;
+            }
+            pass.pulse += 1;
+            if (isHideoutDocumentRoot(shared.documentRoot)) {
+                if (!pass.waiting) {
+                    removeMatchPanel(pass);
+                    shared.matchAccounts = Object.create(null);
+                    shared.matchRanks = Object.create(null);
+                    pass.reads = Object.create(null);
+                }
+                pass.waiting = true;
+                pass.elapsed = 0;
+                pass.delay = MATCH_HIDEOUT_DELAY;
+                schedule(pass.delay, tick);
+                return;
+            }
+            pass.waiting = false;
+            if (!shared.matchAccounts) {
+                shared.matchAccounts = Object.create(null);
+                shared.matchRanks = Object.create(null);
+            }
+            // An open Escape pass owns the ranks until it ends.
+            if (shared.completedRoster) {
+                pass.done = true;
+            } else if (!shared.escape) {
+                readMatchRoster(shared, pass);
+            }
+            if (pass.done || pass.elapsed >= MATCH_TIME_LIMIT) {
+                pass.done = true;
+                removeMatchPanel(pass);
+                // The other contexts of this match start within moments; later ones belong to a new match.
+                schedule(MATCH_HIDEOUT_DELAY, function () {
+                    pass.fresh = false;
+                });
+                return;
+            }
+            pass.delay = pass.elapsed < 2 ? 0.1 : pass.elapsed < 120 ? 1 : 5;
+            pass.elapsed += pass.delay;
+            schedule(pass.delay, tick);
+        }
+        if (shared.matchRoster) {
+            removeMatchPanel(shared.matchRoster);
+        }
+        if (!shared.escape) {
+            resetProbeCache(shared);
+        }
+        shared.matchAccounts = Object.create(null);
+        shared.matchRanks = Object.create(null);
+        shared.matchRoster = pass;
+        tick();
+    }
+    function startMatchRoster(shared, contextRoot) {
+        var seen = null;
+        var seenAt = 0;
+        var pulse = 0;
+        function alive(pass) {
+            // The contexts of one match start together. An older pass belongs to the map before, or a player who joined late.
+            return !!pass && isValid(pass.root) && pass.root !== contextRoot && !pass.waiting &&
+                (pass.done ? pass.fresh : pass.elapsed < 2);
+        }
+        if (!shared || !isValid(findChild(contextRoot, MATCH_NAME_ID, "Label"))) {
+            return;
+        }
+        if (!alive(shared.matchRoster)) {
+            runMatchRoster(shared, contextRoot);
+        }
+        MATCH_BACKSTOP_DELAYS.forEach(function (delay) {
+            schedule(delay, function () {
+                var pass = shared.matchRoster;
+                if (!isValid(contextRoot) || !pass || pass.done) {
+                    return;
+                }
+                if (!isValid(pass.root) || pass === seen && pass.pulse === pulse && delay - seenAt > pass.delay * 2) {
+                    runMatchRoster(shared, contextRoot);
+                    return;
+                }
+                if (pass !== seen || pass.pulse !== pulse) {
+                    seen = pass;
+                    seenAt = delay;
+                    pulse = pass.pulse;
+                }
+            });
+        });
+    }
+    // Accounts from the match roster need no card: their rows are filled at once and only the others are probed.
+    function seedKnownRows(session) {
+        var known = session.shared.matchAccounts;
+        var probes = session.roster.probes;
+        var index;
+        for (index = 0; known && index < probes.length; index += 1) {
+            if (known[probes[index].hero]) {
+                setRosterAccount(session.roster, probes[index].hero, known[probes[index].hero]);
+                setRankImage(probes[index], known[probes[index].hero]);
+            }
+        }
+    }
+    function clearUnknownTopbars(shared, roster) {
+        var known = shared.matchAccounts || {};
+        var targets = rosterTopbarTargets(roster) || [];
+        var keep = roster.matches.filter(function (match) {
+            return !!known[match.hero];
+        }).map(function (match) {
+            return match.topbar.rankImage;
+        });
+        clearTopbarRecords(targets.filter(function (target) {
+            return keep.indexOf(target.rankImage) < 0;
+        }));
     }
     function probeNextRow(session) {
         var intent = classifyEscapeReadiness({
@@ -2427,6 +3014,11 @@
         }
         record = session.roster.probes[session.index];
         if (currentRowHero(record) !== record.hero) {
+            session.index += 1;
+            probeNextRow(session);
+            return;
+        }
+        if (session.shared.matchAccounts && record.account && session.shared.matchAccounts[record.hero] === record.account) {
             session.index += 1;
             probeNextRow(session);
             return;
@@ -2458,8 +3050,9 @@
             return;
         }
         roster = readRosterModel(session.shared, null, null, false);
-        clearTopbarRecords(rosterTopbarTargets(roster));
+        clearUnknownTopbars(session.shared, roster);
         session.roster = roster;
+        seedKnownRows(session);
         intent = classifyEscapeReadiness({
             source: "escape_continue",
             phase: "collect",
@@ -2597,7 +3190,9 @@
             lastPlan: null
         };
         shared.escape = session;
-        clearTeamAverages(shared.documentRoot);
+        if (!shared.matchAveraged) {
+            clearTeamAverages(shared.documentRoot);
+        }
         playersTab = findChild(escapeRoot, "PlayersTab");
         if (isValid(playersTab)) {
             try {
@@ -2642,12 +3237,34 @@
     var RANK_HISTORY_GROUPS = [1, 5, 10, 25];
     var PROFILE_CHART_TICK = 0.5;
     var PROFILE_CHART_IDLE_DELAY = 2.0;
+    var PROFILE_CLOSE_TICK = 0.05;
+    var PROFILE_CLOSE_TICKS = 40;
+    var PROFILE_STALE_FAILURE_DELAY = 2.0;
+    var PROFILE_ANSWER_DELAY = 0.1;
+    var PROFILE_OPEN_SIGNALS = ["CitadelShowProfilePageForAccount", "CitadelShowProfilePage"];
+    var PROFILE_ANSWER_SIGNAL = "CitadelMatchHistoryUpdated";
     var PROFILE_CHART_TIMEOUT_TICKS = 50;
     var PROFILE_CHART_IDLE_TICKS = 20;
     var COMMUNITY_OPEN_TRIES = 6;
     var PROFILE_CHART_LOADED_CLASS = "ShowRankBarebonesChartLoaded";
     var RANK_HISTORY_ON_CLASS = "ShowRankBarebonesRankHistoryOn";
     var RANK_HISTORY_FALLBACK_CLASS = "ShowRankBarebonesRankHistoryFallback";
+    var MATCHES_ON_CLASS = "ShowRankBarebonesMatchesOn";
+    var HISTORY_PENDING_CLASS = "ShowRankBarebonesHistoryPending";
+    var MATCH_ROWS = 9;
+    var MATCH_LARGE_ROWS = 3;
+    var MATCH_MEMORY = 8;
+    var MATCH_SLOW_TICKS = 16;
+    var MATCH_PENDING_CLASS = "ShowRankBarebonesMatchPending";
+    var MATCHES_BAR_START_CLASS = "ShowRankBarebonesMatchesBarStart";
+    var MATCHES_BAR_GETTING_CLASS = "ShowRankBarebonesMatchesBarGetting";
+    var MATCH_MODE_PRIVATE = 2;
+    var MATCH_LOCKED_CLASS = "ShowRankBarebonesMatchLocked";
+    var MATCH_RESULTS = [
+        { token: "#Citadel_MatchHistory_Loss", name: "ShowRankBarebonesMatchLoss" },
+        { token: "#Citadel_MatchHistory_Win", name: "ShowRankBarebonesMatchWin" },
+        { token: "#Citadel_MatchHistory_NotScored", name: "ShowRankBarebonesMatchNotScored" }
+    ];
     var RANK_HISTORY_SELECTED_CLASS = "ShowRankBarebonesRankHistorySelected";
     function createProfileChart(page, prefix, ids, pageName, label) {
         var panel = findChild(page, ids + "Chart", "CitadelHTMLPanel");
@@ -2663,6 +3280,7 @@
             url: url,
             prefix: prefix,
             label: label,
+            accept: null,
             loaded: "",
             nonce: "",
             ready: false,
@@ -2732,7 +3350,7 @@
     }
     function acceptChartTitle(chart, title) {
         var payload;
-        if (!chart.loaded || chart.ready || typeof title !== "string" || title.length > 512 ||
+        if (!chart.loaded || chart.ready || typeof title !== "string" || title.length > 1024 ||
             title.indexOf(chart.prefix) !== 0) {
             return;
         }
@@ -2742,12 +3360,21 @@
             return;
         }
         if (!payload || payload.v !== 1 || payload.request !== chart.nonce ||
-            (payload.kind !== "ready" && payload.kind !== "empty" && payload.kind !== "error")) {
+            (payload.kind !== "ready" && payload.kind !== "empty" && payload.kind !== "error" && payload.kind !== "progress")) {
+            return;
+        }
+        if (payload.kind === "progress") {
+            if (chart.accept) {
+                chart.accept(payload);
+            }
             return;
         }
         chart.ready = true;
         setChartStatus(chart, "");
         setPanelClass(chart.host, PROFILE_CHART_LOADED_CLASS, true);
+        if (chart.accept) {
+            chart.accept(payload);
+        }
     }
     // True while a loaded chart still waits for its status; after the timeout it shows UNAVAILABLE and stops waiting.
     function chartWaiting(chart) {
@@ -2843,8 +3470,244 @@
         return false;
     }
     // Sentinel key of a snapshot: all hidden pages share one key, visible pages combine state and account.
+    // Native copies of the stock match blocks, shown when the stock history fails. Their rows arrive in the Rank
+    // History page's title, so they cost no request of their own.
+    function setPanelText(panel, text) {
+        if (isValid(panel) && panel.text !== text) {
+            panel.text = text;
+        }
+    }
+    function twoDigits(value) {
+        return (value < 10 ? "0" : "") + value;
+    }
+    function matchModeToken(mode) {
+        return mode === 4 ? "#Citadel_MatchInfo_Mode_Ranked" :
+            mode === 9 ? "#Citadel_MatchInfo_Mode_StandardBrawl" :
+            mode === 7 ? "#Citadel_MatchInfo_Mode_HeroLabs" :
+            mode === 3 ? "#Citadel_MatchInfo_Mode_CoopBot" :
+            mode === MATCH_MODE_PRIVATE ? "#Citadel_MatchInfo_Mode_Private" : "#Citadel_MatchInfo_Mode_Standard";
+    }
+    function createMatchBlock(page, index) {
+        var panel = findChild(page, "ShowRankBarebonesMatch" + index, "Button");
+        var block;
+        if (!isValid(panel)) {
+            return null;
+        }
+        block = {
+            panel: panel,
+            matchId: 0,
+            hero: findChild(panel, "ShowRankBarebonesMatchHero", "CitadelHeroImage"),
+            result: findChild(panel, "ShowRankBarebonesMatchResult", "Label"),
+            mode: index < MATCH_LARGE_ROWS ? findChild(panel, "ShowRankBarebonesMatchMode", "Label") : null,
+            duration: index < MATCH_LARGE_ROWS ? findChild(panel, "ShowRankBarebonesMatchDuration", "Label") : null,
+            date: index < MATCH_LARGE_ROWS ? findChild(panel, "ShowRankBarebonesMatchDate", "Label") : null,
+            souls: index < MATCH_LARGE_ROWS ? findChild(panel, "ShowRankBarebonesMatchSouls", "Label") : null
+        };
+        try {
+            panel.SetPanelEvent("onactivate", function () {
+                if (block.matchId) {
+                    $.DispatchEvent("CitadelShowMatchDetails", block.matchId);
+                }
+            });
+        } catch (ignore) {
+            return null;
+        }
+        return block;
+    }
+    function createMatchHistory(page) {
+        var history = {
+            status: findChild(page, "ShowRankBarebonesMatchesStatus", "Label"),
+            bar: findChild(page, "ShowRankBarebonesMatchesBar", "Panel"),
+            retry: findChild(page, "ShowRankBarebonesMatchesRetry", "Button"),
+            blocks: [],
+            state: "",
+            canRetry: false,
+            memory: {},
+            order: []
+        };
+        var block;
+        var index;
+        for (index = 0; index < MATCH_ROWS; index += 1) {
+            block = createMatchBlock(page, index);
+            if (!block) {
+                return null;
+            }
+            history.blocks.push(block);
+        }
+        return history;
+    }
+    function validMatchRows(rows) {
+        var row;
+        var index;
+        var field;
+        if (!rows || typeof rows !== "object" || typeof rows.length !== "number" || rows.length > MATCH_ROWS) {
+            return false;
+        }
+        for (index = 0; index < rows.length; index += 1) {
+            row = rows[index];
+            if (!row || typeof row !== "object" || row.length !== 7) {
+                return false;
+            }
+            for (field = 0; field < 7; field += 1) {
+                if (typeof row[field] !== "number" || !isFinite(row[field]) || row[field] < 0 || Math.floor(row[field]) !== row[field]) {
+                    return false;
+                }
+            }
+            if (!row[0] || !row[1] || row[5] >= MATCH_RESULTS.length) {
+                return false;
+            }
+        }
+        return true;
+    }
+    function renderMatchBlock(block, row) {
+        var started;
+        var locked;
+        var index;
+        // Deadlock refuses the details of a private lobby the viewer was not in.
+        locked = !!row && row[6] === MATCH_MODE_PRIVATE;
+        block.matchId = row && !locked ? row[0] : 0;
+        block.panel.visible = !!row;
+        if (!row) {
+            return;
+        }
+        setPanelClass(block.panel, MATCH_LOCKED_CLASS, locked);
+        for (index = 0; index < MATCH_RESULTS.length; index += 1) {
+            setPanelClass(block.panel, MATCH_RESULTS[index].name, index === row[5]);
+        }
+        setPanelText(block.result, $.Localize(MATCH_RESULTS[row[5]].token));
+        try {
+            block.hero.SetHeroID(row[1]);
+            block.panel.SetDialogVariableInt("hero_id", row[1]);
+        } catch (ignore) {
+        }
+        if (!block.mode) {
+            return;
+        }
+        started = new Date(row[2] * 1000);
+        setPanelText(block.mode, $.Localize(matchModeToken(row[6])));
+        setPanelText(block.duration, Math.floor(row[3] / 60) + ":" + twoDigits(row[3] % 60));
+        setPanelText(block.date, twoDigits(started.getDate()) + "/" + twoDigits(started.getMonth() + 1) + "/" + started.getFullYear() +
+            " " + twoDigits(started.getHours()) + ":" + twoDigits(started.getMinutes()));
+        setPanelText(block.souls, row[4] < 1000 ? String(row[4]) : Math.floor(row[4] / 1000) + "k");
+    }
+    function renderMatchRows(history, rows) {
+        var index;
+        for (index = 0; index < MATCH_ROWS; index += 1) {
+            setPanelClass(history.blocks[index].panel, MATCH_PENDING_CLASS, false);
+            renderMatchBlock(history.blocks[index], rows[index]);
+        }
+    }
+    function setMatchFeedback(history, stage, status, retry) {
+        setPanelClass(history.bar, MATCHES_BAR_START_CLASS, stage === "start");
+        setPanelClass(history.bar, MATCHES_BAR_GETTING_CLASS, stage === "getting");
+        setPanelText(history.status, status);
+        history.canRetry = retry;
+        if (isValid(history.retry)) {
+            history.retry.visible = retry;
+        }
+    }
+    // state: "" while nothing can be shown yet, "early" with remembered rows, "ready" with this visit's, or "none".
+    function startMatchLoading(history, account) {
+        var rows = history.memory[account];
+        var index;
+        var result;
+        history.state = rows ? "early" : "";
+        if (rows) {
+            renderMatchRows(history, rows);
+        } else {
+            for (index = 0; index < MATCH_ROWS; index += 1) {
+                history.blocks[index].matchId = 0;
+                history.blocks[index].panel.visible = true;
+                setPanelClass(history.blocks[index].panel, MATCH_PENDING_CLASS, true);
+                setPanelClass(history.blocks[index].panel, MATCH_LOCKED_CLASS, false);
+                for (result = 0; result < MATCH_RESULTS.length; result += 1) {
+                    setPanelClass(history.blocks[index].panel, MATCH_RESULTS[result].name, false);
+                }
+            }
+        }
+        setMatchFeedback(history, "start", rows ? "Checking for new matches" : "Loading match history", false);
+    }
+    function rememberMatchRows(history, account, rows) {
+        if (!history.memory[account]) {
+            history.order.push(account);
+            if (history.order.length > MATCH_MEMORY) {
+                delete history.memory[history.order.shift()];
+            }
+        }
+        history.memory[account] = rows;
+    }
+    function failMatchLoading(history) {
+        if (history.state === "early") {
+            setMatchFeedback(history, "", "Could not check for new matches", true);
+            return;
+        }
+        history.state = "none";
+        renderMatchRows(history, []);
+        setMatchFeedback(history, "", "Match history is unavailable", true);
+    }
+    function acceptMatchRows(charts, payload) {
+        var history = charts.matches;
+        var usable = validMatchRows(payload.matches);
+        if (payload.kind === "progress") {
+            if (usable && payload.matches.length) {
+                history.state = "early";
+                renderMatchRows(history, payload.matches);
+            }
+            setMatchFeedback(history, "getting", history.state === "early" ? "Checking for new matches" : "Getting matches from Deadlock API", false);
+        } else if (!usable) {
+            failMatchLoading(history);
+        } else {
+            history.state = payload.matches.length ? "ready" : "none";
+            renderMatchRows(history, payload.matches);
+            rememberMatchRows(history, charts.account, payload.matches);
+            setMatchFeedback(history, "", payload.matches.length ? "" : "No matches found", false);
+        }
+        applyHistoryView(charts);
+    }
+    // The stock history failed: Match History comes first, and the chart is one tab away or takes over without rows.
+    function applyHistoryView(charts) {
+        var failed = charts.mode === "fallback";
+        var matches = charts.pending || failed && !charts.manual && !!charts.matches && charts.matches.state !== "none";
+        var view = (charts.pending ? "pending" : failed ? "failed" : charts.mode) + (matches ? "|matches" : "");
+        if (view === charts.view) {
+            return;
+        }
+        charts.view = view;
+        setPanelClass(charts.page, RANK_HISTORY_FALLBACK_CLASS, failed);
+        setPanelClass(charts.page, HISTORY_PENDING_CLASS, charts.pending);
+        setPanelClass(charts.page, MATCHES_ON_CLASS, matches);
+        setPanelClass(charts.page, RANK_HISTORY_ON_CLASS, !!charts.mode && !matches);
+    }
+    // The part of a snapshot the close watch follows. Stock stats are left out: our own VS COMMUNITY decision changes them.
+    function historySignal(snapshot) {
+        return snapshot.active ? snapshot.asyncState + "|" + snapshot.account : "hidden";
+    }
     function profileSnapshotKey(snapshot) {
         return snapshot.active ? "visible|" + snapshot.asyncState + "|" + snapshot.account + "|" + snapshot.stats : "hidden";
+    }
+    // Deadlock leaves the previous player's failure on the page for about 0.4 s after a profile opens. It is not
+    // this player's until the state has moved, Deadlock has answered for them, or a time limit has passed.
+    function trustFailureLater(charts, delay) {
+        var visit = charts.visit;
+        schedule(delay, function () {
+            if (charts.visit === visit && charts.staleFailure && isValid(charts.page)) {
+                charts.staleFailure = false;
+                reconcileProfileCharts(charts, readProfileSnapshot(charts));
+                armProfileCharts(charts);
+            }
+        });
+    }
+    // Keeps charts.failed through a later loading state, so a flicker does not load the page again.
+    function readHistoryFailure(charts, account, asyncState) {
+        if (asyncState !== "failure") {
+            charts.staleFailure = false;
+            if (asyncState !== "loading") {
+                charts.failed = false;
+            }
+        } else if (account && !charts.staleFailure) {
+            charts.failed = true;
+            charts.failureAccount = account;
+        }
     }
     // Applies visibility, identity and match-history state to both charts. Returns true while fast ticks are needed.
     function reconcileProfileCharts(charts, snapshot) {
@@ -2856,17 +3719,26 @@
         if (account !== charts.account) {
             charts.account = account;
             charts.manual = false;
+            charts.visit += 1;
+            charts.failed = false;
+            charts.staleFailure = !!account && asyncState === "failure" && !!charts.failureAccount &&
+                charts.failureAccount !== account;
+            if (charts.staleFailure) {
+                trustFailureLater(charts, PROFILE_STALE_FAILURE_DELAY);
+            }
             unloadChart(charts.rank);
             unloadChart(charts.play);
+            if (charts.matches && account) {
+                startMatchLoading(charts.matches, account);
+            }
         }
-        mode = !account || !charts.rank ? "" : charts.manual ? "manual" : asyncState === "failure" ? "fallback" : "";
-        if (mode !== charts.mode) {
-            setPanelClass(charts.page, RANK_HISTORY_ON_CLASS, mode === "manual");
-            setPanelClass(charts.page, RANK_HISTORY_FALLBACK_CLASS, mode === "fallback");
-            charts.mode = mode;
-        }
+        readHistoryFailure(charts, account, asyncState);
+        mode = !account || !charts.rank ? "" : charts.failed ? "fallback" : charts.manual ? "manual" : "";
+        charts.mode = mode;
+        charts.pending = !!account && !!charts.matches && !mode && (asyncState === "loading" || charts.staleFailure);
         if (mode) {
-            loadChart(charts.rank, account + "|" + charts.group, "&account_id=" + account + "&group=" + charts.group);
+            loadChart(charts.rank, account + "|" + charts.group, "&account_id=" + account + "&group=" + charts.group +
+                (charts.matches ? "&matches=" + MATCH_ROWS : ""));
         } else {
             unloadChart(charts.rank);
         }
@@ -2876,6 +3748,14 @@
             unloadChart(charts.play);
         }
         waiting = chartWaiting(charts.rank);
+        if (charts.matches && mode && !charts.rank.ready) {
+            if (!waiting && charts.rank.waitTicks === PROFILE_CHART_TIMEOUT_TICKS + 1) {
+                failMatchLoading(charts.matches);
+            } else if (charts.rank.waitTicks === MATCH_SLOW_TICKS && !charts.matches.state) {
+                setPanelText(charts.matches.status, "Still loading. The stats service is slow.");
+            }
+        }
+        applyHistoryView(charts);
         waiting = chartWaiting(charts.play) || waiting;
         waiting = autoOpenCommunity(charts, snapshot) || waiting;
         if (!active) {
@@ -2883,7 +3763,7 @@
         }
         // Loading match history or stats, a pending VS COMMUNITY open and waiting charts tick fast; an
         // unresolved account only briefly.
-        return waiting || !!account && (asyncState === "loading" || snapshot.stats === "loading") ||
+        return waiting || charts.staleFailure || !!account && (asyncState === "loading" || snapshot.stats === "loading") ||
             !account && charts.idleTicks++ < PROFILE_CHART_IDLE_TICKS;
     }
     // Fast 0.5 s ticks while needed; otherwise a 2 s sentinel compares visibility, match-history state and the
@@ -2913,6 +3793,7 @@
                 return;
             }
             snapshot = readProfileSnapshot(charts);
+            charts.closeSignal = historySignal(snapshot);
             if (charts.idle) {
                 if (profileSnapshotKey(snapshot) === charts.idleSignal) {
                     schedule(PROFILE_CHART_IDLE_DELAY, tick);
@@ -2931,6 +3812,64 @@
         }
         tick();
     }
+    // After a signal, looks every 0.05 s for 2 s and acts only when something changed: the page follows a signal by
+    // 20-70 ms. The ticks stay as they are, because they also count the time limits.
+    function watchProfileClosely(charts) {
+        function look() {
+            var snapshot;
+            var signal;
+            if (!isValid(charts.page)) {
+                charts.closeTicks = 0;
+                return;
+            }
+            snapshot = readProfileSnapshot(charts);
+            signal = historySignal(snapshot);
+            if (signal !== charts.closeSignal) {
+                charts.closeSignal = signal;
+                if (charts.running && !charts.idle) {
+                    reconcileProfileCharts(charts, snapshot);
+                } else {
+                    armProfileCharts(charts);
+                }
+            }
+            charts.closeTicks -= 1;
+            if (charts.closeTicks > 0) {
+                schedule(PROFILE_CLOSE_TICK, look);
+            }
+        }
+        var watching = charts.closeTicks > 0;
+        charts.closeTicks = PROFILE_CLOSE_TICKS;
+        if (!watching) {
+            look();
+        }
+    }
+    function listenForProfile(charts) {
+        var index;
+        function listen(name, handler) {
+            try {
+                $.RegisterForUnhandledEvent(name, handler);
+            } catch (ignore) {
+                // The ticks still find the change.
+            }
+        }
+        function opened() {
+            if (isValid(charts.page)) {
+                watchProfileClosely(charts);
+            }
+        }
+        for (index = 0; index < PROFILE_OPEN_SIGNALS.length; index += 1) {
+            listen(PROFILE_OPEN_SIGNALS[index], opened);
+        }
+        listen(PROFILE_ANSWER_SIGNAL, function (account) {
+            if (!isValid(charts.page)) {
+                return;
+            }
+            if (charts.staleFailure && String(account) === charts.account) {
+                trustFailureLater(charts, PROFILE_ANSWER_DELAY);
+            }
+            watchProfileClosely(charts);
+        });
+    }
     function installProfileCharts(record) {
         var page = record.root;
         var charts = {
@@ -2938,6 +3877,7 @@
             page: page,
             rank: createProfileChart(page, "DLRANKH1:", "ShowRankBarebonesRankHistory", "rank-history.html", "RANK HISTORY"),
             play: createProfileChart(page, "DLPLAY1:", "ShowRankBarebonesPlaystyle", "playstyle.html", "PLAYSTYLE"),
+            matches: null,
             asyncPanel: null,
             statsPanel: null,
             gamesPlayed: null,
@@ -2947,7 +3887,15 @@
             buttons: [],
             manual: false,
             mode: "",
+            view: "",
             account: "",
+            visit: 0,
+            failed: false,
+            failureAccount: "",
+            staleFailure: false,
+            pending: false,
+            closeTicks: 0,
+            closeSignal: "",
             group: 5,
             idleTicks: 0,
             idle: false,
@@ -2964,8 +3912,23 @@
                 charts.buttons.push(findChild(page, "ShowRankBarebonesRankHistoryGroup" + RANK_HISTORY_GROUPS[index], "Button"));
             }
             markRankHistoryGroup(charts);
+            charts.matches = createMatchHistory(page);
+            if (charts.matches) {
+                charts.rank.accept = function (payload) {
+                    acceptMatchRows(charts, payload);
+                };
+            }
             root.ShowRankBarebonesRankHistoryOn = function () {
                 charts.manual = !!resolveProfileAccount(record);
+                reconcileProfileCharts(charts, readProfileSnapshot(charts));
+                armProfileCharts(charts);
+            };
+            root.ShowRankBarebonesMatchesRetry = function () {
+                if (!charts.matches || !charts.account || charts.mode !== "fallback" || !charts.matches.canRetry) {
+                    return;
+                }
+                unloadChart(charts.rank);
+                startMatchLoading(charts.matches, charts.account);
                 reconcileProfileCharts(charts, readProfileSnapshot(charts));
                 armProfileCharts(charts);
             };
@@ -2986,6 +3949,13 @@
             };
         }
         armProfileCharts(charts);
+        if (charts.rank) {
+            listenForProfile(charts);
+            // Deadlock creates the page hidden and shows it about 0.05 s later, without a signal we could have heard.
+            if (charts.closeSignal === "hidden") {
+                watchProfileClosely(charts);
+            }
+        }
         return charts;
     }
     function installProfileStatsCommunity() {
@@ -3021,6 +3991,7 @@
         registerMissingRecord(topbarShared, root);
         // [no-missing: cut end]
         startTopbarWatch(topbarRecord);
+        startMatchRoster(topbarShared, root);
     } else if (isValid(root) && root.paneltype === "CitadelHudEscapeMenu") {
         $.ShowRankBarebonesEscapeOpen = function () {
             startEscapePass(root);

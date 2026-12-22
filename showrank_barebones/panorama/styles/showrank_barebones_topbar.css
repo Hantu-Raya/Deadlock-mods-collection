@@ -47,7 +47,6 @@ CitadelHudTopBarPlayer,
 	font-size: 21px;
 }
 
-
 .ShowRankBarebonesMissingToastIcons
 {
 	width: fit-children;
@@ -65,7 +64,8 @@ CitadelHudTopBarPlayer,
 }
 /* [no-missing: cut end] */
 
-.ShowRankBarebonesProfileCard #ShowRankBarebonesRankImage
+.ShowRankBarebonesProfileCard #ShowRankBarebonesRankImage,
+.ShowRankBarebonesProfileCard #ShowRankBarebonesRankImageBadge
 {
 	width: 88px;
 	height: 66px;
@@ -77,7 +77,8 @@ CitadelHudTopBarPlayer,
 	ignore-parent-flow: true;
 }
 
-CitadelTooltipProfileCard .ShowRankBarebonesProfileCard #ShowRankBarebonesRankImage
+CitadelTooltipProfileCard .ShowRankBarebonesProfileCard #ShowRankBarebonesRankImage,
+CitadelTooltipProfileCard .ShowRankBarebonesProfileCard #ShowRankBarebonesRankImageBadge
 {
 	width: 68px;
 	height: 51px;
@@ -86,7 +87,8 @@ CitadelTooltipProfileCard .ShowRankBarebonesProfileCard #ShowRankBarebonesRankIm
 	overflow: noclip;
 }
 
-CitadelContextMenuPlayer .ShowRankBarebonesProfileCard #ShowRankBarebonesRankImage
+CitadelContextMenuPlayer .ShowRankBarebonesProfileCard #ShowRankBarebonesRankImage,
+CitadelContextMenuPlayer .ShowRankBarebonesProfileCard #ShowRankBarebonesRankImageBadge
 {
 	width: 68px;
 	height: 51px;
@@ -96,7 +98,8 @@ CitadelContextMenuPlayer .ShowRankBarebonesProfileCard #ShowRankBarebonesRankIma
 	overflow: noclip;
 }
 
-CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankImage
+CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankImage,
+CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankImageBadge
 {
 	width: 48px;
 	height: 31px;
@@ -212,7 +215,6 @@ CitadelPlayersListEntry .ShowRankBarebonesPartyStack.ShowRankBarebonesPartyActiv
 .ShowRankBarebonesPartyColor4 .ShowRankBarebonesPartyIcon { wash-color: #bb6bd9; }
 .ShowRankBarebonesPartyColor5 .ShowRankBarebonesPartyIcon { wash-color: #f2994a; }
 
-
 /* [no-missing: cut begin] */
 #ShowRankBarebonesMissingIndicator
 {
@@ -251,7 +253,6 @@ CitadelHudTopBarPlayer:not(.HealthVisible) #ShowRankBarebonesMissingIndicator
 	visibility: visible;
 	wash-color: none;
 }
-
 
 CitadelHudTopBarPlayer.ShowRankBarebonesMissingWindowExpired:not(.HealthVisible) #HeroImageArea
 {
@@ -315,22 +316,23 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	margin-left: 5px;
 	font-size: 16px;
 	letter-spacing: 1px;
-	color: #ffffff80;
+	color: offWhite&88;
 }
 
 .ShowRankBarebonesCreditLink
 {
-	color: #ffffffcc;
+	color: offWhite&cc;
 }
 
 .ShowRankBarebonesCreditLink:hover
 {
-	color: #ffffff;
+	color: offWhite;
 	text-decoration: underline;
 }
 
 /* Rank History: owned tab in the stock match-history title row, plus a chart host over the 166px
-   AsyncMatchHistory slot. ShowRankBarebonesRankHistoryOn = chosen tab; ...Fallback = stock history failed. */
+   AsyncMatchHistory slot. ShowRankBarebonesRankHistoryOn = chosen tab; ...Fallback = stock history failed;
+   ShowRankBarebonesHistoryPending = the stock history has not answered yet. */
 #MatchHistoryArea #ShowRankBarebonesRankHistoryLabel
 {
 	margin-left: 20px;
@@ -351,7 +353,10 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 .ShowRankBarebonesRankHistoryOn #MatchHistoryArea #MatchHistoryList,
 .ShowRankBarebonesRankHistoryOn #MatchHistoryArea #ShowcaseList,
 .ShowRankBarebonesRankHistoryOn #MatchHistoryArea #MatchHistoryButton,
-.ShowRankBarebonesRankHistoryFallback .AsyncMatchHistory .AsyncFailureContainer
+.ShowRankBarebonesRankHistoryFallback .AsyncMatchHistory .AsyncFailureContainer,
+.ShowRankBarebonesRankHistoryFallback .AsyncMatchHistory .AsyncLoadingContainer,
+.ShowRankBarebonesHistoryPending .AsyncMatchHistory .AsyncFailureContainer,
+.ShowRankBarebonesHistoryPending .AsyncMatchHistory .AsyncLoadingContainer
 {
 	visibility: collapse;
 }
@@ -372,10 +377,397 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	visibility: visible;
 }
 
-.ShowRankBarebonesRankHistoryFallback .ShowRankBarebonesRankHistory
+/* The stock history failed: own tabs and native match blocks from the API, in the stock blocks' style
+   (citadel_match_history_block_*.css). The chart page stays laid out but unseen, because it delivers the rows. */
+.ShowRankBarebonesMatchTabs,
+.ShowRankBarebonesMatches
 {
-	height: 166px;
-	margin-top: 0px;
+	visibility: collapse;
+	ignore-parent-flow: true;
+	flow-children: right;
+	width: 100%;
+}
+
+.ShowRankBarebonesRankHistoryFallback .ShowRankBarebonesMatchTabs,
+.ShowRankBarebonesHistoryPending .ShowRankBarebonesMatchTabs,
+.ShowRankBarebonesMatchesOn .ShowRankBarebonesMatches
+{
+	visibility: visible;
+}
+
+.ShowRankBarebonesMatchesOn .ShowRankBarebonesRankHistory
+{
+	opacity: 0;
+}
+
+.ShowRankBarebonesMatchesOn .ShowRankBarebonesRankHistoryBar
+{
+	visibility: collapse;
+}
+
+#ShowRankBarebonesMatchesHistoryLabel
+{
+	margin-left: 20px;
+}
+
+#ShowRankBarebonesMatchesLabel,
+#ShowRankBarebonesMatchesHistoryLabel
+{
+	opacity: 0.3;
+}
+
+.ShowRankBarebonesMatchesOn #ShowRankBarebonesMatchesLabel,
+.ShowRankBarebonesRankHistoryOn #ShowRankBarebonesMatchesHistoryLabel
+{
+	opacity: 1.0;
+}
+
+.ShowRankBarebonesMatchesStatus
+{
+	margin-left: 20px;
+	vertical-align: middle;
+	font-size: 14px;
+	font-weight: bold;
+	color: offWhite&88;
+}
+
+.ShowRankBarebonesMatchesRetry
+{
+	height: 24px;
+	margin-left: 12px;
+	padding: 0px 12px;
+	vertical-align: middle;
+	background-color: offWhite&0d;
+}
+
+.ShowRankBarebonesMatchesRetry:hover
+{
+	background-color: offWhite&22;
+}
+
+.ShowRankBarebonesMatchesRetry Label
+{
+	vertical-align: middle;
+	font-size: 13px;
+	font-weight: bold;
+	color: offWhite;
+}
+
+/* The bar moves for as long as the page works. The runtime sets Start, then Getting once the page has asked. */
+.ShowRankBarebonesMatchesBar
+{
+	visibility: collapse;
+	ignore-parent-flow: true;
+	width: 100%;
+	height: 3px;
+	margin-top: 28px;
+	background-color: offWhite&18;
+}
+
+.ShowRankBarebonesHistoryPending .ShowRankBarebonesMatchesBarStart,
+.ShowRankBarebonesRankHistoryFallback .ShowRankBarebonesMatchesBarStart,
+.ShowRankBarebonesRankHistoryFallback .ShowRankBarebonesMatchesBarGetting
+{
+	visibility: visible;
+}
+
+/* Keyframes, not transitions: a transition does not run on a panel that has just become visible (checked in game). */
+@keyframes 'ShowRankBarebonesMatchesBarStarting'
+{
+	0% { transform: scale3d( 0.02, 1, 1 ); }
+	100% { transform: scale3d( 0.6, 1, 1 ); }
+}
+
+@keyframes 'ShowRankBarebonesMatchesBarGoing'
+{
+	0% { transform: scale3d( 0.6, 1, 1 ); }
+	100% { transform: scale3d( 0.95, 1, 1 ); }
+}
+
+.ShowRankBarebonesMatchesBarFill
+{
+	width: 100%;
+	height: 100%;
+	background-color: #69E799;
+	transform-origin: 0% 50%;
+	transform: scale3d( 0.02, 1, 1 );
+}
+
+.ShowRankBarebonesMatchesBarStart .ShowRankBarebonesMatchesBarFill
+{
+	transform: scale3d( 0.6, 1, 1 );
+	animation-name: ShowRankBarebonesMatchesBarStarting;
+	animation-duration: 5.0s;
+	animation-timing-function: ease-out;
+}
+
+.ShowRankBarebonesMatchesBarGetting .ShowRankBarebonesMatchesBarFill
+{
+	transform: scale3d( 0.95, 1, 1 );
+	animation-name: ShowRankBarebonesMatchesBarGoing;
+	animation-duration: 8.0s;
+	animation-timing-function: ease-out;
+}
+
+.ShowRankBarebonesMatches
+{
+	height: 136px;
+	margin-top: 32px;
+}
+
+.ShowRankBarebonesMatch
+{
+	height: 136px;
+	flow-children: down;
+	border-radius: 5px;
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #000000 ), to( #707070 ) );
+}
+
+.ShowRankBarebonesMatch:hover
+{
+	brightness: 1.3;
+}
+
+.ShowRankBarebonesMatchLarge
+{
+	width: 275px;
+	margin-right: 10px;
+}
+
+.ShowRankBarebonesMatchSmall
+{
+	width: 60px;
+	margin: 0px 5px;
+}
+
+.ShowRankBarebonesMatchWin
+{
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #000000 ), to( #0e2518 ) );
+}
+
+.ShowRankBarebonesMatchLoss
+{
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #000000 ), to( #2c1111 ) );
+}
+
+.ShowRankBarebonesMatchNotScored
+{
+	opacity: 0.75;
+}
+
+/* Placeholder tiles while the first rows load. */
+@keyframes 'ShowRankBarebonesMatchPulse'
+{
+	0% { opacity: 0.35; }
+	50% { opacity: 0.7; }
+	100% { opacity: 0.35; }
+}
+
+.ShowRankBarebonesMatch.ShowRankBarebonesMatchPending
+{
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #000000 ), to( #3a3a34 ) );
+	animation-name: ShowRankBarebonesMatchPulse;
+	animation-duration: 1.4s;
+	animation-iteration-count: infinite;
+}
+
+.ShowRankBarebonesMatchPending .ShowRankBarebonesMatchStripe
+{
+	background-color: offWhite&22;
+}
+
+.ShowRankBarebonesMatchPending .ShowRankBarebonesMatchContent,
+.ShowRankBarebonesMatchPending .ShowRankBarebonesMatchResult,
+.ShowRankBarebonesMatchPending .ShowRankBarebonesMatchHero,
+.ShowRankBarebonesMatchPending:hover .ShowRankBarebonesMatchOverlay
+{
+	opacity: 0;
+}
+
+.ShowRankBarebonesMatchStripe
+{
+	width: 100%;
+	height: 6px;
+}
+
+.ShowRankBarebonesMatchWin .ShowRankBarebonesMatchStripe
+{
+	background-color: rgb(80, 194, 80);
+}
+
+.ShowRankBarebonesMatchLoss .ShowRankBarebonesMatchStripe
+{
+	background-color: rgb(96, 41, 41);
+}
+
+.ShowRankBarebonesMatchContent
+{
+	width: 100%;
+	height: fill-parent-flow(1.0);
+	flow-children: right;
+}
+
+.ShowRankBarebonesMatchInfo
+{
+	width: fill-parent-flow(1.0);
+	height: 100%;
+	padding: 10px;
+	flow-children: down;
+}
+
+.ShowRankBarebonesMatchResultRow
+{
+	width: 100%;
+	flow-children: right;
+}
+
+.ShowRankBarebonesMatchResult
+{
+	font-size: 16px;
+	font-weight: bold;
+	vertical-align: middle;
+	text-overflow: shrink;
+}
+
+.ShowRankBarebonesMatchSmall .ShowRankBarebonesMatchResult
+{
+	horizontal-align: middle;
+	margin-top: 20px;
+	text-align: center;
+}
+
+.ShowRankBarebonesMatchWin .ShowRankBarebonesMatchResult
+{
+	color: rgb(97, 231, 97);
+}
+
+.ShowRankBarebonesMatchLoss .ShowRankBarebonesMatchResult
+{
+	color: rgb(200, 84, 84);
+}
+
+.ShowRankBarebonesMatchMode
+{
+	max-width: 120px;
+	max-height: 25px;
+	margin-left: 8px;
+	font-size: 16px;
+	font-weight: semi-bold;
+	opacity: 0.3;
+	vertical-align: middle;
+	text-overflow: shrink;
+}
+
+.ShowRankBarebonesMatchHeroName
+{
+	font-size: 18px;
+	font-weight: bold;
+}
+
+.ShowRankBarebonesMatchDuration
+{
+	font-size: 16px;
+	font-weight: medium;
+	opacity: 0.7;
+}
+
+.ShowRankBarebonesMatchDate
+{
+	font-size: 14px;
+	font-weight: normal;
+	opacity: 0.4;
+}
+
+.ShowRankBarebonesMatchLarge .ShowRankBarebonesMatchHero
+{
+	width: 95px;
+	height: 100%;
+	horizontal-align: right;
+}
+
+.ShowRankBarebonesMatchSmall .ShowRankBarebonesMatchHero
+{
+	ignore-parent-flow: true;
+	horizontal-align: center;
+	vertical-align: bottom;
+	margin-top: 68px;
+	opacity-brush: gradient( linear, 0% 0%, 0% 30%, from( #ffffff00 ), to( #ffffff ) );
+}
+
+.ShowRankBarebonesMatchSouls
+{
+	ignore-parent-flow: true;
+	horizontal-align: right;
+	vertical-align: bottom;
+	margin: 10px;
+	z-index: 10;
+	font-size: 16px;
+	font-weight: bold;
+	color: shardColor;
+}
+
+.ShowRankBarebonesMatchOverlay
+{
+	ignore-parent-flow: true;
+	width: 100%;
+	height: 100%;
+	z-index: 100;
+	opacity: 0;
+	background-color: #000000f1;
+}
+
+.ShowRankBarebonesMatch:hover .ShowRankBarebonesMatchOverlay
+{
+	opacity: 1;
+}
+
+.ShowRankBarebonesMatchLocked:hover
+{
+	brightness: 1;
+}
+
+.ShowRankBarebonesMatchLocked:hover .ShowRankBarebonesMatchOverlay
+{
+	opacity: 0;
+}
+
+.ShowRankBarebonesMatchDetails
+{
+	horizontal-align: center;
+	vertical-align: middle;
+	flow-children: right;
+}
+
+.ShowRankBarebonesMatchDetails Label
+{
+	font-size: 20px;
+	font-weight: semi-bold;
+	text-transform: uppercase;
+	opacity: 0.6;
+}
+
+.ShowRankBarebonesMatchArrow
+{
+	width: 15px;
+	height: 15px;
+	margin-left: 5px;
+	vertical-align: middle;
+	opacity: 0.6;
+	background-image: url("s2r://panorama/images/icons/arrow_east.vsvg");
+	background-size: contain;
+	background-repeat: no-repeat;
+}
+
+.ShowRankBarebonesMatchSmall .ShowRankBarebonesMatchArrow
+{
+	width: 25px;
+	height: 25px;
+	margin-left: 0px;
+}
+
+.AspectRatio16x10 #ShowRankBarebonesMatch8
+{
+	visibility: collapse;
 }
 
 /* Transparent card: header text carries its own shadow; the chart page draws on pure black and is
@@ -388,23 +780,6 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	flow-children: right;
 }
 
-.ShowRankBarebonesRankHistoryTitle
-{
-	font-size: 14px;
-	font-weight: bold;
-	letter-spacing: 1.5px;
-	text-transform: uppercase;
-	color: #ffffff;
-	text-shadow: 0px 0px 4px 2.0 #000000;
-	vertical-align: middle;
-	visibility: collapse;
-}
-
-.ShowRankBarebonesRankHistoryFallback .ShowRankBarebonesRankHistoryTitle
-{
-	visibility: visible;
-}
-
 .ShowRankBarebonesRankHistoryStatus
 {
 	margin-left: 16px;
@@ -412,7 +787,7 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	font-size: 12px;
 	font-weight: bold;
 	letter-spacing: 1px;
-	color: #e0e4ea;
+	color: offWhite&cc;
 	text-shadow: 0px 0px 4px 2.0 #000000;
 }
 
@@ -421,56 +796,50 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 {
 	vertical-align: middle;
 	flow-children: right;
-}
-
-.ShowRankBarebonesRankHistoryFallback .ShowRankBarebonesRankHistoryGroups
-{
-	margin-left: 20px;
+	background-color: offBlack&cc;
 }
 
 .ShowRankBarebonesRankHistoryGroupBy
 {
 	vertical-align: middle;
 	margin-right: 10px;
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: bold;
-	letter-spacing: 1.5px;
 	text-transform: uppercase;
-	color: #e0e4ea;
+	color: offWhite&cc;
 	text-shadow: 0px 0px 4px 2.0 #000000;
+	margin-left: 10px;
 }
 
 .ShowRankBarebonesRankHistoryGroup
 {
-	height: 22px;
-	margin-left: 2px;
-	padding: 0px 10px;
-	background-color: #000000b3;
-	border-radius: 3px;
+	height: 26px;
+	margin-left: 0px;
+	padding: 0px 12px;
+	background-color: offWhite&0d;
 }
 
 .ShowRankBarebonesRankHistoryGroup Label
 {
 	vertical-align: middle;
-	font-size: 11px;
+	font-size: 13px;
 	font-weight: bold;
-	letter-spacing: 1px;
-	color: #d0d4da;
+	color: offWhite&77;
 }
 
 .ShowRankBarebonesRankHistoryGroup:hover Label
 {
-	color: #ffffff;
+	color: offWhite;
 }
 
 .ShowRankBarebonesRankHistoryGroup.ShowRankBarebonesRankHistorySelected
 {
-	background-color: #7ee2a8;
+	background-color: offWhite&22;
 }
 
 .ShowRankBarebonesRankHistoryGroup.ShowRankBarebonesRankHistorySelected Label
 {
-	color: #0d0f12;
+	color: offWhite;
 }
 
 .ShowRankBarebonesRankHistoryChart
@@ -503,7 +872,7 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	font-size: 14px;
 	font-weight: bold;
 	letter-spacing: 1px;
-	color: #ffffff;
+	color: offWhite;
 	text-shadow: 0px 0px 4px 2.0 #000000;
 }
 
@@ -526,5 +895,12 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	text-decoration: underline;
 }
 
-
 /* PROFILE_STATS_COMMUNITY_STYLES: profile_stats_community/panorama/styles/profile_stats_community.css */
+
+/* Deadlock's own rank badge. Its stock style scales it to 25%, which a class here cannot override; the top bar sets a
+   smaller scale in its layout. */
+.ShowRankBarebonesGameBadge
+{
+	horizontal-align: center;
+	vertical-align: center;
+}

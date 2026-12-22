@@ -25,10 +25,6 @@
         "ranked": true,
         "standard": true
     };
-    var COMPARISON_MODES = {
-        "community": true,
-        "percentile": true
-    };
     var AUTHORITY_NAMES = ["accountid", "steamid"];
     var CACHE_TTL_MS = 10 * 60 * 1000;
     var CACHE_SCHEMA = "profile_stats_community_v4";
@@ -50,32 +46,26 @@
     var GROUPS = [
         {
             "id": "performance",
-            "panel": "PSCGroupPerformancePercentile",
             "metrics": ["kda", "kills_plus_assists", "player_damage_per_health"]
         },
         {
             "id": "scoreboard",
-            "panel": "PSCGroupScoreboardPercentile",
             "metrics": ["average_kills", "average_deaths", "average_assists"]
         },
         {
             "id": "accuracy_kd",
-            "panel": "PSCGroupAccuracyKdPercentile",
             "metrics": ["accuracy", "critical_hit_rate", "kd"]
         },
         {
             "id": "damage",
-            "panel": "PSCGroupDamagePercentile",
             "metrics": ["player_damage_per_minute", "damage_taken_per_minute", "objective_damage_per_minute"]
         },
         {
             "id": "economy",
-            "panel": "PSCGroupEconomyPercentile",
             "metrics": ["net_worth_per_minute", "average_last_hits", "average_denies"]
         },
         {
             "id": "healing",
-            "panel": "PSCGroupHealingPercentile",
             "metrics": ["self_healing_per_minute", "player_healing_per_minute", "heal_prevented"]
         }
     ];
@@ -83,132 +73,103 @@
     var METRIC_REGISTRY = {
         "kda": {
             "panels": ["PSCMetricKdaPlayer", "PSCMetricKdaCommunity", "PSCMetricKdaPercentile"],
-            "label": "KDA",
             "format": "ratio",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "kills_plus_assists": {
             "panels": ["PSCMetricKillsPlusAssistsPlayer", "PSCMetricKillsPlusAssistsCommunity", "PSCMetricKillsPlusAssistsPercentile"],
-            "label": "KILLS + ASSISTS",
             "format": "average",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "player_damage_per_health": {
             "panels": ["PSCMetricPlayerDamagePerHealthPlayer", "PSCMetricPlayerDamagePerHealthCommunity", "PSCMetricPlayerDamagePerHealthPercentile"],
-            "label": "PLAYER DAMAGE / HEALTH",
             "format": "ratio",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "average_kills": {
             "panels": ["PSCMetricAverageKillsPlayer", "PSCMetricAverageKillsCommunity", "PSCMetricAverageKillsPercentile"],
-            "label": "AVERAGE KILLS",
             "format": "average",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "average_deaths": {
             "panels": ["PSCMetricAverageDeathsPlayer", "PSCMetricAverageDeathsCommunity", "PSCMetricAverageDeathsPercentile"],
-            "label": "AVERAGE DEATHS",
             "format": "average",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "average_assists": {
             "panels": ["PSCMetricAverageAssistsPlayer", "PSCMetricAverageAssistsCommunity", "PSCMetricAverageAssistsPercentile"],
-            "label": "AVERAGE ASSISTS",
             "format": "average",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "accuracy": {
             "panels": ["PSCMetricAccuracyPlayer", "PSCMetricAccuracyCommunity", "PSCMetricAccuracyPercentile"],
-            "label": "ACCURACY",
             "format": "percent",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "critical_hit_rate": {
             "panels": ["PSCMetricCriticalHitRatePlayer", "PSCMetricCriticalHitRateCommunity", "PSCMetricCriticalHitRatePercentile"],
-            "label": "CRITICAL HIT RATE",
             "format": "percent",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "kd": {
             "panels": ["PSCMetricKdPlayer", "PSCMetricKdCommunity", "PSCMetricKdPercentile"],
-            "label": "K/D",
             "format": "ratio",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "player_damage_per_minute": {
             "panels": ["PSCMetricPlayerDamagePerMinutePlayer", "PSCMetricPlayerDamagePerMinuteCommunity", "PSCMetricPlayerDamagePerMinutePercentile"],
-            "label": "PLAYER DAMAGE / MIN",
             "format": "per_minute",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "damage_taken_per_minute": {
             "panels": ["PSCMetricDamageTakenPerMinutePlayer", "PSCMetricDamageTakenPerMinuteCommunity", "PSCMetricDamageTakenPerMinutePercentile"],
-            "label": "DAMAGE TAKEN / MIN",
             "format": "per_minute",
-            "percentileKind": "higher_lower",
-            "includeInGroupAverage": false
+            "percentileKind": "higher_lower"
         },
         "objective_damage_per_minute": {
             "panels": ["PSCMetricObjectiveDamagePerMinutePlayer", "PSCMetricObjectiveDamagePerMinuteCommunity", "PSCMetricObjectiveDamagePerMinutePercentile"],
-            "label": "OBJECTIVE DAMAGE / MIN",
             "format": "per_minute",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "net_worth_per_minute": {
             "panels": ["PSCMetricNetWorthPerMinutePlayer", "PSCMetricNetWorthPerMinuteCommunity", "PSCMetricNetWorthPerMinutePercentile"],
-            "label": "NET WORTH / MIN",
             "format": "per_minute",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "average_last_hits": {
             "panels": ["PSCMetricAverageLastHitsPlayer", "PSCMetricAverageLastHitsCommunity", "PSCMetricAverageLastHitsPercentile"],
-            "label": "AVERAGE LAST HITS",
             "format": "average",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "average_denies": {
             "panels": ["PSCMetricAverageDeniesPlayer", "PSCMetricAverageDeniesCommunity", "PSCMetricAverageDeniesPercentile"],
-            "label": "AVERAGE DENIES",
             "format": "average",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "self_healing_per_minute": {
             "panels": ["PSCMetricSelfHealingPerMinutePlayer", "PSCMetricSelfHealingPerMinuteCommunity", "PSCMetricSelfHealingPerMinutePercentile"],
-            "label": "SELF HEALING / MIN",
             "format": "per_minute",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "player_healing_per_minute": {
             "panels": ["PSCMetricPlayerHealingPerMinutePlayer", "PSCMetricPlayerHealingPerMinuteCommunity", "PSCMetricPlayerHealingPerMinutePercentile"],
-            "label": "PLAYER HEALING / MIN",
             "format": "per_minute",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         },
         "heal_prevented": {
             "panels": ["PSCMetricHealPreventedPlayer", "PSCMetricHealPreventedCommunity", "PSCMetricHealPreventedPercentile"],
-            "label": "HEAL PREVENTED",
             "format": "per_minute",
-            "percentileKind": "top_bottom",
-            "includeInGroupAverage": true
+            "percentileKind": "top_bottom"
         }
     };
 
+    var GRADE_TOP = 75;
+    var GRADE_ABOVE = 55;
+    var GRADE_BELOW = 45;
+    var GRADE_BOTTOM = 25;
+    var PERCENTILE_ABOVE_CLASS = "ProfileStatsCommunityPercentileAbove";
+    var PERCENTILE_BELOW_CLASS = "ProfileStatsCommunityPercentileBelow";
+    var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     var PERCENTILE_TOP_CLASS = "ProfileStatsCommunityPercentileTop";
     var PERCENTILE_BOTTOM_CLASS = "ProfileStatsCommunityPercentileBottom";
     var PERCENTILE_UNAVAILABLE_CLASS = "ProfileStatsCommunityPercentileUnavailable";
@@ -256,19 +217,12 @@
     var metricsPanel = null;
     var metadataPanel = null;
     var sampleLabel = null;
-    var generatedLabel = null;
     var retryButton = null;
     var bridgePanel = null;
     var supporterTicker = null;
     var matchCountDropdown = null;
     var rankedTab = null;
     var standardTab = null;
-    var displayCommunityTab = null;
-    var displayPercentileTab = null;
-    var communityHeadingLeft = null;
-    var percentileHeadingLeft = null;
-    var communityHeadingRight = null;
-    var percentileHeadingRight = null;
     var metricRefs = {};
     var stockSectionSignature = "";
     var stockRowSignature = "";
@@ -292,7 +246,6 @@
     var initialized = false;
     var selectedMatches = DEFAULT_MATCH_LIMIT;
     var selectedMode = "ranked";
-    var selectedComparison = "percentile";
 
     function isCallable(value) {
         return typeof value === "function";
@@ -778,9 +731,6 @@
         return typeof value === "string" && hasOwn(MATCH_MODES, value);
     }
 
-    function validComparisonMode(value) {
-        return typeof value === "string" && hasOwn(COMPARISON_MODES, value);
-    }
 
     function validateIdentityFields(payload, request) {
         if (!payload || typeof payload !== "object") {
@@ -921,7 +871,7 @@
             return "—";
         }
         if (definition && definition.format === "percent") {
-            return fixedString(value * 100, 1) + "%";
+            return fixedString(value * 100, 0) + "%";
         }
         if (definition && definition.format === "ratio") {
             return fixedString(value, 2);
@@ -929,86 +879,41 @@
         if (Math.abs(value) >= 10000) {
             return fixedString(value / 1000, 1) + "k";
         }
+        if (Math.abs(value) >= 99.95) {
+            return String(Math.round(value)).replace(/(\d)(\d{3})$/, "$1,$2");
+        }
         return fixedString(value, 1);
     }
 
-    function formatPercentile(value, kind) {
-        var displayed;
-        if (value === null || value === undefined || !finiteNumber(value)) {
-            return "—";
-        }
-        if (kind === "higher_lower") {
-            return (value >= 50 ? "HIGHER " : "LOWER ") + String(Math.round(value)) + "%";
-        }
-        displayed = value >= 50 ? 100 - value : value;
-        return (value >= 50 ? "TOP " : "BOTTOM ") + String(Math.max(1, Math.round(displayed))) + "%";
+    // Colour is the feedback: five steps around the median match. A higher/lower stat is never judged,
+    // because neither end of it is good.
+    function setGrade(panel, value, kind) {
+        var available = value !== null && value !== undefined && finiteNumber(value);
+        var judged = available && kind === "top_bottom";
+        setClass(panel, PERCENTILE_TOP_CLASS, judged && value >= GRADE_TOP);
+        setClass(panel, PERCENTILE_ABOVE_CLASS, judged && value >= GRADE_ABOVE && value < GRADE_TOP);
+        setClass(panel, PERCENTILE_BELOW_CLASS, judged && value <= GRADE_BELOW && value > GRADE_BOTTOM);
+        setClass(panel, PERCENTILE_BOTTOM_CLASS, judged && value <= GRADE_BOTTOM);
+        setClass(panel, PERCENTILE_UNAVAILABLE_CLASS, !available);
+        return available;
     }
 
-    function setPercentileState(panel, value) {
-        var available = value !== null && value !== undefined && finiteNumber(value);
-        setClass(panel, PERCENTILE_TOP_CLASS, available && value >= 50);
-        setClass(panel, PERCENTILE_BOTTOM_CLASS, available && value < 50);
-        setClass(panel, PERCENTILE_UNAVAILABLE_CLASS, !available);
+    // The mark sits at the match percentile, and the fill joins it to the median.
+    function setPercentileMark(refs, value, kind) {
+        setGrade(refs.player, value, kind);
+        if (setGrade(refs.percentile, value, kind)) {
+            setStyle(refs.percentile, "position", String(value) + "% 0px 0px");
+        }
+        if (setGrade(refs.fill, value, kind)) {
+            setStyle(refs.fill, "position", String(Math.min(value, 50)) + "% 0px 0px");
+            setStyle(refs.fill, "width", String(Math.abs(value - 50)) + "%");
+        }
     }
 
     function setValueState(panel, value) {
         setClass(panel, VALUE_UNAVAILABLE_CLASS, value === null || value === undefined || !finiteNumber(value));
     }
 
-    function applyComparisonMode() {
-        var showCommunity = selectedComparison === "community";
-        var metricId;
-        var refs;
-        for (metricId in METRIC_REGISTRY) {
-            if (!hasOwn(METRIC_REGISTRY, metricId)) {
-                continue;
-            }
-            refs = resolveMetricRefs(metricId);
-            if (!refs) {
-                continue;
-            }
-            setVisibility(refs.community, showCommunity);
-            setVisibility(refs.percentile, !showCommunity);
-        }
-        setVisibility(communityHeadingLeft, showCommunity);
-        setVisibility(percentileHeadingLeft, !showCommunity);
-        setVisibility(communityHeadingRight, showCommunity);
-        setVisibility(percentileHeadingRight, !showCommunity);
-        setClass(displayCommunityTab, "selected", showCommunity);
-        setClass(displayPercentileTab, "selected", !showCommunity);
-    }
-
-    function selectComparisonMode(mode) {
-        if (!validComparisonMode(mode) || mode === selectedComparison) {
-            return;
-        }
-        selectedComparison = mode;
-        applyComparisonMode();
-    }
-
-    function averagePercentile(group) {
-        var total = 0;
-        var count = 0;
-        var index;
-        var metric;
-        var definition;
-        for (index = 0; index < group.metrics.length; index += 1) {
-            metric = group.metrics[index];
-            definition = metricDefinition(metric[0]);
-            if (!definition) {
-                return null;
-            }
-            if (!definition.includeInGroupAverage) {
-                continue;
-            }
-            if (metric[3] === null || !validMetricPercentile(metric[3])) {
-                return null;
-            }
-            total += metric[3];
-            count += 1;
-        }
-        return count > 0 ? total / count : null;
-    }
     function resolveMetricRefs(metricId) {
         var refs = metricRefs[metricId];
         var definition = metricDefinition(metricId);
@@ -1023,7 +928,8 @@
         refs = {
             player: findPanel(panels[0]),
             community: findPanel(panels[1]),
-            percentile: findPanel(panels[2])
+            percentile: findPanel(panels[2]),
+            fill: findPanel(panels[2] + "Fill")
         };
         metricRefs[metricId] = refs;
         return refs;
@@ -1036,16 +942,8 @@
         var metric;
         var definition;
         var refs;
-        var groupBadge;
-        var groupPercentile;
         for (groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
             group = groups[groupIndex];
-            groupPercentile = averagePercentile(group);
-            groupBadge = findPanel(GROUPS[groupIndex].panel);
-            if (isValidPanel(groupBadge)) {
-                setText(groupBadge, formatPercentile(groupPercentile, "top_bottom"));
-                setPercentileState(groupBadge, groupPercentile);
-            }
             for (metricIndex = 0; metricIndex < group.metrics.length; metricIndex += 1) {
                 metric = group.metrics[metricIndex];
                 definition = metricDefinition(metric[0]);
@@ -1062,14 +960,17 @@
                     setValueState(refs.community, metric[2]);
                 }
                 if (isValidPanel(refs.percentile)) {
-                    setText(refs.percentile, formatPercentile(metric[3], definition.percentileKind));
-                    setPercentileState(refs.percentile, metric[3]);
+                    setPercentileMark(refs, metric[3], definition.percentileKind);
                 }
             }
         }
-        applyComparisonMode();
     }
 
+
+    function setStatus(text) {
+        setText(statusLabel, text);
+        setVisibility(statusLabel, text !== "");
+    }
 
     function setRetryVisible(visible) {
         if (isValidPanel(retryButton)) {
@@ -1084,7 +985,7 @@
 
     function renderLoading() {
         var modeText = selectedMode === "ranked" ? "Ranked" : "Standard";
-        setText(statusLabel, "Loading " + modeText + " comparison for up to " + String(selectedMatches) + " matches...");
+        setStatus("Loading " + modeText + " comparison for up to " + String(selectedMatches) + " matches...");
         setMetricsVisible(false);
         setRetryVisible(false);
     }
@@ -1092,7 +993,7 @@
     function renderIdentityError(identity) {
         setMetricsVisible(false);
         setRetryVisible(true);
-        setText(statusLabel, identity && identity.message ? identity.message : "The viewed profile account is unavailable.");
+        setStatus(identity && identity.message ? identity.message : "The viewed profile account is unavailable.");
     }
     function renderLocalError(code, status, retryVisible, retryAfter) {
         var message = ERROR_TEXT[code] || ERROR_TEXT.invalid_payload;
@@ -1104,7 +1005,7 @@
         }
         setMetricsVisible(false);
         setRetryVisible(retryVisible !== false);
-        setText(statusLabel, message);
+        setStatus(message);
     }
     function generatedIsStale(value) {
         var timestamp;
@@ -1117,17 +1018,20 @@
     }
 
 
+    function footerText(payload) {
+        var date = new Date(Date.parse(payload.generated));
+        var month = MONTHS[date.getMonth()];
+        var text = String(payload.sample) + (payload.sample === 1 ? " match" : " matches");
+        return month ? text + " \u00b7 updated " + String(date.getDate()) + " " + month : text;
+    }
+
     function renderSuccess(payload) {
-        var modeText = payload.mode === "ranked" ? "Ranked" : "Standard";
-        var sampleText = modeText + " sample: " + String(payload.sample) + " / " + String(payload.matches);
         var stale = generatedIsStale(payload.generated);
-        var generatedText = "Generated: " + String(payload.generated) + (stale ? " (stale)" : "");
         renderMetricGroups(payload.groups);
-        setText(sampleLabel, sampleText);
-        setText(generatedLabel, generatedText);
+        setText(sampleLabel, footerText(payload));
         setMetricsVisible(true);
         setRetryVisible(stale);
-        setText(statusLabel, stale ? "Showing cached comparison data. Retry for current values." : modeText + " comparison loaded.");
+        setStatus(stale ? "Showing cached comparison data. Retry for current values." : "");
     }
 
 
@@ -1645,9 +1549,7 @@
             isValidPanel(playerHeadingLeft) &&
             isValidPanel(playerHeadingRight) &&
             isValidPanel(bridgePanel) &&
-            isValidPanel(supporterTicker) &&
-            isValidPanel(displayCommunityTab) &&
-            isValidPanel(displayPercentileTab);
+            isValidPanel(supporterTicker);
     }
 
     function stopWatcher() {
@@ -1683,7 +1585,7 @@
         rateLimitUntil = 0;
         if (lifecycleState === STATE_ERROR) {
             setRetryVisible(true);
-            setText(statusLabel, "The community service is ready for another request.");
+            setStatus("The community service is ready for another request.");
         }
     }
 
@@ -1789,7 +1691,7 @@
         setVisibility(customPanel, false);
         setRetryVisible(false);
         if (reason === "profile_change" || reason === "stock_selection" || reason === "page_leave" || reason === "native_selection") {
-            setText(statusLabel, "");
+            setStatus("");
         }
     }
 
@@ -1869,13 +1771,6 @@
     function onStandardSelected() {
         selectMatchMode("standard");
     }
-    function onDisplayCommunitySelected() {
-        selectComparisonMode("community");
-    }
-
-    function onDisplayPercentileSelected() {
-        selectComparisonMode("percentile");
-    }
 
     function onRetry() {
         if (!isCustomActive() || rateLimitBlocked) {
@@ -1898,7 +1793,8 @@
             metricRefs[metricId] = {
                 player: findPanel(panels[0]),
                 community: findPanel(panels[1]),
-                percentile: findPanel(panels[2])
+                percentile: findPanel(panels[2]),
+                fill: findPanel(panels[2] + "Fill")
             };
         }
     }
@@ -1926,24 +1822,17 @@
         matchCountDropdown = findPanel("ProfileStatsCommunityMatchCount");
         rankedTab = findPanel("ProfileStatsCommunityRanked");
         standardTab = findPanel("ProfileStatsCommunityStandard");
-        displayCommunityTab = findPanel("ProfileStatsCommunityDisplayCommunity");
-        displayPercentileTab = findPanel("ProfileStatsCommunityDisplayPercentile");
-        communityHeadingLeft = findPanel("ProfileStatsCommunityCommunityHeadingLeft");
-        percentileHeadingLeft = findPanel("ProfileStatsCommunityPercentileHeadingLeft");
-        communityHeadingRight = findPanel("ProfileStatsCommunityCommunityHeadingRight");
-        percentileHeadingRight = findPanel("ProfileStatsCommunityPercentileHeadingRight");
         statusLabel = findPanel("ProfileStatsCommunityStatus");
         metricsPanel = findPanel("ProfileStatsCommunityMetrics");
         metadataPanel = findPanel("ProfileStatsCommunityMetadata");
         sampleLabel = findPanel("ProfileStatsCommunitySample");
-        generatedLabel = findPanel("ProfileStatsCommunityGenerated");
         retryButton = findPanel("ProfileStatsCommunityRetry");
         bridgePanel = findPanel("ProfileStatsCommunityBridge");
         supporterTicker = findPanel("ProfileStatsCommunitySupporterTicker");
         stockSectionSignature = textOf(stockSectionName);
 
         collectMetricRefs();
-        return !!(heroList && statsBlock && stockTitle && stockLeft && stockRight && communityButton && customPanel && selfNamePanel && titleLabel && statLockerButton && playerHeadingLeft && playerHeadingRight && bridgePanel && supporterTicker && matchCountDropdown && rankedTab && standardTab && displayCommunityTab && displayPercentileTab);
+        return !!(heroList && statsBlock && stockTitle && stockLeft && stockRight && communityButton && customPanel && selfNamePanel && titleLabel && statLockerButton && playerHeadingLeft && playerHeadingRight && bridgePanel && supporterTicker && matchCountDropdown && rankedTab && standardTab);
     }
 
     function bindEvents() {
@@ -1954,8 +1843,6 @@
         setPanelEvent(statLockerButton, "onactivate", openStatLockerProfile);
         setPanelEvent(matchCountDropdown, "oninputsubmit", onMatchCountChanged);
         setPanelEvent(rankedTab, "onactivate", onRankedSelected);
-        setPanelEvent(displayCommunityTab, "onactivate", onDisplayCommunitySelected);
-        setPanelEvent(displayPercentileTab, "onactivate", onDisplayPercentileSelected);
         setPanelEvent(standardTab, "onactivate", onStandardSelected);
         setPanelEvent(retryButton, "onactivate", onRetry);
         registerBridgeEvents();
@@ -1970,8 +1857,6 @@
         }
         initialized = true;
         currentIdentity = readIdentity();
-        selectedComparison = "percentile";
-        applyComparisonMode();
 
         renderViewedName();
         unloadBridge();

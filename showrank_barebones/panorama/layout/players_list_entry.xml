@@ -17,6 +17,9 @@
 				<Label class="PlayerHero" text="#Citadel_Player_Level_HeroLevel" />
 			</Panel>
 			<Image id="ShowRankBarebonesPlayerListRankImage" class="ShowRankBarebonesPlayerListRankImage" scaling="stretch-to-fit-preserve-aspect" visible="false" hittest="false" />
+			<Panel id="ShowRankBarebonesPlayerListRankImageBadge" class="ShowRankBarebonesPlayerListRankImage" style="visibility: collapse;" hittest="false" hittestchildren="false">
+				<CitadelRankedBadgeMini class="ShowRankBarebonesGameBadge" />
+			</Panel>
 			<Panel id="ShowRankBarebonesPartyStack" class="ShowRankBarebonesPartyStack" hittest="false" hittestchildren="false">
 				<Image class="ShowRankBarebonesPartyIcon ShowRankBarebonesPartyIcon1" src="s2r://panorama/images/icons/icon_player.vsvg" texturewidth="36px" textureheight="36px" scaling="stretch-to-fit-preserve-aspect" />
 				<Image class="ShowRankBarebonesPartyIcon ShowRankBarebonesPartyIcon2" src="s2r://panorama/images/icons/icon_player.vsvg" texturewidth="36px" textureheight="36px" scaling="stretch-to-fit-preserve-aspect" />

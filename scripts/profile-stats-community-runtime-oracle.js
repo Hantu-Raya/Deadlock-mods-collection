@@ -165,6 +165,8 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
       this.value = arguments.length > 0 ? new Date(value).getTime() : scheduler.nowMs;
     }
     FakeDate.prototype.getTime = function () { return this.value; };
+    FakeDate.prototype.getDate = function () { return new Date(this.value).getDate(); };
+    FakeDate.prototype.getMonth = function () { return new Date(this.value).getMonth(); };
     FakeDate.prototype.toISOString = function () { return new Date(this.value).toISOString(); };
     FakeDate.now = function () { return scheduler.nowMs; };
     FakeDate.parse = Date.parse;
@@ -177,16 +179,11 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
       "ProfileStatsCommunityButton", "ProfileStatsCommunityPanel", "ProfileStatsCommunityIdentity",
       "ProfileStatsCommunityTitle", "ProfileStatsCommunityStatLocker", "ProfileStatsCommunityPlayerHeadingLeft",
       "ProfileStatsCommunityPlayerHeadingRight", "ProfileStatsCommunityStatus", "ProfileStatsCommunityMetrics",
-      "ProfileStatsCommunityMetadata", "ProfileStatsCommunitySample", "ProfileStatsCommunityGenerated",
+      "ProfileStatsCommunityMetadata", "ProfileStatsCommunitySample",
       "ProfileStatsCommunityRetry", "ProfileStatsCommunityBridge", "ProfileStatsCommunitySupporterTicker",
       "ProfileStatsCommunityAccount", "ProfileStatsCommunityMatchCount", "ProfileStatsCommunityMatchCount50",
       "ProfileStatsCommunityMatchCount100", "ProfileStatsCommunityMatchCount150",
-      "ProfileStatsCommunityRanked", "ProfileStatsCommunityStandard",
-      "ProfileStatsCommunityDisplayCommunity", "ProfileStatsCommunityDisplayPercentile",
-      "ProfileStatsCommunityCommunityHeadingLeft", "ProfileStatsCommunityPercentileHeadingLeft",
-      "ProfileStatsCommunityCommunityHeadingRight", "ProfileStatsCommunityPercentileHeadingRight",
-      "PSCGroupPerformancePercentile", "PSCGroupScoreboardPercentile", "PSCGroupAccuracyKdPercentile",
-      "PSCGroupDamagePercentile", "PSCGroupEconomyPercentile", "PSCGroupHealingPercentile"
+      "ProfileStatsCommunityRanked", "ProfileStatsCommunityStandard"
     ];
     var metricIds = [
       "Kda", "KillsPlusAssists", "PlayerDamagePerHealth", "AverageKills", "AverageDeaths",
@@ -218,6 +215,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
       map["PSCMetric" + id + "Player"] = new Panel("PSCMetric" + id + "Player");
       map["PSCMetric" + id + "Community"] = new Panel("PSCMetric" + id + "Community");
       map["PSCMetric" + id + "Percentile"] = new Panel("PSCMetric" + id + "Percentile");
+      map["PSCMetric" + id + "PercentileFill"] = new Panel("PSCMetric" + id + "PercentileFill");
     });
     map.ProfileStatsCommunityMatchCount50.attributes.value = "50";
     map.ProfileStatsCommunityMatchCount100.attributes.value = "100";
@@ -327,14 +325,6 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     player_healing_per_minute: "PlayerHealingPerMinute",
     heal_prevented: "HealPrevented"
   };
-  var groupPanelSuffixes = {
-    performance: "Performance",
-    scoreboard: "Scoreboard",
-    accuracy_kd: "AccuracyKd",
-    damage: "Damage",
-    economy: "Economy",
-    healing: "Healing"
-  };
   var ratioMetricIds = {
     kda: true,
     player_damage_per_health: true,
@@ -344,31 +334,54 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     accuracy: true,
     critical_hit_rate: true
   };
-  var excludedFromGroupAverage = {
-    damage_taken_per_minute: true
-  };
 
   function formatMetricValue(id, value) {
     if (value === null || value === undefined) return "—";
-    if (percentMetricIds[id]) return (value * 100).toFixed(1) + "%";
+    if (percentMetricIds[id]) return (value * 100).toFixed(0) + "%";
     if (ratioMetricIds[id]) return value.toFixed(2);
     if (Math.abs(value) >= 10000) return (value / 1000).toFixed(1) + "k";
+    if (Math.abs(value) >= 99.95) return Math.round(value).toLocaleString("en-US");
     return value.toFixed(1);
   }
 
-  function badgeText(value, kind) {
-    var displayed;
-    if (value === null || value === undefined) return "—";
-    if (kind === "higher_lower") {
-      return (value >= 50 ? "HIGHER " : "LOWER ") + String(Math.round(value)) + "%";
-    }
-    displayed = value >= 50 ? 100 - value : value;
-    return (value >= 50 ? "TOP " : "BOTTOM ") + String(Math.max(1, Math.round(displayed))) + "%";
+  // Every judged stat is coloured in five steps around the median. A higher/lower stat never is.
+  function gradeOf(id, percentile) {
+    if (percentile === null || percentile === undefined) return "Unavailable";
+    if (id === "damage_taken_per_minute") return "";
+    if (percentile >= 75) return "Top";
+    if (percentile >= 55) return "Above";
+    if (percentile <= 25) return "Bottom";
+    if (percentile <= 45) return "Below";
+    return "";
   }
 
-  function badgeClass(value) {
-    if (value === null || value === undefined) return "ProfileStatsCommunityPercentileUnavailable";
-    return value >= 50 ? "ProfileStatsCommunityPercentileTop" : "ProfileStatsCommunityPercentileBottom";
+  function assertMark(map, id, percentile) {
+    var name = "PSCMetric" + metricPanelSuffixes[id];
+    var mark = map[name + "Percentile"];
+    var fill = map[name + "PercentileFill"];
+    var grade = gradeOf(id, percentile);
+    [mark, fill, map[name + "Player"]].forEach(function (panel) {
+      ["Top", "Above", "Below", "Bottom", "Unavailable"].forEach(function (state) {
+        assert.equal(panel.BHasClass("ProfileStatsCommunityPercentile" + state), state === grade, panel.id + " class " + state);
+      });
+    });
+    if (grade !== "Unavailable") {
+      assert.equal(mark.style.position, String(percentile) + "% 0px 0px", id + " mark position");
+      assert.equal(fill.style.position, String(Math.min(percentile, 50)) + "% 0px 0px", id + " fill starts at the median or the mark");
+      assert.equal(fill.style.width, String(Math.abs(percentile - 50)) + "%", id + " fill spans median to mark");
+    }
+  }
+
+  function footerText(sample, generated) {
+    var date = new Date(generated);
+    var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return String(sample) + (sample === 1 ? " match" : " matches") + " \u00b7 updated " + String(date.getDate()) + " " + months[date.getMonth()];
+  }
+
+  function assertReady(map, message) {
+    assert.equal(map.ProfileStatsCommunityStatus.text, "", message || "a loaded comparison needs no status text");
+    assert.equal(map.ProfileStatsCommunityStatus.style.visibility, "collapse", "the empty status line takes no space");
+    assert.equal(map.ProfileStatsCommunityMetrics.style.visibility, "visible", "metrics are shown");
   }
 
   function payloadFor(request, sample, matches, mode, account) {
@@ -409,29 +422,13 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
 
   function assertRenderedPayload(map, payload) {
     payload.groups.forEach(function (group) {
-      var total = 0;
-      var count = 0;
-      var complete = true;
       group.metrics.forEach(function (metric) {
         var id = metric[0];
         var suffix = metricPanelSuffixes[id];
-        var percentilePanel = map["PSCMetric" + suffix + "Percentile"];
-        var kind = id === "damage_taken_per_minute" ? "higher_lower" : "top_bottom";
         assert.equal(map["PSCMetric" + suffix + "Player"].text, formatMetricValue(id, metric[1]), id + " player value");
         assert.equal(map["PSCMetric" + suffix + "Community"].text, formatMetricValue(id, metric[2]), id + " community value");
-        assert.equal(percentilePanel.text, badgeText(metric[3], kind), id + " percentile badge");
-        assert.equal(percentilePanel.BHasClass(badgeClass(metric[3])), true, id + " percentile class");
-        if (!excludedFromGroupAverage[id]) {
-          if (metric[3] === null) {
-            complete = false;
-          } else {
-            total += metric[3];
-            count += 1;
-          }
-        }
+        assertMark(map, id, metric[3]);
       });
-      assert.equal(map["PSCGroup" + groupPanelSuffixes[group.id] + "Percentile"].text,
-        badgeText(complete && count ? total / count : null, "top_bottom"), group.id + " average percentile");
     });
   }
 
@@ -663,8 +660,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
         assert.match(stateHarness.map.ProfileStatsCommunityStatus.text, /Loading/,
           "loading budget runs against the loading state");
       } else if (states[index] === "ready") {
-        assert.match(stateHarness.map.ProfileStatsCommunityStatus.text, /loaded/,
-          "ready budget runs after a successful response");
+        assertReady(stateHarness.map, "ready budget runs after a successful response");
         assert.equal(stateHarness.map.ProfileStatsCommunityMetrics.style.visibility, "visible");
       } else {
         assert.match(stateHarness.map.ProfileStatsCommunityStatus.text, /could not be reached/,
@@ -700,7 +696,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payloadFor(oldRequest, 10)));
     assert.match(harness.map.ProfileStatsCommunityStatus.text, /Loading/);
     bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payloadFor(newRequest, 10, 50, "ranked", 43)));
-    assert.match(harness.map.ProfileStatsCommunityStatus.text, /loaded/);
+    assertReady(harness.map);
   });
 
   test("active timeout fails the request but keeps the view responsive", function () {
@@ -820,7 +816,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payloadFor(oldRequest, 10)));
     assert.match(status.text, /Loading/, "the dropped request's nonce is stale");
     bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payloadFor(newRequest, 10)));
-    assert.match(status.text, /loaded/, "the new request's own result renders");
+    assertReady(harness.map, "the new request's own result renders");
   });
 
   test("a hidden page's finished comparison is rendered from the memory cache when it reopens", function () {
@@ -840,7 +836,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     harness.map.ProfileStatsCommunityButton.events.onactivate();
     payload = payloadFor(requestFromUrl(bridge.urls.at(-1)), 10);
     bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payload));
-    assert.match(harness.map.ProfileStatsCommunityStatus.text, /loaded/);
+    assertReady(harness.map);
     requestUrls = requestUrlCount();
 
     harness.root.RemoveClass("PageVisible");
@@ -855,7 +851,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     assert.equal(requestUrlCount(), requestUrls, "the cached comparison needs no new bridge request");
     assert.equal(bridge.urls.at(-1), "about:blank", "the request panel stays unloaded");
     assert.equal(ticker.urls.at(-1), supporterUrl, "the ticker loads again with the reopened comparison");
-    assert.match(harness.map.ProfileStatsCommunityStatus.text, /loaded/);
+    assertReady(harness.map);
     assertRenderedPayload(harness.map, payload);
     assert.equal(harness.scheduler.pendingCount(), 1, "the reopened comparison watches again");
   });
@@ -989,7 +985,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     bridge.events.HTMLTitle(bridge, title);
     assert.equal(replacementKdaPlayer.text, "1.25", "render resolves a metric label replaced after boot");
     assertRenderedPayload(harness.map, payload);
-    assert.equal(harness.map.ProfileStatsCommunitySample.text, "Ranked sample: 7 / 50");
+    assert.equal(harness.map.ProfileStatsCommunitySample.text, footerText(7, "2026-08-25T00:00:00Z"));
     assert.equal(harness.map.ProfileStatsCommunityMetrics.style.visibility, "visible");
     assert.equal(bridge.visible, false, "completed request collapses the hidden bridge panel");
     assert.equal(bridge.urls[bridge.urls.length - 1], "about:blank");
@@ -998,128 +994,51 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     assert.equal(harness.map.PSCMetricKdaPlayer.text, "1.25", "duplicate title and URL delivery is inert");
   });
 
-  test("percentile badges render TOP/BOTTOM states and category means", function () {
+  function renderPercentiles(edit) {
     var harness = makeHarness("42");
     var bridge = harness.bridge;
-    var request;
     var payload;
     harness.map.ProfileStatsCommunityButton.events.onactivate();
-    request = requestFromUrl(bridge.urls[bridge.urls.length - 1]);
-    payload = payloadFor(request, 12);
-    payload.groups[0].metrics[0][1] = null;
-    payload.groups[0].metrics[0][3] = null;
-    payload.groups[0].metrics[1][3] = 74.6;
+    payload = payloadFor(requestFromUrl(bridge.urls[bridge.urls.length - 1]), 12);
+    edit(payload.groups);
     bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payload));
-    assert.equal(harness.map.PSCMetricKdaPercentile.text, "—");
-    assert.equal(harness.map.PSCMetricKdaPercentile.BHasClass("ProfileStatsCommunityPercentileUnavailable"), true);
-    assert.equal(harness.map.PSCMetricKdaPlayer.text, "—");
+    assertRenderedPayload(harness.map, payload);
+    return harness;
+  }
+
+  test("every judged stat is graded in five steps, with the edges inclusive", function () {
+    [[75, "Top"], [74.6, "Above"], [55, "Above"], [54.9, ""], [50, ""], [45.1, ""], [45, "Below"], [25.4, "Below"], [25, "Bottom"]].forEach(function (edge) {
+      var harness = renderPercentiles(function (groups) { groups[0].metrics[0][3] = edge[0]; });
+      ["Top", "Above", "Below", "Bottom"].forEach(function (state) {
+        assert.equal(harness.map.PSCMetricKdaPercentile.BHasClass("ProfileStatsCommunityPercentile" + state), state === edge[1], edge[0] + " " + state);
+      });
+    });
+  });
+
+  test("damage taken is never coloured, at either end", function () {
+    [1, 99].forEach(function (percentile) {
+      var harness = renderPercentiles(function (groups) { groups[3].metrics[1][3] = percentile; });
+      assert.equal(harness.map.PSCMetricDamageTakenPerMinutePercentile.style.position, String(percentile) + "% 0px 0px");
+      assert.equal(harness.map.PSCMetricDamageTakenPerMinutePercentile.BHasClass("ProfileStatsCommunityPercentileTop"), false);
+      assert.equal(harness.map.PSCMetricDamageTakenPerMinutePercentile.BHasClass("ProfileStatsCommunityPercentileBottom"), false);
+    });
+  });
+
+  test("a missing value or percentile is marked unavailable, and a later result clears it", function () {
+    var harness = renderPercentiles(function (groups) {
+      groups[0].metrics[0][1] = null;
+      groups[0].metrics[0][3] = null;
+    });
+    var bridge = harness.bridge;
+    var payload;
+    assert.equal(harness.map.PSCMetricKdaPlayer.text, "\u2014");
     assert.equal(harness.map.PSCMetricKdaPlayer.BHasClass("ProfileStatsCommunityValueUnavailable"), true);
-    assert.equal(harness.map.PSCMetricKillsPlusAssistsPercentile.text, "TOP 25%");
-    assert.equal(harness.map.PSCMetricKillsPlusAssistsPercentile.BHasClass("ProfileStatsCommunityPercentileTop"), true);
-    assert.equal(harness.map.PSCGroupPerformancePercentile.text, "—");
-    assert.equal(harness.map.PSCGroupPerformancePercentile.BHasClass("ProfileStatsCommunityPercentileUnavailable"), true);
-    assert.equal(harness.map.ProfileStatsCommunityPercentile, undefined, "runtime does not render an overall percentile");
-  });
- 
-  test("damage-taken percentile stays raw and group means require every included metric", function () {
-    var harness = makeHarness("42");
-    var bridge = harness.bridge;
-    var request;
-    var payload;
-    var incompleteHarness;
-    var incompleteBridge;
-    var incompleteRequest;
-    var incompletePayload;
-
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    request = requestFromUrl(bridge.urls[bridge.urls.length - 1]);
-    payload = payloadFor(request, 12);
-    payload.groups[3].metrics[1][3] = 99;
+    harness.map.ProfileStatsCommunityStandard.events.onactivate();
+    harness.scheduler.advance(1);
+    payload = payloadFor(requestFromUrl(bridge.urls[bridge.urls.length - 1]), 12, 50, "standard");
     bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payload));
-    assert.equal(harness.map.PSCMetricDamageTakenPerMinutePercentile.text, "HIGHER 99%");
-    assert.equal(harness.map.PSCGroupDamagePercentile.text, "TOP 35%");
-
-    incompleteHarness = makeHarness("42");
-    incompleteBridge = incompleteHarness.bridge;
-    incompleteHarness.map.ProfileStatsCommunityButton.events.onactivate();
-    incompleteRequest = requestFromUrl(incompleteBridge.urls[incompleteBridge.urls.length - 1]);
-    incompletePayload = payloadFor(incompleteRequest, 12);
-    incompletePayload.groups[3].metrics[0][3] = null;
-    incompleteBridge.events.HTMLTitle(incompleteBridge, "DLSTATS2:" + JSON.stringify(incompletePayload));
-    assert.equal(incompleteHarness.map.PSCGroupDamagePercentile.text, "—");
-    assert.equal(incompleteHarness.map.PSCGroupDamagePercentile.BHasClass("ProfileStatsCommunityPercentileUnavailable"), true);
-  });
- 
- 
-  test("comparison toggle defaults to PERCENTILE, switches every row without a request, and switches back", function () {
-    var harness = makeHarness("42");
-    var bridge = harness.bridge;
-    var request;
-    var payload;
-    var urlsAfterRender;
-    var scheduledBefore;
-    var pendingBefore;
-    var groupBadgeTexts;
-    var metricIds = Object.keys(metricPanelSuffixes);
-    var groupIds = ["performance", "scoreboard", "accuracy_kd", "damage", "economy", "healing"];
-
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    request = requestFromUrl(bridge.urls[bridge.urls.length - 1]);
-    payload = payloadFor(request, 12);
-    payload.groups[0].metrics[0][3] = 75;
-    payload.groups[0].metrics[1][3] = 48;
-    bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payload));
-
-    urlsAfterRender = bridge.urls.slice();
-    scheduledBefore = harness.scheduler.scheduledCount;
-    pendingBefore = harness.scheduler.pendingCount();
-    groupBadgeTexts = groupIds.map(function (groupId) {
-      return harness.map["PSCGroup" + groupPanelSuffixes[groupId] + "Percentile"].text;
-    });
-    assert.equal(harness.map.ProfileStatsCommunityDisplayPercentile.BHasClass("selected"), true);
-    assert.equal(harness.map.ProfileStatsCommunityDisplayCommunity.BHasClass("selected"), false);
-    assert.equal(harness.map.PSCMetricKdaCommunity.style.visibility, "collapse");
-    assert.equal(harness.map.PSCMetricKdaPercentile.style.visibility, "visible");
-    assert.equal(harness.map.ProfileStatsCommunityCommunityHeadingLeft.style.visibility, "collapse");
-    assert.equal(harness.map.ProfileStatsCommunityPercentileHeadingLeft.style.visibility, "visible");
-    assert.equal(harness.map.PSCMetricKdaPercentile.text, "TOP 25%");
-    assert.equal(harness.map.PSCMetricKillsPlusAssistsPercentile.text, "BOTTOM 48%");
-
-    metricIds.forEach(function (metricId) {
-      var suffix = metricPanelSuffixes[metricId];
-      assert.equal(harness.map["PSCMetric" + suffix + "Community"].style.visibility, "collapse", metricId + " community starts hidden");
-      assert.equal(harness.map["PSCMetric" + suffix + "Percentile"].style.visibility, "visible", metricId + " percentile starts visible");
-    });
-
-    harness.map.ProfileStatsCommunityDisplayCommunity.events.onactivate();
-    assert.equal(harness.map.ProfileStatsCommunityDisplayCommunity.BHasClass("selected"), true);
-    assert.equal(harness.map.ProfileStatsCommunityDisplayPercentile.BHasClass("selected"), false);
-    assert.equal(harness.map.PSCMetricKdaCommunity.style.visibility, "visible");
-    assert.equal(harness.map.PSCMetricKdaPercentile.style.visibility, "collapse");
-    assert.equal(harness.map.ProfileStatsCommunityCommunityHeadingLeft.style.visibility, "visible");
-    assert.equal(harness.map.ProfileStatsCommunityPercentileHeadingLeft.style.visibility, "collapse");
-    assert.equal(harness.map.PSCMetricKdaCommunity.text, "1.50");
-    assert.equal(harness.map.PSCMetricKillsPlusAssistsCommunity.text, "2.5");
-    assert.equal(harness.map.PSCMetricKdaPlayer.text, "1.25");
-    assert.deepEqual(groupIds.map(function (groupId) {
-      return harness.map["PSCGroup" + groupPanelSuffixes[groupId] + "Percentile"].text;
-    }), groupBadgeTexts);
-    metricIds.forEach(function (metricId) {
-      var suffix = metricPanelSuffixes[metricId];
-      assert.equal(harness.map["PSCMetric" + suffix + "Community"].style.visibility, "visible", metricId + " community switches together");
-      assert.equal(harness.map["PSCMetric" + suffix + "Percentile"].style.visibility, "collapse", metricId + " percentile switches together");
-    });
-    assert.deepEqual(bridge.urls, urlsAfterRender);
-    assert.equal(harness.scheduler.scheduledCount, scheduledBefore);
-    assert.equal(harness.scheduler.pendingCount(), pendingBefore);
-
-    harness.map.ProfileStatsCommunityDisplayPercentile.events.onactivate();
-    assert.equal(harness.map.PSCMetricKdaCommunity.style.visibility, "collapse");
-    assert.equal(harness.map.PSCMetricKdaPercentile.style.visibility, "visible");
-    assert.equal(harness.map.PSCMetricKdaPercentile.text, "TOP 25%");
-    assert.deepEqual(bridge.urls, urlsAfterRender);
-    assert.equal(harness.scheduler.scheduledCount, scheduledBefore);
-    assert.equal(harness.scheduler.pendingCount(), pendingBefore);
+    assertRenderedPayload(harness.map, payload);
+    assert.equal(harness.map.PSCMetricKdaPlayer.BHasClass("ProfileStatsCommunityValueUnavailable"), false);
   });
 
   test("runtime rejects non-finite or out-of-range metric percentiles", function () {
@@ -1148,7 +1067,8 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     payload.generated = new Date(harness.scheduler.nowMs - (10 * 60 * 1000) - 1).toISOString();
     bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payload));
     assert.equal(harness.map.ProfileStatsCommunityMetrics.style.visibility, "visible");
-    assert.match(harness.map.ProfileStatsCommunityGenerated.text, /\(stale\)$/);
+    assert.match(harness.map.ProfileStatsCommunitySample.text, / \u00b7 updated \d{1,2} [A-Z][a-z]{2}$/);
+    assert.equal(harness.map.ProfileStatsCommunityStatus.style.visibility, "visible", "old data is announced");
     assert.equal(harness.map.ProfileStatsCommunityRetry.style.visibility, "visible");
     assert.match(harness.map.ProfileStatsCommunityStatus.text, /cached comparison data/);
     var requestCount = bridge.urls.filter(function (url) {
@@ -1200,7 +1120,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     request = requestFromUrl(requestUrl);
     payload = payloadFor(request, 150, 150, "standard");
     bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payload));
-    assert.equal(harness.map.ProfileStatsCommunityStatus.text, "Standard comparison loaded.");
+    assertReady(harness.map);
 
     harness.scheduler.advance(0.25);
     harness.map.ProfileStatsCommunityRanked.events.onactivate();

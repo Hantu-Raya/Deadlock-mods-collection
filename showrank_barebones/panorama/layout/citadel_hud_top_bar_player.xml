@@ -34,7 +34,11 @@
 					<Panel class="SoulsImage" />
 					<Label id="SoulsValue" class="SoulsValue" html="true" text="{s:gold}" />
 				</Panel>
+				<Label id="ShowRankBarebonesTopbarPlayerName" text="{s:player_name}" hittest="false" style="visibility: collapse;" />
 				<Image id="ShowRankBarebonesTopbarRankImage" visible="false" hittest="false" scaling="stretch-to-fit-preserve-aspect" />
+				<Panel id="ShowRankBarebonesTopbarRankImageBadge" style="visibility: collapse;" hittest="false" hittestchildren="false">
+					<CitadelRankedBadgeMini class="ShowRankBarebonesGameBadge" style="ui-scale: 18.75%;" />
+				</Panel>
 				<Panel id="HeroImageArea">
 					<Panel class="HeroContentsCoinBackground" />
 					<Panel class="HeroIconContainer">

@@ -71,6 +71,9 @@
 		<Panel id="CardOverlay" hittest="false">
 			<Panel id="ProfileBadgeBackground" />
 			<Image id="ShowRankBarebonesRankImage" visible="false" hittest="false" scaling="stretch-to-fit-preserve-aspect" />
+			<Panel id="ShowRankBarebonesRankImageBadge" style="visibility: collapse;" hittest="false" hittestchildren="false">
+				<CitadelRankedBadgeMini class="ShowRankBarebonesGameBadge" />
+			</Panel>
 		</Panel>
 		<Label id="ShowRankBarebonesAccount" text="{i:r:account_id}" hittest="false" style="visibility: collapse; width: 0px; height: 0px;" />
 		<Label id="ProfileStatsCommunityContextAccount" text="{i:r:account_id}" hittest="false" style="visibility: collapse; width: 0px; height: 0px;" />
