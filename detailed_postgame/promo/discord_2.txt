@@ -1,0 +1,21 @@
+**On the scoreboard**
+- **Exact numbers**, not rounded: souls, kills, deaths, assists, player damage, objective damage and healing (with barriers). The best value in the match is highlighted (not for deaths).
+- **Pick the stat for each row**: click a row name for souls/min, KDA, damage taken, damage per minute or per life, and more. Right click goes back. Your choices are kept.
+- **Damage breakdown**: press DAMAGE BREAKDOWN (or Ctrl+Shift+F8) for each player's damage by type, largest first, on one scale.
+- **Match timeline**: hover the soul lead graph and the board shows that moment, with the highlights on that moment's leaders. Assists, KDA, kill participation, healing only and barriers stay final.
+- **Souls by source**: each player's five biggest sources in percent, such as troopers, neutrals, enemy kills, objectives or the urn.
+- **Final items** in buy order, empty slots like the game's, locks on extra slots not unlocked. Hover an item for its buy time.
+- **Soul lead graph** with a souls axis, the final lead, and objectives in the colour of the team that took them.
+- Hover a player's card for **Create Build**, and for **commend** in a match you played.
+- Page arrows and the REPLAY button hide until the mouse is near.
+- Game mode and match ID in the header. Click the match ID to copy it.
+- Works in **Street Brawl** and fits **4:3** screens.
+
+**Notes**
+- Only one mod can own the post-game page. With Observer HUD or DLF installed, their board shows instead.
+- The replay's buildings need DirectX 11; on Vulkan set BUILDINGS to LAYERS. Cooldowns, statuses, troopers, the urn and the full kill feed need the match's demo, which Valve only keeps for a while.
+- Works alongside ShowRank.
+- Row choices are saved by a small page from the mod's GitHub (kept on your PC). Buy times and the replay's data come from deadlock-api.com.
+
+Free. Support: <https://ko-fi.com/hantuaraya>
+Download: <https://gamebanana.com/mods/739947>

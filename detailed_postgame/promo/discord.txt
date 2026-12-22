@@ -8,29 +8,7 @@ Turns the post-game **Scoreboard** screen into a stats board for all 12 players.
 - **Hero statuses**: stun, sleep, silence, cube, movement lock, curse, root, hex, chained, Eternal Night, dragged, pulled down, fear, and estimated blind, crow, disarm and bleed (marked ~), with the ability that did it. The map button shows one main status: **Cube first**, then **ultimates**, then **game-changing items and abilities**
 - The game's own flat look, and **winter snow** like the ESC menu (SNOW in the settings menu turns it off)
 
-**On the scoreboard**
-- **Exact numbers**, not rounded: souls, kills, deaths, assists, player damage, objective damage and healing (with barriers). The best value in the match is highlighted (not for deaths).
-- **Pick the stat for each row**: click a row name for souls/min, KDA, damage taken, damage per minute or per life, and more. Right click goes back. Your choices are kept.
-- **Damage breakdown**: press DAMAGE BREAKDOWN (or Ctrl+Shift+F8) for each player's damage by type, largest first, on one scale.
-- **Match timeline**: hover the soul lead graph and the board shows that moment, with the highlights on that moment's leaders. Assists, KDA, kill participation, healing only and barriers stay final.
-- **Souls by source**: each player's five biggest sources in percent, such as troopers, neutrals, enemy kills, objectives or the urn.
-- **Final items** in buy order, empty slots like the game's, locks on extra slots not unlocked. Hover an item for its buy time.
-- **Soul lead graph** with a souls axis, the final lead, and objectives in the colour of the team that took them.
-- Hover a player's card for **Create Build**, and for **commend** in a match you played.
-- Page arrows and the REPLAY button hide until the mouse is near.
-- Game mode and match ID in the header. Click the match ID to copy it.
-- Works in **Street Brawl** and fits **4:3** screens.
-
 **Install**
 1. Put `pak11_dir.vpk` in `Deadlock\game\citadel\addons`.
 2. Restart Deadlock.
 3. Open a match on the post-game page and go to the Scoreboard screen.
-
-**Notes**
-- Only one mod can own the post-game page. With Observer HUD or DLF installed, their board shows instead.
-- The replay's buildings need DirectX 11; on Vulkan set BUILDINGS to LAYERS. Cooldowns, statuses, troopers, the urn and the full kill feed need the match's demo, which Valve only keeps for a while.
-- Works alongside ShowRank.
-- Row choices are saved by a small page from the mod's GitHub (kept on your PC). Buy times and the replay's data come from deadlock-api.com.
-
-Free. Support: <https://ko-fi.com/hantuaraya>
-Download: <https://gamebanana.com/mods/739947>

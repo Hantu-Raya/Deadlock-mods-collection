@@ -43,7 +43,7 @@ Engine evidence for the post-game page is in Observer HUD's `observer_hud/docs/r
 ### Credit strip and release
 
 - `NSCredit / MOD_VERSION`: A credit and donate strip, an intentional difference from Observer HUD, which has its own branding (user 2026-11-13). Do not sync it there. It is `#NSCredit` in `pg_board.xml`, `.NSCredit*` in the css and `MOD_VERSION` / `CREDIT_TEXT` / `DONATE_URL` / `openDonate` / `creditSet` in `pg_board.js`, each marked STANDALONE ONLY. It reads `DETAILED POSTGAME V<MOD_VERSION> BY HANTURAYA | DONATE` (Ko-fi, `ExternalBrowserGoToURL`) at the bottom centre, under the stock page-nav row. Only `#NSCreditDonate` is hittable.
-- `release texts`: Bump `MOD_VERSION` for a release. The mod descriptions are `promo/gamebanana.html` and `promo/discord.txt`. The version changelog goes to the repository's `docs/changelogs/<date>_detailed_postgame_v<N>_builds.txt` (Bulk Add) and `_discord.md` (`# [Update N](link)`), shaped exactly like the previous version's files there and the `gamebanana-mod-page-writing` skill.
+- `release texts`: Bump `MOD_VERSION` for a release. The mod descriptions are `promo/gamebanana.html` and `promo/discord.txt` with `promo/discord_2.txt` (two messages, each under Discord's 2,000 characters). The version changelog goes to the repository's `docs/changelogs/<date>_detailed_postgame_v<N>_builds.txt` (Bulk Add) and `_discord.md` (`# [Update N](link)`), shaped exactly like the previous version's files there and the `gamebanana-mod-page-writing` skill.
 
 ### Stock-panel rules
 
