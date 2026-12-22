@@ -5,6 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+Write-Warning 'Deprecated: Show-rank-merger now combines Top Bar Plus and ShowRank.'
 
 $root = $PSScriptRoot
 . (Join-Path $root 'scripts\source2_package_pipeline.ps1')

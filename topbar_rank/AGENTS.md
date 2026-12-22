@@ -1,5 +1,7 @@
 # Topbar Rank Barebones
 
+**Deprecated (December 2026).** Do not change, build or release this lane or `../topbar_rank_no_missing/`. Top Bar Plus with ShowRank now comes from `../Show-rank-merger/`; rank fixes go into `../showrank_barebones/`.
+
 ## Product boundary
 
 `topbar_rank/` is the alert edition of the V40D Top Bar Plus and ShowRank Barebones integration. `../topbar_rank_no_missing/` is the same rank product without missing-enemy alerts. Both produce mutually exclusive `pak89_dir.vpk` replacements.

@@ -68,6 +68,7 @@ These have not been updated for months and may not work on the current game buil
 
 | Mod | Folder | Last change |
 |---|---|---|
+| TopBar Rank Barebones, both editions | `topbar_rank`, `topbar_rank_no_missing` | Dec 2026 (replaced by [Show Rank Merger](Show-rank-merger)) |
 | HP Colors v2 and v1 | `hp_colors_rewrite_v2*`, `hp_colors_rewrite`, `hp_colors*` | Oct 2026 (replaced by v3) |
 | Soul Timer, Jungle Timer, Combined Timer | `soul_timer`, `jungle_timer`, `combined_timer_v2` | Aug 2026 |
 | Better Map, old color blind | `bettermapmod`, `old_color_blind` | Aug 2026 |

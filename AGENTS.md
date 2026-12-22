@@ -47,7 +47,8 @@ Important lanes:
 - `hp_colors_rewrite/`, `hp_colors_rewrite_qollock/` — canonical Rewrite source and its pak02 compatibility layer for an installed QOLLOCK pak03.
 - `hp_colors_rewrite_v3/`, `hp_colors_rewrite_v3_qollock/`, `hp_colors_rewrite_v3_showrank/` — canonical HP Colors v3 and its downstream QOLLOCK and ShowRank pak02 variants; read [hp_colors_rewrite_v3/AGENTS.md](hp_colors_rewrite_v3/AGENTS.md) for source boundaries, variant builds and live-release gates.
 - `hp_color_debug/`, `hp_colors_minimal*_debug/` — diagnostic variants; follow their local contracts instead of copying them into production lanes.
-- `topbar_rank/`, `showrank/` — rank surfaces, topbar HUD, profile/player-list hooks, and build variants. Current combined code uses `showrank_common.js`; legacy `topbar_rank_rank_bridge.js` references are stale.
+- `topbar_rank/`, `topbar_rank_no_missing/` — deprecated V40D merge of Top Bar Plus and ShowRank, kept for reference. `Show-rank-merger/` replaces it.
+- `showrank/` — rank surfaces, topbar HUD, profile/player-list hooks, and build variants. Current combined code uses `showrank_common.js`; legacy `topbar_rank_rank_bridge.js` references are stale.
 - `topbar_status_buffs/` — healthbar-to-topbar status-effect bridge.
 - `test_hpv2/` — standalone pak04 pickup indicators; read `test_hpv2/AGENTS.md` before changing its runtime, relay layouts, or `build_test_hpv2.ps1`.
 - `feeder_feed/` — pak08 FEEDER FEED tab in the damage report (kill-feed donors/recipients with server bounty and comeback math); read `feeder_feed/AGENTS.md` first.

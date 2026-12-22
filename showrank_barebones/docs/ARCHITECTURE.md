@@ -11,7 +11,7 @@ How the ShowRank Barebones runtime is put together, and the rules a change must 
 
 ## Consumers of this module
 
-`../../build_hp_colors_rewrite_v2.ps1 -ShowRankBarebones` reads this module's Escape and topbar layouts for composition. The related `../../build_topbar_rank_barebones.ps1` and `../../build_topbar_rank_barebones_no_missing.ps1` stage their own `topbar_rank/` and `topbar_rank_no_missing/` sources, not these layouts. A rebase here does not update those copies.
+`../../build_hp_colors_rewrite_v2.ps1 -ShowRankBarebones` reads this module's Escape and topbar layouts for composition. The deprecated `../../build_topbar_rank_barebones.ps1` and `../../build_topbar_rank_barebones_no_missing.ps1` stage their own `topbar_rank/` and `topbar_rank_no_missing/` sources, not these layouts. A rebase here does not update those copies.
 
 ## Escape roster and readiness
 

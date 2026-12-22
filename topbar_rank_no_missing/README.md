@@ -1,4 +1,6 @@
-# TopBar Rank Barebones — No-missing edition
+# TopBar Rank Barebones, No-missing edition (deprecated)
+
+> **Deprecated (December 2026).** Use the [Show Rank Merger](https://hantu-raya.github.io/Show-rank-merger/) instead: it combines the current [Top Bar Plus](https://gamebanana.com/mods/623518) and [ShowRank](https://gamebanana.com/mods/681028) downloads into one VPK. This folder still holds the old V40D merge for reference. It gets no fixes or game updates.
 
 This is the rank-only edition of the V40D TopBarPlus clean cutover. It retains the supplied V40D TopBarPlus module and merges the current ShowRank Barebones rank surfaces into it; it is not the former combined V40 HUD and does not load a canonical ShowRank bridge.
 
