@@ -123,7 +123,7 @@ All generated files are checked in. Rerun a generator only for the reason given.
 | Command | Writes | Run when |
 |---|---|---|
 | `py detailed_postgame/scripts/gen-replay-nav.py` | `rp_nav` (`.png` + `.vtex`) | The icon changes |
-| `py detailed_postgame/scripts/gen-replay-volume.py [--deadlock <Deadlock dir>] [--from-textures]` | `rp_vol_0..46` (1608 x 1608, 11.7 MB of PNG), the `REPLAY-VOL` block (with `ZIPS`, the lane cables) in `pg_replay.js`, previews `.tmp/replay_volume/cut_<z>.png`. About 6 minutes | The map's geometry changes (a game update that moves `dl_midtown`, `Z0`, the layer height or the cleaning) |
+| `py detailed_postgame/scripts/gen-replay-volume.py [--deadlock <Deadlock dir>] [--from-textures]` | `rp_vol_0..46` (1608 x 1608, 11.7 MB of PNG), the `REPLAY-VOL` block (with `ZIPS`, the lane cables) in `pg_replay.js`, previews `.tmp/replay_volume/cut_<z>.png`. About 10 minutes, and several GB of memory | The map's geometry changes (a game update that moves `dl_midtown`, `Z0`, the layer height or the cleaning) |
 | `py detailed_postgame/scripts/gen-replay-shader.py` | `raw/shaders/vfx/panorama_pc_50_ps.vcs` (md5 `2dc9c9620ea5a065c9b75c8ce89b1211`, 12,640 B) | The shader changes, or the game's stock file changes ([UPDATING.md](guide/UPDATING.md#2b-the-stock-panorama-shader)) |
 | `py detailed_postgame/scripts/gen-replay-tables.py [--fetch] [--gt <dir>] [--out <file>]` | `pg_replay_tables.js` (`RP_TABLES`: hero abilities, ability and item records, `tiers`) | After a game update, with `--fetch` |
 | `node detailed_postgame/scripts/gen-item-names.js [--game <citadel dir>] [--page <index.html>] [--check <metadata.json>]` (repeat `--check` for each file) | The item class names between the `ITEM-NAMES` markers of the relay page | A patch adds items. Pass `--page`: the default is the stale clone |
@@ -139,7 +139,7 @@ The icon tables `pg_damage_icons.js` and `pg_item_icons.js` are not generated he
 - Input: `maps/dl_midtown/world_physics.vmdl_c` from the installed game, exported to `.glb` into `.tmp/dlm/phys`, and the entity lump for the lane cables, exported into `.tmp/dlm/ents2`. An existing export is reused whatever the game build: delete both folders after a game update.
 - The export needs `.tmp/source2viewer-cli/Source2Viewer-CLI.exe`.
 - The stock minimap image above is the playable outline (its alpha).
-- Python modules: `numpy`, `scipy`, `pillow`, `moderngl`.
+- Python modules: `numpy`, `scipy`, `pillow`, `moderngl`, `opencv-python`.
 - Run it before `gen-replay-shader.py`: the shader's constants (`VOL_TEX`, `VOL_PAD`, `LAYERS`, `PT`, `COV_S`) must equal the new `VOL` block.
 
 ### gen-replay-shader.py

@@ -26,7 +26,8 @@ test/minimap3d_massing/generate.py does; reused when present), and the stock min
 Output: panorama/images/detailed_postgame/replay/rp_vol_0..46 (.png + .vtex), the REPLAY-VOL block in
 pg_replay.js, previews in .tmp/replay_volume/ (cut_<z>.png: the layers cut at world height z, from above).
 Usage: py detailed_postgame/scripts/gen-replay-volume.py [--deadlock F:/SteamLibrary/steamapps/common/Deadlock]
-Needs: numpy, scipy, pillow, moderngl; Source2Viewer-CLI at .tmp/source2viewer-cli/ (only for the export).
+Square corners (2026-12-22): see square(). Needs about 8 GB of free memory.
+Needs: numpy, scipy, pillow, moderngl, opencv-python; Source2Viewer-CLI at .tmp/source2viewer-cli/ (only for the export).
 """
 import argparse
 import json
@@ -35,6 +36,10 @@ import re
 import struct
 import subprocess
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import cv2
 
 import moderngl
 import numpy as np
@@ -42,12 +47,18 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+ROOT = HERE
+while not os.path.isdir(os.path.join(ROOT, "detailed_postgame", "scripts")):
+    ROOT = os.path.dirname(ROOT)
 WORK = os.path.join(ROOT, ".tmp", "dlm")
 PREVIEW = os.path.join(ROOT, ".tmp", "replay_volume")
-MODULE = os.path.dirname(HERE)
-IMG = os.path.join(MODULE, "panorama", "images", "detailed_postgame", "replay")
+MODULE = os.path.join(ROOT, "detailed_postgame")
+MODULE_IMG = os.path.join(MODULE, "panorama", "images", "detailed_postgame", "replay")
+# run from a copy anywhere else than detailed_postgame/scripts, the textures and the JS block go beside the script
+INSTALLED = os.path.normcase(HERE) == os.path.normcase(os.path.join(MODULE, "scripts"))
+IMG = MODULE_IMG if INSTALLED else os.path.join(HERE, "out")
 JS = os.path.join(MODULE, "panorama", "scripts", "detailed_postgame", "pg_replay.js")
+BLOCK = os.path.join(HERE, "block.js")
 STOCK_MINIMAP = os.path.join(ROOT, ".tmp", "stockmm", "panorama", "images", "minimap", "base", "minimap_midtown_mid_psd.png")
 S2V = os.path.join(ROOT, ".tmp", "source2viewer-cli", "Source2Viewer-CLI.exe")
 B0 = 10752.0          # citadel_minimap_boundary: x, y in [-10752, 10752]
@@ -158,6 +169,32 @@ THIN = 16.0            # a lone up-facing surface (no solid open below it) is a 
 SOLID = ["physics_group_foliage", "physics_window_glass", "physics_blocklight_blocklos_blocksound_solid_concrete"]
 ZMIN, ZMAX = -4000.0, 12000.0
 
+# Square corners (square()): the textures are today's, except at the convex right-angle corners and the small
+# compact things (chimneys) of the outline the mesh's own geometry gives at SS px (outlines).
+TILES = 3              # the outlines' peel: TILES x TILES tiles
+SS = PEEL_RES * TILES  # 6144: 4 x OUT, 3 x RES; 3.5 world units a px
+TRIM = 38.0
+SNAP = 52.0
+SNAP_CONTACT = 0.32
+SNAP_SPECK = 150
+GAP = 42.0             # a slot under this wide that one layer lacks is filled
+CURVE_SIGMA = 4.0        # SS px (1 OUT texel): the blur whose 0.5 contour is the outline away from square corners
+CORNER_NEAR, CORNER_LEG = 4, 20      # SS px along the outline: a square corner's legs (straight from 14 to 70 units)
+CORNER_BEND = 1.6      # SS px: how far a leg may stray from its chord
+CORNER_COS = 0.42      # |cos| of the angle between the legs: 65 to 115 degrees
+CORNER_R = 10          # SS px round a square corner kept as it is
+SMOOTHERS = 6          # layers smoothed at once
+SLOPE = 0.3            # |horizontal part of the normal| over this: a sloped top
+WALL_W = 31.0          # 2.2 OUT texels: a thinner distance ridge breaks up in the bilinear sample
+WALL_REACH = 8.0       # a face is in a layer when it reaches this far into its slab
+LINE_TOL = 30.0        # wall faces this close to a bigger one's plane are drawn on it (wall_lines)
+LINE_DEG = 2.0         # and facing within this many degrees of it
+LINE_GAP = 120.0       # and at most this far from it along the line and in height
+SEAL = 38.0            # cracks narrower than this between walls and volumes close (a reflex corner's notch)
+F = SS // OUT          # SS px per OUT texel
+CORNER_W = 4.0         # OUT texels round a sharpened corner's tip that change
+SMALL = 14.0           # OUT texels: a compact thing no bigger than this may be squared
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--deadlock", default="F:/SteamLibrary/steamapps/common/Deadlock")
 ap.add_argument("--from-textures", action="store_true",
@@ -202,29 +239,32 @@ def load_triangles():
     return np.hstack([tri.reshape(-1, 3), np.repeat(fn, 3, axis=0)]).astype(np.float32), len(tri)
 
 
-def layer_bits(verts):
-    """Peel bottom-up at PEEL_RES and fold every closed solid span into per-layer bits (uint64 per texel); also each
+def layer_bits(verts, tile=None):
+    """tile (i, j): only that tile of TILES x TILES (i from the west, j from the south), and only its bits.
+    Peel bottom-up at PEEL_RES and fold every closed solid span into per-layer bits (uint64 per texel); also each
     span's top in the layer that holds it (tops[L]: 1 + 254 x its height in L, the highest span's; 0 none) and that
     top's face normal (nrm[L]: 127 x its world x (east) and y (north), int8; 0 0 where the top is no face of its own)."""
     R = PEEL_RES
+    full = tile is None
+    sc, ox, oy = (1, 0, 0) if full else (TILES, TILES - 1 - 2 * tile[0], TILES - 1 - 2 * tile[1])
     ctx = moderngl.create_standalone_context()
     vbo = ctx.buffer(verts.tobytes())
     prog = ctx.program(vertex_shader=f"""
 #version 330
-in vec3 pos; in vec3 nrm; uniform float B; out float wz; out vec3 nz; out vec2 uv;
+in vec3 pos; in vec3 nrm; uniform float B; uniform vec3 T; out float wz; out vec3 nz;
 void main() {{ wz = pos.z; nz = nrm; float d = (pos.z - ({ZMIN})) / ({ZMAX - ZMIN});
-  gl_Position = vec4(pos.x / B, pos.y / B, d * 2.0 - 1.0, 1.0); uv = pos.xy / B * 0.5 + 0.5; }}""",
+  gl_Position = vec4(pos.xy / B * T.x + T.yz, d * 2.0 - 1.0, 1.0); }}""",
         fragment_shader="""
 #version 330
-in float wz; in vec3 nz; in vec2 uv; uniform sampler2D prevz; uniform float eps; out vec4 o;
-void main() { float pz = texture(prevz, uv).r; if (wz <= pz + eps) discard; o = vec4(wz, nz.z, nz.x, nz.y); }""")
+in float wz; in vec3 nz; uniform sampler2D prevz; uniform float eps; out vec4 o;
+void main() { float pz = texelFetch(prevz, ivec2(gl_FragCoord.xy), 0).r; if (wz <= pz + eps) discard; o = vec4(wz, nz.z, nz.x, nz.y); }""")
     vao = ctx.vertex_array(prog, [(vbo, "3f 3f", "pos", "nrm")])
     prev = ctx.texture((R, R), 1, dtype="f4")
     prev.filter = (moderngl.NEAREST, moderngl.NEAREST)
     prev.write(np.full((R, R), -1e9, np.float32).tobytes())
     bits = np.zeros((R, R), np.uint64)
-    tops = np.zeros((LAYERS, R, R), np.uint8)
-    nrm = np.zeros((LAYERS, R, R, 2), np.int8)
+    tops = np.zeros((LAYERS, R, R), np.uint8) if full else None
+    nrm = np.zeros((LAYERS, R, R, 2), np.int8) if full else None
     inside = np.zeros((R, R), bool)
     start = np.full((R, R), np.nan, np.float32)
     highest = np.full((R, R), np.nan, np.float32)    # the highest surface seen so far
@@ -240,6 +280,8 @@ void main() { float pz = texture(prevz, uv).r; if (wz <= pz + eps) discard; o = 
         m = sel & (b > a)
         width = (b - a)[m].astype(np.uint64)
         bits[m] |= ((np.uint64(1) << width) - np.uint64(1)) << a[m].astype(np.uint64)
+        if not full:
+            return
         ys, xs = np.nonzero(m)
         Lt = b[m] - 1
         h = np.clip((np.asarray(hi, np.float64)[m] - (Z0 + DZ * Lt)) / DZ, 0, 1)
@@ -260,6 +302,7 @@ void main() { float pz = texture(prevz, uv).r; if (wz <= pz + eps) discard; o = 
         ctx.depth_func = "<"
         fbo.clear(empty, 0, 0, 1, depth=1.0)
         prog["B"].value = B0
+        prog["T"].value = (sc, ox, oy)
         prog["eps"].value = 2.0
         prev.use(0)
         prog["prevz"].value = 0
@@ -301,8 +344,10 @@ void main() { float pz = texture(prevz, uv).r; if (wz <= pz + eps) discard; o = 
     # touches another surface can go): it ends at the column's highest surface
     still = inside & np.isfinite(start)
     mark(start, highest, still)
-    print(f"peeled {k + 1} surfaces deep; {int(still.sum())} columns closed at their highest surface; "
-          f"{lone} lone tops drawn as {THIN:.0f}-unit slabs, {runs} of them right over another top")
+    ctx.release()
+    if full:
+        print(f"peeled {k + 1} surfaces deep; {int(still.sum())} columns closed at their highest surface; "
+              f"{lone} lone tops drawn as {THIN:.0f}-unit slabs, {runs} of them right over another top")
     return bits, tops, nrm
 
 
@@ -692,11 +737,533 @@ VTEX = None
 def write_texture(name, rgba):
     global VTEX
     if VTEX is None:
-        tpl = open(os.path.join(IMG, "rp_nav.vtex"), encoding="utf-8").read()
+        tpl = open(os.path.join(MODULE_IMG, "rp_nav.vtex"), encoding="utf-8").read()
         VTEX = tpl.replace("rp_nav", "@NAME@")
     Image.fromarray(rgba, "RGBA").save(os.path.join(IMG, f"{name}.png"), optimize=True)
     with open(os.path.join(IMG, f"{name}.vtex"), "w", encoding="utf-8", newline="\r\n") as fh:
         fh.write(VTEX.replace("@NAME@", name).replace("\r\n", "\n"))
+
+
+START = time.perf_counter()
+
+
+def mark(what):
+    print(f"[{time.perf_counter() - START:6.0f} s] {what}", flush=True)
+
+
+def peel_outlines(verts):
+    """SS x SS per-layer bits, row 0 north."""
+    R = PEEL_RES
+    bits = np.zeros((SS, SS), np.uint64)
+    for j in range(TILES):
+        for i in range(TILES):
+            bits[SS - (j + 1) * R:SS - j * R, i * R:(i + 1) * R] = layer_bits(verts, (i, j))[0]
+    return bits
+
+
+def playable():
+    """The playable outline (the stock minimap's alpha), SS px."""
+    sa = np.array(Image.open(STOCK_MINIMAP).convert("RGBA").resize((RES, RES), Image.BILINEAR))[..., 3]
+    s = RES // 1024                     # kernels in 1024-texel units (about 21 world units)
+    play = ndi.binary_fill_holes(ndi.binary_closing(sa > 40, np.ones((6 * s + 1,) * 2, bool), iterations=2))
+    play = ndi.binary_dilation(play, np.ones((8 * s + 1,) * 2, bool))
+    return (cv2.resize(play.astype(np.float32), (SS, SS), interpolation=cv2.INTER_LINEAR) > 0.5).astype(np.uint8)
+
+
+def wall_faces(verts):
+    """The steep faces that are walls -> [n, 3, 3] points and [n, 2] horizontal unit normals."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    tri, fn = verts[:, :3].reshape(-1, 3, 3).astype(np.float64), verts[::3, 3:6].astype(np.float64)
+    steep = (np.abs(fn[:, 2]) < WALL_STEEP) & (np.linalg.norm(fn, axis=1) > 0.5)
+    t, f = tri[steep], fn[steep]
+    n = f[:, :2] / np.linalg.norm(f[:, :2], axis=1, keepdims=True)
+    # one face: the triangles that share an edge and a plane
+    _, vid = np.unique(np.rint(t.reshape(-1, 3)).astype(np.int64), axis=0, return_inverse=True)
+    vid = vid.reshape(-1, 3)
+    edges = np.sort(np.concatenate([vid[:, [0, 1]], vid[:, [1, 2]], vid[:, [2, 0]]]), 1)
+    owner = np.tile(np.arange(len(t)), 3)
+    order = np.lexsort((edges[:, 1], edges[:, 0]))
+    edges, owner = edges[order], owner[order]
+    same = (edges[1:] == edges[:-1]).all(1)
+    a, b = owner[:-1][same], owner[1:][same]
+    flat = (f[a] * f[b]).sum(1) > 0.99995
+    a, b = a[flat], b[flat]
+    count, face = connected_components(coo_matrix((np.ones(len(a)), (a, b)), (len(t), len(t))), directed=False)
+    along = (np.stack([-n[:, 1], n[:, 0]], 1)[:, None] * t[:, :, :2]).sum(2)     # [n, 3] along the face's line
+    zlo, zhi = np.full(count, np.inf), np.full(count, -np.inf)
+    slo, shi = zlo.copy(), zhi.copy()
+    np.minimum.at(zlo, face, t[:, :, 2].min(1))
+    np.maximum.at(zhi, face, t[:, :, 2].max(1))
+    np.minimum.at(slo, face, along.min(1))
+    np.maximum.at(shi, face, along.max(1))
+    keep = np.nonzero((zhi - zlo >= WALL_MIN_H) & (shi - slo >= WALL_MIN_LEN))[0]
+    # per face: its direction and offset
+    fnx = np.zeros((count, 2))
+    np.add.at(fnx, face, n)
+    fnx /= np.maximum(np.linalg.norm(fnx, axis=1, keepdims=True), 1e-9)
+    off, num = np.zeros(count), np.zeros(count)
+    np.add.at(off, face, (fnx[face] * t[:, :, :2].mean(1)).sum(1))
+    np.add.at(num, face, 1)
+    off /= num
+    off = wall_lines(fnx, off, slo, shi, zlo, zhi, keep)
+    use = np.zeros(count, bool)
+    use[keep] = True
+    sel = use[face]
+    return t[sel], fnx[face][sel], off[face][sel]
+
+
+def wall_lines(n, off, slo, shi, zlo, zhi, faces):
+    """One wall, one line: the faces in order of size; each takes the offset of a bigger one that faces the same way
+    (LINE_DEG), lies within LINE_TOL of it and meets it along the line and in height (LINE_GAP). Pilasters, sills
+    and trim then draw on their wall's line."""
+    off = off.copy()
+    ang = np.degrees(np.arctan2(n[:, 1], n[:, 0]))
+    size = (shi - slo) * (zhi - zlo)
+    lines = {}                        # angle bin -> [[angle, offset, slo, shi, zlo, zhi, normal]]
+    nbin = int(360 // LINE_DEG)
+    moved = 0
+    for f in faces[np.argsort(-size[faces], kind="stable")]:
+        b = int((ang[f] % 360) // LINE_DEG)
+        mid = (slo[f] + shi[f]) / 2 * np.array((-n[f, 1], n[f, 0])) + off[f] * n[f]     # the face's middle
+        best, gap = None, LINE_TOL
+        for k in (b - 1, b, b + 1):
+            for ln in lines.get(k % nbin, ()):
+                m = ln[6]
+                if (ang[f] - ln[0] + 180) % 360 - 180 > LINE_DEG or (ang[f] - ln[0] + 180) % 360 - 180 < -LINE_DEG:
+                    continue
+                d = abs(mid @ m - ln[1])
+                if d > gap:
+                    continue
+                s = mid @ np.array((-m[1], m[0]))
+                half = (shi[f] - slo[f]) / 2
+                if s + half < ln[2] - LINE_GAP or s - half > ln[3] + LINE_GAP:
+                    continue
+                if zhi[f] < ln[4] - LINE_GAP or zlo[f] > ln[5] + LINE_GAP:
+                    continue
+                best, gap = (ln, s, half), d
+        if best is None:
+            lines.setdefault(b, []).append([ang[f], off[f], slo[f], shi[f], zlo[f], zhi[f], n[f].copy()])
+        else:
+            ln, s, half = best
+            n[f] = ln[6]
+            off[f] = ln[1]
+            ln[2], ln[3] = min(ln[2], s - half), max(ln[3], s + half)
+            ln[4], ln[5] = min(ln[4], zlo[f]), max(ln[5], zhi[f])
+            moved += 1
+    print(f"{len(faces)} wall faces on {len(faces) - moved} lines")
+    return off
+
+
+def wall_masks(verts, play):
+    """Yields (layer, SS mask of the walls in it, SS mask of the strip LINE_TOL outward of them): every face clipped to
+    the layer's slab, a quad from its line WALL_W inward."""
+    t, n, off = wall_faces(verts)
+    print(f"{len(t)} steep triangles drawn as walls")
+    u = np.stack([-n[:, 1], n[:, 0]], 1)
+    s = (t[:, :, :2] * u[:, None]).sum(2)                       # along the line
+    d = np.repeat(off[:, None], 3, 1)                           # the line's offset
+    z = t[:, :, 2]
+    zmin, zmax = z.min(1), z.max(1)
+    ctx = moderngl.create_standalone_context()
+    prog = ctx.program(vertex_shader=f"""
+#version 330
+in vec2 pos; void main() {{ gl_Position = vec4(pos / {B0}, 0.0, 1.0); }}""",
+                       fragment_shader="""
+#version 330
+out vec4 o; void main() { o = vec4(1.0); }""")
+    fbo = ctx.framebuffer([ctx.texture((SS, SS), 1)])
+    fbo.use()
+    def draw(quads):
+        fbo.clear(0, 0, 0, 0)
+        if quads is not None:
+            vbo = ctx.buffer(quads.astype(np.float32).tobytes())
+            vao = ctx.vertex_array(prog, [(vbo, "2f", "pos")])
+            vao.render()
+            vao.release()
+            vbo.release()
+        m = np.frombuffer(fbo.read(components=1, alignment=1), np.uint8).reshape(SS, SS)[::-1]
+        return (m > 0).astype(np.uint8) & play
+
+    for L in range(LAYERS):
+        za, zb = Z0 + DZ * L, Z0 + DZ * (L + 1)
+        sel = np.nonzero(np.minimum(zmax, zb) - np.maximum(zmin, za) >= WALL_REACH)[0]
+        wall = strip = None
+        if len(sel):
+            zs, ss, ds = z[sel], s[sel], d[sel]
+            pts_s, pts_d, ok = [ss], [ds], [(zs >= za) & (zs <= zb)]       # the corners inside the slab
+            nxt = [1, 2, 0]
+            for plane in (za, zb):                                          # and where the edges cross it
+                dz = zs[:, nxt] - zs
+                q = (plane - zs) / np.where(dz == 0, 1, dz)
+                pts_s.append(ss + q * (ss[:, nxt] - ss))
+                pts_d.append(ds + q * (ds[:, nxt] - ds))
+                ok.append((dz != 0) & (q >= 0) & (q <= 1))
+            ps, pd, ok = np.hstack(pts_s), np.hstack(pts_d), np.hstack(ok)
+            lo = np.where(ok, ps, np.inf).min(1)
+            hi = np.where(ok, ps, -np.inf).max(1)
+            at = np.where(ok, pd, 0).sum(1) / ok.sum(1)
+            corner = lambda a, b: n[sel] * b[:, None] + u[sel] * a[:, None]     # noqa: E731
+            def quad(a, b):
+                p0, p1 = corner(lo, at + a), corner(hi, at + a)
+                p2, p3 = corner(hi, at + b), corner(lo, at + b)
+                return np.stack([p0, p1, p2, p0, p2, p3], 1)
+            wall, strip = quad(0, -WALL_W), quad(0, LINE_TOL + 4)
+        yield L, draw(wall), draw(strip)
+    ctx.release()
+
+
+def box(units):
+    """A square kernel about `units` world units wide (odd SS px)."""
+    return np.ones((int(units / (2 * B0 / SS)) | 1,) * 2, np.uint8)
+
+
+def drop_small(m, area):
+    """m without the pieces under `area` px."""
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+    keep = (st[:, cv2.CC_STAT_AREA] >= area).astype(np.uint8)
+    keep[0] = 0
+    return keep[lab]
+
+
+def fill_small(m, area):
+    """m with the holes under `area` px filled."""
+    n, lab, st, _ = cv2.connectedComponentsWithStats(1 - m, connectivity=4)
+    fill = (st[:, cv2.CC_STAT_AREA] < area).astype(np.uint8)
+    fill[0] = 0
+    return m | fill[lab]
+
+
+def footprint(m):
+    """A layer's peeled solid, cleaned by size."""
+    area = MIN_TEXELS * (SS // RES) ** 2
+    m = fill_small(cv2.morphologyEx(m, cv2.MORPH_CLOSE, box(14)), area)
+    k = box(TRIM)
+    core = cv2.erode(m, k)                              # what is over TRIM wide, and back to its own edges
+    m &= cv2.dilate(core, np.ones((k.shape[0] + 2,) * 2, np.uint8))
+    return drop_small(m, area)
+
+
+def jitter(diff, common):
+    """The parts of diff that are strips under SNAP wide along the common solid."""
+    k = box(SNAP)
+    wide = cv2.dilate(cv2.morphologyEx(diff, cv2.MORPH_OPEN, k), np.ones((k.shape[0] + 2,) * 2, np.uint8))
+    thin = diff & (1 - wide)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(thin, connectivity=8)
+    idx = np.flatnonzero(thin)
+    own = lab.ravel()[idx]
+    border, contact = np.zeros(n), np.zeros(n)
+    tf, cf = thin.ravel(), common.ravel()
+    for off in (1, -1, SS, -SS):
+        nb = np.clip(idx + off, 0, SS * SS - 1)
+        out = tf[nb] == 0
+        border += np.bincount(own[out], minlength=n)
+        contact += np.bincount(own[out & (cf[nb] > 0)], minlength=n)
+    keep = (contact >= SNAP_CONTACT * np.maximum(border, 1)) | ((st[:, cv2.CC_STAT_AREA] <= SNAP_SPECK) & (contact > 0))
+    keep[0] = False
+    return keep.astype(np.uint8)[lab]
+
+
+def snap(m, ref, open_above=None):
+    """m with its thin differences from ref taken away. open_above: where the layer below ends at a slope (a dome, a
+    pitched roof, a ramp): nothing is added there, or the ring of a slope's outline would stand up as a wall."""
+    common = m & ref
+    add = ref & (1 - m)
+    if open_above is not None:
+        add &= 1 - open_above
+    add = jitter(add, common)
+    cut = jitter(m & (1 - ref), common)
+    return (m | add) & (1 - cut)
+
+
+class Stack:
+    """LAYERS SS x SS 0/1 masks, kept as bits (uint8 ones would be 1.8 GB)."""
+
+    def __init__(self):
+        self.a = np.zeros((LAYERS, SS * SS // 8), np.uint8)
+
+    def __getitem__(self, L):
+        return np.unpackbits(self.a[L]).reshape(SS, SS)
+
+    def __setitem__(self, L, m):
+        self.a[L] = np.packbits(m)
+
+    def __iter__(self):
+        return (self[L] for L in range(LAYERS))
+
+
+def sloped(tops, nrm, L):
+    """SS mask: layer L's solid ends there at a slope."""
+    if L < 0:
+        return None
+    n = nrm[L].astype(np.float32)
+    return up((tops[L] > 0) & (np.hypot(n[..., 0], n[..., 1]) > 127 * SLOPE))
+
+
+def up(mask):
+    """RES bool -> SS uint8."""
+    return np.repeat(np.repeat(mask.astype(np.uint8), SS // RES, 0), SS // RES, 1)
+
+
+def square_corners(m, convex=False, r=CORNER_R):
+    """SS mask of r round every square corner of m's outline (convex: only the outer outlines' outward corners): a point whose two legs, from CORNER_NEAR to
+    CORNER_LEG px along the contour on either side, are both straight and meet near a right angle."""
+    keep = np.zeros_like(m)
+    near, far = CORNER_NEAR, CORNER_LEG
+    for c in cv2.findContours(m, cv2.RETR_EXTERNAL if convex else cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)[0]:
+        if len(c) < 2 * far + 4:
+            continue
+        p = c[:, 0].astype(np.float32)
+        ok, legs, ends = np.ones(len(p), bool), [], []
+        for s in (-1, 1):
+            a = np.roll(p, -s * near, 0)
+            d = np.roll(p, -s * far, 0) - a
+            d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6)
+            for t in (near + (far - near) // 3, near + 2 * (far - near) // 3):
+                q = np.roll(p, -s * t, 0) - a
+                ok &= np.abs(q[:, 0] * d[:, 1] - q[:, 1] * d[:, 0]) <= CORNER_BEND
+            legs.append(d)
+            ends.append(np.roll(p, -s * far, 0))
+        ok &= np.abs((legs[0] * legs[1]).sum(1)) < CORNER_COS
+        if convex:                              # the chord between the legs' ends runs through solid
+            mid = np.clip(np.rint((ends[0] + ends[1]) / 2).astype(int), 0, m.shape[0] - 1)
+            ok &= m[mid[:, 1], mid[:, 0]] > 0
+        for x, y in c[ok, 0]:
+            cv2.circle(keep, (int(x), int(y)), r, 1, -1)
+    return keep
+
+
+def smooth(m):
+    """m's outline without its stair steps (the collision hulls build curves and diagonals of small boxes, which drew
+    as dark teeth up the walls): the 0.5 contour of the mask blurred by CURVE_SIGMA px, except round its square corners.
+    The same neighbourhood gives the same outline, so layers that agree stay in line."""
+    soft = (cv2.GaussianBlur(m.astype(np.float32), (0, 0), CURVE_SIGMA) > 0.5).astype(np.uint8)
+    return np.where(square_corners(m) > 0, m, soft)
+
+
+def outlines(bits, verts, tops, nrm):
+    """The layers' solid at SS px (a Stack): footprints, walls, one line a wall."""
+    play = playable()
+    vol = Stack()
+    hole = 400
+    reach = box(2 * LINE_TOL + 12)
+    for L, walls, strip in wall_masks(verts, play):
+        m = footprint(((bits >> np.uint64(L)) & np.uint64(1)).astype(np.uint8) & play)
+        # what sticks out past a wall's line and belongs to nothing wider out there: trim
+        out = strip & (1 - walls)
+        m &= (1 - out) | cv2.dilate(m & (1 - strip), reach)
+        m |= walls
+        vol[L] = fill_small(cv2.morphologyEx(m, cv2.MORPH_CLOSE, box(SEAL)), hole)
+    mark("walls and footprints")
+    # the majority of three layers: a one-layer moulding, ledge or gap in a wall
+    below = vol[0]
+    for L in range(1, LAYERS - 1):
+        own, up = vol[L], vol[L + 1]
+        flat = 1 - sloped(tops, nrm, L - 1)
+        m = snap(own, (below & own) | (own & up) | (below & up), 1 - flat)
+        # a slot in a wall that one layer lacks and the two round it have (a window band, a seam between volumes)
+        gap = below & up & (1 - m) & flat
+        vol[L] = m | (gap & (1 - cv2.morphologyEx(gap, cv2.MORPH_OPEN, box(GAP))))
+        below = own
+    # one line up a wall: the layer below's
+    mark("three-layer snap")
+    # a notch in a lower layer's line takes the line of the layer above (outward only, top down), or the next pass
+    # would carry the notch up the wall
+    above = vol[LAYERS - 1]
+    for L in range(LAYERS - 2, -1, -1):
+        own = vol[L]
+        above = own | jitter(above & (1 - own) & (1 - sloped(tops, nrm, L - 1)) if L else above & (1 - own), own & above)
+        vol[L] = above
+    mark("notches filled from above")
+    below = vol[0]
+    for L in range(1, LAYERS):
+        below = fill_small(drop_small(snap(vol[L], below, sloped(tops, nrm, L - 1)), SNAP_SPECK), SNAP_SPECK)
+        vol[L] = below
+    mark("snap up the walls")
+    with ThreadPoolExecutor(SMOOTHERS) as pool:
+        list(pool.map(lambda L: vol.__setitem__(L, smooth(vol[L])), range(LAYERS)))
+    mark("outlines smoothed")
+    return vol
+
+
+def coverage_distance(m):
+    """Signed distance in OUT texels (+ inside) from the OUT texels' centres to the outline of an SS mask: exact
+    Euclidean distance at SS, the four SS px round each centre averaged."""
+    f = SS // OUT
+    if not m.any():
+        return np.full((OUT, OUT), -100.0, np.float32)
+    inside = cv2.distanceTransform(m, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    d = cv2.distanceTransform(1 - m, cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    d = np.where(m > 0, inside - 0.5, 0.5 - d)
+    a, b = f // 2 - 1, f // 2
+    return (d[a::f, a::f] + d[a::f, b::f] + d[b::f, a::f] + d[b::f, b::f]) / (4 * f)
+
+LIN = np.where(np.arange(256) / 255 <= 0.04045, np.arange(256) / 255 / 12.92,
+               ((np.arange(256) / 255 + 0.055) / 1.055) ** 2.4).astype(np.float32)
+
+
+def disk(r):
+    k = int(round(r)) * 2 + 1
+    return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+
+
+def corners(new):
+    """The convex near-right-angle corners of the SS mask's outer outlines, two straight legs each
+    -> [(position in OUT texels (texel 0's centre is 0), [unit direction along each leg])]."""
+    near, far = CORNER_NEAR, CORNER_LEG
+    found = []
+    for c in cv2.findContours(new, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
+        if len(c) < 2 * far + 4:
+            continue
+        p = c[:, 0].astype(np.float32)
+        ok, legs, ends = np.ones(len(p), bool), [], []
+        for s in (-1, 1):
+            a = np.roll(p, -s * near, 0)
+            b = np.roll(p, -s * far, 0)
+            d = b - a
+            length = np.linalg.norm(d, axis=1, keepdims=True)
+            ok &= length[:, 0] > (far - near) / 2        # not a contour that doubles back
+            d /= np.maximum(length, 1e-6)
+            for t in (near + (far - near) // 3, near + 2 * (far - near) // 3):
+                q = np.roll(p, -s * t, 0) - a
+                ok &= np.abs(q[:, 0] * d[:, 1] - q[:, 1] * d[:, 0]) <= CORNER_BEND
+            legs.append(d)
+            ends.append(b)
+        ok &= np.abs((legs[0] * legs[1]).sum(1)) < CORNER_COS
+        mid = np.clip(np.rint((ends[0] + ends[1]) / 2).astype(int), 0, SS - 1)
+        ok &= new[mid[:, 1], mid[:, 0]] > 0          # convex: the chord between the legs runs through solid
+        at = np.flatnonzero(ok)
+        if not len(at):
+            continue
+        for run in np.split(at, np.flatnonzero(np.diff(at) > 3) + 1):
+            k = run[len(run) // 2]
+            found.append(((p[k] + 0.5) / F - 0.5, [legs[0][k], legs[1][k]]))
+    return found
+
+
+def sample(a, pts):
+    """a at [n, 2] points (x, y), bilinear."""
+    pts = np.clip(pts, 0, a.shape[0] - 1.001)
+    i = pts.astype(int)
+    f = pts - i
+    x, y, fx, fy = i[:, 0], i[:, 1], f[:, 0], f[:, 1]
+    return ((a[y, x] * (1 - fx) + a[y, x + 1] * fx) * (1 - fy)
+            + (a[y + 1, x] * (1 - fx) + a[y + 1, x + 1] * fx) * fy)
+
+
+def sharpen(do, new):
+    """Today's distance with its own rounded corners made sharp where the mesh's outline has a square one: along each
+    leg today's edge is found (a straight line, or the corner is left), and inside both lines is solid. Today's walls
+    stay where they are; only a corner's tip is added."""
+    d = do.copy()
+    lab = cv2.connectedComponents((do > 0).astype(np.uint8), connectivity=8)[1]
+    s = np.arange(-5.0, 5.01, 0.25)
+    for c, legs in corners(new):
+        if not (8 < c[0] < OUT - 9 and 8 < c[1] < OUT - 9):
+            continue
+        lines = []
+        for u, v in (legs, legs[::-1]):
+            n = -(v - u * (u @ v))                       # outward: away from the other leg
+            n /= np.linalg.norm(n)
+            off = []
+            for t in np.arange(3.0, 7.6, 0.5):       # the rounding only pulls in: the outer run is the edge
+                line = sample(do, c + u * t + n * s[:, None])
+                cross = np.flatnonzero((line[:-1] > 0) & (line[1:] <= 0))
+                if len(cross):
+                    k = cross[np.argmin(np.abs(s[cross]))]
+                    off.append(s[k] + 0.25 * line[k] / (line[k] - line[k + 1]))
+            off = np.array(off)
+            off = off[np.abs(off - np.median(off)) <= 0.4] if len(off) else off
+            if len(off) < 4 or abs(np.median(off)) > 4.5:
+                break
+            lines.append((n, float(np.median(off))))
+        if len(lines) < 2:
+            continue
+        (n1, o1), (n2, o2) = lines
+        tip = c + np.linalg.solve(np.stack([n1, n2]), np.array([o1, o2], np.float32))
+        # a rounded square corner is solid a little way in; a wide curve or a chamfer is not
+        if sample(do, (tip - 1.3 * (n1 + n2))[None])[0] <= 0:
+            continue
+        x0, y0 = np.floor(tip - CORNER_W).astype(int)
+        ys, xs = np.mgrid[y0:y0 + int(2 * CORNER_W) + 2, x0:x0 + int(2 * CORNER_W) + 2]
+        if x0 < 0 or y0 < 0 or xs.max() >= OUT or ys.max() >= OUT:
+            continue
+        rel = np.stack([xs - c[0], ys - c[1]], -1)
+        h = np.minimum(np.minimum(o1 - rel @ n1, o2 - rel @ n2), COV_S).astype(np.float32)
+        own = do[ys, xs]
+        add = (h > 0) & (own <= 0)
+        if not add.any() or own[add].min() < -1.6 or add.sum() > 8:
+            continue
+        near = np.hypot(xs - tip[0], ys - tip[1]) <= CORNER_W
+        grown = near & (h > own)
+        joined = lab[ys, xs][cv2.dilate(add.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0]
+        if len(np.unique(joined[joined > 0])) > 1:       # would close the gap between two things
+            continue
+        d[ys[grown], xs[grown]] = np.maximum(d[ys[grown], xs[grown]], h[grown])
+    return d
+
+
+def chimneys(old, new):
+    """Today's small compact things whose new outline is a rectangle -> [(box, mask of the squared thing)]: the
+    rectangle's direction and sides' ratio, today's centre and area (so no thinner), today's holes kept."""
+    n, lab, st, cen = cv2.connectedComponentsWithStats(old, connectivity=8)
+    out = []
+    for i in range(1, n):
+        x, y, w, h, _ = st[i]
+        if not (3 * F <= max(w, h) <= SMALL * F) or x < 8 or y < 8 or x + w > SS - 8 or y + h > SS - 8:
+            continue
+        near = (slice(y - 8, y + h + 8), slice(x - 8, x + w + 8))
+        own = (lab[near] == i).astype(np.uint8)
+        outer = cv2.findContours(own, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0][0]
+        full = cv2.drawContours(np.zeros_like(own), [outer], 0, 1, -1)
+        area = int(full.sum())
+        if area < 0.85 * cv2.contourArea(cv2.convexHull(outer)):
+            continue
+        inner = new[near] & cv2.dilate(full, disk(F // 2))
+        parts = cv2.findContours(inner, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]
+        if len(parts) != 1:
+            continue
+        (cx, cy), (a, b), angle = cv2.minAreaRect(parts[0])
+        got = cv2.contourArea(parts[0])
+        if min(a, b) < 2 * F or got < 0.85 * a * b or not 0.3 * area <= got <= 1.3 * area or max(a, b) > 1.6 * min(a, b):
+            continue
+        mid = (float(cen[i][0] - x + 8), float(cen[i][1] - y + 8))
+        if np.hypot(cx - mid[0], cy - mid[1]) > 1.5 * F:
+            continue
+        k = np.sqrt(area / (a * b))
+        pts = np.rint(cv2.boxPoints((mid, (a * k, b * k), angle))).astype(np.int32)
+        rect = cv2.fillPoly(np.zeros_like(own), [pts], 1)
+        out.append((near, rect & (1 - (full & (1 - own)))))
+    return out
+
+
+def square(tex, new):
+    """Today's layer texture with square corners where the SS mask `new` has them: only the coverage changes, and the
+    value and light of the texels that become solid. Everything else is today's, byte for byte."""
+    a = tex[PAD:PAD + OUT, PAD:PAD + OUT]
+    do = (LIN[a[..., 0]] - 0.5) * 2 * COV_S                 # today's distance, from its texture
+    old = (cv2.resize(do, (SS, SS), interpolation=cv2.INTER_LINEAR) > 0).astype(np.uint8)
+    d = sharpen(do, new)
+    pipes = chimneys(old, new)
+    if pipes:
+        sq, at = old.copy(), np.zeros((SS, SS), np.float32)
+        for near, rect in pipes:
+            sq[near] = (sq[near] & (1 - cv2.dilate(old[near], disk(1)))) | rect
+            at[near] = 1
+        at = cv2.resize(at, (OUT, OUT), interpolation=cv2.INTER_AREA) > 0.99
+        d = np.where(at, np.clip(coverage_distance(sq), -COV_S, COV_S), d)
+    changed = np.abs(d - do) > 0.02
+    if not changed.any():
+        return tex
+    out = tex.copy()
+    core = out[PAD:PAD + OUT, PAD:PAD + OUT]
+    core[..., 0] = np.where(changed, srgb_byte(0.5 + d / (2 * COV_S)), a[..., 0])
+    grown = changed & (d > -0.6) & (do <= 0)                # today had nothing: its nearest solid's value and light
+    if grown.any() and (do > 0).any():
+        iy, ix = ndi.distance_transform_edt(do <= 0, return_distances=False, return_indices=True)
+        for ch in (1, 2):
+            core[..., ch][grown] = a[..., ch][iy[grown], ix[grown]]
+    return out
 
 
 def cut_preview(vol, zc, path):
@@ -716,16 +1283,21 @@ def cut_preview(vol, zc, path):
 
 def main():
     os.makedirs(PREVIEW, exist_ok=True)
+    os.makedirs(IMG, exist_ok=True)
     if args.from_textures:
         vol = unpack()
     else:
         verts, ntri = load_triangles()
         print(f"{ntri} solid triangles")
         bits, tops, nrm = layer_bits(verts)
+        mark("peeled")
         vol, play = to_layers(bits)
         del bits
         print(f"{add_walls(vol, verts, play)} steep faces drawn as walls")
         print("tidied:", tidy(vol))
+        mark("today's layers")
+        ss = outlines(peel_outlines(verts), verts, tops, nrm)
+        del verts
     per = vol.reshape(LAYERS, -1).sum(1)
     print("solid texels per layer:", " ".join(f"{int(z0)}:{int(n)}" for z0, n in zip(Z0 + DZ * np.arange(LAYERS), per)))
     if not args.from_textures:
@@ -733,8 +1305,16 @@ def main():
             if re.match(r"rp_vol_.*\.(png|vtex)$", name):
                 os.remove(os.path.join(IMG, name))
         H = Heights(vol, tops, nrm)
-        for L in range(LAYERS):
-            write_texture(f"rp_vol_{L}", pack(vol, H, L))
+        with ThreadPoolExecutor(3) as pool:       # H caches and is not thread-safe: pack in turn, square in threads
+            jobs = []
+            for L in range(LAYERS):
+                tex = pack(vol, H, L)
+                jobs.append(pool.submit(lambda t, L: write_texture(f"rp_vol_{L}", square(t, ss[L])), tex, L))
+                if len(jobs) > 3:
+                    jobs[-4].result()
+            for j in jobs:
+                j.result()
+        mark("packed")
     info = {"z0": Z0, "dz": DZ, "layers": LAYERS, "perTex": PER_TEX, "textures": TEXTURES, "tex": OUT + 2 * PAD, "pad": PAD,
             "roof": int((STREET_Z - Z0) // DZ) + 1}
     assert PER_TEX == 1 and TEXTURES == LAYERS, "one texture a layer: coverage, value, light"
@@ -745,11 +1325,14 @@ def main():
              f"  const ZIPS = {json.dumps(zips, separators=(',', ':'))};\r\n"
              f"  const GROUND = {json.dumps(ground_grid(vol), separators=(',', ':'))};\r\n"
              "  // REPLAY-VOL:END")
-    src = open(JS, "rb").read().decode("utf-8")
-    src, n = re.subn(r"  // REPLAY-VOL:START.*?// REPLAY-VOL:END", lambda m: block, src, flags=re.S)
-    if n != 1:
-        raise SystemExit("REPLAY-VOL markers not found in pg_replay.js")
-    open(JS, "wb").write(src.encode("utf-8"))
+    if INSTALLED:
+        src = open(JS, "rb").read().decode("utf-8")
+        src, n = re.subn(r"  // REPLAY-VOL:START.*?// REPLAY-VOL:END", lambda m: block, src, flags=re.S)
+        if n != 1:
+            raise SystemExit("REPLAY-VOL markers not found in pg_replay.js")
+        open(JS, "wb").write(src.encode("utf-8"))
+    else:
+        open(BLOCK, "wb").write((block + "\r\n").encode("utf-8"))
     for zc in (-600, 300, 800, 1300, 1800, 2600):
         cut_preview(vol, zc, os.path.join(PREVIEW, f"cut_{zc}.png"))
     print(f"rp_vol_0..{TEXTURES - 1} written; previews ->", PREVIEW)

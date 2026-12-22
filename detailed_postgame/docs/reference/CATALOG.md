@@ -81,6 +81,6 @@ The 47 PNGs take 11.7 MB.
 |---|---|
 | `live/` | Console and probe logs from live runs, cited by [LIVE-VERIFIED.md](LIVE-VERIFIED.md). |
 | `shots/` | Screenshots from live runs. LIVE-VERIFIED cites the tracked ones. |
-| `promo/` | Store texts, changelogs, and the sources and renders of the promo images. The trailer, raw recordings, and rendered PNGs are ignored by git. |
+| `promo/` | Store texts, changelogs, and the sources and renders of the promo images. The trailer, raw recordings, and rendered PNGs are ignored by git; `build_trailer.py` joins the trailer from them. |
 
 [The documentation index](../guide/README.md) lists the documents.

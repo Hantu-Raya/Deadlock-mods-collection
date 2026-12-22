@@ -250,6 +250,11 @@ The map is 47 world-height layers of the collision mesh, one bare `Image` each, 
 
 Earlier code sizes, for reading old notes: 2,168, 2,244, 2,240 (md5 `7efa2b287eba93f079b06c23343a1337`, compressed frame 4,826 of 6,546 B), 2,212 B.
 
+### Square corners
+
+- `square()` (2026-12-22, user: "keep working on the sharper textures"): the last step of `gen-replay-volume.py` squares chimneys (redrawn as a square of the same area) and the building corners whose two edges are straight enough to extend. The mesh's exact outline only says which are really square; all other texels stay as they were.
+- Rejected: the exact outline everywhere. Curves and diagonals of the collision mesh are small boxes, so they came out as teeth; a round tower's small openings became light specks, and a window with a collision face became solid wall.
+
 ### See-through holes
 
 - User 2026-12-22: a hero or button behind a wall is hidden, "so that why I have the dithering hole idea"; holes for the followed hero and the dummies, with a setting for all. The FOLLOW cut stays.
