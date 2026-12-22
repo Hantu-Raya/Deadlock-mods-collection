@@ -56,7 +56,7 @@ function guardDollar(dollar) {
 }
 
 const hpColorsContractSource = fs.readFileSync(
-  path.resolve(__dirname, '../hp_colors_rewrite/panorama/scripts/hp_colors_contract.js'),
+  path.resolve(__dirname, 'fixtures/hp-colors-rewrite-contract.js'),
   'utf8',
 );
 
