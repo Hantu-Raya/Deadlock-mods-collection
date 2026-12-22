@@ -106,12 +106,27 @@ function Invoke-Source2Compiler {
         [switch]$HiddenWindow
     )
 
+    # The compiler ends with Console.ReadKey. With stdin redirected to an empty file that call throws as soon as
+    # the compile is done, so the process exits by itself instead of having to be polled for and killed.
+    # Its console output is captured to read the "N failed" summary.
+    $stdinPath = [System.IO.Path]::GetTempFileName()
+    $stdoutPath = [System.IO.Path]::GetTempFileName()
+    $stderrPath = [System.IO.Path]::GetTempFileName()
     $startProcessArgs = @{
         FilePath = $CompilerPath
         ArgumentList = "`"$SourceDir`""
         PassThru = $true
+        RedirectStandardInput = $stdinPath
+        RedirectStandardOutput = $stdoutPath
+        RedirectStandardError = $stderrPath
     }
-    if ($HiddenWindow) { $startProcessArgs.WindowStyle = 'Hidden' }
+    # Its output is redirected, so a visible window would only be blank; -HiddenWindow is kept for callers.
+    $startProcessArgs.WindowStyle = 'Hidden'
+    # One compile at a time: the compiler moves SourceDir to <game>\content\dota_addons\<folder name>, and
+    # parallel builds reuse folder names (both ShowRank editions stage into "src").
+    $mutex = New-Object System.Threading.Mutex($false, 'Local\Source2Pipeline.Compiler')
+    try { $null = $mutex.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
+    try {
     # The compiler targets .NET 9. With only a newer runtime installed it exits at once and writes nothing;
     # DOTNET_ROLL_FORWARD=Major lets it run on the newer major and still uses .NET 9 when that is installed.
     # Set it for the compiler process only (Start-Process inherits this process's environment) unless the
@@ -120,10 +135,11 @@ function Invoke-Source2Compiler {
     if (-not $env:DOTNET_ROLL_FORWARD) { $env:DOTNET_ROLL_FORWARD = 'Major'; $rollForwardSet = $true }
     try { $proc = Start-Process @startProcessArgs }
     finally { if ($rollForwardSet) { Remove-Item Env:DOTNET_ROLL_FORWARD -ErrorAction SilentlyContinue } }
+    $null = $proc.Handle   # Windows PowerShell only reports ExitCode if the handle was opened while running.
     $compileDeadline = (Get-Date).AddSeconds($TimeoutSeconds)
 
     while (-not $proc.HasExited -and (Get-Date) -lt $compileDeadline) {
-        Start-Sleep -Milliseconds 500
+        if ($proc.WaitForExit(100)) { break }
         $allRequiredOutputsExist = $true
         foreach ($requiredOutput in $RequiredOutputs) {
             if (-not (Test-Path -LiteralPath $requiredOutput)) {
@@ -132,8 +148,7 @@ function Invoke-Source2Compiler {
             }
         }
         if ($allRequiredOutputsExist) {
-            Start-Sleep -Seconds 2
-            if (-not $proc.HasExited) {
+            if (-not $proc.WaitForExit(2000)) {
                 Write-Host "[WARN] Compiler produced output but did not exit; stopping wrapper." -ForegroundColor Yellow
                 Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
                 $proc.WaitForExit()
@@ -148,12 +163,69 @@ function Invoke-Source2Compiler {
         $proc.WaitForExit()
     }
 
+    $compilerOutput = @(Get-Content -LiteralPath $stdoutPath -ErrorAction SilentlyContinue)
+    $compilerOutput | ForEach-Object { Write-Host $_ }
+    $compilerErrors = @(Get-Content -LiteralPath $stderrPath -ErrorAction SilentlyContinue)
+
     $missingOutputs = @($RequiredOutputs | Where-Object { -not (Test-Path -LiteralPath $_) })
+    $failedAssets = @($compilerOutput | Where-Object { $_ -match '\d+ compiled, [1-9]\d* failed' })
+    if ($missingOutputs.Count -gt 0 -or $failedAssets.Count -gt 0) {
+        $compilerErrors | ForEach-Object { Write-Host $_ }
+    }
     if ($missingOutputs.Count -gt 0) {
         throw "Compiler did not create required output: $($missingOutputs -join ', ') (if the compiler wrote nothing at all, check 'dotnet --list-runtimes' for Microsoft.NETCore.App 9 or newer)"
     }
+    if ($failedAssets.Count -gt 0) {
+        throw "Compiler reported failed assets: $($failedAssets -join '; ')"
+    }
     if ($proc.ExitCode -ne 0) {
         Write-Host "[WARN] Compiler exited $($proc.ExitCode) but output exists; continuing." -ForegroundColor Yellow
+    }
+    }
+    finally {
+        $mutex.ReleaseMutex()
+        $mutex.Dispose()
+        Remove-Item -LiteralPath $stdinPath, $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Runs independent native commands at the same time. Each command is @{ FilePath = 'node'; Arguments = @(...) }.
+# Returns one object per command, in input order, with ExitCode and Output (stdout lines, then stderr lines).
+# The caller prints the output and decides what fails.
+function Invoke-NativeParallel {
+    param([Parameter(Mandatory=$true)][object[]]$Commands)
+
+    $quote = { param($value) '"' + (([string]$value) -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"' }
+    $running = @(
+        foreach ($command in $Commands) {
+            $executable = (Get-Command $command.FilePath -CommandType Application -ErrorAction Stop |
+                Where-Object { $_.Extension -in '.exe', '.cmd', '.bat' } | Select-Object -First 1).Source
+            if (-not $executable) { throw "Command not found: $($command.FilePath)" }
+            $arguments = (@($command.Arguments) | ForEach-Object { & $quote $_ }) -join ' '
+            $startInfo = New-Object System.Diagnostics.ProcessStartInfo
+            if ($executable -match '\.(cmd|bat)$') {
+                $startInfo.FileName = $env:ComSpec
+                $startInfo.Arguments = "/d /s /c `"$(& $quote $executable) $arguments`""
+            } else {
+                $startInfo.FileName = $executable
+                $startInfo.Arguments = $arguments
+            }
+            $startInfo.WorkingDirectory = (Get-Location).ProviderPath
+            $startInfo.UseShellExecute = $false
+            $startInfo.RedirectStandardOutput = $true
+            $startInfo.RedirectStandardError = $true
+            $process = [System.Diagnostics.Process]::Start($startInfo)
+            @{ Process = $process; Stdout = $process.StandardOutput.ReadToEndAsync(); Stderr = $process.StandardError.ReadToEndAsync() }
+        }
+    )
+    foreach ($item in $running) {
+        $item.Process.WaitForExit()
+        $text = $item.Stdout.Result + "`n" + $item.Stderr.Result
+        [pscustomobject]@{
+            ExitCode = $item.Process.ExitCode
+            Output = @($text -split "`r?`n" | Where-Object { $_ -ne '' })
+        }
+        $item.Process.Dispose()
     }
 }
 

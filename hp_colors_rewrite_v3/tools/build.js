@@ -243,6 +243,9 @@ const LANE_HOOKS = Object.freeze({
     checkPacked({ deps, config, viewer, s }) {
       viewerDecompile(deps, viewer, s.vpk, s.packedCheck, 'Packed QOLLOCK pak02 decompilation failed with exit code');
       if (runNode(deps, config.composer, ['--check-packed', s.packedCheck]).status !== 0) throw new Error('Packed QOLLOCK layouts lost composed includes, ids or structure.');
+      // The pinned pak03 decompile (about 2,600 files, 40 MB) is only read by the checks and lane suite above,
+      // and every build decompiles it again. A failed build keeps it for inspection.
+      removeTreeUnderRoot(deps.fs, s.pinned, s.stage, 'pin', deps.platform);
     }
   }),
   showrank: Object.freeze({

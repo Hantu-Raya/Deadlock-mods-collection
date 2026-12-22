@@ -5,6 +5,8 @@ param(
     [switch]$Both,
     [switch]$Archive,
     [switch]$KeepStaging,
+    # Set by -Both on its two child builds: validation already ran, and each edition needs its own build folder.
+    [switch]$BothChild,
     # Default: the installed Deadlock's citadel\addons (Get-DeadlockAddonsPath in scripts\source2_package_pipeline.ps1).
     [string]$AddonsPath = ''
 )
@@ -17,8 +19,22 @@ if ($Both) {
     if ($Install -or $NoMissing -or $KeepStaging) {
         throw '-Both only combines with -Archive: the editions share pak89_dir.vpk and the staging folder.'
     }
-    & $PSCommandPath -Archive:$Archive -AddonsPath $AddonsPath
-    & $PSCommandPath -NoMissing -Archive:$Archive -AddonsPath $AddonsPath
+    # The source validation is the same for both editions: run it once, then build the editions side by side.
+    & npm --prefix (Join-Path $root 'showrank_barebones') run validate
+    if ($LASTEXITCODE -ne 0) { throw "ShowRank barebones validation failed with exit code $LASTEXITCODE" }
+
+    $childArguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-BothChild')
+    if ($Archive) { $childArguments += '-Archive' }
+    if ($AddonsPath) { $childArguments += @('-AddonsPath', $AddonsPath) }
+    . (Join-Path $root 'scripts\source2_package_pipeline.ps1')
+    $results = @(Invoke-NativeParallel -Commands @(
+        @{ FilePath = 'powershell'; Arguments = $childArguments }
+        @{ FilePath = 'powershell'; Arguments = $childArguments + '-NoMissing' }
+    ))
+    $results | ForEach-Object { $_.Output | ForEach-Object { Write-Host $_ } }
+    foreach ($result in $results) {
+        if ($result.ExitCode -ne 0) { throw "ShowRank barebones -Both failed: an edition build exited $($result.ExitCode); see its output above." }
+    }
     return
 }
 . (Join-Path $root 'scripts\source2_package_pipeline.ps1')
@@ -28,7 +44,8 @@ if ($Install -and -not $AddonsPath) { throw 'Deadlock not found in any Steam lib
 $barebonesRoot = Join-Path $root 'showrank_barebones'
 $editionsScript = Join-Path $root 'scripts\showrank-barebones-editions.js'
 $compositionScript = Join-Path $root 'scripts\profile-stats-community-composition.js'
-$buildRoot = Join-Path $root '_showrank_barebones_build'
+$buildLeaf = if ($BothChild -and $NoMissing) { '_showrank_barebones_build_no_missing' } else { '_showrank_barebones_build' }
+$buildRoot = Join-Path $root $buildLeaf
 $stageSource = Join-Path $buildRoot 'src'
 # -NoMissing stages from an edition derived into the build folder, never from a committed tree.
 $editionRoot = if ($NoMissing) { Join-Path $buildRoot 'no_missing' } else { $barebonesRoot }
@@ -340,12 +357,14 @@ if (-not (Test-Path -LiteralPath $compositionScript)) {
 Assert-PathUnderRoot -Path (Resolve-Path -LiteralPath $compositionScript).Path -RootPath $root
 
 
-& npm --prefix $barebonesRoot run validate
-if ($LASTEXITCODE -ne 0) { throw "ShowRank barebones validation failed with exit code $LASTEXITCODE" }
+if (-not $BothChild) {
+    & npm --prefix $barebonesRoot run validate
+    if ($LASTEXITCODE -ne 0) { throw "ShowRank barebones validation failed with exit code $LASTEXITCODE" }
+}
 
 Assert-BarebonesAssetSet -Actual (Get-BarebonesAssetPaths -RootPath $barebonesRoot) -ExpectedAssets $requiredSourceAssets -Label 'Barebones source package'
 
-Remove-TreeUnderRoot -Path $buildRoot -RootPath $root -ExpectedLeaf '_showrank_barebones_build'
+Remove-TreeUnderRoot -Path $buildRoot -RootPath $root -ExpectedLeaf $buildLeaf
 if (Test-Path -LiteralPath $vpkOutput) {
     Assert-PathUnderRoot -Path $vpkOutput -RootPath $root
     if ((Split-Path -Leaf (Resolve-Path -LiteralPath $vpkOutput).Path) -ne $vpkOutputName) {
@@ -381,11 +400,14 @@ try {
     foreach ($name in $testEnvironment.Keys) { $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name) }
     try {
         foreach ($name in $testEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $testEnvironment[$name]) }
-        & node (Join-Path $barebonesRoot 'tests\integration.property.test.js')
-        if ($LASTEXITCODE -ne 0) { throw "Minified barebones integration properties failed with exit code $LASTEXITCODE" }
-        # A data key Closure renamed shows nowhere but in the minified script.
-        & node (Join-Path $barebonesRoot 'tests\profile-stats-community-runtime.test.js')
-        if ($LASTEXITCODE -ne 0) { throw "Minified barebones community tests failed with exit code $LASTEXITCODE" }
+        # A data key Closure renamed shows nowhere but in the minified script (second file).
+        $testResults = @(Invoke-NativeParallel -Commands @(
+            @{ FilePath = 'node'; Arguments = @(Join-Path $barebonesRoot 'tests\integration.property.test.js') }
+            @{ FilePath = 'node'; Arguments = @(Join-Path $barebonesRoot 'tests\profile-stats-community-runtime.test.js') }
+        ))
+        $testResults | ForEach-Object { $_.Output | ForEach-Object { Write-Host $_ } }
+        if ($testResults[0].ExitCode -ne 0) { throw "Minified barebones integration properties failed with exit code $($testResults[0].ExitCode)" }
+        if ($testResults[1].ExitCode -ne 0) { throw "Minified barebones community tests failed with exit code $($testResults[1].ExitCode)" }
     } finally {
         foreach ($name in $previousEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name]) }
     }
@@ -426,6 +448,6 @@ try {
     }
 } finally {
     if (-not $KeepStaging) {
-        Remove-TreeUnderRoot -Path $buildRoot -RootPath $root -ExpectedLeaf '_showrank_barebones_build'
+        Remove-TreeUnderRoot -Path $buildRoot -RootPath $root -ExpectedLeaf $buildLeaf
     }
 }

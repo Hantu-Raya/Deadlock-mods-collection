@@ -27,7 +27,8 @@ const CATEGORIES = [
   { id: 5, key: 'root', title: 'Root clutter' },
   { id: 6, key: 'scripts', title: 'Unreferenced tracked scripts under scripts/' },
 ];
-const DEFAULT_LATEST_BASE = 6839; // current game pin quoted for HP Colors v3 (override with --latest-base)
+const DEFAULT_LATEST_BASE = 6839; // used only when the HP Colors v3 pin cannot be read (override with --latest-base)
+const PIN_REL = 'hp_colors_rewrite_v3/game-data-pin.json';
 const DUP_MIN_BYTES = 100 * 1024;
 const REF_EXCLUDED_SEGMENTS = new Set(['.build', '.tmp', '.scratch', 'node_modules', 'vendor', '.git', '.worktrees']);
 const CACHE_DIRS = new Set(['__pycache__', '.ruff_cache', '.pytest_cache', '.mypy_cache', '.fallow', '.parcel-cache', '.turbo']);
@@ -43,7 +44,7 @@ const SELF_FILES = new Set([__filename, path.join(__dirname, 'clean.test.js')].m
 // ---------------------------------------------------------------- args
 function parseArgs(argv) {
   const opts = { apply: false, json: false, help: false, includeTracked: false, categories: null, scope: '', root: null,
-    today: null, latestBase: DEFAULT_LATEST_BASE };
+    today: null, latestBase: null }; // null: analyze() reads the pin
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const next = () => { if (i + 1 >= argv.length) throw new Error('Missing value for ' + a); return argv[++i]; };
@@ -59,7 +60,7 @@ function parseArgs(argv) {
     else throw new Error('Unknown argument: ' + a + ' (see --help)');
   }
   if (opts.today && !/^\d{4}-\d{2}-\d{2}$/.test(opts.today)) throw new Error('--today must be YYYY-MM-DD');
-  if (!Number.isSafeInteger(opts.latestBase) || opts.latestBase <= 0) throw new Error('--latest-base must be a positive integer');
+  if (opts.latestBase !== null && (!Number.isSafeInteger(opts.latestBase) || opts.latestBase <= 0)) throw new Error('--latest-base must be a positive integer');
   if (opts.categories) opts.categories = opts.categories.map(resolveCategory);
   return opts;
 }
@@ -83,7 +84,8 @@ Options:
   --include-tracked           with --apply, also delete regenerable items containing tracked
                               files (refused by default)
   --today YYYY-MM-DD          reference date for ACTIVE/STALE (default: today; window = 3 months)
-  --latest-base <n>           latest game ClientVersion (default ${DEFAULT_LATEST_BASE})
+  --latest-base <n>           latest game ClientVersion (default: ${PIN_REL},
+                              else ${DEFAULT_LATEST_BASE})
   --root <dir>                repo root (default: git toplevel of the cwd)
   -h, --help                  show this help
 
@@ -117,10 +119,12 @@ function git(root, args, opts = {}) {
   return childProcess.execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 29, windowsHide: true,
     stdio: ['ignore', 'pipe', opts.quiet ? 'ignore' : 'pipe'] });
 }
-function gitAsync(root, args) {
-  return new Promise((resolve) => {
-    childProcess.execFile('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26, windowsHide: true },
-      (err, stdout) => resolve(err ? '' : stdout));
+function gitAsync(root, args, input) {
+  return new Promise((resolve, reject) => {
+    const child = childProcess.execFile('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 29, windowsHide: true },
+      (err, stdout) => (err ? reject(err) : resolve(stdout)));
+    child.stdin.on('error', () => {}); // a git that exits early is reported through the callback
+    child.stdin.end(input);
   });
 }
 async function mapLimit(list, limit, fn) {
@@ -141,8 +145,12 @@ function mdTable(headers, rows) {
 const code = (s) => '`' + String(s).replace(/`/g, "'") + '`';
 
 // ---------------------------------------------------------------- git state
-function loadGitState(root) {
-  const tracked = new Set(git(root, ['-c', 'core.quotepath=off', 'ls-files', '-z']).split('\0').filter(Boolean));
+async function loadGitState(root) {
+  const [ls, status] = await Promise.all([
+    gitAsync(root, ['-c', 'core.quotepath=off', 'ls-files', '-z']),
+    gitAsync(root, ['-c', 'core.quotepath=off', 'status', '--porcelain', '--ignored', '-z']),
+  ]);
+  const tracked = new Set(ls.split('\0').filter(Boolean));
   const trackedCount = new Map(); // dir -> number of tracked files beneath
   for (const f of tracked) {
     const parts = segs(f);
@@ -151,7 +159,7 @@ function loadGitState(root) {
       trackedCount.set(d, (trackedCount.get(d) || 0) + 1);
     }
   }
-  const raw = git(root, ['-c', 'core.quotepath=off', 'status', '--porcelain', '--ignored', '-z']).split('\0');
+  const raw = status.split('\0');
   const modified = new Map(); // path -> XY
   const untracked = new Set(); // file or dir/ (trailing slash)
   const ignored = new Set();
@@ -182,6 +190,66 @@ function loadGitState(root) {
     },
     trackedUnder(rel, isDir) { return isDir ? (trackedCount.get(rel) || 0) : (tracked.has(rel) ? 1 : 0); },
   };
+}
+
+// ---------------------------------------------------------------- history
+// The whole history in one `git log`, so per-path questions need no further git processes. log(match, limit) replays
+// git's default path simplification: newest commit date first; at a merge that is unchanged (for the path) against
+// some parent, follow only the first such parent and leave the merge out.
+async function loadHistory(root) {
+  let raw;
+  try {
+    raw = await gitAsync(root, ['-c', 'core.quotepath=off', 'log', '--root', '--no-renames', '--no-diff-merges', '--no-show-signature',
+      '--name-only', '-z', '--format=%x01%H%x00%P%x00%T%x00%cd%x00%cs%x00%h%x00%s%x00', '--date=unix']);
+  } catch (e) {
+    try { await gitAsync(root, ['rev-parse', '-q', '--verify', 'HEAD']); } catch { raw = ''; } // no commits yet
+    if (raw === undefined) throw e;
+  }
+  const commits = raw.split('\x01').slice(1).map((record) => {
+    const [hash, parents, tree, time, date, short, subject, ...names] = record.split('\0');
+    return { hash, parents: parents ? parents.split(' ') : [], tree, time: Number(time), date, short, subject,
+      names: names.map((n) => n.replace(/^\n/, '')).filter(Boolean), diffs: null };
+  });
+  const byHash = new Map(commits.map((c) => [c.hash, c]));
+  const merges = commits.filter((c) => c.parents.length > 1);
+  if (merges.length) {
+    // files changed by each merge against each of its parents, again in a single process
+    const pair = (c, p) => byHash.get(p).tree + ' ' + c.tree;
+    const changed = new Map();
+    for (const c of merges) for (const p of c.parents) changed.set(pair(c, p), []);
+    const out = await gitAsync(root, ['-c', 'core.quotepath=off', 'diff-tree', '--stdin', '-r', '--name-only', '--no-renames'],
+      [...changed.keys()].join('\n') + '\n');
+    let list = null;
+    for (const line of out.split('\n')) {
+      if (changed.has(line)) list = changed.get(line);
+      else if (line) list.push(line);
+    }
+    for (const c of merges) c.diffs = c.parents.map((p) => changed.get(pair(c, p)));
+  }
+  function log(match, limit = Infinity) {
+    const found = [];
+    const queue = commits.slice(0, 1); // HEAD
+    const seen = new Set(queue);
+    while (queue.length && found.length < limit) {
+      const c = queue.shift();
+      let parents = c.parents, same;
+      if (c.diffs) {
+        const i = c.diffs.findIndex((names) => !names.some(match));
+        same = i >= 0;
+        if (same) parents = [parents[i]];
+      } else same = !c.names.some(match);
+      for (const hash of parents) {
+        const p = byHash.get(hash);
+        if (!p || seen.has(p)) continue;
+        seen.add(p);
+        const at = queue.findIndex((q) => q.time < p.time);
+        queue.splice(at < 0 ? queue.length : at, 0, p);
+      }
+      if (!same) found.push(c);
+    }
+    return found;
+  }
+  return { commits, log };
 }
 
 // ---------------------------------------------------------------- filesystem walk
@@ -228,8 +296,8 @@ function walk(root) {
 
 // ---------------------------------------------------------------- reference corpus
 // Tracked + untracked-not-ignored text files, excluding .build/.tmp/.scratch/node_modules/vendor.
-function buildCorpus(root) {
-  const list = git(root, ['-c', 'core.quotepath=off', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'])
+async function buildCorpus(root) {
+  const list = (await gitAsync(root, ['-c', 'core.quotepath=off', 'ls-files', '-z', '--cached', '--others', '--exclude-standard']))
     .split('\0').filter(Boolean);
   const seen = new Set();
   const parts = [];
@@ -261,27 +329,65 @@ function buildCorpus(root) {
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= pos) lo = mid; else hi = mid - 1; }
     return paths[lo];
   }
+  const positions = occurrenceFinder(all);
   const cache = new Map();
   return {
     paths,
     text: all,
     fileText(rel) { const i = paths.indexOf(rel); return i < 0 ? null : all.slice(starts[i], (starts[i + 1] ?? all.length + 3) - 3); },
-    // find files mentioning `needle` with boundary checks; returns sorted unique paths
+    // find files mentioning `needle` with boundary checks; returns sorted unique paths.
+    // `before` must reject a preceding [a-z0-9_-]: occurrenceFinder only offers such positions for long needles.
     refs(needle, { before = defaultBefore, after = defaultAfter, exclude = () => false, key = '' } = {}) {
       const n = lc(needle).replace(/\\/g, '/');
       const ck = n + '\u0001' + key;
       let hits = cache.get(ck);
       if (!hits) {
         hits = new Set();
-        let pos = all.indexOf(n), guard = 0;
-        while (pos !== -1 && guard++ < 50000) {
+        for (const pos of positions(n)) {
           if (before(all, pos) && after(all, pos + n.length)) hits.add(fileAt(pos));
-          pos = all.indexOf(n, pos + 1);
         }
         cache.set(ck, hits);
       }
       return [...hits].filter((p) => !exclude(p)).sort();
     },
+  };
+}
+// Where `n` occurs in `all`, ascending. Scanning the whole corpus once per needle dominated the run, so after a few
+// scans one index of word starts (not preceded by [a-z0-9_-]) is built, keyed by a hash of the next KEY characters.
+// Indexed lookups return word starts only. Short needles and small runs still scan (first 50000 occurrences).
+function occurrenceFinder(all) {
+  const KEY = 6, BITS = 20, SCANS_BEFORE_INDEX = 30;
+  let scans = 0, ends = null, at = null;
+  const hash = (s, i) => {
+    let h = 0;
+    for (let k = i; k < i + KEY; k++) h = (Math.imul(h, 31) + s.charCodeAt(k)) | 0;
+    return Math.imul(h, 0x9e3779b1) >>> (32 - BITS);
+  };
+  const isWordStart = (i) => {
+    if (i === 0) return true;
+    const c = all.charCodeAt(i - 1);
+    return !((c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 95 || c === 45);
+  };
+  function build() {
+    const last = all.length - KEY;
+    ends = new Int32Array((1 << BITS) + 1);
+    let total = 0;
+    for (let i = 0; i <= last; i++) if (isWordStart(i)) { ends[hash(all, i)]++; total++; }
+    for (let b = 0, sum = 0; b <= 1 << BITS; b++) ends[b] = sum += ends[b];
+    at = new Int32Array(total);
+    // filled back to front, which leaves ends[b] at the start of bucket b and positions ascending
+    for (let i = last; i >= 0; i--) if (isWordStart(i)) at[--ends[hash(all, i)]] = i;
+  }
+  return (n) => {
+    const found = [];
+    if (n.length >= KEY && ++scans > SCANS_BEFORE_INDEX) {
+      if (!at) build();
+      const b = hash(n, 0);
+      for (let k = ends[b], end = ends[b + 1]; k < end; k++) if (all.startsWith(n, at[k])) found.push(at[k]);
+    } else {
+      for (let pos = all.indexOf(n); pos !== -1 && found.length < 50000; pos = all.indexOf(n, pos + 1)) found.push(pos);
+    }
+    return found;
   };
 }
 const NAME_CH = /[a-z0-9_.\-]/;
@@ -599,6 +705,15 @@ async function findDuplicates(root, candidates) {
 }
 
 // ---------------------------------------------------------------- main analysis
+// The pinned game build of HP Colors v3, read with the pin reader game-data.js builds on (its readPinned is not exported).
+function pinnedBase(root) {
+  try {
+    const v = require('../hp_colors_rewrite_v3/tools/lib/pin').readPinVersion(path.join(root, PIN_REL));
+    if (Number.isSafeInteger(v) && v > 0) return v;
+  } catch { /* reader unavailable */ }
+  return DEFAULT_LATEST_BASE;
+}
+
 async function analyze(opts) {
   const t0 = Date.now();
   const root = toPosix(path.resolve(opts.root || git(process.cwd(), ['rev-parse', '--show-toplevel']).trim()));
@@ -609,18 +724,20 @@ async function analyze(opts) {
   }
   const today = opts.today || isoDate(new Date());
   const cutoff = minusMonths(today, 3);
-  const gs = loadGitState(root);
+  opts.latestBase ??= pinnedBase(root);
+  // independent git processes run side by side
+  const [gs, corpus, history, worktreeList] = await Promise.all([loadGitState(root), buildCorpus(root), loadHistory(root),
+    gitAsync(root, ['worktree', 'list', '--porcelain']).catch(() => '')]);
   const fsx = walk(root);
-  const corpus = buildCorpus(root);
   const worktrees = [];
-  try {
+  {
     let cur = null;
-    for (const line of git(root, ['worktree', 'list', '--porcelain'], { quiet: true }).split(/\r?\n/)) {
+    for (const line of worktreeList.split(/\r?\n/)) {
       if (line.startsWith('worktree ')) { cur = { path: toPosix(path.resolve(line.slice(9))) }; worktrees.push(cur); }
       else if (cur && line.startsWith('branch ')) cur.branch = line.slice(7).replace('refs/heads/', '');
       else if (cur && line.startsWith('HEAD ')) cur.head = line.slice(5, 12);
     }
-  } catch { /* no worktrees */ }
+  }
   const ctx = { root, gs, fsx, corpus, opts, worktrees };
   const { findings, notes, strictScope } = classify(ctx);
 
@@ -637,7 +754,7 @@ async function analyze(opts) {
   }
   findings.backups.sort((a, b) => b.size - a.size);
 
-  const dateOf = (rel) => gitAsync(root, ['log', '-1', '--format=%cs', '--', rel]).then((s) => s.trim() || null);
+  const dateOf = (rel) => history.log((n) => n === rel || n.startsWith(rel + '/'), 1)[0]?.date ?? null;
   const mtimeDate = (ms) => isoDate(new Date(ms));
 
   // ---------- 3. PowerShell inventory
@@ -655,12 +772,12 @@ async function analyze(opts) {
     });
     return { p: h.p, text: h.text, deps };
   });
-  const ps1Rows = await mapLimit(ctx.ps1Files, 8, async (f) => {
+  const ps1Rows = ctx.ps1Files.map((f) => {
     let text = '';
     if (f.deleted) { try { text = git(root, ['show', 'HEAD:' + f.rel], { quiet: true }); } catch { text = ''; } }
     else text = fs.readFileSync(path.join(root, f.rel), 'utf8');
     const lines = text.length ? text.split(/\r?\n/).length - (text.endsWith('\n') ? 1 : 0) : 0;
-    const committed = await dateOf(f.rel);
+    const committed = dateOf(f.rel);
     const st = f.deleted ? 'deleted' : gs.state(f.rel);
     const changed = st === 'modified' || st === 'untracked' ? mtimeDate(f.mtime) : null;
     const activity = [committed, changed].filter(Boolean).sort().pop() || null;
@@ -751,10 +868,9 @@ async function analyze(opts) {
     const viaDeps = buildJs.filter((b) => !direct.includes(b.p) && b.deps.some((t) => buildRef(t, l))).map((b) => b.p);
     return [...direct, ...viaDeps];
   };
-  const modRows = await mapLimit(modFolders.filter((m) => strictScope(m) || (ctx.opts.scope || '').startsWith(m + '/')), 8, async (name) => {
+  const modRows = modFolders.filter((m) => strictScope(m) || (ctx.opts.scope || '').startsWith(m + '/')).map((name) => {
     const d = fsx.dirs.get(name);
-    const log = (await gitAsync(root, ['log', '--format=%cs%x09%h%x09%s', '--', name + '/'])).split(/\r?\n/).filter(Boolean)
-      .map((l) => { const [date, hash, ...s] = l.split('\t'); return { date, hash, subject: s.join('\t') }; });
+    const log = history.log((n) => n.startsWith(name + '/')).map((c) => ({ date: c.date, hash: c.short, subject: c.subject }));
     const committed = log.length ? log[0].date : null;
     const dirty = [];
     const collect = (x) => {
@@ -852,7 +968,7 @@ async function analyze(opts) {
   findings.scripts.sort((a, b) => ({ REVIEW: 0, SAFE: 1, KEEP: 2 }[a.risk] - { REVIEW: 0, SAFE: 1, KEEP: 2 }[b.risk]) || a.path.localeCompare(b.path));
 
   // pin note
-  const v3pin = path.join(root, 'hp_colors_rewrite_v3', 'game-data-pin.json');
+  const v3pin = path.join(root, PIN_REL);
   if (fs.existsSync(v3pin)) {
     try {
       const v = JSON.parse(fs.readFileSync(v3pin, 'utf8')).clientVersion;
@@ -860,12 +976,10 @@ async function analyze(opts) {
       else notes.push('Latest base ' + opts.latestBase + ' matches `hp_colors_rewrite_v3/game-data-pin.json`.');
     } catch { /* ignore */ }
   }
-  const allLog = git(root, ['log', '--format=%cs%x09%h%x09%s']).split(/\r?\n/).filter(Boolean);
   let maxBuild = null;
-  for (const l of allLog) {
-    const [date, hash, ...s] = l.split('\t');
-    const v = commitBuild(s.join('\t'));
-    if (v && (!maxBuild || v > maxBuild.v)) maxBuild = { v, date, hash, subject: s.join('\t') };
+  for (const c of history.commits) {
+    const v = commitBuild(c.subject);
+    if (v && (!maxBuild || v > maxBuild.v)) maxBuild = { v, date: c.date, hash: c.short, subject: c.subject };
   }
   if (maxBuild && maxBuild.v !== opts.latestBase) {
     notes.push('Highest game build named in any commit subject: **' + maxBuild.v + '** (' + maxBuild.hash + ' ' + maxBuild.date + ' "' + maxBuild.subject + '").');

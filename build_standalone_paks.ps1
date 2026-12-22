@@ -4,7 +4,8 @@ param(
 
     [string]$StandalonePakName = "pak06_dir.vpk",
     [string]$RedesignPakName = "pak07_dir.vpk",
-    [string]$AddonsPath = "G:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons",
+    # Default: the installed Deadlock's citadel\addons (Get-DeadlockAddonsPath in scripts\source2_package_pipeline.ps1).
+    [string]$AddonsPath = "",
 
     [int]$CompileTimeoutSeconds = 120,
     [switch]$KeepStaging,
@@ -23,6 +24,8 @@ $sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
 if (-not $sevenZip) {
     $sevenZip = "C:\Program Files\7-Zip\7z.exe"
 }
+. (Join-Path $root 'scripts\source2_package_pipeline.ps1')
+if (-not $AddonsPath) { $AddonsPath = Get-DeadlockAddonsPath }
 $addons = $AddonsPath
 $dateTag = Get-Date -Format 'MM_dd'
 
@@ -143,37 +146,7 @@ function Invoke-StandaloneCompiler {
     })
 
     Write-Host "[compile] $($Spec.Id)" -ForegroundColor Cyan
-    $proc = Start-Process -FilePath $compiler -ArgumentList "`"$($Spec.SourceDir)`"" -PassThru -WindowStyle Hidden
-    $deadline = (Get-Date).AddSeconds($CompileTimeoutSeconds)
-
-    while (-not $proc.HasExited -and (Get-Date) -lt $deadline) {
-        Start-Sleep -Milliseconds 500
-        $missing = @($expectedOutputs | Where-Object { -not (Test-Path -LiteralPath $_) })
-        if ($missing.Count -eq 0) {
-            Start-Sleep -Seconds 2
-            if (-not $proc.HasExited) {
-                Write-Host "  [warn] compiler produced output but did not exit; stopping wrapper" -ForegroundColor Yellow
-                Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-                $proc.WaitForExit()
-            }
-            break
-        }
-    }
-
-    if (-not $proc.HasExited) {
-        Write-Host "  [warn] compiler timed out; stopping wrapper" -ForegroundColor Yellow
-        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-        $proc.WaitForExit()
-    }
-
-    $missingOutputs = @($expectedOutputs | Where-Object { -not (Test-Path -LiteralPath $_) })
-    if ($missingOutputs.Count -gt 0) {
-        throw "Compiled output missing for $($Spec.Id): $($missingOutputs -join ', ')"
-    }
-
-    if ($proc.ExitCode -ne 0) {
-        Write-Host "  [warn] compiler exited $($proc.ExitCode) after producing expected outputs; continuing" -ForegroundColor Yellow
-    }
+    Invoke-Source2Compiler -CompilerPath $compiler -SourceDir $Spec.SourceDir -RequiredOutputs $expectedOutputs -TimeoutSeconds $CompileTimeoutSeconds
 
     Write-Host "  Compiled OK: $($expectedOutputs.Count) file(s) -> $($Spec.CompiledDir)" -ForegroundColor Green
 }

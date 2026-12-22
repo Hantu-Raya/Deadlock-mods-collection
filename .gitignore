@@ -16,7 +16,7 @@
 *_terser/
 *_closure/
 /dist/
-/_showrank_variant_build/
+/_showrank_barebones_build*/
 hp_colors_rewrite_v3/.build/
 hp_colors_rewrite_v3_qollock/.build/
 hp_colors_rewrite_v3_showrank/.build/

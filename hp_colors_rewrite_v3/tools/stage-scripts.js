@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 'use strict';
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const { execSync } = require('node:child_process');
+const { exec } = require('node:child_process');
+const { promisify } = require('node:util');
 
 // Release builds run Closure ADVANCED, the same npx compiler as the repo's other Closure lanes.
 // Filter that keeps ADVANCED from breaking the runtime:
@@ -71,7 +73,51 @@ function closureCheck(relative, source, output) {
   for (const name of required) if (!output.includes(name)) throw new Error('Closure output for ' + relative + ' dropped required name ' + name);
 }
 
-function main(args) {
+// One Closure run. All its files (externs, the named input, the output) sit beside this script only, so
+// runs for different scripts share nothing.
+async function minify(root, { file, text }) {
+  const relative = path.relative(root, file).replace(/\\/g, '/');
+  const externs = file + '.externs', output = file + '.closure';
+  fs.writeFileSync(externs, closureExterns(text), 'utf8');
+  const named = keepCallbackNames(text);
+  new vm.Script(named, { filename: relative });
+  fs.writeFileSync(file, named, 'utf8');
+  try {
+    // One shell command: npx is a .cmd shim on Windows. Paths are quoted; they come from our own stage walk.
+    const { stderr } = await promisify(exec)(['npx --yes', CLOSURE, '--compilation_level ADVANCED --language_in ECMASCRIPT_NEXT',
+      '--language_out ECMASCRIPT_2020 --rewrite_polyfills=false --warning_level QUIET',
+      '--externs "' + externs + '"', '--js "' + file + '"', '--js_output_file "' + output + '"'].join(' '),
+    { maxBuffer: 16 * 1024 * 1024 });
+    process.stderr.write(stderr);
+    const minified = fs.readFileSync(output, 'utf8');
+    closureCheck(relative, text, minified);
+    fs.writeFileSync(file, minified, 'utf8');
+    return { before: Buffer.byteLength(text), after: Buffer.byteLength(minified) };
+  } finally {
+    fs.rmSync(externs, { force: true }); fs.rmSync(output, { force: true });
+  }
+}
+
+// Most of a small script's Closure time is npx/npm startup, so the runs overlap. The first runs alone, so
+// that a cold npx cache is filled once instead of by several npm installs at the same time. Every started
+// run finishes (and removes its temporary files) before the first failure in script order is thrown.
+async function minifyAll(root, scripts) {
+  const results = [];
+  let next = 0;
+  const run = async () => {
+    const index = next++;
+    try { results[index] = { value: await minify(root, scripts[index]) }; }
+    catch (error) { results[index] = { error }; next = scripts.length; }
+  };
+  if (scripts.length) await run();
+  const worker = async () => { while (next < scripts.length) await run(); };
+  await Promise.all(Array.from({ length: Math.min(8, os.availableParallelism()) }, worker));
+  const failed = results.find(result => result && result.error);
+  if (failed) throw failed.error;
+  return results.map(result => result.value);
+}
+
+async function main(args) {
   const flag = args[1];
   if (!args[0] || args.length > 2 || (flag && flag !== '--debug' && flag !== '--minify')) throw new Error('Usage: stage-scripts.js <staged-script-directory> [--debug|--minify]');
   const root = path.resolve(args[0]);
@@ -108,29 +154,8 @@ function main(args) {
   });
   for (const { file, text } of transformed) fs.writeFileSync(file, text, 'utf8');
   let before = 0, after = 0;
-  if (flag === '--minify') for (const { file, text } of transformed) {
-    const relative = path.relative(root, file).replace(/\\/g, '/');
-    const externs = file + '.externs', output = file + '.closure';
-    fs.writeFileSync(externs, closureExterns(text), 'utf8');
-    const named = keepCallbackNames(text);
-    new vm.Script(named, { filename: relative });
-    fs.writeFileSync(file, named, 'utf8');
-    try {
-      // One shell command: npx is a .cmd shim on Windows. Paths are quoted; they come from our own stage walk.
-      execSync(['npx --yes', CLOSURE, '--compilation_level ADVANCED --language_in ECMASCRIPT_NEXT',
-        '--language_out ECMASCRIPT_2020 --rewrite_polyfills=false --warning_level QUIET',
-        '--externs "' + externs + '"', '--js "' + file + '"', '--js_output_file "' + output + '"'].join(' '),
-      { stdio: ['ignore', 'ignore', 'inherit'] });
-      const minified = fs.readFileSync(output, 'utf8');
-      closureCheck(relative, text, minified);
-      fs.writeFileSync(file, minified, 'utf8');
-      before += Buffer.byteLength(text); after += Buffer.byteLength(minified);
-    } finally {
-      fs.rmSync(externs, { force: true }); fs.rmSync(output, { force: true });
-    }
-  }
+  if (flag === '--minify') for (const sizes of await minifyAll(root, transformed)) { before += sizes.before; after += sizes.after; }
   console.log('HPV3 stage scripts: ' + files.length + ' transformed (' + (debug ? 'debug' : 'release') + ')' +
     (flag === '--minify' ? '; Closure ADVANCED ' + before + ' -> ' + after + ' bytes' : ''));
 }
-try { main(process.argv.slice(2)); }
-catch (error) { console.error(error.message); process.exitCode = 1; }
+main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });

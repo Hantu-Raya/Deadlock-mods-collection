@@ -728,14 +728,15 @@ test('saving a 30-preset library keeps JSON text work bounded and writes the sam
 });
 
 // Perf pass: the codec's structural copy recurses; very deep metadata must behave as the JSON text round trip did at
-// 8d8b20e (encodes up to about 3600 levels, then throws RangeError from the stringify that follows), never a new error.
+// 8d8b20e (encodes, then past the engine's stack limit throws RangeError), never a new error. The limit depends on
+// the Node version (about 3600 levels before, 1500 on Node 26), so the moderate depth stays well below it.
 test('deeply nested unknown bundle metadata behaves as the JSON round trip did', () => {
   const f = launch(profile()); f.run(2000);
   const codec = f.harness.$.HPColorsV3Codec, settings = copy(f.harness.$.HPColorsV3Settings.defaults);
   const nest = n => { let d = null; for (let i = 0; i < n; i++) d = { a: d }; return d; };
   const record = n => codec.encodeRecord({ settings, presets: [], zzDeep: nest(n) });
-  assert.ok(record(2000).length > 1000, 'moderate depth encodes');
-  assert.equal(codec.classifyRecord(record(2000)).bundle.zzDeep.a.a.a !== undefined, true);
+  assert.ok(record(1000).length > 1000, 'moderate depth encodes');
+  assert.equal(codec.classifyRecord(record(1000)).bundle.zzDeep.a.a.a !== undefined, true);
   for (const n of [4000, 50000]) assert.throws(() => record(n), RangeError, 'depth ' + n);
 });
 

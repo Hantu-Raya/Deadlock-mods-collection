@@ -37,14 +37,26 @@ for (const text of texts) {
         (single.match(/(?:^|[\s>])([A-Za-z][\w-]*)/g) || []).length });
   }
 }
-function matchesSimple(panel, selector) {
-  const excluded = [...selector.matchAll(/:not\(([^()]+)\)/g)].map(match => match[1]);
+// The same few selectors are matched against every panel, so each is parsed once.
+const parsedSelectors = new Map();
+function parseSimple(text) {
+  let parsed = parsedSelectors.get(text);
+  if (parsed) return parsed;
+  const excluded = [...text.matchAll(/:not\(([^()]+)\)/g)].map(match => match[1]);
+  const selector = text.replace(/:not\([^()]+\)/g, '');
+  parsed = {
+    excluded,
+    ids: [...selector.matchAll(/#([\w-]+)/g)].map(m => m[1]),
+    classes: [...selector.matchAll(/\.([\w-]+)/g)].map(m => m[1]),
+    states: [...selector.matchAll(/:([\w-]+)/g)].map(m => m[1]),
+    type: selector.match(/^[\w-]+/),
+  };
+  parsedSelectors.set(text, parsed);
+  return parsed;
+}
+function matchesSimple(panel, text) {
+  const { excluded, ids, classes, states, type } = parseSimple(text);
   if (excluded.some(simple => matchesSimple(panel, simple))) return false;
-  selector = selector.replace(/:not\([^()]+\)/g, '');
-  const ids = [...selector.matchAll(/#([\w-]+)/g)].map(m => m[1]);
-  const classes = [...selector.matchAll(/\.([\w-]+)/g)].map(m => m[1]);
-  const states = [...selector.matchAll(/:([\w-]+)/g)].map(m => m[1]);
-  const type = selector.match(/^[\w-]+/);
   return (!type || panel.paneltype === type[0]) && ids.every(id => panel.id === id) &&
     classes.every(name => panel.classes.includes(name)) && states.every(state =>
       (panel.states || []).includes(state) || state === 'focus' && panel.focused === true ||

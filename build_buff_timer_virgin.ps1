@@ -213,35 +213,25 @@ foreach ($script in @($compressedScript, $compressedSettingsScript)) {
     }
 }
 
-$runtimeValidator = Join-Path $root 'buff_timer_virgin\scripts\validate-runtime-engine.js'
-& node $runtimeValidator
-if ($LASTEXITCODE -ne 0) {
-    throw "Runtime engine validator failed with exit code $LASTEXITCODE"
-}
-
-$teamChatValidator = Join-Path $root 'buff_timer_virgin\scripts\validate-team-chat-intent.js'
-& node $teamChatValidator
-if ($LASTEXITCODE -ne 0) {
-    throw "Team chat validator failed with exit code $LASTEXITCODE"
-}
-
-# Boots the runtime against the local hpv2-store /bt/ page (D:/hpv2-store/bt/index.html), not the live one.
-$settingsValidator = Join-Path $root 'buff_timer_virgin\scripts\validate-settings-store.js'
-& node $settingsValidator
-if ($LASTEXITCODE -ne 0) {
-    throw "Settings store validator failed with exit code $LASTEXITCODE"
-}
-# Movable timer widgets: both scripts together, drag/resize/side/DONE/CANCEL and the schema 3 layout record.
-$layoutValidator = Join-Path $root 'buff_timer_virgin\scripts\validate-layout-editor.js'
-& node $layoutValidator
-if ($LASTEXITCODE -ne 0) {
-    throw "Layout editor validator failed with exit code $LASTEXITCODE"
-}
-# Claim/glow colours and glow strength: picking, painting, saving (schema 4) and the page size limit.
-$lookValidator = Join-Path $root 'buff_timer_virgin\scripts\validate-look.js'
-& node $lookValidator
-if ($LASTEXITCODE -ne 0) {
-    throw "Look validator failed with exit code $LASTEXITCODE"
+# The validators are independent, so they run together; output and the first failure are reported in this order.
+# Settings store: boots the runtime against the local hpv2-store /bt/ page (D:/hpv2-store/bt/index.html), not the live one.
+# Layout editor: both scripts together, drag/resize/side/DONE/CANCEL and the schema 3 layout record.
+# Look: claim/glow colours and glow strength, picking, painting, saving (schema 4) and the page size limit.
+$validators = @(
+    @{ Name = 'Runtime engine validator'; Script = 'validate-runtime-engine.js' }
+    @{ Name = 'Team chat validator'; Script = 'validate-team-chat-intent.js' }
+    @{ Name = 'Settings store validator'; Script = 'validate-settings-store.js' }
+    @{ Name = 'Layout editor validator'; Script = 'validate-layout-editor.js' }
+    @{ Name = 'Look validator'; Script = 'validate-look.js' }
+)
+$results = @(Invoke-NativeParallel -Commands @($validators | ForEach-Object {
+    @{ FilePath = 'node'; Arguments = @(Join-Path $root "buff_timer_virgin\scripts\$($_.Script)") }
+}))
+$results | ForEach-Object { $_.Output | ForEach-Object { Write-Host $_ } }
+for ($i = 0; $i -lt $validators.Count; $i++) {
+    if ($results[$i].ExitCode -ne 0) {
+        throw "$($validators[$i].Name) failed with exit code $($results[$i].ExitCode)"
+    }
 }
 foreach ($script in @($compressedScript, $compressedSettingsScript)) {
     $stagedSource = [System.IO.File]::ReadAllText($script)
@@ -277,8 +267,29 @@ $closureArgs = @(
     $closureOutput
 )
 
-$closureLog = & npx @closureArgs 2>&1 | ForEach-Object { "$_" }
-$closureExitCode = $LASTEXITCODE
+$timerClosureArgs = $closureArgs
+$settingsOutput = "$compressedSettingsScript.closure.js"
+$settingsExterns = New-BuffSettingsClosureExterns -Path (Join-Path $closureSrc 'settings-closure-externs.js')
+$settingsClosureArgs = @(
+    '--yes'
+    'google-closure-compiler'
+    '--externs'
+    $settingsExterns
+    '--js'
+    $compressedSettingsScript
+    '--compilation_level'
+    'ADVANCED'
+    '--js_output_file'
+    $settingsOutput
+)
+# The two scripts compile independently, so both Closure runs go at once.
+$closureResults = @(Invoke-NativeParallel -Commands @(
+    @{ FilePath = 'npx'; Arguments = $timerClosureArgs }
+    @{ FilePath = 'npx'; Arguments = $settingsClosureArgs }
+))
+
+$closureLog = $closureResults[0].Output
+$closureExitCode = $closureResults[0].ExitCode
 $closureLog | ForEach-Object { Write-Host $_ }
 if ($closureExitCode -ne 0) {
     throw "Timer Closure ADVANCED failed with exit code $closureExitCode"
@@ -307,22 +318,8 @@ $scriptInfo = Assert-ClosureOutput -Path $compressedScript -MinBytes 8192 -Requi
 Remove-Item -LiteralPath $closureExterns -Force
 Write-Host "  Closure ADVANCED OK -> $compressedScript ($([math]::Round($scriptInfo.Length / 1KB, 1)) KB)" -ForegroundColor Green
 
-$settingsOutput = "$compressedSettingsScript.closure.js"
-$settingsExterns = New-BuffSettingsClosureExterns -Path (Join-Path $closureSrc 'settings-closure-externs.js')
-$closureArgs = @(
-    '--yes'
-    'google-closure-compiler'
-    '--externs'
-    $settingsExterns
-    '--js'
-    $compressedSettingsScript
-    '--compilation_level'
-    'ADVANCED'
-    '--js_output_file'
-    $settingsOutput
-)
-$closureLog = & npx @closureArgs 2>&1 | ForEach-Object { "$_" }
-$closureExitCode = $LASTEXITCODE
+$closureLog = $closureResults[1].Output
+$closureExitCode = $closureResults[1].ExitCode
 $closureLog | ForEach-Object { Write-Host $_ }
 if ($closureExitCode -ne 0) {
     throw "Settings Closure ADVANCED failed with exit code $closureExitCode"
