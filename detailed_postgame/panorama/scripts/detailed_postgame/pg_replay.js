@@ -1669,7 +1669,7 @@
   // painted before the city. Red is 0 inside a hole and 1 outside, green the lowest layer it opens (more at the rim: a cone);
   // every layer looks itself up there (scripts/shader/buildings.hlsl). It is hole.up rows higher than the view, so the city never
   // paints over the strip itself.
-  const hole = { slots: [], panels: [], up: 0, all: (shared() || {}).pgReplayHolesAll === true };
+  const hole = { slots: [], panels: [], up: 0, all: (shared() || {}).pgReplayHolesAll !== false };
   function buildHoles() {
     const keep = (p) => { hole.panels.push(p); return p; };
     const W = HOLE_MAP[0] * view.W, H = HOLE_MAP[1] * view.H;

@@ -80,7 +80,7 @@ html.clear, html.clear body { background: transparent; }
   <div class="tag" style="left:96px;top:176px;transform:rotate(-2deg)">v5 by hanturaya</div>
   <div class="abs h1" style="left:96px;top:238px;width:640px">Detailed<br><em>Postgame</em></div>
   <div class="abs" style="left:96px;top:450px"><span class="chip o">New: Match Replay</span></div>
-  <div class="abs body" style="left:96px;top:540px;width:560px">The whole match on a <b>3D city map</b>: every player, kills, buildings, the urn, exact cooldowns and <b>hero statuses</b>. Plus the full stats board.</div>
+  <div class="abs body" style="left:96px;top:540px;width:560px">Made for <b>coaches</b> and match reviews. Watch the whole match on a <b>3D city map</b>, even after the game's own replay has <b>expired</b>. Plus the full stats board.</div>
   <div class="crop photo" data-img="city" data-box="0,0,100,100" data-w="1120" style="left:722px;top:96px;--r:1.2deg"></div>
   <div class="crop photo" data-img="cube" data-box="43,36,16,24" data-w="340" style="left:700px;top:752px;--r:-2.4deg"></div>
   <div class="tag" style="left:690px;top:716px;transform:rotate(-3deg)">Cube first</div>
@@ -96,13 +96,28 @@ html.clear, html.clear body { background: transparent; }
   <div class="tag" style="left:80px;top:60px;transform:rotate(-2deg)">v5 by hanturaya</div>
   <div class="abs h1" style="left:80px;top:112px;width:900px;font-size:68px;white-space:nowrap">Detailed <em>Postgame</em></div>
   <div class="abs" style="left:80px;top:206px"><span class="chip o">New: Match Replay</span></div>
-  <div class="abs body" style="left:80px;top:310px;width:700px;font-size:31px">The whole match on a 3D city map, hero statuses, and the full stats board.</div>
+  <div class="abs body" style="left:80px;top:310px;width:700px;font-size:31px">For coaches: review a match on a 3D city map, even after its replay has expired.</div>
   <div class="crop photo" data-img="city" data-box="0,0,100,100" data-w="560" style="left:1000px;top:60px;--r:-1.2deg"></div>
   <div class="crop photo" data-img="trails" data-box="0,0,100,100" data-w="340" style="left:1530px;top:210px;--r:1.8deg"></div>
   <div class="tag" style="left:1550px;top:170px;transform:rotate(2deg)">New in v5</div>
 </section>
 
-<!-- 2. Match replay -->
+<!-- 2. Why: coaching, and matches whose replay download has expired (match 137998268) -->
+<section class="d" id="dc">
+  <div class="bg" data-bg="expired"></div><div class="vig"></div>
+  <div class="abs kicker" style="left:96px;top:88px">Made for coaches</div>
+  <div class="abs h1" style="left:96px;top:136px;width:760px;font-size:62px;white-space:nowrap">Replay expired?<br><span class="hl">Review it anyway</span></div>
+  <div class="abs body" style="left:96px;top:352px;width:690px">The game only keeps a match's replay download for a while. <b>Match Replay does not need it</b>: it plays the match from deadlock-api.com, as long as they have its data.</div>
+  <div class="abs body" style="left:96px;top:610px;width:690px">Pause, turn the map, follow a player, <b>draw</b> and place <b>dummies</b> to show what should have happened.</div>
+  <div class="abs body" style="left:96px;top:830px;width:690px;font-size:24px">Without the replay file, cooldowns, hero statuses, soul bags, the urn and rejuvenators are missing.</div>
+  <div class="crop photo" data-img="expired" data-box="0,0,100,100" data-w="1000" style="left:850px;top:110px;--r:1.2deg"></div>
+  <div class="tag" style="left:862px;top:72px;transform:rotate(-2deg)">Still plays on the map</div>
+  <div class="crop photo" data-img="exptag" data-box="0,0,100,100" data-w="560" style="filter:brightness(1.7);left:1180px;top:790px;--r:-1.8deg"></div>
+  <div class="tag" style="left:1190px;top:752px;transform:rotate(-2deg)">What the game says</div>
+  <div class="foot">Detailed Postgame v5 · hanturaya</div>
+</section>
+
+<!-- 3. Match replay -->
 <section class="d" id="d2">
   <div class="bg" data-bg="city"></div><div class="vig"></div>
   <div class="abs kicker" style="left:96px;top:88px">New in v5: Match Replay</div>
@@ -134,7 +149,23 @@ html.clear, html.clear body { background: transparent; }
   <div class="foot">Detailed Postgame v5 · hanturaya</div>
 </section>
 
-<!-- 4. Camera, trails, snow -->
+<!-- 4. See-through holes and dummies -->
+<section class="d" id="dh">
+  <div class="bg" data-bg="holes"></div><div class="vig"></div>
+  <div class="abs kicker" style="left:96px;top:88px">New in v5: holes and dummies</div>
+  <div class="abs h1" style="left:96px;top:136px;width:780px;font-size:74px">See through<br><span class="hl">the walls</span></div>
+  <div class="abs body" style="left:96px;top:352px;width:700px">Buildings open up around <b>every hero</b>, so no fight hides behind a wall. HOLES in the settings menu can limit it to the player you follow.</div>
+  <div class="abs body" style="left:96px;top:600px;width:640px"><b>DUMMIES</b>: click or drag any hero onto the map, in either team's colour, to show a position or a plan.</div>
+  <div class="crop photo" data-img="walls" data-box="34,24,32,34" data-w="470" style="left:850px;top:96px;--r:-1.4deg"></div>
+  <div class="tag" style="left:860px;top:58px;transform:rotate(-2deg)">Without holes</div>
+  <div class="crop photo" data-img="holes" data-box="32,22,32,34" data-w="500" style="left:1350px;top:120px;--r:1.4deg"></div>
+  <div class="tag" style="left:1370px;top:82px;transform:rotate(2deg)">With holes</div>
+  <div class="crop photo" data-img="dummies" data-box="20,14,66,74" data-w="860" style="left:850px;top:470px;--r:.8deg"></div>
+  <div class="tag" style="left:860px;top:432px;transform:rotate(-2deg)">Dummies for both teams</div>
+  <div class="foot">Detailed Postgame v5 · hanturaya</div>
+</section>
+
+<!-- 5. Camera, trails, snow -->
 <section class="d" id="d4">
   <div class="bg" data-bg="street"></div><div class="vig"></div>
   <div class="abs kicker" style="left:96px;top:88px">New in v5: camera, trails, snow</div>
@@ -250,13 +281,21 @@ html.clear, html.clear body { background: transparent; }
   <div class="sheet" id="sheetgrid"></div>
 </section>
 
-<!-- TRAILER: transparent captions (cap01..cap10, lower left, above y=900), opaque title and end cards -->
+<!-- TRAILER: transparent captions (cap01..cap12, lower left, above y=900), opaque title and end cards -->
 <section class="d" id="cap"><div class="cap"><div class="t" id="capt"></div><div class="band" id="capb"><div class="s" id="caps"></div></div></div></section>
 <section class="d card" id="title">
   <div class="bg" data-bg="city"></div><div class="vig"></div>
   <div class="tag" style="left:96px;top:320px;transform:rotate(-2deg);font-size:44px;padding:8px 22px 5px">by hanturaya</div>
   <div class="abs h1" style="left:96px;top:410px;width:1800px;font-size:124px;line-height:1;white-space:nowrap">Detailed <em>Postgame</em> <span class="hl">V5</span></div>
-  <div class="abs body" style="left:96px;top:700px;width:1500px;font-size:44px">Every number, every player, and the whole match replayed on a 3D city.</div>
+  <div class="abs body" style="left:96px;top:700px;width:1500px;font-size:44px">Review a match on a 3D city map, even after its replay has expired.</div>
+</section>
+<section class="d card" id="coach">
+  <div class="bg" data-bg="expired"></div><div class="vig"></div>
+  <div class="tag" style="left:96px;top:150px;transform:rotate(-2deg);font-size:44px;padding:8px 22px 5px">Made for coaches</div>
+  <div class="abs h1" style="left:96px;top:240px;width:860px;font-size:74px;line-height:1.1;white-space:nowrap">Replay expired?<br><span class="hl">Review it anyway</span></div>
+  <div class="abs body" style="left:96px;top:560px;width:740px;font-size:38px;margin-top:-60px">Match Replay does not need the game's replay download. It works as long as <b>deadlock-api.com</b> has the match.</div>
+  <div class="crop photo" data-img="expired" data-box="0,0,100,100" data-w="920" style="left:930px;top:150px;--r:1.2deg"></div>
+  <div class="crop photo" data-img="exptag" data-box="0,0,100,100" data-w="560" style="filter:brightness(1.7);left:1180px;top:790px;--r:-1.8deg"></div>
 </section>
 <section class="d card" id="end">
   <div class="bg" data-bg="finale"></div><div class="vig"></div>
@@ -269,20 +308,22 @@ html.clear, html.clear body { background: transparent; }
 
 <script>
 const SRC = { 'final': 'src/board_v4_final.png', 'hover': 'src/board_v4_hover.png', 'rows': 'src/board_v4_rows.png', 'item': 'src/board_v4_item.png', 'breakdown': 'src/board_v4_breakdown.png', 'foot': 'src/board_v4_foot.png',
-  'city': 'src/replay_city.jpg', 'street': 'src/replay_street.jpg', 'cube': 'src/replay_cube.jpg', 'late': 'src/replay_late.jpg', 'trails': 'src/replay_trails.jpg', 'combo': 'src/replay_combo.jpg', 'map2d': 'src/replay_map2d.jpg', 'finale': 'src/replay_finale.jpg',
+  'city': 'src/replay_city.jpg', 'street': 'src/replay_street.jpg', 'cube': 'src/replay_cube.jpg', 'late': 'src/replay_late.jpg', 'trails': 'src/replay_trails.jpg', 'combo': 'src/replay_combo.jpg', 'map2d': 'src/replay_map2d.jpg', 'finale': 'src/replay_finale.jpg', 'holes': 'src/replay_holes.jpg', 'walls': 'src/replay_walls.jpg', 'expired': 'src/replay_expired.jpg', 'exptag': 'src/replay_expired_tag.png', 'dummies': 'src/replay_dummies.jpg',
   'bend': 'src/board_v5_end.jpg', 'bhover': 'src/board_v5_hover.jpg', 'bbreak': 'src/board_v5_breakdown.jpg' };
-const SHEET = ['1_cover', '2_match_replay', '3_hero_statuses', '4_camera_trails_snow', '5_the_board', '6_damage_breakdown', '7_row_stats', '8_items', '9_exact_numbers', '10_soul_lead_graph', '11_install', '1b_banner_wide'];
+const SHEET = ['1_cover', '2_for_coaches', '3_match_replay', '4_hero_statuses', '5_holes_and_dummies', '6_camera_trails_snow', '7_the_board', '8_damage_breakdown', '9_row_stats', '10_items', '11_exact_numbers', '12_soul_lead_graph', '13_install', '1b_banner_wide'];
 const CAPS = {
   '01': ['Every number, every player', 'souls, damage, healing, items - hover the graph to rewind the board'],
   '02': ['Damage breakdown', 'every source, on one scale'],
   '03': ['New: Match Replay', 'the whole match on a 3D city'],
-  '04': ['Down to the street', 'turn, tilt, zoom'],
-  '05': ['Hero statuses', 'stuns, sleeps, silences - and the ability that did it'],
-  '06': ['Cube comes first', "an ally in Viscous's cube"],
-  '07': ['Then ultimates', 'and the game-changing items and abilities'],
-  '08': ['Trails and kill feed', 'paths, buildings, mid-boss, urn'],
-  '09': ['2D or 3D', ''],
-  '10': ['Winter is here', 'snow like the ESC menu - toggle it in settings'] };
+  '04': ['Down to the rooftops', 'turn, tilt, zoom'],
+  '05': ['See through the walls', 'buildings open up around every hero'],
+  '06': ['Plan with dummies', 'drop any hero on the map, for either team'],
+  '07': ['Hero statuses', 'stuns, sleeps, silences - and the ability that did it'],
+  '08': ['Cube comes first', "an ally in Viscous's cube"],
+  '09': ['Then ultimates', 'and the game-changing items and abilities'],
+  '10': ['Trails and kill feed', 'paths, buildings, mid-boss, urn'],
+  '11': ['2D or 3D', ''],
+  '12': ['Winter is here', 'snow like the ESC menu - toggle it in settings'] };
 const p = new URLSearchParams(location.search).get('p') || 'd1';
 const imgs = {};
 function load(k) { return new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = SRC[k]; }); }

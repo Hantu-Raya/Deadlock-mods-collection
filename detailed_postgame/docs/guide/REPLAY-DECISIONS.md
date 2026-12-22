@@ -257,7 +257,7 @@ Earlier code sizes, for reading old notes: 2,168, 2,244, 2,240 (md5 `7efa2b287eb
 
 ### See-through holes
 
-- User 2026-12-22: a hero or button behind a wall is hidden, "so that why I have the dithering hole idea"; holes for the followed hero and the dummies, with a setting for all. The FOLLOW cut stays.
+- User 2026-12-22: a hero or button behind a wall is hidden, "so that why I have the dithering hole idea"; holes for the followed hero and the dummies, with a setting for all. The FOLLOW cut stays. Later that day: "make sure the hole is set to all heroes as default"; a choice lasts until the game closes.
 - How: `writeHoles` paints the whole view squeezed into `HOLE_MAP` (0.35 x 0.043 of it) at the top left, before the city; each layer reads its pixel there from t5 (what is painted so far) and drops it, dithered. Red is 0 inside a hole and 1 outside, green the lowest layer opened (`HOLE_UP` over the feet; higher at the rim, so a hole is a cone). `HOLE_MAX` 24.
 - Holes that stayed, speckled walls, half a city (user: "sometimes the hole will remain there for some reason"; live 2026-12-22). Two causes:
   - The game refreshes t5 only under the panel it is about to blend. Zoomed out, no layer reaches the strip, so they read an old copy. Fix: an Image in the city's blend exactly over the strip, made before the layers; it paints nothing.

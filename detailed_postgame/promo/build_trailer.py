@@ -1,10 +1,11 @@
-"""Join the v5 trailer: the title card, the recorded clips with their captions, the end card.
+"""Join the v5 trailer: the title card, the coaches card, the recorded clips with their captions, the end card.
 
-Needs promo/rec/board_raw.mp4 and replay_raw.mp4 (local, not in git) and out/trailer/*.png
+Needs promo/rec/board_raw.mp4, replay_raw.mp4 and replay_marks.json (local, not in git) and out/trailer/*.png
 (node detailed_postgame/promo/render.cjs trailer). Writes out/trailer/detailed_postgame_v5_trailer.mp4 and the smaller
 _upload.mp4.
 Usage: py detailed_postgame/promo/build_trailer.py
 """
+import json
 import os
 import subprocess as sp
 
@@ -12,15 +13,23 @@ HERE = os.path.dirname(os.path.abspath(__file__)).replace(os.sep, '/')
 PR_ = HERE + '/rec/'
 TR = HERE + '/out/trailer/'
 XF = 0.45   # crossfade, s
+MARKS = {m[0].split()[-1]: m[1] for m in json.load(open(PR_ + 'replay_marks.json'))}   # when each replay shot starts
+
+
+def shot(name, length, cap, skip=0.6):
+    return ('replay_raw.mp4', round(MARKS[name] + skip, 2), length, cap)
+
+
 # clip, start, length (s), caption
-SEG=[('board_raw.mp4',3.6,8.0,'cap_01'),('board_raw.mp4',13.9,5.5,'cap_02'),('replay_raw.mp4',16.9,7.2,'cap_03'),('replay_raw.mp4',44.9,7.2,'cap_04'),
-     ('replay_raw.mp4',24.7,6.5,'cap_05'),('replay_raw.mp4',31.8,6.4,'cap_06'),('replay_raw.mp4',38.8,5.5,'cap_07'),('replay_raw.mp4',52.9,7.4,'cap_08'),
-     ('replay_raw.mp4',61.0,6.4,'cap_09'),('replay_raw.mp4',68.0,8.4,'cap_10')]
-ZOOM={4:1.45,5:1.45,6:1.35}   # SEG indices: combo, cube, night
-def build_trailer(out, use_caps=True, title=3.0, endd=4.0):
+SEG = [('board_raw.mp4', 3.6, 7.6, 'cap_01'), ('board_raw.mp4', 13.9, 5.5, 'cap_02'), shot('city', 6.8, 'cap_03'), shot('street', 6.8, 'cap_04'),
+       shot('holes', 7.8, 'cap_05'), shot('dummies', 8.6, 'cap_06'), shot('combo', 6.2, 'cap_07'), shot('cube', 6.2, 'cap_08'),
+       shot('night', 5.2, 'cap_09'), shot('trails', 7.0, 'cap_10'), shot('map2d', 5.8, 'cap_11'), shot('finale', 7.8, 'cap_12')]
+ZOOM = {4: 1.3, 6: 1.45, 7: 1.45, 8: 1.35}   # SEG indices: holes, combo, cube, night
+def build_trailer(out, use_caps=True, title=2.8, coach=5.0, endd=4.0):
     ins=[]; fc=[]; labels=[]; k=0
     if use_caps and os.path.exists(TR+'title.png'):
         ins+=['-loop','1','-t',str(title),'-i',TR+'title.png']; fc.append(f'[0:v]scale=1920:1080,fps=60,format=yuv420p,setsar=1[s0]'); labels.append(('s0',title)); k=1
+        ins+=['-loop','1','-t',str(coach),'-i',TR+'coach.png']; fc.append('[1:v]scale=1920:1080,fps=60,format=yuv420p,setsar=1[s1]'); labels.append(('s1',coach)); k=2
     for i,(src,st,du,cap) in enumerate(SEG):
         ins+=['-ss',str(st),'-t',str(du),'-i',PR_+src]; vi=k; k+=1
         lab=f's{len(labels)}'

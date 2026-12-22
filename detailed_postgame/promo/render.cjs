@@ -1,12 +1,12 @@
 // Renders promo.html's designs to out/*.png (1920x1080) and out/*.jpg (1280x720, for upload),
 // then out/_overview.jpg (contact sheet). The wide banner (1b, 1920x480) is also a 1920x480 jpg.
-// The trailer overlays go to out/trailer/ (title.png, end.png opaque; cap_01..cap_10.png transparent, omitBackground). Playwright comes from the preset builder checkout.
-// Usage: node detailed_postgame/promo/render.cjs [dN|wide|trailer]   (no argument renders everything)
+// The trailer overlays go to out/trailer/ (title.png, coach.png, end.png opaque; cap_01..cap_12.png transparent, omitBackground). Playwright comes from the preset builder checkout.
+// Usage: node detailed_postgame/promo/render.cjs [dN|dc|dh|wide|trailer]   (no argument renders everything)
 const { chromium } = require('D:/web/hp-colors-preset-builder/node_modules/playwright');
 const path = require('path');
 const fs = require('fs');
-const JOBS = [['d1', '1_cover'], ['d2', '2_match_replay'], ['d3', '3_hero_statuses'], ['d4', '4_camera_trails_snow'], ['d5', '5_the_board'], ['d6', '6_damage_breakdown'], ['d7', '7_row_stats'], ['d8', '8_items'], ['d9', '9_exact_numbers'], ['d10', '10_soul_lead_graph'], ['d11', '11_install']];
-const TRAILER = [['title', 'title'], ['end', 'end'], ...Array.from({ length: 10 }, (_, i) => { const n = String(i + 1).padStart(2, '0'); return ['cap' + n, 'cap_' + n]; })];
+const JOBS = [['d1', '1_cover'], ['dc', '2_for_coaches'], ['d2', '3_match_replay'], ['d3', '4_hero_statuses'], ['dh', '5_holes_and_dummies'], ['d4', '6_camera_trails_snow'], ['d5', '7_the_board'], ['d6', '8_damage_breakdown'], ['d7', '9_row_stats'], ['d8', '10_items'], ['d9', '11_exact_numbers'], ['d10', '12_soul_lead_graph'], ['d11', '13_install']];
+const TRAILER = [['title', 'title'], ['coach', 'coach'], ['end', 'end'], ...Array.from({ length: 12 }, (_, i) => { const n = String(i + 1).padStart(2, '0'); return ['cap' + n, 'cap_' + n]; })];
 const OUT = path.join(__dirname, 'out');
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
