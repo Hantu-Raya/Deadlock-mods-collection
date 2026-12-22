@@ -156,13 +156,14 @@ test('the report marks file-time estimates for stages built without timing.json'
 test('build.js writes <stage>/timing.json (steps, suite outcome, failure) and timing.js reads it first', async () => {
   const build = require('../tools/build');
   const { repoPaths } = require('../tools/lib/projects');
+  const { toolPaths } = require('../../tools/source2');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hpv3-timing-build-'));
   try {
     const paths = repoPaths(root);
     fs.mkdirSync(path.join(paths.v3, 'panorama', 'scripts'), { recursive: true });
     fs.mkdirSync(path.join(paths.v3, 'tests'), { recursive: true });
     fs.writeFileSync(path.join(paths.v3, 'tests', 'a.test.js'), '');
-    for (const f of [paths.vpkToolCandidates[1], paths.viewerCandidates[0]]) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'exe'); }
+    for (const f of [toolPaths(root).vpkTools[1], toolPaths(root).viewers[0]]) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'exe'); }
     let clock = Date.parse('2026-11-13T10:00:00Z');
     const suiteArgs = [];
     const deps = {

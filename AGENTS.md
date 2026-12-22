@@ -59,7 +59,8 @@ panorama/{layout,scripts,styles,images} -> sr2compiler -> <staging>_compiled -> 
 - The game is at `F:\SteamLibrary`; `G:` is stale. PowerShell builds find it with `Get-DeadlockAddonsPath` (`$env:DEADLOCK_ADDONS` overrides), Node tools with `discoverDeadlock`.
 - Repeat HP Colors v3 builds are quick because a passing test suite is cached. If the suite fails, every build runs all of it again (about two minutes), so fix the failing test first.
 - Only one compile may run at a time. The PowerShell pipeline takes a lock; Node builds do not.
-- Porting a `.ps1` build to Node: reuse `hp_colors_rewrite_v3/tools/lib/toolchain.js`, prove the paks are byte-identical with `vpk-check.js diff`, then delete the script.
+- Node builds compile and pack through `tools/source2/` (`buildVpk` does it all; its header shows the call). Its tests: `node --test tools/source2/source2.test.js`.
+- Porting a `.ps1` build to Node: reuse `tools/source2/`, prove the paks are byte-identical with `vpk-check.js diff`, then delete the script.
 - Abilities: `--refresh-from-steam-tracking` only when you mean to update the baselines. The Python transforms edit text spans in huge files; do not add a full parser.
 - Edit the HP preset web builder only in `D:\web\hp-colors-preset-builder`.
 

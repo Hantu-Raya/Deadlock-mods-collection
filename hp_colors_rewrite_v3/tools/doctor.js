@@ -12,7 +12,9 @@ const path = require('node:path');
 const childProcess = require('node:child_process');
 const cli = require('./lib/cli');
 const { REPO, repoPaths, projectConfig, expandProjects } = require('./lib/projects');
-const { probeCompilerRuntime, findInstall, spawnNode, showrankCandidates, findShowrankCarrier } = require('./lib/toolchain');
+const { toolPaths, probeCompiler, findDeadlock, list } = require('../../tools/source2');
+const { spawnNode } = require('./lib/run');
+const { showrankCandidates, findShowrankCarrier } = require('./lib/showrank-carrier');
 const { readClientVersion, pinMismatchMessage, readPin } = require('./lib/pin');
 
 const MIN_NODE_MAJOR = 18;
@@ -61,7 +63,7 @@ const checks = {
 
   compiler(ctx) {
     const name = 'Source 2 compiler + .NET';
-    const probe = probeCompilerRuntime(ctx.paths.compiler, ctx);
+    const probe = probeCompiler(ctx.at.compiler, ctx);
     switch (probe.status) {
       case 'present': return result('compiler', name, 'PASS', probe.detail);
       case 'roll-forward': return result('compiler', name, 'WARN', probe.detail + '; the build sets it for the compiler process only',
@@ -75,7 +77,7 @@ const checks = {
 
   pref(ctx) {
     const name = 'sr2compiler/pref.json directory';
-    const file = ctx.paths.prefJson;
+    const file = path.join(path.dirname(ctx.at.compiler), 'pref.json');
     if (!ctx.fs.existsSync(file)) return result('pref', name, 'FAIL', `${file} not found`, 'Create sr2compiler/pref.json: {"directory": "<path to dota 2 beta (Source 2 tools)>"}.');
     let dir;
     try { dir = JSON.parse(ctx.fs.readFileSync(file, 'utf8')).directory; }
@@ -110,8 +112,8 @@ const checks = {
     return rows;
   },
 
-  vpk(ctx) { return toolCheck(ctx, 'vpk', 'vpkeditcli.exe', ctx.paths.vpkToolCandidates); },
-  viewer(ctx) { return toolCheck(ctx, 'viewer', 'Source2Viewer-CLI.exe', ctx.paths.viewerCandidates); },
+  vpk(ctx) { return toolCheck(ctx, 'vpk', 'vpkeditcli.exe', ctx.at.vpkTools); },
+  viewer(ctx) { return toolCheck(ctx, 'viewer', 'Source2Viewer-CLI.exe', ctx.at.viewers); },
 
   'showrank-dep'(ctx) {
     if (!ctx.projects.includes('showrank')) return [];
@@ -120,12 +122,11 @@ const checks = {
     const { addons, candidates } = showrankCandidates(ctx, ctx.install.steamInf, ctx.paths.showrankRepoVpk);
     const hint = 'Build ShowRank barebones (showrank_barebones_dir.vpk) or install it as pak89.';
     if (!candidates.length) return result('showrank-dep', name, 'FAIL', `neither ${path.join(addons, 'pak89_dir.vpk')} nor ${ctx.paths.showrankRepoVpk} exists`, hint);
-    const viewer = ctx.paths.viewerCandidates.find(f => ctx.fs.existsSync(f));
+    const viewer = ctx.at.viewers.find(f => ctx.fs.existsSync(f));
     if (!viewer) return result('showrank-dep', name, 'WARN', `${candidates[0]} present; contents not verified (no Source2Viewer-CLI)`, hint);
     // A candidate the viewer cannot read is skipped without a warning (unlike the build, which stops on it).
     const carrier = findShowrankCarrier(candidates, script, vpk => {
-      const r = ctx.spawnSync(viewer, ['-i', vpk, '--vpk_list'], { encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
-      return r.error || r.status !== 0 ? null : String(r.stdout || '').split(/\r?\n/);
+      try { return list(ctx, viewer, vpk).paths; } catch { return null; }
     });
     if (carrier) return result('showrank-dep', name, 'PASS', `${carrier} contains ${script}`);
     return result('showrank-dep', name, 'FAIL', `no candidate contains ${script}: ${candidates.join(', ')}`, hint);
@@ -199,7 +200,7 @@ function defaultDeps() {
 function runDoctor(opts, deps = defaultDeps()) {
   const root = deps.root || REPO;
   const paths = repoPaths(root);
-  const ctx = { ...deps, root, paths, projects: opts.projects || expandProjects(opts.project || 'all'), install: findInstall(deps, opts.steamInf) };
+  const ctx = { ...deps, root, paths, at: toolPaths(root), projects: opts.projects || expandProjects(opts.project || 'all'), install: findDeadlock(deps, opts.steamInf) };
   const ids = opts.only || CHECK_IDS;
   const results = [];
   for (const id of CHECK_IDS.filter(c => ids.includes(c))) {

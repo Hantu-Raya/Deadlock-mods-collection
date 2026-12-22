@@ -14,8 +14,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const childProcess = require('node:child_process');
-const toolchain = require('../hp_colors_rewrite_v3/tools/lib/toolchain');
+const source2 = require('../tools/source2');
 const { parseVpk, crc32 } = require('../hp_colors_rewrite_v3/tools/vpk-check');
 
 const REPO = path.resolve(__dirname, '..');
@@ -56,19 +55,11 @@ function parseArgs(argv) {
 }
 
 function defaultDeps() {
-  return {
-    fs,
-    spawn: childProcess.spawn,
-    spawnSync: childProcess.spawnSync,
-    env: process.env,
-    platform: process.platform,
+  return source2.nodeDeps({
     fetch: (...a) => fetch(...a),
     tmpdir: os.tmpdir,
-    newId: () => crypto.randomUUID().replace(/-/g, ''),
-    log: (...a) => console.log(...a),
-    now: () => Date.now(),
-    sleep: ms => new Promise(resolve => setTimeout(resolve, ms))
-  };
+    newId: () => crypto.randomUUID().replace(/-/g, '')
+  });
 }
 
 // Get-Date -Format 'MM_dd' (local time).
@@ -81,11 +72,12 @@ function dateTagOf(ms) {
 function resolveGamePak(opts, deps) {
   if (opts.gamePak) return path.resolve(opts.gamePak);
   let found = null;
-  try { found = toolchain.discoverDeadlock({ fs: deps.fs, env: deps.env, spawnSync: deps.spawnSync, platform: deps.platform }).steamInf; } catch { /* fall back */ }
+  try { found = source2.findDeadlock(deps).steamInf; } catch { /* fall back */ }
   return found ? path.join(path.dirname(found), 'pak01_dir.vpk') : DEFAULT_GAME_PAK;
 }
 
 function repoPaths(root, gamePak, dateTag) {
+  const tools = source2.toolPaths(root);
   const modSrc = path.join(root, 'abilities');
   const modCompiled = path.join(root, 'abilities_compiled');
   const spec = (name, archive, script, inputFile, compiled, behaviorState) => ({
@@ -101,8 +93,8 @@ function repoPaths(root, gamePak, dateTag) {
   return {
     root, modSrc, modCompiled,
     modScripts: path.join(modSrc, 'scripts'),
-    compiler: path.join(root, 'sr2compiler', 'New folder.exe'),
-    vpkToolCandidates: [path.join(root, 'passive_items_mod', 'compiler', 'vpkeditcli.exe'), path.join(root, 'vpk cli', 'vpkeditcli.exe')],
+    compiler: tools.compiler,
+    vpkToolCandidates: tools.vpkTools,
     stockPak01: gamePak,
     addons: path.join(path.dirname(gamePak), 'addons'),
     pakSpecs: [
@@ -133,7 +125,7 @@ function onPath(name, deps) {
 
 // Tool resolution, in the wrapper's order: vpkeditcli, py.exe, 7-Zip.
 function resolveTools(paths, deps) {
-  const vpkeditcli = toolchain.findTool(paths.vpkToolCandidates, 'vpkeditcli.exe', deps.fs);
+  const vpkeditcli = source2.findTool(paths.vpkToolCandidates, 'vpkeditcli.exe', deps.fs);
   let python = onPath('py.exe', deps);
   if (!python) {
     const local = deps.env.LOCALAPPDATA || '';
@@ -232,7 +224,7 @@ async function runAbilityScript(deps, ctx, scriptName, inputFile, attempts = 5) 
   let status = null;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     const r = deps.spawnSync(ctx.tools.python, [scriptName, inputFile], { cwd: ctx.paths.modScripts, stdio: 'inherit' });
-    status = toolchain.checkSpawn(r, scriptName);
+    status = source2.checkSpawn(r, scriptName);
     if (status === 0) return;
     if (attempt < attempts) {
       deps.log(`  [retry] ${scriptName} exited ${status}; retrying (${attempt}/${attempts})`);
@@ -253,26 +245,23 @@ function verifyBehaviorState(deps, ctx, inputFile, behaviorState) {
   const code = `import sys; sys.path.insert(0, r'${double(ctx.paths.modScripts)}'); from active import verify_behavior_state; sys.exit(0 if verify_behavior_state(r'${double(inputPath)}', expect_enabled=${expectEnabled}) else 1)`;
   deps.log(`[verify] behavior ${behaviorState} for ${inputFile}`);
   const r = deps.spawnSync(ctx.tools.python, ['-c', code], { stdio: 'inherit' });
-  if (toolchain.checkSpawn(r, 'python') !== 0) throw new Error(`Behavior state verification failed for ${inputFile} (${behaviorState})`);
+  if (source2.checkSpawn(r, 'python') !== 0) throw new Error(`Behavior state verification failed for ${inputFile} (${behaviorState})`);
 }
 
 // Invoke-AbilityCompiler: fresh abilities_compiled, both VData outputs required, then stock RERL injection
 // (the Dota compiler emits none for Deadlock icons; without it ~560 icon textures load on first HUD use).
 async function compileAbilities(deps, ctx, spec) {
   const { paths } = ctx;
-  deps.fs.rmSync(paths.modCompiled, { recursive: true, force: true });
   deps.log('[compile] abilities');
-  await toolchain.runSource2Compiler(deps, {
+  await source2.compile(deps, {
     compiler: paths.compiler,
-    sourceDir: paths.modSrc,
-    logDir: ctx.baselineDir,
-    outputDir: paths.modCompiled,
-    assets: ['scripts/abilities.vdata_c', 'scripts/abilities2.vdata_c'],
-    requireSummary: false,
-    timeoutMs: 180 * 1000
+    source: paths.modSrc,
+    logs: ctx.baselineDir,
+    outputs: ['scripts/abilities.vdata_c', 'scripts/abilities2.vdata_c'],
+    requireSummary: false
   });
   const r = deps.spawnSync(ctx.tools.python, [path.join(paths.modScripts, 'inject_stock_external_refs.py'), spec.compiledSource, path.join(paths.modScripts, spec.inputFile), ctx.stockVData], { stdio: 'inherit' });
-  if (toolchain.checkSpawn(r, 'inject_stock_external_refs.py') !== 0) throw new Error(`External reference injection failed for ${spec.inputFile}`);
+  if (source2.checkSpawn(r, 'inject_stock_external_refs.py') !== 0) throw new Error(`External reference injection failed for ${spec.inputFile}`);
 }
 
 // The packed pak must hold exactly scripts/abilities.vdata_c with the staged file's CRC and size.
@@ -280,8 +269,7 @@ function verifyPackedVpk(deps, spec, stagedFile) {
   const vpk = parseVpk(deps.fs.readFileSync(spec.vpkOut), spec.vpkOut);
   const listing = vpk.entries.map(e => e.path);
   const label = `${spec.name} VPK`;
-  toolchain.assertPackedAssets(listing, [PACKED_ASSET], [], label);
-  if (!toolchain.sameSet([PACKED_ASSET], listing)) throw new Error(`${label} asset set differs from exact contract (${PACKED_ASSET}): ${listing.join(', ')}`);
+  source2.checkContents(listing, { outputs: [PACKED_ASSET], label });
   const staged = deps.fs.readFileSync(stagedFile);
   const entry = vpk.entries[0];
   if (entry.size !== staged.length || entry.crc !== crc32(staged)) {
@@ -296,7 +284,7 @@ function stageAndPack(deps, ctx, spec) {
   fsx.mkdirSync(path.join(spec.stageDir, 'scripts'), { recursive: true });
   const staged = path.join(spec.stageDir, 'scripts', 'abilities.vdata_c');
   fsx.copyFileSync(spec.compiledSource, staged);
-  toolchain.vpkPack(deps, ctx.tools.vpkeditcli, spec.stageDir, spec.vpkOut);
+  source2.pack(deps, ctx.tools.vpkeditcli, spec.stageDir, spec.vpkOut);
   verifyPackedVpk(deps, spec, staged);
 }
 
@@ -305,7 +293,7 @@ function compressVpk(deps, ctx, spec) {
   const archivePath = path.join(ctx.paths.addons, spec.archiveName);
   deps.fs.rmSync(archivePath, { force: true });
   deps.log(`[archive] ${spec.archiveName}`);
-  toolchain.compress7z(deps, ctx.tools.sevenZip, spec.vpkOut, archivePath, path.basename(spec.vpkOut));
+  source2.archive7z(deps, ctx.tools.sevenZip, spec.vpkOut, archivePath, path.basename(spec.vpkOut));
   return archivePath;
 }
 

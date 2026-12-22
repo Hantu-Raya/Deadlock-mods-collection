@@ -34,7 +34,7 @@ function readClientVersion(text) {
   return m ? Number(m[1]) : null;
 }
 
-// The installed-vs-pin mismatch text shared by game-data.js --check-installed, build.js and doctor.js (lib/toolchain.js re-exports both).
+// The installed-vs-pin mismatch text shared by game-data.js --check-installed, build.js and doctor.js.
 function pinMismatchMessage({ installed, pinned, steamInf }) {
   return `Installed game ClientVersion mismatch: installed=${installed} pinned=${pinned} (${steamInf}). ` +
     'Ways forward: rebase the pin to the installed build (node hp_colors_rewrite_v3/tools/game-data.js --check-upstream to review drift, ' +

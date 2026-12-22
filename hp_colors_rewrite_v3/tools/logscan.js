@@ -28,7 +28,7 @@ const crypto = require('node:crypto');
 const childProcess = require('node:child_process');
 const cli = require('./lib/cli');
 const { REPO, LANES: PROJECT_LANES, PROJECT_NAMES, projectConfig, stagePaths, repoPaths } = require('./lib/projects');
-const { discoverDeadlock } = require('./lib/toolchain');
+const { findDeadlock } = require('../../tools/source2');
 const { readClientVersion, readPinVersion } = require('./lib/pin');
 
 const USAGE = 'Usage: node hp_colors_rewrite_v3/tools/logscan.js [--file <console.log> | --installed-steam-inf <steam.inf>] [--since-boot] [--only errors|hpv3|timing] [--all-warnings] [--json] [--follow]';
@@ -76,7 +76,7 @@ function parseArgs(argv) {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// Finding console.log: --file, else the Deadlock install from lib/toolchain.js discoverDeadlock (the same
+// Finding console.log: --file, else the Deadlock install from tools/source2 findDeadlock (the same
 // order build.js and doctor.js use: --installed-steam-inf, HPV3_STEAM_INF / HPV3_DEADLOCK_DIR, the Steam
 // libraries, a drive scan); the log is game/citadel/console.log beside its steam.inf.
 // ---------------------------------------------------------------------------------------------------
@@ -88,7 +88,7 @@ function defaultDeps() {
 }
 
 function discoverInstall(opts, deps) {
-  try { return discoverDeadlock({ flag: opts.steamInf || null, fs: deps.fs, env: deps.env || {}, spawnSync: deps.spawnSync, platform: deps.platform }); }
+  try { return findDeadlock(deps, opts.steamInf || null); }
   catch (error) { return { steamInf: null, source: 'none', tried: ['(discovery failed: ' + error.message + ')'] }; }
 }
 

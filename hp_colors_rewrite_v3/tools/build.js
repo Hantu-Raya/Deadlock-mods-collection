@@ -10,11 +10,11 @@
 // All three lanes are build-only: a build without --skip-deploy is refused.
 const fs = require('node:fs');
 const path = require('node:path');
-const childProcess = require('node:child_process');
+const { buildVpk, nodeDeps, findTools, findDeadlock, list, checkSpawn, outputLines } = require('../../tools/source2');
 const cli = require('./lib/cli');
 const { REPO, repoPaths, projectConfig, stagePaths, expandProjects } = require('./lib/projects');
-const { findTool, findInstall, spawnNode, showrankCandidates, findShowrankCarrier, checkSpawn, outputLines, vpkPack, packedVpkTree, stripListing,
-  assertPackedAssets, sameSet, listFilesRelative, runSource2Compiler } = require('./lib/toolchain');
+const { spawnNode } = require('./lib/run');
+const { showrankCandidates, findShowrankCarrier } = require('./lib/showrank-carrier');
 const { cacheEnabled, passDir: suitePassDir, isoLocal, passLine } = require('./suite-cache');
 
 // The one spelling of the stage mode folders (stagePaths names the folder after the mode).
@@ -50,21 +50,6 @@ function parseArgs(argv) {
   return opts;
 }
 
-function defaultDeps() {
-  return {
-    fs,
-    spawn: childProcess.spawn,
-    spawnSync: childProcess.spawnSync,
-    env: process.env,
-    execPath: process.execPath,
-    platform: process.platform,
-    log: (...a) => console.log(...a),
-    warn: message => console.warn(`WARNING: ${message}`),
-    now: () => Date.now(),
-    sleep: ms => new Promise(resolve => setTimeout(resolve, ms))
-  };
-}
-
 // ---- process helpers -------------------------------------------------------------------------
 
 // `& node <script> <args>`; returns the exit status. capture: stdout captured as lines (stderr shown).
@@ -92,7 +77,7 @@ function testFiles(fsx, dir) {
     .map(e => path.join(dir, e.name)));
 }
 
-// ---- packaging helpers (ported from scripts/source2_package_pipeline.ps1) ----------------------
+// ---- stage cleanup ---------------------------------------------------------------------------
 
 // Assert-PathUnderRoot + Remove-TreeUnderRoot.
 function assertPathUnderRoot(target, rootPath, platform = process.platform) {
@@ -144,32 +129,6 @@ function runLaneTests(deps, lane, env, tapFile = null) {
   const dir = path.join(lane, 'tests');
   const result = deps.spawnSync(deps.execPath, ['--test', ...(tapFile ? tapReporters(tapFile) : []), ...testFiles(deps.fs, dir)], { env, stdio: 'inherit' });
   if (checkSpawn(result, 'node --test') !== 0) throw new Error(`Staged VM tests failed: ${dir}`);
-}
-
-// Runs the Source 2 compiler on stageSource (lib/toolchain.js runSource2Compiler): logs in the stage, the
-// "0 failed" summary and every required output required, Press-any-key / ReadKey exits handled there.
-function runCompiler(deps, paths, { stage, stageSource, compiled, assets }) {
-  return runSource2Compiler(deps, { compiler: paths.compiler, sourceDir: stageSource, logDir: stage, outputDir: compiled, assets });
-}
-
-// Invoke-HpV3CompileAndPack: compile, exact compiled set, pack, exact packed set.
-// `mark(step)` (optional) starts the compile, pack and verify steps of the build's timing.json.
-async function compileAndPack(deps, paths, { stage, stageSource, compiled, vpk, assets, forbidden, vpkTool, viewer, label, mark = () => {} }) {
-  mark('compile');
-  await runCompiler(deps, paths, { stage, stageSource, compiled, assets });
-  const actual = listFilesRelative(deps.fs, compiled);
-  if (!sameSet(assets, actual)) throw new Error(`Compiled asset set differs from exact ${label} contract: ${actual.join(', ')}`);
-  mark('pack');
-  vpkPack(deps, vpkTool, compiled, vpk);
-  mark('verify');
-  const listing = packedVpkTree(deps, vpkTool, vpk, viewer).map(l => l.trim()).filter(Boolean);
-  setContent(deps.fs, path.join(stage, 'vpk-listing.full.txt'), listing);
-  const tree = stripListing(listing);
-  assertPackedAssets(tree, assets, forbidden, label);
-  if (!sameSet(assets, tree)) throw new Error(`VPK asset set differs from exact ${label} contract: ${tree.join(', ')}`);
-  setContent(deps.fs, path.join(stage, 'vpk-listing.txt'), tree);
-  deps.log(`VPK exact asset set (${tree.length}):`);
-  for (const line of tree) deps.log(line);
 }
 
 // ---- lane builds -----------------------------------------------------------------------------
@@ -250,9 +209,9 @@ const LANE_HOOKS = Object.freeze({
   }),
   showrank: Object.freeze({
     // The ShowRank dependency must carry the runtime these layouts call: the installed pak89 or the repo build.
-    verifyDependency({ deps, config, install, vpkTool, viewer, paths }) {
+    verifyDependency({ deps, config, install, viewer, paths }) {
       const { addons, candidates } = showrankCandidates(deps, install.steamInf, paths.showrankRepoVpk);
-      const carrier = findShowrankCarrier(candidates, config.showrankScript, candidate => packedVpkTree(deps, vpkTool, candidate, viewer),
+      const carrier = findShowrankCarrier(candidates, config.showrankScript, candidate => list(deps, viewer, candidate).paths,
         candidate => deps.warn(`ShowRank dependency ${candidate} does not contain ${config.showrankScript}`));
       if (!carrier) throw new Error(`ShowRank dependency missing: neither installed pak89_dir.vpk (${addons}) nor showrank_barebones_dir.vpk contains ${config.showrankScript}. Build/install ShowRank barebones first.`);
       deps.log(`ShowRank dependency verified: ${carrier}`);
@@ -263,7 +222,7 @@ const LANE_HOOKS = Object.freeze({
   })
 });
 
-async function buildProject(name, opts, deps = defaultDeps(), root = REPO) {
+async function buildProject(name, opts, deps = nodeDeps(), root = REPO) {
   const config = projectConfig(name, root);
   if (!opts.skipDeploy) throw new Error(config.skipDeployError);
   const now = deps.now || Date.now;
@@ -288,7 +247,7 @@ async function buildProjectSteps(name, opts, deps, root, config, mark, state) {
   const paths = repoPaths(root);
   mark('preflight');
   // Local installed-version guard is offline and runs before tool resolution or stage cleanup.
-  const install = findInstall(deps, opts.installedSteamInf);
+  const install = findDeadlock(deps, opts.installedSteamInf);
   if (install.steamInf) {
     deps.log(`Deadlock install: ${install.steamInf} (${install.source})`);
     const pinArgs = ['--check-installed', install.steamInf];
@@ -300,8 +259,7 @@ async function buildProjectSteps(name, opts, deps, root, config, mark, state) {
   const mode = modeOf(opts.debug);
   const s = stagePaths(config, mode);
   const hooks = LANE_HOOKS[name];
-  const vpkTool = findTool(paths.vpkToolCandidates, 'vpkeditcli.exe', fsx);
-  const viewer = findTool(paths.viewerCandidates, 'Source2Viewer-CLI.exe', fsx);
+  const tools = findTools(deps, root), { viewer } = tools;
 
   // Network is opt-in: resolve upstream HEAD once and fail before staging if any pin has drifted.
   if (hooks.checkUpstream && opts.checkUpstream) {
@@ -311,7 +269,7 @@ async function buildProjectSteps(name, opts, deps, root, config, mark, state) {
   mark('generators');
   for (const gen of config.generators) if (runNode(deps, gen.script, gen.args).status !== 0) throw new Error(gen.error);
 
-  if (hooks.verifyDependency) hooks.verifyDependency({ deps, config, install, vpkTool, viewer, paths });
+  if (hooks.verifyDependency) hooks.verifyDependency({ deps, config, install, viewer, paths });
 
   // Clean only this mode before compilation: stale outputs cannot count as success.
   mark('staging');
@@ -340,7 +298,7 @@ async function buildProjectSteps(name, opts, deps, root, config, mark, state) {
 
   // Compile input: the staged v3 tree with the lane's layouts laid over it.
   if (s.stageLane) fsx.cpSync(path.join(s.stageLane, 'panorama'), path.join(s.stageSource, 'panorama'), { recursive: true, force: true });
-  await compileAndPack(deps, paths, { ...s, assets: config.assets, forbidden: config.forbidden, vpkTool, viewer, label: config.label, mark });
+  await buildVpk(deps, { source: s.stageSource, vpk: s.vpk, logs: s.stage, outputs: config.assets, forbidden: config.forbidden, label: config.label, tools, mark });
 
   if (hooks.checkPacked) hooks.checkPacked({ deps, config, viewer, s });
   deps.log(config.complete(mode, s.vpk));
@@ -348,7 +306,7 @@ async function buildProjectSteps(name, opts, deps, root, config, mark, state) {
   return s.vpk;
 }
 
-async function main(argv = process.argv.slice(2), deps = defaultDeps()) {
+async function main(argv = process.argv.slice(2), deps = nodeDeps()) {
   const opts = parseArgs(argv);
   if (opts.help) { deps.log(USAGE); return 0; }
   for (const name of opts.projects) await buildProject(name, opts, deps);
@@ -360,6 +318,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  parseArgs, assertPathUnderRoot, removeTreeUnderRoot, runV3Suite, runCompiler, compileAndPack, buildProject, main, testFiles,
+  parseArgs, assertPathUnderRoot, removeTreeUnderRoot, runV3Suite, buildProject, main, testFiles,
   tapReporters, createStepTimer, LANE_ENV, LANE_HOOKS, USAGE
 };

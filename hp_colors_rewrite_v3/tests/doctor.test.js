@@ -6,9 +6,10 @@ const test = require('node:test');
 const path = require('node:path');
 const doctor = require('../tools/doctor');
 const { repoPaths } = require('../tools/lib/projects');
+const { toolPaths } = require('../../tools/source2');
 
 const ROOT = path.resolve(path.sep, 'fake-repo');
-const P = repoPaths(ROOT);
+const P = repoPaths(ROOT), AT = toolPaths(ROOT), PREF_JSON = path.join(path.dirname(AT.compiler), 'pref.json');
 const STEAM = path.resolve(path.sep, 'steam', 'citadel', 'steam.inf');
 const DOTA = path.resolve(path.sep, 'dota 2 beta');
 
@@ -32,14 +33,14 @@ const listRuntimes = (...versions) => versions.map(v => `Microsoft.NETCore.App $
 // A healthy machine; tests override pieces.
 function healthyFiles() {
   return {
-    [P.compiler]: 'exe',
-    [path.join(P.compilerDir, 'New folder.runtimeconfig.json')]: runtimeConfig(9),
-    [P.prefJson]: JSON.stringify({ directory: DOTA }),
+    [AT.compiler]: 'exe',
+    [path.join(path.dirname(AT.compiler), 'New folder.runtimeconfig.json')]: runtimeConfig(9),
+    [PREF_JSON]: JSON.stringify({ directory: DOTA }),
     [path.join(DOTA, 'game', 'dota', 'gameinfo.gi')]: '',
     [STEAM]: 'ClientVersion=1',
     [P.pin]: JSON.stringify({ commit: 'cc1878831d359fa8ed741db947835e331bbeec59', clientVersion: 1 }),
-    [P.vpkToolCandidates[0]]: 'exe',
-    [P.viewerCandidates[1]]: 'exe',
+    [AT.vpkTools[0]]: 'exe',
+    [AT.viewers[1]]: 'exe',
     [P.showrankRepoVpk]: 'vpk',
     [P.record]: JSON.stringify({ release: '3.7.0' }),
     [P.news]: JSON.stringify([{ id: 'a', release: '3.6.0' }, { id: 'b', release: '3.7.0' }, { id: 'c', release: '3.5.0' }])
@@ -105,15 +106,15 @@ test('compiler .NET: present PASS, only a higher major WARN (roll-forward), lowe
   assert.equal(one(run({}, { spawn: fakeSpawn({ dotnet: { status: 0, stdout: listRuntimes('8.0.33') } }) }), 'compiler').status, 'FAIL');
   assert.equal(one(run({}, { spawn: fakeSpawn({ dotnet: { status: null, error: new Error('ENOENT') } }) }), 'compiler').status, 'FAIL');
   const files = healthyFiles();
-  delete files[P.compiler];
+  delete files[AT.compiler];
   assert.equal(one(run({}, { files }), 'compiler').status, 'FAIL');
 });
 
 test('pref.json: directory must exist', () => {
   const files = healthyFiles();
-  files[P.prefJson] = JSON.stringify({ directory: path.resolve(path.sep, 'missing') });
+  files[PREF_JSON] = JSON.stringify({ directory: path.resolve(path.sep, 'missing') });
   assert.equal(one(run({}, { files }), 'pref').status, 'FAIL');
-  delete files[P.prefJson];
+  delete files[PREF_JSON];
   assert.equal(one(run({}, { files }), 'pref').status, 'FAIL');
 });
 
@@ -144,11 +145,11 @@ test('steam.inf: discovered install and installed-vs-pin side by side; absent or
 
 test('vpk and viewer: the wrappers\' Get-RepoToolPath candidates', () => {
   const files = healthyFiles();
-  delete files[P.vpkToolCandidates[0]];
+  delete files[AT.vpkTools[0]];
   const report = run({}, { files });
   assert.equal(one(report, 'vpk').status, 'FAIL');
   assert.equal(one(report, 'viewer').status, 'PASS');
-  files[P.vpkToolCandidates[1]] = 'exe';
+  files[AT.vpkTools[1]] = 'exe';
   assert.equal(one(run({}, { files }), 'vpk').status, 'PASS');
 });
 
@@ -195,7 +196,7 @@ test('--only limits checks; main prints table/json and exits 1 on FAIL', () => {
   assert.match(out[0], /Fix hints:\n {2}\[compiler\]/);
 
   out.length = 0;
-  deps.fs = fakeFs(Object.fromEntries(Object.entries(healthyFiles()).filter(([k]) => k !== P.compiler)));
+  deps.fs = fakeFs(Object.fromEntries(Object.entries(healthyFiles()).filter(([k]) => k !== AT.compiler)));
   assert.equal(doctor.main(['--installed-steam-inf', STEAM, '--json'], deps, s => out.push(s)), 1);
   const json = JSON.parse(out[0]);
   assert.equal(json.ok, false);

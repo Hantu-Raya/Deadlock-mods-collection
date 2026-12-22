@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, '..');
 const repo = path.dirname(root);
 // The build lives in tools/build.js (shared pipeline for all three lanes) and tools/lib/projects.js (contracts).
 const build = require(path.join(root, 'tools/build.js'));
+const { toolPaths } = require('../../tools/source2');
 const { repoPaths, projectConfig, stagePaths, HPV3_ASSETS, PROJECT_NAMES } = require(path.join(root, 'tools/lib/projects.js'));
 function temporary(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hpv3-wrapper-'));
@@ -80,7 +81,7 @@ function fakeRepo(dir) {
     for (const sub of ['panorama/scripts', 'tests']) fs.mkdirSync(path.join(lane, sub), { recursive: true });
     fs.writeFileSync(path.join(lane, 'tests', name + '.test.js'), '');
   }
-  for (const file of [paths.vpkToolCandidates[0], paths.viewerCandidates[0], paths.showrankRepoVpk]) {
+  for (const file of [toolPaths(dir).vpkTools[0], toolPaths(dir).viewers[0], paths.showrankRepoVpk]) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, 'stub');
   }
@@ -126,7 +127,7 @@ test('wrapper test discovery includes a newly added suite and excludes non-test 
           if (name === 'qollock.js' && args[1] === '--verify-inputs') return { status: 0, stdout: 'pin ok\n' + path.join(repoDir, 'pak03_dir.vpk') + '\n' };
           return { status: 0, stdout: '' };
         }
-        if (cmd === paths.viewerCandidates[0]) return { status: 0, stdout: 'panorama/scripts/showrank_barebones.vjs_c CRC:1 size:1\n' };
+        if (cmd === toolPaths(repoDir).viewers[0]) return { status: 0, stdout: 'panorama/scripts/showrank_barebones.vjs_c CRC:1 size:1\n' };
         if (cmd === 'dotnet') return { status: 1, stdout: '' };
         return { status: 1, error: new Error('unexpected ' + cmd) };
       },
@@ -168,6 +169,13 @@ test('the staged suite runs once per identical inputs and again after any input 
   fs.writeFileSync(path.join(other, 'panorama/x.js'), 'two');
   assert.equal(key(other, 'release'), key(stage, 'release'));
   assert.notEqual(key(stage, 'debug'), key(stage, 'release'), 'modes never share a pass');
+  // The build module outside the v3 tree, which the tooling suites run.
+  const without = key(stage, 'release');
+  fs.mkdirSync(path.join(dir, 'tools', 'source2'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'tools', 'source2', 'index.js'), 'one');
+  const withModule = key(stage, 'release'); assert.notEqual(withModule, without, 'tools/source2 is keyed');
+  fs.writeFileSync(path.join(dir, 'tools', 'source2', 'index.js'), 'two');
+  assert.notEqual(key(stage, 'release'), withModule, 'a change in it is a new key');
   // Inputs outside the v3 tree that the suite reads: the repo ignore rules (git check-ignore in the
   // build-evidence test) and every HPV3_* variable the suite's sources read.
   const before = key(stage, 'release');

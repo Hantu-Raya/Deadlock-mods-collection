@@ -8,7 +8,6 @@ const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 const build = require('./build-abilities');
-const toolchain = require('../hp_colors_rewrite_v3/tools/lib/toolchain');
 const { crc32 } = require('../hp_colors_rewrite_v3/tools/vpk-check');
 
 const READKEY_STDERR = 'Unhandled exception. System.InvalidOperationException: Cannot read keys when either application does not have a console\n   at System.ConsolePal.ReadKey(Boolean intercept)\n';
@@ -265,7 +264,7 @@ test('resolveTools: vpkeditcli, then Python, then 7-Zip, each refused when absen
   fs.rmSync(w.python);
   assert.throws(() => build.resolveTools(p, deps), /^Error: Python was not found on PATH or in the expected user install paths$/);
   fs.rmSync(w.vpkTool);
-  assert.throws(() => build.resolveTools(p, deps), /^Error: vpkeditcli\.exe not found\. Checked: .*passive_items_mod.*vpk cli/);
+  assert.throws(() => build.resolveTools(p, deps), /^Error: vpkeditcli\.exe not found\. Checked: .*vpk cli.*passive_items_mod/);
 });
 
 test('resolveTools: Python falls back to the LOCALAPPDATA launcher', t => {
@@ -409,7 +408,7 @@ test('behavior verification and RERL injection failures stop the build', async t
 
 test('packed listing: extra entries and a pak that differs from the staged file are refused', async t => {
   const extra = world(t, { packExtra: true });
-  await assert.rejects(runBuild(extra, ['--only', 'pak02']), /^Error: pak02 VPK asset set differs from exact contract \(scripts\/abilities\.vdata_c\): scripts\/abilities\.vdata_c, scripts\/extra\.vdata_c$/);
+  await assert.rejects(runBuild(extra, ['--only', 'pak02']), /^Error: pak02 VPK asset set differs from its exact contract \(missing: none; unexpected: scripts\/extra\.vdata_c\)$/);
   const corrupt = world(t, { packCorrupt: true });
   await assert.rejects(runBuild(corrupt, ['--only', 'pak03']), /^Error: pak03 VPK scripts\/abilities\.vdata_c differs from staged /);
   assert.ok(!corrupt.events.some(e => e.startsWith('7z')));
@@ -421,7 +420,7 @@ test('verifyPackedVpk: a pak without the VData is missing its required asset', t
   fs.writeFileSync(staged, 'x');
   const vpkOut = path.join(root, 'p.vpk');
   fs.writeFileSync(vpkOut, makeVpk({ 'scripts/other.vdata_c': Buffer.from('x') }));
-  assert.throws(() => build.verifyPackedVpk({ fs }, { name: 'pak02', vpkOut }, staged), /^Error: pak02 VPK missing required asset: scripts\/abilities\.vdata_c$/);
+  assert.throws(() => build.verifyPackedVpk({ fs }, { name: 'pak02', vpkOut }, staged), /^Error: pak02 VPK asset set differs from its exact contract \(missing: scripts\/abilities\.vdata_c;/);
 });
 
 test('archive listing must name the pak', async t => {
@@ -475,41 +474,4 @@ test('refresh refusals: bad SHA, non-KV3 body, wrong _include count', async t =>
   const sha = 'b'.repeat(40);
   await assert.rejects(build.refreshFromSteamTracking(deps(fakeFetch({ sha, commit: { message: 'x' } }, '<html>')), p, ['abilities.vdata']), /Unexpected upstream abilities\.vdata response/);
   await assert.rejects(build.refreshFromSteamTracking(deps(fakeFetch({ sha, commit: { message: 'x' } }, KV3 + BODY)), p, ['abilities.vdata']), /Expected exactly one root _include block in upstream abilities\.vdata, found 0/);
-});
-
-// ---- shared compiler runner, wrapper rules -----------------------------------------------------------
-
-test('runSource2Compiler (requireSummary=false): stops a compiler that keeps running after its outputs', async t => {
-  const root = tempRoot(t);
-  const compiler = path.join(root, 'c.exe');
-  fs.writeFileSync(compiler, 'exe');
-  const out = path.join(root, 'out');
-  const logs = [];
-  const spawn = (file, args, options) => {
-    fs.writeSync(options.stdio[1], 'compiling');
-    fs.mkdirSync(path.join(out, 'scripts'), { recursive: true });
-    fs.writeFileSync(path.join(out, 'scripts', 'a.vdata_c'), 'x');
-    const child = new EventEmitter();
-    child.kill = () => { child.killed = true; setImmediate(() => child.emit('exit', null, 'SIGTERM')); };
-    return child;
-  };
-  const deps = { fs, spawn, spawnSync: () => ({ status: 1 }), env: {}, log: m => logs.push(m), now: Date.now, sleep: () => new Promise(r => setImmediate(r)) };
-  await toolchain.runSource2Compiler(deps, { compiler, sourceDir: root, logDir: root, outputDir: out, assets: ['scripts/a.vdata_c'], requireSummary: false });
-  assert.deepEqual(logs, ['[WARN] Compiler produced output but did not exit; stopping wrapper.', '[WARN] Compiler exited -1 but output exists; continuing.']);
-});
-
-test('judgeCompile (requireSummary=false): outputs decide; exits are warnings', () => {
-  const base = { summaryLine: null, missing: [], stoppedAtPrompt: false, stdoutText: '', stderrText: '', requireSummary: false };
-  assert.equal(toolchain.judgeCompile({ ...base, exitCode: 0 }), null);
-  assert.equal(toolchain.judgeCompile({ ...base, exitCode: 5 }), '[WARN] Compiler exited 5 but output exists; continuing.');
-  assert.equal(toolchain.judgeCompile({ ...base, exitCode: null, stoppedAtPrompt: true }), '[WARN] Compiler exited -1 but output exists; continuing.');
-  assert.throws(() => toolchain.judgeCompile({ ...base, exitCode: 0, missing: ['scripts/a.vdata_c'] }), /^Error: Missing compiled outputs: scripts\/a\.vdata_c/);
-});
-
-test('archiveTable: Format-Table layout', () => {
-  const ms = new Date(2026, 10, 13, 0, 44, 31).getTime();
-  assert.equal(build.formatDateTime(ms), '11/13/2026 12:44:31 AM');
-  assert.equal(build.formatDateTime(new Date(2026, 0, 2, 13, 5, 9).getTime()), '1/2/2026 1:05:09 PM');
-  assert.equal(build.archiveTable([{ fullName: 'C:\\a\\x.7z', length: 5, mtimeMs: ms }, { fullName: 'C:\\long\\y.7z', length: 123456, mtimeMs: ms }]),
-    '\nFullName     Length LastWriteTime\n--------     ------ -------------\nC:\\a\\x.7z         5 11/13/2026 12:44:31 AM\nC:\\long\\y.7z 123456 11/13/2026 12:44:31 AM\n');
 });

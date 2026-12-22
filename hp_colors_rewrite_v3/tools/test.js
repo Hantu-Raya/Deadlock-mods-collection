@@ -27,7 +27,7 @@ const VARIANTS = VARIANT_NAMES;
 // Folders no cycle or test selection cares about (docs, scratch, build output): tools/dev.js reads the same list.
 const NON_SOURCE_DIRS = Object.freeze(['docs', 'issues', 'research', '.build', '.tmp']);
 // tools/lib files generate.js does not read (build and test tooling): every other tools/lib/*.js feeds the generator.
-const BUILD_TOOL_LIBS = Object.freeze(['projects', 'toolchain', 'cli', 'tap', 'run']);
+const BUILD_TOOL_LIBS = Object.freeze(['projects', 'showrank-carrier', 'cli', 'tap', 'run']);
 // tools/-relative generator inputs as a regex source (anchor it yourself): generate.js, menu-layout.js, tools/lib/*.js less the build tools.
 const GENERATOR_MODULE = 'tools\\/(?:generate|menu-layout|lib\\/(?!(?:' + BUILD_TOOL_LIBS.join('|') + ')\\.js$)[^/]+)\\.js$';
 // The lane folders as one regex alternative: a repo-relative path starts with one of them.
@@ -82,7 +82,9 @@ const RULES = [
   // Each tool's own suite (suites that require() a tool are added on top, never the full suites).
   { match: at('tools/build.js'), tests: ['build-tool', 'audit-tooling', 'timing'] }, // audit-tooling drives buildProject; timing checks timing.json
   { match: at('tools/doctor.js'), tests: ['doctor'] },
-  { match: at('tools/lib/toolchain.js'), tests: ['build-tool', 'doctor'] },
+  { match: at('tools/lib/showrank-carrier.js'), tests: ['build-tool', 'doctor'] },
+  // The repo's build module, outside the lanes (its own suite: node --test tools/source2/source2.test.js).
+  { match: /^tools\/source2\//, tests: ['build-tool', 'doctor', 'logscan'] },
   { match: at('tools/dev.js'), tests: ['dev-loop'] },
   { match: at('tools/logscan.js'), tests: ['logscan'] },
   { match: at('tools/timing.js'), tests: ['timing'] },
