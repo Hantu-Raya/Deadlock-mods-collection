@@ -1936,7 +1936,11 @@ function matchRosterPage(options = {}) {
 // Spinner in the badge's place while a rank is looked up. How this could break: no feedback at all; spinning beside a
 // badge; spinning for ever for a player without a rank; spinning in the hideout, or on after the leading context died.
 {
-  const withSpinners = (p) => { p.all.forEach((player) => {
+  // `pictures` holds the downloads back: 'held' leaves them running, otherwise each one ends at once.
+  const withSpinners = (p, pictures) => { p.all.forEach((player) => {
+    const image = player.bar.image, setImage = image.SetImage;
+    player.settle = (name) => image.htmlEvents[name](image);
+    image.SetImage = (url) => { setImage.call(image, url); if (url && pictures !== 'held') player.settle('ImageLoaded'); };
     const spinner = player.bar.image.parent.add(new Panel('Panel', { id: 'ShowRankBarebonesTopbarRankSpinner' }));
     let state = null; // collapsed in the layout, yet .visible reads true (as in game)
     Object.defineProperty(spinner, 'visible', { get: () => state !== false, set: (value) => { state = value; } });
@@ -1954,6 +1958,15 @@ function matchRosterPage(options = {}) {
 
   const q = matchRosterPage(), all = withSpinners(q); q.start(); q.h.advance(1);
   assert.deepStrictEqual([q.ranks(), all()], [q.accounts(), none], 'no spinner is left once every rank shows');
+  const slow = matchRosterPage(), loading = withSpinners(slow, 'held'); slow.start(); slow.h.advance(1);
+  assert.deepStrictEqual([slow.ranks(), loading()], [slow.accounts(), every], 'the spinner stays while the picture downloads');
+  slow.all[0].settle('ImageLoaded'); slow.all[1].settle('ImageFailedLoad');
+  assert.deepStrictEqual(loading(), every.map((value, index) => index > 1), 'a loaded or failed picture ends its own spinner');
+  slow.h.advance(6); assert.deepStrictEqual(loading(), none, 'a picture that never reports ends after the limit');
+  const cut = matchRosterPage(), stuck = withSpinners(cut, 'held'); cut.start(); cut.h.advance(0.14);
+  assert.ok(stuck().includes(true), 'pictures are loading when the context dies');
+  cut.h.killContext(cut.contexts[0]); cut.h.advance(20);
+  assert.deepStrictEqual(stuck(), none, 'the next context ends the picture spinners of the one that died');
   const hideout = matchRosterPage({ hideout: true }), idle = withSpinners(hideout); hideout.start(); hideout.h.advance(5);
   assert.deepStrictEqual(idle(), none, 'the hideout never spins');
   const dead = matchRosterPage(), left = withSpinners(dead); dead.all.forEach((player) => { player.connected = false; }); dead.start(); dead.h.advance(0.14);

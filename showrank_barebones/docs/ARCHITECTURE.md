@@ -56,7 +56,7 @@ Ranks appear at match start without Escape. The decision and its alternatives ar
 - **Panel order is not evidence.** The summary and `CitadelHudUnitIndicatorsV2` list players in their own order. Using the indicators' order passed in two replays and gave three heroes a teammate's rank in a live match.
 - Strangers' names are "..." in the first summary and never change in it. `renewMatchPanel` creates a new one after 0.4 s, then at doubling intervals up to 16 s, while a name is missing.
 - A hero's rank needs three equal reads, because the top bar names a placeholder hero for about 0.15 s.
-- While a rank is looked up, `updateMatchSpinners` shows `ShowRankBarebonesTopbarRankSpinner` in the badge's place, per hero. It ends with the badge or the service image, or after 10 s for a rank that stays unknown. The hideout shows none.
+- While a rank is looked up, `updateMatchSpinners` shows `ShowRankBarebonesTopbarRankSpinner` in the badge's place, per hero. It ends with the badge, or after 10 s for a rank that stays unknown. A service image needs a download, so `startRankLoad` keeps the spinner until `ImageLoaded` or `ImageFailedLoad`, at most 5 s. The hideout shows none.
 - Do not read the stock `RankedPlayerSummary` instance: it is not filled in every mode, is deleted at match start, and can still show the hideout.
 - Contexts of one match start together. A pass older than 2 s belongs to the map before, so a new context replaces it. The hero testing map does not carry `connectedToHideout`, so a pass runs there too.
 - Deadlock rebuilds the HUD just after a match loads, which can delete the leading context; the others check at `MATCH_BACKSTOP_DELAYS`.

@@ -337,6 +337,43 @@
         sum = accounts.length ? Math.round(sum / accounts.length) : 0;
         return sum ? {rank: Math.floor(sum / 6), subRank: sum % 6 + 1} : null;
     }
+    // The service image needs a download, so its spinner stays until the image is there, has failed, or the limit is over.
+    function endRankLoad(image) {
+        var load = image.__showrankBarebonesRankLoad;
+        if (load) {
+            image.__showrankBarebonesRankLoad = null;
+            if (isValid(load.spinner)) {
+                setShown(load.spinner, false);
+            }
+        }
+    }
+    function startRankLoad(image) {
+        // updateMatchSpinners links the top bar images; the other images have no spinner.
+        var link = image.__showrankBarebonesSpinner;
+        var load;
+        function end() {
+            if (isValid(image)) {
+                endRankLoad(image);
+            }
+        }
+        if (!link || !isValid(link.spinner) || typeof $.RegisterEventHandler !== "function") {
+            return;
+        }
+        // Once per pass: the handlers of a context that died may be gone.
+        if (!link.listening) {
+            $.RegisterEventHandler("ImageLoaded", image, end);
+            $.RegisterEventHandler("ImageFailedLoad", image, end);
+            link.listening = true;
+        }
+        load = {pass: link.pass, spinner: link.spinner};
+        image.__showrankBarebonesRankLoad = load;
+        setShown(link.spinner, true);
+        schedule(RANK_LOAD_LIMIT, function () {
+            if (isValid(image) && image.__showrankBarebonesRankLoad === load) {
+                endRankLoad(image);
+            }
+        });
+    }
     function setRankImage(record, account) {
         var image;
         if (!record || !isValid(record.rankImage)) {
@@ -345,6 +382,7 @@
         image = record.rankImage;
         try {
             if (showRankBadge(image, account && rankBadgeBox(image) ? matchRanks(image)[account] : null)) {
+                endRankLoad(image);
                 if (image.visible !== false) {
                     image.SetImage("");
                     image.visible = false;
@@ -355,6 +393,7 @@
             }
             // Presentation cache only: accounts are authorized by the caller, never by this image.
             if (!account) {
+                endRankLoad(image);
                 if (image.__showrankBarebonesRankAccount || image.visible !== false) {
                     image.SetImage("");
                 }
@@ -367,6 +406,7 @@
                         image.SetImage("");
                     }
                     image.__showrankBarebonesRankAccount = null;
+                    startRankLoad(image);
                     image.SetImage(rankImageUrl(account));
                     image.__showrankBarebonesRankAccount = account;
                 }
@@ -2566,6 +2606,7 @@
     var MATCH_TIME_LIMIT = 600;
     var MATCH_SPINNER_ID = "ShowRankBarebonesTopbarRankSpinner";
     var MATCH_SPINNER_LIMIT = 10;
+    var RANK_LOAD_LIMIT = 5;
     var MATCH_RENEW_FIRST = 0.4;
     var MATCH_RENEW_LAST = 16;
     function playerName(value) {
@@ -2875,7 +2916,7 @@
             showMatchAverages(shared, evidence);
         }
     }
-    // Each hero spins until the badge or the service image shows. The time limit is for players whose rank stays unknown.
+    // Each hero spins until the badge shows or the service image has loaded. The time limit is for players whose rank stays unknown.
     function updateMatchSpinners(shared, pass) {
         var searching = !pass.done && !pass.waiting && pass.elapsed < MATCH_SPINNER_LIMIT;
         var roots;
@@ -2883,6 +2924,7 @@
         var image;
         var spinner;
         var box;
+        var load;
         if (!searching && !pass.spinning) {
             return;
         }
@@ -2894,7 +2936,12 @@
             try {
                 if (isValid(spinner) && isValid(image)) {
                     box = image.__showrankBarebonesBadgeBox;
-                    setShown(spinner, searching && image.visible !== true && !(box && box.__showrankBarebonesShown));
+                    if (!image.__showrankBarebonesSpinner || image.__showrankBarebonesSpinner.pass !== pass) {
+                        image.__showrankBarebonesSpinner = {pass: pass, spinner: spinner, listening: false};
+                    }
+                    load = image.__showrankBarebonesRankLoad;
+                    setShown(spinner, !!(load && load.pass === pass) ||
+                        searching && image.visible !== true && !(box && box.__showrankBarebonesShown));
                 }
             } catch (ignore) {
             }
@@ -2944,6 +2991,10 @@
             if (shared.completedRoster) {
                 pass.done = true;
             } else if (!shared.escape) {
+                if (!pass.elapsed) {
+                    // The first read can already find ranks, and their images need the spinners linked.
+                    updateMatchSpinners(shared, pass);
+                }
                 readMatchRoster(shared, pass);
             }
             if (pass.done || pass.elapsed >= MATCH_TIME_LIMIT) {
