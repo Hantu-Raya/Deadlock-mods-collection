@@ -250,6 +250,13 @@
     function teamAverageImageUrl(accounts) {
         return RANK_API_BASE_URL + "/rank/image?account_ids=" + accounts.join(",") + "&format=" + RANK_IMAGE_FORMAT;
     }
+    // For panels their layout collapses: visible still reads true there, so the state is kept on the panel.
+    function setShown(panel, shown) {
+        if (panel.__showrankBarebonesShown !== shown) {
+            panel.visible = shown;
+            panel.__showrankBarebonesShown = shown;
+        }
+    }
     // Deadlock's own rank, drawn with its own badge. Each rank image has a box of the same size beside it, named after it.
     function rankBadgeBox(image) {
         var box = image.__showrankBarebonesBadgeBox;
@@ -304,11 +311,7 @@
                 }
                 centreNumeral(badge, rank.rank);
             }
-            // The layout collapses the box, but its visible property still reads true, so the state is kept here.
-            if (box.__showrankBarebonesShown !== !!rank) {
-                box.visible = !!rank;
-                box.__showrankBarebonesShown = !!rank;
-            }
+            setShown(box, !!rank);
             return !!rank;
         } catch (ignore) {
             return false;
@@ -2561,6 +2564,8 @@
     var MATCH_SETTLED_READS = 3;
     var MATCH_DONE_READS = 5;
     var MATCH_TIME_LIMIT = 600;
+    var MATCH_SPINNER_ID = "ShowRankBarebonesTopbarRankSpinner";
+    var MATCH_SPINNER_LIMIT = 10;
     var MATCH_RENEW_FIRST = 0.4;
     var MATCH_RENEW_LAST = 16;
     function playerName(value) {
@@ -2870,6 +2875,31 @@
             showMatchAverages(shared, evidence);
         }
     }
+    // Each hero spins until the badge or the service image shows. The time limit is for players whose rank stays unknown.
+    function updateMatchSpinners(shared, pass) {
+        var searching = !pass.done && !pass.waiting && pass.elapsed < MATCH_SPINNER_LIMIT;
+        var roots;
+        var index;
+        var image;
+        var spinner;
+        var box;
+        if (!searching && !pass.spinning) {
+            return;
+        }
+        pass.spinning = searching;
+        roots = findByClass(shared.documentRoot, TOPBAR_PLAYER_CLASS) || [];
+        for (index = 0; index < roots.length; index += 1) {
+            spinner = findChild(roots[index], MATCH_SPINNER_ID, "Panel");
+            image = findChild(roots[index], "ShowRankBarebonesTopbarRankImage", "Image");
+            try {
+                if (isValid(spinner) && isValid(image)) {
+                    box = image.__showrankBarebonesBadgeBox;
+                    setShown(spinner, searching && image.visible !== true && !(box && box.__showrankBarebonesShown));
+                }
+            } catch (ignore) {
+            }
+        }
+    }
     function runMatchRoster(shared, contextRoot) {
         var pass = {
             root: contextRoot,
@@ -2879,6 +2909,8 @@
             waiting: false,
             done: false,
             fresh: true,
+            // True at first, so that a pass which never searches ends the spinners of the one before.
+            spinning: true,
             summary: null,
             renewedAt: 0,
             renewAfter: MATCH_RENEW_FIRST,
@@ -2898,6 +2930,7 @@
                 }
                 pass.waiting = true;
                 pass.elapsed = 0;
+                updateMatchSpinners(shared, pass);
                 pass.delay = MATCH_HIDEOUT_DELAY;
                 schedule(pass.delay, tick);
                 return;
@@ -2916,12 +2949,14 @@
             if (pass.done || pass.elapsed >= MATCH_TIME_LIMIT) {
                 pass.done = true;
                 removeMatchPanel(pass);
+                updateMatchSpinners(shared, pass);
                 // The other contexts of this match start within moments; later ones belong to a new match.
                 schedule(MATCH_HIDEOUT_DELAY, function () {
                     pass.fresh = false;
                 });
                 return;
             }
+            updateMatchSpinners(shared, pass);
             pass.delay = pass.elapsed < 2 ? 0.1 : pass.elapsed < 120 ? 1 : 5;
             pass.elapsed += pass.delay;
             schedule(pass.delay, tick);

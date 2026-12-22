@@ -19,7 +19,7 @@ The barebones host owns one private top-bar evidence snapshot and one match-cent
 
 Panorama traversal and writes remain in the adapter code. A complete twelve-player pass scans each roster class once, reads each row hero once while building the model and once during atomic freshness validation, then allows one bounded replacement read if the panels changed. This reduced the measured complete-pass row reads from 156 to 24 and total text reads from 228 to 96 without changing the 14-callback schedule. Cache replay remains one topbar scan, no row scan, and no callbacks. Top-bar text alone never creates an account ID; only a Direct profile witness, the match roster or the previously verified pure `{ hero, account }` cache can fill a match.
 
-The host also owns one private ES5 Escape readiness module. Its single `classifyEscapeReadiness(input)` interface consumes explicit source, lifecycle, and roster-readiness facts and returns a closed preload, probe, replay, retry, finish, or stop decision. Passive top-bar evaluations remain blocked; initial open and close/reopen retry remain Explicit Escape intent. Barebones has no top-bar spinner/status surface, so every readiness decision forbids spinner writes. Panorama scans, schedules, Players-tab and row dispatches, rank and average writes, and native context cleanup remain in adapters.
+The host also owns one private ES5 Escape readiness module. Its single `classifyEscapeReadiness(input)` interface consumes explicit source, lifecycle, and roster-readiness facts and returns a closed preload, probe, replay, retry, finish, or stop decision. Passive top-bar evaluations remain blocked; initial open and close/reopen retry remain Explicit Escape intent. The Escape pass has no top-bar spinner or status, so every readiness decision forbids spinner writes. Panorama scans, schedules, Players-tab and row dispatches, rank and average writes, and native context cleanup remain in adapters.
 
 ## Initialization
 
@@ -39,7 +39,7 @@ The host also owns one private ES5 Escape readiness module. Its single `classify
 ## Runtime rules
 
 - Validate selected-account evidence through the shared identity policy at use time. Topbar text never invents accounts; only Direct witnesses, the match roster or a verified pure cache may fill a match. Reject duplicate heroes/accounts and stale targets; keep ambiguous ranks hidden.
-- Barebones has no topbar spinner/status surface. Preserve spinner-free readiness decisions and bounded retries; keep traversal/writes in adapters rather than duplicating roster policy in callers.
+- The Escape pass writes no topbar spinner or status; the only top bar spinner belongs to the match roster. Preserve spinner-free readiness decisions and bounded retries; keep traversal/writes in adapters rather than duplicating roster policy in callers.
 - Guard volatile panel APIs with `isValid` and narrow `try/catch`. Cache within the existing bounded passes and avoid unchanged image/class writes. Keep `$.Schedule` delays in seconds and retain ownership-token checks.
 - XML IDs/classes, runtime lookups, CSS, mocks and native-handler exports form one contract. Preserve `HeroName`, `TeamFriendly`/`TeamEnemy`, `GameTime`, `HealthVisible`, `Dead`, `Disconnected`, `PlayersTab`, `MainContents` and `Hud.ShowEscapeMenu`. Never rename stock binding IDs or replace engine-owned state with guesses.
 - Closure ADVANCED is authoritative, not readable-source syntax alone. `../../build_showrank_barebones.ps1` generates externs from every dotted property name in the composed readable runtime, plus explicit dynamic lookup keys; it asserts those object keys and protocol group IDs survive minification. Extend these checks when adding dynamic keys.
@@ -56,6 +56,7 @@ Ranks appear at match start without Escape. The decision and its alternatives ar
 - **Panel order is not evidence.** The summary and `CitadelHudUnitIndicatorsV2` list players in their own order. Using the indicators' order passed in two replays and gave three heroes a teammate's rank in a live match.
 - Strangers' names are "..." in the first summary and never change in it. `renewMatchPanel` creates a new one after 0.4 s, then at doubling intervals up to 16 s, while a name is missing.
 - A hero's rank needs three equal reads, because the top bar names a placeholder hero for about 0.15 s.
+- While a rank is looked up, `updateMatchSpinners` shows `ShowRankBarebonesTopbarRankSpinner` in the badge's place, per hero. It ends with the badge or the service image, or after 10 s for a rank that stays unknown. The hideout shows none.
 - Do not read the stock `RankedPlayerSummary` instance: it is not filled in every mode, is deleted at match start, and can still show the hideout.
 - Contexts of one match start together. A pass older than 2 s belongs to the map before, so a new context replaces it. The hero testing map does not carry `connectedToHideout`, so a pass runs there too.
 - Deadlock rebuilds the HUD just after a match loads, which can delete the leading context; the others check at `MATCH_BACKSTOP_DELAYS`.
@@ -69,6 +70,7 @@ Ranks appear at match start without Escape. The decision and its alternatives ar
 - The stats service image remains for an account without a game rank: outside a match, in placement, or in a mode without ranks. Its rank is the one after the last ranked match and can differ by a subrank.
 - Stock scales the badge to 25% and a class cannot override it. The top bar sets 18.75% inline in its layout; the other places keep 25%.
 - `NUMERAL_MARGINS` centres the division numeral. Deadlock's own offsets put it off the middle of the diamond on ranks 9 to 11.
+- The team averages sit below the stock team kills on the scoreboard. The missing alert moves down while the scoreboard is open.
 - A team average is the mean of the six game ranks, rounded half up. One unknown rank makes that team use the service's average.
 - The box is collapsed in the layout, but its `visible` property still reads true. The runtime keeps its own flag; do not compare `visible`.
 

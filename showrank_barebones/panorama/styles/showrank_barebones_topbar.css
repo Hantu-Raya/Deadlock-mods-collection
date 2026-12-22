@@ -18,6 +18,13 @@ CitadelHudTopBarPlayer,
 	z-index: 100;
 }
 
+/* Below the team averages while the scoreboard shows them. */
+.wants_scoreboard #ShowRankBarebonesNotificationRoot,
+.gScoreboardOpen #ShowRankBarebonesNotificationRoot
+{
+	margin-top: 226px;
+}
+
 #ShowRankBarebonesNotificationRoot .GenericAnnouncement
 {
 	opacity: 0;
@@ -111,13 +118,14 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankImageBadge
 	overflow: noclip;
 }
 
+/* Below the stock team kills (120px to 163px), one badge under each count. */
 .ShowRankBarebonesTeamAverageLayer
 {
 	width: 300px;
-	height: 84px;
+	height: 60px;
 	horizontal-align: center;
 	vertical-align: top;
-	margin-top: 118px;
+	margin-top: 162px;
 	z-index: 35;
 	ignore-parent-flow: true;
 	overflow: noclip;
@@ -144,13 +152,13 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankImageBadge
 .ShowRankBarebonesTeamAverageFriendlyImage
 {
 	horizontal-align: left;
-	margin-left: 26px;
+	margin-left: 49px;
 }
 
 .ShowRankBarebonesTeamAverageEnemyImage
 {
 	horizontal-align: right;
-	margin-right: 26px;
+	margin-right: 49px;
 }
 
 CitadelPlayersListEntry #MainContents
@@ -903,4 +911,31 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 {
 	horizontal-align: center;
 	vertical-align: center;
+}
+
+/* In the badge's place while the rank is looked up. The stock ring, on a dark disc so it reads on any portrait. */
+@keyframes 'ShowRankBarebonesSpin'
+{
+	0% { pre-transform-rotate2d: 0deg; }
+	100% { pre-transform-rotate2d: 360deg; }
+}
+CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
+{
+	width: 32px;
+	height: 32px;
+	horizontal-align: center;
+	vertical-align: top;
+	margin-top: 62px;
+	z-index: 60;
+	ignore-parent-flow: true;
+	border-radius: 50%;
+	background-color: #000000a0;
+	background-image: url("s2r://panorama/images/control_icons/spinner_png.vtex");
+	background-size: 90%;
+	background-position: center;
+	background-repeat: no-repeat;
+	animation-name: ShowRankBarebonesSpin;
+	animation-duration: 1.2s;
+	animation-timing-function: linear;
+	animation-iteration-count: infinite;
 }

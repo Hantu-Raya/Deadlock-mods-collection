@@ -22,8 +22,9 @@ A colour change on the profile page can need an edit in all three places. Two of
 | Profile card | Rank badge | 88 x 66; 68 x 51 in tooltips and the player context menu |
 | Top bar player | Rank badge | 48 x 31 box, 62 from the top; Deadlock's badge is drawn at 18.75% |
 | Top bar player | Missing indicator | Label 16 high, 11 px type |
-| Top bar | Team averages | 92 x 60 each, in a 300 x 84 layer |
-| Top bar | Missing toast | 205 from the top, 34 x 34 hero icons, 21 px title |
+| Top bar player | Rank spinner | 32 x 32, in the badge's place |
+| Top bar | Team averages | 92 x 60 each, in a 300 x 60 layer, 162 from the top |
+| Top bar | Missing toast | 205 from the top, 226 with the scoreboard open, 34 x 34 hero icons, 21 px title |
 | Escape player row | Rank badge | 72 x 47 |
 | Escape player row | Party stack | 22 x 22 icons, each overlapping the last by 9 |
 | Profile page | Rank badge | 88 x 66 in a 90 x 70 host |

@@ -1933,6 +1933,33 @@ function matchRosterPage(options = {}) {
   p.all.slice(1).forEach((player) => p.h.evaluate(player.bar.root)); p.h.advance(2); // the first match's leading context does not start again
   assert.deepStrictEqual(p.ranks(), p.accounts(), "the previous match's accounts do not survive");
 }
+// Spinner in the badge's place while a rank is looked up. How this could break: no feedback at all; spinning beside a
+// badge; spinning for ever for a player without a rank; spinning in the hideout, or on after the leading context died.
+{
+  const withSpinners = (p) => { p.all.forEach((player) => {
+    const spinner = player.bar.image.parent.add(new Panel('Panel', { id: 'ShowRankBarebonesTopbarRankSpinner' }));
+    let state = null; // collapsed in the layout, yet .visible reads true (as in game)
+    Object.defineProperty(spinner, 'visible', { get: () => state !== false, set: (value) => { state = value; } });
+    player.spins = () => state === true;
+  }); return () => p.all.map((player) => player.spins()); };
+  const none = new Array(12).fill(false), every = new Array(12).fill(true);
+  const p = matchRosterPage(), spinning = withSpinners(p);
+  p.all.forEach((player, index) => { if (index !== 6) player.steamName = '...'; }); p.start(); p.h.advance(0.05);
+  assert.deepStrictEqual(spinning(), every, 'every hero spins at once');
+  p.h.advance(0.35); assert.deepStrictEqual(spinning(), every.map((value, index) => index !== 6), 'a hero stops spinning when the badge shows');
+  p.all.forEach((player, index) => { player.steamName = index === 1 ? 'Renamed A' : index === 3 ? 'Renamed B' : ''; }); p.h.advance(3);
+  assert.deepStrictEqual(spinning(), none.map((value, index) => index === 1 || index === 3), 'only the heroes without a rank still spin');
+  p.h.advance(9); assert.deepStrictEqual(spinning(), none, 'a rank that is not found stops spinning after about 10 s');
+  p.h.advance(60); assert.deepStrictEqual(spinning(), none, 'and does not start again');
+
+  const q = matchRosterPage(), all = withSpinners(q); q.start(); q.h.advance(1);
+  assert.deepStrictEqual([q.ranks(), all()], [q.accounts(), none], 'no spinner is left once every rank shows');
+  const hideout = matchRosterPage({ hideout: true }), idle = withSpinners(hideout); hideout.start(); hideout.h.advance(5);
+  assert.deepStrictEqual(idle(), none, 'the hideout never spins');
+  const dead = matchRosterPage(), left = withSpinners(dead); dead.all.forEach((player) => { player.connected = false; }); dead.start(); dead.h.advance(0.14);
+  dead.h.killContext(dead.contexts[0]); dead.h.advance(14);
+  assert.deepStrictEqual(left(), none, 'another context ends the spinners when the leading one dies');
+}
 // Deadlock's own rank. How this could break: both badges drawn, or none; the service image still downloaded; a rank of 0
 // drawn as a badge; one player's badge left for the next; rows, cards and averages using another source than the top bar.
 {
