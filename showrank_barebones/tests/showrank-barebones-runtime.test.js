@@ -2398,6 +2398,12 @@ const TOTALS_URL = 'https://hantu-raya.github.io/deadlock-stats-bridge/hero-tota
   const other = harness(), plain = profile('777'); plain.root.add(new Panel('Panel', { id: 'ShowRankBarebonesCardStats' })); other.evaluate(plain.root); other.advance(10);
   assert.deepStrictEqual([plain.root.FindChildTraverse('ShowRankBarebonesCardChart'), other.pending()], [null, 0], 'other cards are not watched');
 }
+// The build runs this against each edition's own layouts. A panel inside a no-missing cut is gone there without an error.
+{
+  const read = (name) => fs.readFileSync(path.join(hostRoot, 'panorama', 'layout', `${name}.xml`), 'utf8').replace(/<!-- \[no-missing: cut begin\] -->[\s\S]*?<!-- \[no-missing: cut end\] -->/g, '');
+  for (const id of ['ShowRankBarebonesSettingsPage', 'ShowRankBarebonesTeamAverageLayer', 'ShowRankBarebonesAverageFriendlyImage', 'ShowRankBarebonesAverageEnemyImage']) assert.ok(read('citadel_hud_top_bar').includes(`id="${id}"`), `every edition's top bar has ${id}`);
+  for (const id of ['ShowRankBarebonesTopbarPlayerName', 'ShowRankBarebonesTopbarRankImage', 'ShowRankBarebonesTopbarRankImageBadge', 'ShowRankBarebonesTopbarRankSpinner']) assert.ok(read('citadel_hud_top_bar_player').includes(`id="${id}"`), `every edition's player card has ${id}`);
+}
 // The switch. How this could break: icons back after a restart; the HUD not hearing the profile page; a choice shown as saved that was not.
 {
   const settings = (host) => host.FindChildTraverse('ShowRankBarebonesSettingsPage');
