@@ -6,6 +6,7 @@ const path = require('node:path');
 const RUNTIME_PLACEHOLDER = '        /* PROFILE_STATS_COMMUNITY_RUNTIME: profile_stats_community/panorama/scripts/profile_stats_community.js */';
 const STYLE_PLACEHOLDER = '/* PROFILE_STATS_COMMUNITY_STYLES: profile_stats_community/panorama/styles/profile_stats_community.css */';
 const IDENTITY_POLICY_PLACEHOLDER = '    /* VIEWED_PROFILE_IDENTITY_POLICY: scripts/viewed-profile-identity-policy.js */';
+const MODULE_LINE = /^([ \t]*)\/\* RUNTIME_MODULE: ([\w-]+)\.js \*\/$/gm;
 
 function normalizeLf(source) {
   return source.replace(/\r\n?/g, '\n');
@@ -89,30 +90,60 @@ function composeProfileStatsCommunitySources(repositoryRoot) {
   };
 }
 
+function composeModules(repositoryRoot, template, modules) {
+  const newline = template.includes('\r\n') ? '\r\n' : '\n';
+  const listed = new Set();
+  const composed = normalizeLf(template).replace(MODULE_LINE, (line, indent, name) => {
+    if (listed.has(name)) {
+      throw new Error(`barebones runtime lists module ${name} twice`);
+    }
+    listed.add(name);
+    if (modules && !modules.includes(name)) {
+      return '';
+    }
+    const file = path.join(path.resolve(repositoryRoot), 'showrank_barebones', 'runtime', `${name}.js`);
+    if (!fs.existsSync(file)) {
+      throw new Error(`barebones runtime module is missing: ${file}`);
+    }
+    const source = fs.readFileSync(file, 'utf8');
+    assertText(`barebones runtime module ${name}`, source);
+    return normalizeLf(source).replace(/\n+$/, '').replace(/^(?=.)/gm, indent);
+  });
+  const unknown = (modules || []).filter((name) => !listed.has(name));
+  if (unknown.length) {
+    throw new Error(`barebones runtime does not list module ${unknown.join(', ')}`);
+  }
+  return composed.replace(/\n/g, newline);
+}
+
+function composeNestedProfileRuntime(profileSources) {
+  return composeText(
+    profileSources.runtimeTemplate,
+    '    /* viewed-profile identity policy is supplied by the barebones host */',
+    IDENTITY_POLICY_PLACEHOLDER,
+    'nested Profile Stats Community identity policy',
+  );
+}
+
+function composeBarebonesRuntime(repositoryRoot, template, modules) {
+  const profileSources = composeProfileStatsCommunitySources(repositoryRoot);
+  const host = composeText(template, profileSources.identityPolicy, IDENTITY_POLICY_PLACEHOLDER, 'barebones identity policy');
+  const runtime = composeText(host, composeNestedProfileRuntime(profileSources), RUNTIME_PLACEHOLDER, 'barebones runtime');
+  return composeModules(repositoryRoot, runtime, modules);
+}
+
 function composeBarebonesSources(repositoryRoot, hostRoot) {
   const paths = compositionPaths(repositoryRoot, hostRoot);
   const profileSources = composeProfileStatsCommunitySources(repositoryRoot);
   const runtimeTemplate = fs.readFileSync(paths.runtimeTemplate, 'utf8');
   const styleTemplate = fs.readFileSync(paths.styleTemplate, 'utf8');
   const canonicalStyle = fs.readFileSync(paths.canonicalStyle, 'utf8');
-  const runtimeHost = composeText(
-    runtimeTemplate,
-    profileSources.identityPolicy,
-    IDENTITY_POLICY_PLACEHOLDER,
-    'barebones identity policy',
-  );
-  const nestedProfileRuntime = composeText(
-    profileSources.runtimeTemplate,
-    '    /* viewed-profile identity policy is supplied by the barebones host */',
-    IDENTITY_POLICY_PLACEHOLDER,
-    'nested Profile Stats Community identity policy',
-  );
 
   return {
-    runtime: composeText(runtimeHost, nestedProfileRuntime, RUNTIME_PLACEHOLDER, 'barebones runtime'),
+    runtime: composeBarebonesRuntime(repositoryRoot, runtimeTemplate),
     style: composeText(styleTemplate, canonicalStyle, STYLE_PLACEHOLDER, 'barebones stylesheet'),
     canonicalRuntime: profileSources.runtime,
-    nestedProfileRuntime,
+    nestedProfileRuntime: composeNestedProfileRuntime(profileSources),
     canonicalStyle,
     identityPolicy: profileSources.identityPolicy,
     paths,
@@ -193,6 +224,7 @@ module.exports = {
   IDENTITY_POLICY_PLACEHOLDER,
   composeText,
   composeProfileStatsCommunitySources,
+  composeBarebonesRuntime,
   composeBarebonesSources,
   writeProfileStatsCommunitySources,
   writeBarebonesSources,

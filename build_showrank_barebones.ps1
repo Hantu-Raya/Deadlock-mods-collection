@@ -1,6 +1,5 @@
 param(
     [switch]$Install,
-    [switch]$Diagnostics,
     [switch]$NoMissing,
     # Build both editions, one after the other.
     [switch]$Both,
@@ -15,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 
 if ($Both) {
-    if ($Install -or $NoMissing -or $Diagnostics -or $KeepStaging) {
+    if ($Install -or $NoMissing -or $KeepStaging) {
         throw '-Both only combines with -Archive: the editions share pak89_dir.vpk and the staging folder.'
     }
     & $PSCommandPath -Archive:$Archive -AddonsPath $AddonsPath
@@ -26,12 +25,6 @@ if ($Both) {
 if (-not $AddonsPath) { $AddonsPath = Get-DeadlockAddonsPath }
 if ($Install -and -not $AddonsPath) { throw 'Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder' }
 
-if ($Diagnostics -and $NoMissing) {
-    throw '-Diagnostics instruments the missing lane and cannot be combined with -NoMissing.'
-}
-if ($Diagnostics -and $Archive) {
-    throw 'Diagnostics builds are not release archives.'
-}
 $barebonesRoot = Join-Path $root 'showrank_barebones'
 $editionsScript = Join-Path $root 'scripts\showrank-barebones-editions.js'
 $compositionScript = Join-Path $root 'scripts\profile-stats-community-composition.js'
@@ -40,7 +33,7 @@ $stageSource = Join-Path $buildRoot 'src'
 # -NoMissing stages from an edition derived into the build folder, never from a committed tree.
 $editionRoot = if ($NoMissing) { Join-Path $buildRoot 'no_missing' } else { $barebonesRoot }
 $stageCompiled = Join-Path $buildRoot 'src_compiled'
-$vpkOutputName = if ($Diagnostics) { 'showrank_barebones_diagnostics_dir.vpk' } elseif ($NoMissing) { 'showrank_barebones_no_missing_dir.vpk' } else { 'showrank_barebones_dir.vpk' }
+$vpkOutputName = if ($NoMissing) { 'showrank_barebones_no_missing_dir.vpk' } else { 'showrank_barebones_dir.vpk' }
 $vpkOutput = Join-Path $root $vpkOutputName
 $compiler = Join-Path $root 'sr2compiler\New folder.exe'
 $vpkEditCli = Get-RepoToolPath -ToolName 'vpkeditcli.exe' -Candidates @(
@@ -164,25 +157,20 @@ function Get-BarebonesSha256 {
 }
 function Invoke-BarebonesClosureMinification {
     param(
-        [Parameter(Mandatory = $true)][string]$ReadableSourcePath,
-        [Parameter(Mandatory = $true)][string]$StagedSourcePath,
+        [Parameter(Mandatory = $true)][string]$SourcePath,
         [Parameter(Mandatory = $true)][string]$TemporaryRoot
     )
 
     $externsPath = Join-Path $TemporaryRoot 'showrank_barebones.externs.js'
     $minifiedPath = Join-Path $TemporaryRoot 'showrank_barebones.min.js'
     $dynamicLookupKeys = @(
-        'kda', 'kills_plus_assists', 'player_damage_per_health',
-        'average_kills', 'average_deaths', 'average_assists',
-        'accuracy', 'critical_hit_rate', 'kd',
-        'player_damage_per_minute', 'damage_taken_per_minute', 'objective_damage_per_minute',
-        'net_worth_per_minute', 'average_last_hits', 'average_denies',
-        'self_healing_per_minute', 'player_healing_per_minute', 'heal_prevented',
+        'kda', 'player_damage_per_health', 'kd',
+        'accuracy', 'critical_hit_rate', 'damage_taken_per_minute',
         'invalid_query', 'network_error', 'upstream_error',
-        'rate_limit', 'empty_sample', 'invalid_payload', 'payload_too_large', 'internal_error',
-        'ranked', 'standard', 'community', 'percentile',
-        '50', '100', '150'
+        'rate_limit', 'empty_sample', 'invalid_payload', 'payload_too_large', 'internal_error'
     )
+    # Keys of the bridge answers: quoted in the source, so ADVANCED must leave their names alone.
+    $payloadKeys = @('v', 'request', 'kind', 'topbar', 'groups', 'matches', 'hero', 'heroes', 'healing', 'favorite')
     $protocolGroupIds = @(
         'performance', 'scoreboard', 'accuracy_kd', 'damage', 'economy', 'healing'
     )
@@ -190,7 +178,7 @@ function Invoke-BarebonesClosureMinification {
 
     try {
         $propertyNames = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
-        foreach ($match in [regex]::Matches([System.IO.File]::ReadAllText($ReadableSourcePath), '\.([A-Za-z_$][A-Za-z0-9_$]*)')) {
+        foreach ($match in [regex]::Matches([System.IO.File]::ReadAllText($SourcePath), '\.([A-Za-z_$][A-Za-z0-9_$]*)')) {
             [void]$propertyNames.Add($match.Groups[1].Value)
         }
 
@@ -206,13 +194,13 @@ function Invoke-BarebonesClosureMinification {
         }
         [System.IO.File]::WriteAllLines($externsPath, $externs, [System.Text.UTF8Encoding]::new($false))
 
-        & npx --yes google-closure-compiler --js $StagedSourcePath --js_output_file $minifiedPath --externs $externsPath --compilation_level ADVANCED --language_in ECMASCRIPT5 --language_out ECMASCRIPT5 --warning_level QUIET
+        & npx --yes google-closure-compiler --js $SourcePath --js_output_file $minifiedPath --externs $externsPath --compilation_level ADVANCED --language_in ECMASCRIPT5 --language_out ECMASCRIPT5 --warning_level QUIET
         if ($LASTEXITCODE -ne 0) { throw "Closure Compiler failed with exit code $LASTEXITCODE" }
 
         if (-not (Test-Path -LiteralPath $minifiedPath)) {
             throw "Closure Compiler did not produce minified runtime: $minifiedPath"
         }
-        $readableBytes = (Get-Item -LiteralPath $ReadableSourcePath).Length
+        $readableBytes = (Get-Item -LiteralPath $SourcePath).Length
         $minifiedBytes = (Get-Item -LiteralPath $minifiedPath).Length
         if ($minifiedBytes -lt 512) {
             throw "Closure Compiler output is implausibly small: $minifiedBytes bytes"
@@ -230,6 +218,12 @@ function Invoke-BarebonesClosureMinification {
                 throw "Closure Compiler renamed dynamic lookup key: $dynamicLookupKey"
             }
         }
+        foreach ($payloadKey in $payloadKeys) {
+            $payloadKeyPattern = '(?:\.' + $payloadKey + '(?![A-Za-z0-9_$])|\[["'']' + $payloadKey + '["'']\])'
+            if (-not [regex]::IsMatch($minifiedSource, $payloadKeyPattern)) {
+                throw "Closure Compiler renamed payload key: $payloadKey"
+            }
+        }
         foreach ($protocolGroupId in $protocolGroupIds) {
             $stringValuePattern = '["'']' + [regex]::Escape($protocolGroupId) + '["'']'
             if (-not [regex]::IsMatch($minifiedSource, $stringValuePattern)) {
@@ -237,23 +231,28 @@ function Invoke-BarebonesClosureMinification {
             }
         }
 
+        # Names the layouts call, panel IDs the runtime looks up and the bridge page prefixes.
         $publicFragments = @(
             'ShowRankBarebonesRefresh',
+            'ShowRankBarebonesCardAdded',
+            'ShowRankBarebonesTopbarRanks',
             'ShowRankBarebonesOpenStatlocker',
             'ShowRankBarebonesOpenPlayerProfile',
             'ShowRankBarebonesCopyAccount',
             'ShowRankBarebonesEscapeOpen',
-            'ShowRankBarebonesEscapeOut',
-            'ShowRankBarebonesPartyBridge',
-            'ShowRankBarebonesPartyStack',
-            'DLPARTY1:',
+            'ShowRankBarebonesScoreboardBind',
             'ShowRankBarebonesRankHistoryOn',
             'ShowRankBarebonesRankHistoryOff',
             'ShowRankBarebonesRankHistoryGroup',
-            'ShowRankBarebonesScoreboardBind',
+            'ShowRankBarebonesMatchesRetry',
+            'ShowRankBarebonesPartyBridge',
+            'ShowRankBarebonesPartyStack',
             'ProfileStatsCommunityOpen',
+            'DLSET1:',
+            'DLPARTY1:',
             'DLRANKH1:',
-            'DLPLAY1:'
+            'DLPLAY1:',
+            'DLHEROT1:'
         )
         if ($NoMissing) {
             if (Select-String -LiteralPath $minifiedPath -Pattern 'ShowRankBarebonesMissing' -SimpleMatch -Quiet) {
@@ -268,7 +267,7 @@ function Invoke-BarebonesClosureMinification {
             }
         }
 
-        Move-Item -LiteralPath $minifiedPath -Destination $StagedSourcePath -Force
+        Move-Item -LiteralPath $minifiedPath -Destination $SourcePath -Force
     } finally {
         foreach ($temporaryPath in @($externsPath, $minifiedPath)) {
             if (Test-Path -LiteralPath $temporaryPath) {
@@ -277,7 +276,6 @@ function Invoke-BarebonesClosureMinification {
         }
     }
 }
-
 
 function Remove-BarebonesInstallTemporary {
     param(
@@ -372,47 +370,19 @@ try {
     & node $compositionScript --host-root $editionRoot $stageSource
     if ($LASTEXITCODE -ne 0) { throw "Profile Stats Community composition failed with exit code $LASTEXITCODE" }
     Assert-BarebonesAssetSet -Actual (Get-BarebonesAssetPaths -RootPath $stageSource) -ExpectedAssets $requiredSourceAssets -Label 'Composed barebones source'
-    $readableRuntime = Join-Path $buildRoot 'showrank_barebones.readable.js'
     $stagedRuntime = Join-Path $stageSource 'panorama\scripts\showrank_barebones.js'
-    Copy-Item -LiteralPath $stagedRuntime -Destination $readableRuntime -Force
-    if ((Get-BarebonesSha256 -Path $readableRuntime) -ne (Get-BarebonesSha256 -Path $stagedRuntime)) {
-        throw 'Staged barebones runtime does not exactly match the composed readable source before minification.'
-    }
-    if ($Diagnostics) {
-        & node (Join-Path $root 'scripts\showrank-barebones-diagnostics.js') $stagedRuntime $stagedRuntime
-        if ($LASTEXITCODE -ne 0) { throw "ShowRank barebones diagnostics instrumentation failed with exit code $LASTEXITCODE" }
-        Copy-Item -LiteralPath $stagedRuntime -Destination $readableRuntime -Force
-        if ((Get-BarebonesSha256 -Path $readableRuntime) -ne (Get-BarebonesSha256 -Path $stagedRuntime)) {
-            throw 'Instrumented staged runtime does not exactly match the readable copy.'
-        }
-    }
-    Invoke-BarebonesClosureMinification -ReadableSourcePath $readableRuntime -StagedSourcePath $stagedRuntime -TemporaryRoot (Join-Path $buildRoot 'minify')
-    $minifiedRuntimeText = [System.IO.File]::ReadAllText($stagedRuntime)
-    if ($Diagnostics) {
-        if (-not $minifiedRuntimeText.Contains('[SRB-P]')) {
-            throw 'Diagnostics build: minified runtime does not contain the [SRB-P] probe tag.'
-        }
-    } else {
-        foreach ($probeMarker in @('[SRB-P]', '__srbProbe', '__srbDollar')) {
-            if ($minifiedRuntimeText.Contains($probeMarker)) {
-                throw "Production build: minified runtime contains diagnostics probe marker: $probeMarker"
-            }
-        }
-    }
+    Invoke-BarebonesClosureMinification -SourcePath $stagedRuntime -TemporaryRoot (Join-Path $buildRoot 'minify')
 
     $testEnvironment = @{
         SHOWRANK_BAREBONES_RUNTIME = $stagedRuntime
-        SHOWRANK_BAREBONES_HOST_ROOT = $editionRoot
         SHOWRANK_BAREBONES_EDITION = $(if ($NoMissing) { 'no-missing' } else { $null })
     }
     $previousEnvironment = @{}
     foreach ($name in $testEnvironment.Keys) { $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name) }
     try {
         foreach ($name in $testEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $testEnvironment[$name]) }
-        & node (Join-Path $barebonesRoot 'tests\showrank-barebones-runtime.test.js')
-        if ($LASTEXITCODE -ne 0) { throw "Minified barebones runtime test failed with exit code $LASTEXITCODE" }
-        & node (Join-Path $barebonesRoot 'tests\profile-stats-community-runtime.test.js')
-        if ($LASTEXITCODE -ne 0) { throw "Minified Profile Stats Community runtime test failed with exit code $LASTEXITCODE" }
+        & node (Join-Path $barebonesRoot 'tests\integration.property.test.js')
+        if ($LASTEXITCODE -ne 0) { throw "Minified barebones integration properties failed with exit code $LASTEXITCODE" }
     } finally {
         foreach ($name in $previousEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name]) }
     }
@@ -450,9 +420,6 @@ try {
 
     if ($Install) {
         Install-BarebonesVpk -SourceVpk $vpkOutput
-        if ($Diagnostics) {
-            Write-Host 'Installed DIAGNOSTICS build as pak89_dir.vpk; reinstall the production build after profiling.'
-        }
     }
 } finally {
     if (-not $KeepStaging) {

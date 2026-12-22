@@ -1,18 +1,16 @@
 "use strict";
 
+var fs = require("node:fs");
 var path = require("node:path");
 var oracle = require("../../scripts/profile-stats-community-runtime-oracle");
 var composition = require("../../scripts/profile-stats-community-composition");
 var repositoryDir = path.resolve(__dirname, "..", "..");
-var hostRoot = process.env.SHOWRANK_BAREBONES_HOST_ROOT || path.resolve(__dirname, "..");
-var runtimePath = process.env.SHOWRANK_BAREBONES_RUNTIME;
+var runtimePath = path.resolve(__dirname, "..", "panorama", "scripts", "showrank_barebones.js");
+// The oracle's page has only the comparison's panels, so the profile module stays out.
 var runtimeAdapter = {
-  sourcePath: runtimePath || path.resolve(hostRoot, "panorama", "scripts", "showrank_barebones.js"),
-  contextPanelType: "CitadelProfilePage"
+  sourcePath: runtimePath,
+  contextPanelType: "CitadelProfilePage",
+  source: "function installProfile() {}\n" + composition.composeBarebonesRuntime(repositoryDir, fs.readFileSync(runtimePath, "utf8"), [])
 };
-
-if (!runtimePath) {
-  runtimeAdapter.source = composition.composeBarebonesSources(repositoryDir, hostRoot).runtime;
-}
 
 oracle.registerProfileStatsCommunityRuntimeTests(runtimeAdapter);

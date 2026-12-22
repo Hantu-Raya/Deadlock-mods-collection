@@ -6,10 +6,7 @@
 		<include src="s2r://panorama/styles/citadel_hud_top_bar.vcss_c" />
 		<include src="s2r://panorama/styles/showrank_barebones_topbar.vcss_c" />
 	</styles>
-	<scripts>
-		<include src="s2r://panorama/scripts/showrank_barebones.vjs_c" />
-	</scripts>
-	<CitadelHudTopBarPlayer class="ShowRankBarebonesTopbarPlayer" hittest="false">
+	<CitadelHudTopBarPlayer hittest="false" onload="var card = $.GetContextPanel(), owner = card; while (owner &amp;&amp; !owner.ShowRankBarebonesCardAdded) owner = owner.GetParent(); if (owner) owner.ShowRankBarebonesCardAdded(card);">
 		<GlobalClassListener classes="gDetailView" />
 		<Panel id="PauseIndicator">
 			<Panel id="PauseIcon" />
@@ -18,7 +15,7 @@
 		<Panel class="VoiceBar" />
 		<Panel id="PlayerDetailsContainer" onmouseover="CitadelTopDownScoreboardPlayerHovered();">
 			<Panel id="KillStreakContainer" hittest="false">
-				<ParticleScenePanel id="KillStreakParticlePanel" particleonly="false" particleName="particles/ui/ui_topbar_killstreak_stylized.vpcf" fov="33" lookAt="0 0 0" squarePixels="true" renderdeferred="true" deferredalpha="true" />
+				<ParticleScenePanel id="KillStreakParticlePanel" particleName="particles/ui/ui_topbar_killstreak_stylized.vpcf" fov="33" lookAt="0 0 0" squarePixels="true" renderdeferred="true" deferredalpha="true" />
 				<Panel id="KillStreakText">
 					<Label class="KillStreakNum" text="#kill_hype_KillStreak_count" />
 					<Panel class="KillStreakLabelContainer">

@@ -9,7 +9,7 @@ These come from the maintainer's in-game feedback or from existing behaviour tha
 - **No dark card behind the charts.** The maintainer rejected a dark shade behind the Rank History plot. Get contrast from line and text colours.
 - **Controls sit near the last click.** The `Group by` buttons are on the left, beside the Rank History tab.
 - **Never look broken.** Anything that loads shows movement at once, says what it is doing, and offers Retry when it fails.
-- **Hide what is not certain.** An ambiguous rank stays hidden. The top bar shows no status text. A small spinner stands in for a rank badge for at most 10 seconds while the rank is looked up.
+- **Hide what is not certain.** An ambiguous rank stays hidden. The top bar shows no status text. A small spinner stands in for a rank badge for at most 10 seconds while the account is looked up, then at most 5 more while its image downloads.
 - **Fill a stock gap with the stock look.** When Deadlock cannot show match history, ours copies its match blocks.
 - **Stock stays the default.** Opening a profile shows the stock match history. ShowRank opens its own view only when the stock view has nothing to show.
 

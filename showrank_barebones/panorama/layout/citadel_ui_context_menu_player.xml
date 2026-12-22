@@ -116,10 +116,10 @@
 		<Panel id="MenuOptionsContainer">
 			<Panel id="PlayerContainer" />
 			<Panel id="MenuOptionsPanel">
-				<Panel id="ShowRankBarebonesStatlockerRow" class="MenuRow">
+				<Panel class="MenuRow">
 					<TextButton id="MenuButton" text="Statlocker Profile" onactivate="if ($('#ProfileCard').ShowRankBarebonesOpenStatlocker) $('#ProfileCard').ShowRankBarebonesOpenStatlocker();" />
 				</Panel>
-				<Panel id="ShowRankBarebonesCopyAccountRow" class="MenuRow">
+				<Panel class="MenuRow">
 					<TextButton id="MenuButton" text="Copy Account ID" onactivate="if ($('#ProfileCard').ShowRankBarebonesCopyAccount) $('#ProfileCard').ShowRankBarebonesCopyAccount();" />
 				</Panel>
 			</Panel>

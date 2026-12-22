@@ -18,7 +18,6 @@ CitadelHudTopBarPlayer,
 	z-index: 100;
 }
 
-/* Below the team averages while the scoreboard shows them. */
 .wants_scoreboard #ShowRankBarebonesNotificationRoot,
 .gScoreboardOpen #ShowRankBarebonesNotificationRoot
 {
@@ -178,7 +177,6 @@ CitadelPlayersListEntry .ShowRankBarebonesPlayerListRankImage
 	z-index: 10;
 }
 
-/* Party stack: one icon_player per party member, overlapped like add_party, left of the rank badge. */
 CitadelPlayersListEntry .ShowRankBarebonesPartyStack
 {
 	height: 24px;
@@ -267,15 +265,27 @@ CitadelHudTopBarPlayer.ShowRankBarebonesMissingWindowExpired:not(.HealthVisible)
 	wash-color: none;
 }
 
-CitadelHudTopBarPlayer.ShowRankBarebonesMissingWindowExpired #ShowRankBarebonesMissingIndicator
-{
-	visibility: collapse;
-}
-
+CitadelHudTopBarPlayer.ShowRankBarebonesMissingWindowExpired #ShowRankBarebonesMissingIndicator,
 CitadelHudTopBarPlayer.Dead #ShowRankBarebonesMissingIndicator,
 CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 {
 	visibility: collapse;
+}
+
+/* PanelStyleChanged needs a changed value, so each sensed state sets its own property. */
+CitadelHudTopBarPlayer.HealthVisible #ShowRankBarebonesMissingIndicator
+{
+	min-width: 1px;
+}
+
+CitadelHudTopBarPlayer.Dead #ShowRankBarebonesMissingIndicator
+{
+	min-height: 1px;
+}
+
+CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
+{
+	z-index: 54;
 }
 /* [no-missing: cut end] */
 
@@ -338,9 +348,6 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	text-decoration: underline;
 }
 
-/* Rank History: owned tab in the stock match-history title row, plus a chart host over the 166px
-   AsyncMatchHistory slot. ShowRankBarebonesRankHistoryOn = chosen tab; ...Fallback = stock history failed;
-   ShowRankBarebonesHistoryPending = the stock history has not answered yet. */
 #MatchHistoryArea #ShowRankBarebonesRankHistoryLabel
 {
 	margin-left: 20px;
@@ -385,8 +392,7 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	visibility: visible;
 }
 
-/* The stock history failed: own tabs and native match blocks from the API, in the stock blocks' style
-   (citadel_match_history_block_*.css). The chart page stays laid out but unseen, because it delivers the rows. */
+/* The chart page stays laid out but unseen, because it delivers the match rows. */
 .ShowRankBarebonesMatchTabs,
 .ShowRankBarebonesMatches
 {
@@ -461,7 +467,6 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	color: offWhite;
 }
 
-/* The bar moves for as long as the page works. The runtime sets Start, then Getting once the page has asked. */
 .ShowRankBarebonesMatchesBar
 {
 	visibility: collapse;
@@ -563,7 +568,6 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	opacity: 0.75;
 }
 
-/* Placeholder tiles while the first rows load. */
 @keyframes 'ShowRankBarebonesMatchPulse'
 {
 	0% { opacity: 0.35; }
@@ -778,8 +782,7 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	visibility: collapse;
 }
 
-/* Transparent card: header text carries its own shadow; the chart page draws on pure black and is
-   screen-blended, so black drops out over the dashboard backdrop. */
+/* HTML transparency is unverified in Panorama: the chart pages draw on pure black and are screen-blended. */
 .ShowRankBarebonesRankHistoryBar
 {
 	width: 100%;
@@ -799,7 +802,6 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	text-shadow: 0px 0px 4px 2.0 #000000;
 }
 
-/* Groups sit on the left, next to the Rank History tab the user just clicked, to shorten the pointer trip. */
 .ShowRankBarebonesRankHistoryGroups
 {
 	vertical-align: middle;
@@ -835,16 +837,12 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	color: offWhite&77;
 }
 
-.ShowRankBarebonesRankHistoryGroup:hover Label
-{
-	color: offWhite;
-}
-
 .ShowRankBarebonesRankHistoryGroup.ShowRankBarebonesRankHistorySelected
 {
 	background-color: offWhite&22;
 }
 
+.ShowRankBarebonesRankHistoryGroup:hover Label,
 .ShowRankBarebonesRankHistoryGroup.ShowRankBarebonesRankHistorySelected Label
 {
 	color: offWhite;
@@ -858,13 +856,6 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	-s2-mix-blend-mode: screen;
 }
 
-.ShowRankBarebonesChartLoaded .ShowRankBarebonesRankHistoryChart
-{
-	opacity: 1;
-}
-
-/* Playstyle radar: no card, anchored to the bottom of the stock .LeftPanel (no flow-children). The page
-   draws on pure black and the panel is screen-blended, so black drops out over the hero scene. */
 .ShowRankBarebonesPlaystyle
 {
 	width: 400px;
@@ -892,6 +883,7 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	-s2-mix-blend-mode: screen;
 }
 
+.ShowRankBarebonesChartLoaded .ShowRankBarebonesRankHistoryChart,
 .ShowRankBarebonesChartLoaded .ShowRankBarebonesPlaystyleChart
 {
 	opacity: 1;
@@ -913,7 +905,6 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	vertical-align: center;
 }
 
-/* In the badge's place while the rank is looked up. The stock ring, on a dark disc so it reads on any portrait. */
 @keyframes 'ShowRankBarebonesSpin'
 {
 	0% { pre-transform-rotate2d: 0deg; }
@@ -940,8 +931,7 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 	animation-iteration-count: infinite;
 }
 
-/* Hero list: Deadlock's own bar is #HeroRowBackground, wider for more matches and empty without stock stats. This holds
-   a second one, so its hero colours apply, and the runtime sets the width. */
+/* Deadlock's #HeroRowBackground is empty without stock stats; a second one takes its hero colours. */
 .ShowRankBarebonesHeroBar,
 .ShowRankBarebonesTotal,
 .ShowRankBarebonesTotalUnknown,
@@ -962,15 +952,14 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 	height: 100%;
 }
 
-/* Rows sorted by matches: each leaves the stack and gets its place from the runtime. The runtime sets the list's height, because
-   such rows do not count for fit-children. Stock centres "All Heroes", which only shows once it left the stack. */
+/* Rows that ignore the parent flow do not count for fit-children, so the runtime sets the list's height.
+   Stock centres "All Heroes", which only shows once it left the stack. */
 #HeroList.ShowRankBarebonesHeroesSorted .heroRow
 {
 	ignore-parent-flow: true;
 	vertical-align: top;
 }
 
-/* All Time Stats from public match records, only where Deadlock's own numbers are zero. */
 .TextStat.ShowRankBarebonesTotalFilled,
 .BlockStat.ShowRankBarebonesTotalFilled
 {
@@ -978,8 +967,7 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 	saturation: 1;
 }
 
-/* One line along the bottom of the stats. It is wider than #StatsLeft, which holds it so that VS COMMUNITY hides both.
-   #StatsLeft is full height with a 150px top margin, so its end is 150px below the visible area. */
+/* #StatsLeft is full height with a 150px top margin, so its end is 150px below the visible area. */
 #StatsLeft
 {
 	overflow: noclip;
@@ -1002,7 +990,22 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 	height: 1px;
 }
 
-/* The switch for the top bar icons, above the credit. Opacity, because the runtime owns their visibility. */
+#ShowRankBarebonesMatchSensor,
+#ShowRankBarebonesEscapeSensor
+{
+	width: 1px;
+	height: 1px;
+	ignore-parent-flow: true;
+	opacity: 0;
+}
+
+.connectedToHideout #ShowRankBarebonesMatchSensor,
+.ShowEscapeMenu #ShowRankBarebonesEscapeSensor
+{
+	opacity: 0.01;
+}
+
+/* Opacity, because the runtime owns the icons' visibility. */
 .ShowRankBarebonesTopbarRanksOff #ShowRankBarebonesTopbarRankImage,
 .ShowRankBarebonesTopbarRanksOff #ShowRankBarebonesTopbarRankImageBadge,
 .ShowRankBarebonesTopbarRanksOff #ShowRankBarebonesTopbarRankSpinner
@@ -1024,7 +1027,6 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 	margin-right: 10px;
 }
 
-/* Hover card: favorite hero, matches and kills for players without Deadlock's own row, in the look of that row. */
 .ShowRankBarebonesCardStats
 {
 	visibility: collapse;
@@ -1040,7 +1042,6 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 	visibility: visible;
 }
 
-/* The last player's rank must not flash when the card opens for the next one. */
 .ShowRankBarebonesCardHidden #ShowRankBarebonesRankImage,
 .ShowRankBarebonesCardHidden #ShowRankBarebonesRankImageBadge,
 .ShowRankBarebonesCardHidden .ShowRankBarebonesCardStats

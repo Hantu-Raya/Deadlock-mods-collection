@@ -1,0 +1,482 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { Panel, createGame, property } = require('./harness');
+
+const MODULES = ['core', 'rank', 'matching', 'match'];
+const HIDEOUT = 'connectedToHideout';
+
+function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
+  const game = createGame({ modules: MODULES });
+  const hud = game.window();
+  const world = { game, hud, size, summaries: 0, account: 100, hero: 1, names: 0, roster: [], seats: [], hidden: new Set() };
+
+  world.newName = () => `name${world.names += 1}`;
+  world.newPerson = (team) => {
+    world.account += 1;
+    const number = world.account - 101;
+    const twin = world.roster.length && random.bool(duplicates) ? random.pick(world.roster) : null;
+    return {
+      account: String(world.account),
+      name: twin ? twin.name : world.newName(),
+      team,
+      rank: random.bool(unranked) ? null : { rank: 1 + (Math.floor(number / 6) % 11), subRank: 1 + (number % 6) },
+      cardLoaded: true,
+      steamLoaded: true,
+    };
+  };
+  world.newRoster = () => {
+    world.roster = [];
+    world.hidden = new Set();
+    for (let index = 0; index < 2 * size; index += 1) world.roster.push(world.newPerson(index < size ? 1 : 2));
+  };
+
+  world.loadContext = () => {
+    if (world.topbar) world.topbar.remove();
+    const sensor = new Panel('Panel', { id: 'ShowRankBarebonesMatchSensor' });
+    sensor.styledBy = [hud, HIDEOUT];
+    const averages = ['Friendly', 'Enemy'].map((side) => new Panel('Image', { id: `ShowRankBarebonesAverage${side}Image` }));
+    averages.forEach((image) => { image.visible = false; });
+    const teams = ['TeamFriendly', 'TeamEnemy'].map((id) => new Panel('CitadelHudTopBarTeam', { id }));
+    world.topbar = hud.add(new Panel('CitadelHudTopBar', { children: [sensor, ...averages, ...teams] }));
+    world.averages = averages;
+    world.teams = teams;
+    const $ = game.run(world.topbar);
+    const create = $.CreatePanel;
+    $.CreatePanel = (...args) => {
+      const summary = create(...args);
+      world.summaries += 1;
+      game.engineTimer(0.1, () => {
+        if (!summary.IsValid()) return;
+        for (const team of [1, 2]) {
+          const list = summary.add(new Panel('Panel', { id: `Team${team}Players` }));
+          for (const person of world.roster.filter((one) => one.team === team && !world.hidden.has(one))) {
+            const label = new Panel('Label', { text: person.steamLoaded ? person.name : '...' });
+            const user = new Panel('CitadelUserName', { id: 'UserName', children: [label] });
+            user.accountid = Number(person.account);
+            const badge = new Panel('CitadelRankedBadge', { id: 'RankedBadge' });
+            Object.assign(badge, person.rank || { rank: 0, subRank: 0 });
+            list.add(new Panel('Panel', { children: [user, badge] }));
+          }
+        }
+        summary.AddClass('Filled');
+      });
+      return summary;
+    };
+  };
+
+  world.api = () => hud.ShowRankBarebonesMatch;
+
+  world.occupy = (seat, person) => {
+    seat.person = person;
+    seat.card.label.text = !person ? `Bot ${world.hero}` : person.cardLoaded ? person.name : '';
+    seat.card.badge.heroid = world.hero += 1;
+    seat.card.heroImage.loaded();
+  };
+  world.addCard = (person, slot = world.roster.indexOf(person)) => {
+    const label = new Panel('Label', { id: 'ShowRankBarebonesTopbarPlayerName' });
+    const heroImage = new Panel('CitadelHeroImage', { id: 'HeroImage' });
+    const badge = new Panel('CitadelHeroBadge', { id: 'HeroBadge', children: [heroImage] });
+    const image = new Panel('Image', { id: 'ShowRankBarebonesTopbarRankImage' });
+    const stock = new Panel('CitadelRankedBadgeMini', { children: [new Panel('Label', { classes: ['Subrank'] })] });
+    const box = new Panel('Panel', { id: 'ShowRankBarebonesTopbarRankImageBadge', children: [stock] });
+    const spinner = new Panel('Panel', { id: 'ShowRankBarebonesTopbarRankSpinner' });
+    image.visible = box.visible = spinner.visible = false;
+    const card = new Panel('CitadelHudTopBarPlayer', { id: `TopBarPlayer${slot}`, children: [label, badge, image, box, spinner] });
+    Object.assign(card, { label, badge, heroImage, image, box, stock, spinner });
+    world.teams[slot < size ? 0 : 1].add(card);
+    const seat = { card, slot, person };
+    card.label.text = person && person.cardLoaded ? person.name : '';
+    card.badge.heroid = 0;
+    world.seats.push(seat);
+    world.topbar.ShowRankBarebonesCardAdded(card);
+    world.occupy(seat, person);
+    return seat;
+  };
+  world.removeCard = (seat) => {
+    seat.card.remove();
+    world.seats.splice(world.seats.indexOf(seat), 1);
+  };
+  world.unbuilt = () => world.roster.filter((person) => !person.gone && !world.seats.some((seat) => seat.person === person));
+  world.start = () => random.shuffle(world.unbuilt()).forEach((person) => world.addCard(person));
+  world.enterHideout = () => {
+    hud.AddClass(HIDEOUT);
+    world.seats.slice(4).forEach(world.removeCard);
+  };
+  // The class may leave the Hud before or after the cards have their new players.
+  world.leaveHideout = (classLast = random.bool()) => {
+    if (!classLast) hud.RemoveClass(HIDEOUT);
+    world.newRoster();
+    // Cards of the hideout stay, with no announcement; they get their new player a moment later.
+    const reused = world.seats.map((seat) => [seat, world.roster[seat.slot]]);
+    game.advance(random.pick([0, 0.07, 0.3]));
+    reused.forEach(([seat, person]) => world.occupy(seat, person));
+    world.start();
+    if (classLast) {
+      game.advance(random.pick([0.2, 5]));
+      world.check('before the hideout class leaves');
+      hud.RemoveClass(HIDEOUT);
+    }
+  };
+
+  world.shown = (card) => {
+    if (card.box.visible) {
+      const holders = world.roster.filter((one) => one.rank && one.rank.rank === card.stock.rank && one.rank.subRank === card.stock.subRank);
+      return holders.length === 1 ? holders[0].account : `badge ${card.stock.rank}.${card.stock.subRank}`;
+    }
+    return card.image.visible ? /players\/(\d+)\//.exec(card.image.images.at(-1))[1] : '';
+  };
+  world.check = (step) => {
+    for (const seat of world.seats) {
+      const account = world.shown(seat.card);
+      if (!account) continue;
+      assert.ok(!hud.BHasClass(HIDEOUT), `${step}: a rank in the hideout`);
+      assert.equal(account, seat.person && seat.person.account, `${step}: ${seat.card.id} shows the rank of another player`);
+    }
+  };
+  world.unique = (seat) => !!seat.person && seat.person.cardLoaded
+    && world.seats.filter((other) => other.card.label.text === seat.person.name).length === 1
+    && world.roster.filter((person) => person.name === seat.person.name).length === 1;
+  world.assertRanked = (step) => {
+    for (const seat of world.seats) {
+      if (world.unique(seat)) assert.equal(world.shown(seat.card), seat.person.account, `${step}: ${seat.card.id} has no rank`);
+    }
+  };
+
+  world.newRoster();
+  world.loadContext();
+  return world;
+}
+
+const EVENTS = {
+  add: (world, random) => {
+    const waiting = world.unbuilt();
+    if (waiting.length) world.addCard(random.pick(waiting));
+  },
+  delete: (world, random) => {
+    if (world.seats.length) world.removeCard(random.pick(world.seats));
+  },
+  heroSwap: (world, random) => {
+    if (world.seats.length) {
+      const seat = random.pick(world.seats);
+      world.occupy(seat, seat.person);
+    }
+  },
+  nameLoad: (world, random) => {
+    const person = random.pick(world.roster);
+    person.steamLoaded = true;
+    person.cardLoaded = true;
+    for (const seat of world.seats) if (seat.person === person) seat.card.label.text = person.name;
+  },
+  rename: (world, random) => {
+    const seat = world.seats.length && random.pick(world.seats);
+    if (!seat || !seat.person || !seat.person.cardLoaded) return;
+    seat.person.name = world.newName();
+    seat.card.label.text = seat.person.name;
+  },
+  bot: (world, random) => {
+    if (!world.seats.length) return;
+    const seat = random.pick(world.seats);
+    if (seat.person) seat.person.gone = true;
+    world.occupy(seat, null);
+  },
+  leaver: (world, random) => {
+    if (!world.seats.length) return;
+    const seat = random.pick(world.seats);
+    if (seat.person) seat.person.gone = true;
+    world.removeCard(seat);
+  },
+  newMatch: (world, random) => {
+    world.seats.slice().forEach(world.removeCard);
+    world.newRoster();
+    random.shuffle(world.unbuilt()).slice(0, 1 + random.int(2 * world.size)).forEach((person) => world.addCard(person));
+  },
+  hideout: (world, random) => {
+    world.enterHideout();
+    world.game.advance(random.pick([0.1, 1]));
+    world.check('in the hideout');
+    world.leaveHideout();
+  },
+  contextReload: (world) => {
+    const before = world.seats;
+    world.seats = [];
+    world.loadContext();
+    before.forEach((seat) => world.addCard(seat.person, seat.slot));
+  },
+  prove: (world, random) => {
+    const seat = world.seats.length && random.pick(world.seats);
+    if (seat && seat.person) world.api().prove(seat.card.badge.heroid, seat.person.account);
+  },
+  summaryChange: (world) => {
+    const summary = world.topbar.FindChildTraverse('ShowRankBarebonesMatchSummary');
+    if (summary) summary.SetHasClass('Updated', !summary.BHasClass('Updated'));
+  },
+};
+
+property('I07 I08 I09 I10 I11 I12 I13 I14 I15 I24 I27 B18 B19 B20 B21 B22: every rank shown after a look belongs to the player on that card, in any order of events', 600, (random) => {
+  const duplicates = random.pick([0, 0, 0.2, 0.6]);
+  const world = createWorld(random, { size: random.pick([6, 6, 4, 2]), duplicates, unranked: random.pick([0, 0.3]) });
+  for (const person of world.roster) {
+    person.cardLoaded = random.bool(0.8);
+    person.steamLoaded = duplicates > 0 || random.bool(0.85);
+  }
+  if (!duplicates && random.bool(0.2)) world.roster.forEach((person) => { if (random.bool(0.2)) world.hidden.add(person); });
+  random.shuffle(world.unbuilt()).slice(0, random.int(2 * world.size + 1)).forEach((person) => world.addCard(person));
+  const log = [];
+  for (let step = 0; step < 40; step += 1) {
+    const name = random.pick(Object.keys(EVENTS));
+    log.push(name);
+    EVENTS[name](world, random);
+    world.game.advance(random.pick([0.06, 0.2, 0.5, 2, 20]));
+    world.check(log.join(' '));
+  }
+});
+
+property('B18 B19 B22: clearly unique loaded names have their rank within 1 s, and then nothing is pending', 400, (random) => {
+  const world = createWorld(random, { size: random.pick([6, 4]), duplicates: random.pick([0, 0.2]) });
+  for (const person of random.shuffle(world.roster)) {
+    world.addCard(person);
+    world.game.advance(random.pick([0, 0.01, 0.3, 3]));
+  }
+  world.game.advance(1);
+  world.check('start');
+  world.assertRanked('start');
+  if (world.seats.every(world.unique)) {
+    assert.equal(world.game.pending(), 0);
+    const before = world.game.callbacks();
+    world.game.advance(700);
+    assert.equal(world.game.callbacks(), before);
+  }
+  world.game.advance(700);
+  assert.equal(world.game.pending(), 0);
+});
+
+property('B27 B22: a name that loads late on a card or in the summary still gets its rank', 300, (random) => {
+  const world = createWorld(random);
+  const late = random.shuffle(world.roster).slice(0, 1 + random.int(4));
+  for (const person of late) {
+    person.cardLoaded = random.bool();
+    person.steamLoaded = person.cardLoaded ? false : random.bool();
+  }
+  world.start();
+  world.game.advance(random.pick([0.2, 3, 30]));
+  world.check('unloaded');
+  late.forEach((person) => {
+    person.cardLoaded = person.steamLoaded = true;
+    world.seats.find((seat) => seat.person === person).card.label.text = person.name;
+  });
+  world.game.advance(33);
+  world.check('loaded');
+  world.assertRanked('loaded');
+  assert.equal(world.game.pending(), 0);
+});
+
+property('B19 B27: a name that never loads on either side costs only its player a rank', 40, (random) => {
+  const world = createWorld(random);
+  const lost = random.pick(world.roster);
+  lost.cardLoaded = lost.steamLoaded = false;
+  world.start();
+  world.game.advance(1);
+  world.check('start');
+  world.assertRanked('start');
+  const [unranked, ...others] = world.seats.slice().sort((one) => (one.person === lost ? -1 : 1));
+  assert.equal(others.filter((seat) => world.shown(seat.card) === seat.person.account).length, 11);
+  assert.ok(unranked.card.spinner.visible);
+  world.game.advance(9.5);
+  assert.ok(world.seats.every((seat) => !seat.card.spinner.visible));
+  world.game.advance(620);
+  assert.equal(world.game.pending(), 0);
+  assert.equal(world.topbar.FindChildTraverse('ShowRankBarebonesMatchSummary'), null);
+});
+
+property('B20 B21: a match joined straight from another renews its summary after 0.4 s again', 100, (random) => {
+  const world = createWorld(random);
+  random.pick(world.roster).steamLoaded = false;
+  world.roster.forEach((person) => { person.cardLoaded = person.steamLoaded; });
+  world.start();
+  world.game.advance(random.pick([1, 40, 700]));
+  world.seats.slice().forEach(world.removeCard);
+  world.newRoster();
+  const slow = random.pick(world.roster);
+  slow.steamLoaded = false;
+  world.start();
+  world.game.advance(0.2);
+  slow.steamLoaded = true;
+  world.game.advance(0.8);
+  world.check('second match');
+  world.assertRanked('second match');
+});
+
+property('B22 B27: a name that reaches a card with no event is ranked within 3 s in the first 120 s and 16 s later, with no new summary', 100, (random) => {
+  const world = createWorld(random);
+  const late = random.pick(world.roster);
+  late.cardLoaded = false;
+  world.start();
+  const early = random.bool();
+  world.game.advance(early ? random.int(117) : 123 + random.int(440));
+  const summaries = world.summaries;
+  late.cardLoaded = true;
+  world.seats.find((seat) => seat.person === late).card.label.text = late.name;
+  world.game.advance(early ? 3 : 16);
+  world.check('late');
+  world.assertRanked('late');
+  assert.ok(world.summaries <= summaries + 1);
+  assert.equal(world.game.pending(), 0);
+});
+
+property('B19 B27: a nameless player gets a new summary at least every 3 s for 120 s, then every 16 s, until 600 s', 20, (random) => {
+  const world = createWorld(random);
+  random.pick(world.roster).steamLoaded = false;
+  world.start();
+  const made = [];
+  let seen = 0;
+  for (let tenth = 1; tenth <= 7000; tenth += 1) {
+    world.game.advance(0.1);
+    if (world.summaries > seen) made.push(tenth / 10);
+    seen = world.summaries;
+  }
+  made.slice(1).forEach((time, index) => {
+    const gap = time - made[index];
+    assert.ok(gap <= (made[index] < 120 ? 3 : 16) + 0.2, `${gap} s without a new summary at ${made[index]} s`);
+    if (made[index] > 140) assert.ok(gap > 15, `renewed after ${gap} s at ${made[index]} s`);
+  });
+  assert.ok(made.at(-1) > 580 && made.at(-1) < 620);
+  assert.equal(world.game.pending(), 0);
+});
+
+property('I24 I27 B20 B21: the hideout clears every rank and stays idle, leaving it ranks reused and new cards', 200, (random) => {
+  const world = createWorld(random);
+  world.start();
+  world.game.advance(1);
+  for (let match = 0; match < 3; match += 1) {
+    world.enterHideout();
+    world.check('entering');
+    assert.ok(world.seats.every((seat) => !world.shown(seat.card) && !seat.card.spinner.visible));
+    assert.ok(world.api().players().every((player) => !player.account && !player.rank));
+    assert.ok(world.roster.every((person) => world.api().rankOf(person.account) === null));
+    world.game.advance(1);
+    assert.equal(world.game.pending(), 0);
+    const before = world.summaries;
+    world.seats.forEach((seat) => world.occupy(seat, seat.person));
+    world.game.advance(5);
+    assert.equal(world.summaries, before);
+    world.leaveHideout();
+    world.game.advance(1);
+    world.check('match');
+    world.assertRanked('match');
+    assert.equal(world.game.pending(), 0);
+  }
+});
+
+property('I08 I09: equal names stay open until proven for that card, and the proof ends with its hero, name or match', 300, (random) => {
+  const world = createWorld(random);
+  const [first, second] = random.shuffle(world.roster);
+  second.name = first.name;
+  world.start();
+  world.game.advance(1);
+  const seat = world.seats.find((one) => one.person === first);
+  const other = world.seats.find((one) => one.person === second);
+  const stranger = world.seats.find((one) => one.person !== first && one.person !== second);
+  assert.equal(world.shown(seat.card), '');
+  assert.equal(world.shown(other.card), '');
+  assert.equal(world.api().prove(seat.card.badge.heroid, stranger.person.account), false);
+  assert.equal(world.api().prove(seat.card.badge.heroid, '999999'), false);
+  assert.equal(world.api().prove(-1, first.account), false);
+  assert.equal(world.api().prove(seat.card.badge.heroid, first.account), true);
+  assert.equal(world.shown(seat.card), first.account);
+  world.game.advance(1);
+  assert.equal(world.shown(other.card), second.account, 'the only equal name left is settled');
+  assert.equal(world.api().prove(other.card.badge.heroid, first.account), false);
+
+  const change = random.pick(['hero', 'name', 'match']);
+  if (change === 'hero') {
+    world.occupy(seat, first);
+  } else if (change === 'name') {
+    seat.person = null;
+    seat.card.label.text = 'Bot';
+    world.occupy(seat, null);
+  } else {
+    world.enterHideout();
+    world.game.advance(1);
+    world.hud.RemoveClass(HIDEOUT);
+    world.seats.forEach((one) => world.occupy(one, one.person));
+    world.start();
+  }
+  world.game.advance(1);
+  world.check(change);
+  if (change !== 'name') assert.equal(world.shown(seat.card), '', `the proof outlived the ${change}`);
+});
+
+property('I13: two cards with the same heroId cannot be proven', 50, (random) => {
+  const world = createWorld(random);
+  const [first, second] = world.roster;
+  second.name = first.name;
+  world.start();
+  world.game.advance(1);
+  const [one, two] = [first, second].map((person) => world.seats.find((seat) => seat.person === person));
+  two.card.badge.heroid = one.card.badge.heroid;
+  assert.equal(world.api().prove(one.card.badge.heroid, first.account), false);
+});
+
+property('I12: the published players, ranks and listener follow the cards', 200, (random) => {
+  const world = createWorld(random, { unranked: 0.3 });
+  let replaced = 0;
+  let changes = 0;
+  world.api().changed(() => { replaced += 1; });
+  world.api().changed(() => { changes += 1; });
+  world.start();
+  world.game.advance(1);
+  assert.equal(replaced, 0);
+  assert.ok(changes > 0);
+  const players = world.api().players();
+  assert.equal(players.length, world.seats.length);
+  for (const player of players) {
+    const seat = world.seats.find((one) => one.card.badge.heroid === player.heroId);
+    assert.deepEqual({ ...player }, {
+      heroId: player.heroId,
+      name: seat.person.name,
+      side: seat.slot < world.size ? 'friendly' : 'enemy',
+      account: seat.person.account,
+      rank: player.rank,
+    });
+    assert.deepEqual(player.rank && { ...player.rank }, seat.person.rank);
+    assert.deepEqual(world.api().rankOf(player.account) && { ...world.api().rankOf(player.account) }, seat.person.rank);
+  }
+  const seen = changes;
+  world.summaries = 0;
+  EVENTS.summaryChange(world);
+  world.game.advance(5);
+  assert.equal(changes, seen);
+});
+
+property('I28: team averages show for two full teams of six only', 100, (random) => {
+  const size = random.pick([6, 4]);
+  const world = createWorld(random, { size });
+  world.start();
+  world.game.advance(1);
+  world.averages.forEach((image, side) => {
+    const accounts = world.seats.filter((seat) => (seat.slot < size ? 0 : 1) === side).map((seat) => seat.person.account);
+    assert.equal(image.visible, size === 6);
+    if (size === 6) {
+      const url = image.images.at(-1);
+      assert.deepEqual(url.match(/account_ids=([\d,]+)/)[1].split(',').sort(), accounts.sort());
+    }
+  });
+  world.enterHideout();
+  assert.ok(world.averages.every((image) => !image.visible));
+});
+
+property('the missing lane hears of every card and of the end of a match', 50, (random) => {
+  const world = createWorld(random);
+  const api = world.game.scope(world.topbar);
+  const heard = [];
+  api.missing = () => ({ cardAdded: (card) => heard.push(card.id), reset: () => heard.push('reset') });
+  api.installMatch(world.topbar);
+  world.start();
+  assert.deepEqual(heard.sort(), world.seats.map((seat) => seat.card.id).sort());
+  heard.length = 0;
+  world.enterHideout();
+  assert.deepEqual(heard, ['reset']);
+});
+
+console.log('ok match properties');

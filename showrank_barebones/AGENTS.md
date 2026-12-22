@@ -1,43 +1,39 @@
-# ShowRank Barebones
+# ShowRank Barebones: working here
 
-A Deadlock Panorama mod that adds predicted ranks, party stacks, the missing lane and profile charts. What it does: [README.md](README.md). Repository rules: [root AGENTS.md](../AGENTS.md).
+[README](README.md): features. Repository rules: [root AGENTS.md](../AGENTS.md).
 
-## Read before you change something
-
-| Task | Read |
+| Before you | Read |
 | --- | --- |
-| Name anything | [GLOSSARY.md](GLOSSARY.md) |
-| Runtime, layouts or bindings | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
-| Styles | [docs/DESIGN.md](docs/DESIGN.md) and [docs/TASTE.md](docs/TASTE.md) |
-| Build, test, release or profile | [docs/BUILD.md](docs/BUILD.md) |
-| Port a Deadlock update | [docs/UPDATING.md](docs/UPDATING.md) |
-| Reopen a decision | [docs/adr/](docs/adr/) |
+| name something | [GLOSSARY.md](GLOSSARY.md) |
+| touch runtime or layouts | [ARCHITECTURE](docs/ARCHITECTURE.md), [ADRs](docs/adr/) |
+| style | [DESIGN](docs/DESIGN.md), [TASTE](docs/TASTE.md) |
+| build, test, release | [BUILD](docs/BUILD.md) |
+| port a game update | [UPDATING](docs/UPDATING.md) |
 
-## Commands
-
-Run from the collection root:
+From the collection root:
 
 ```powershell
 npm --prefix .\showrank_barebones run validate
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build_showrank_barebones.ps1 -Both
 ```
 
-`-Install` replaces `citadel/addons/pak89_dir.vpk`. Use it only when the user wants an install and Deadlock is closed. Both editions claim pak89, as do other pak89 variants, so install only one.
-
 ## Rules that break the mod
 
-- This folder is the only source for both editions. Wrap missing lane code, layout and CSS in a cut region. `../showrank_barebones_no_missing/` is deprecated.
-- Edit source and focused tests only. Never edit `_showrank_barebones_build/`, compiled files, VPKs or archives.
-- Keep engine-fed IDs, hierarchy, bindings and native handlers in the stock layouts.
-- Keep the runtime strict ES5. Use dotted access for script-owned properties, because Closure ADVANCED renames them.
-- Link a hero to an account only through a direct witness or a verified cache. Keep an ambiguous rank hidden.
-- Do not paste VS Community code here. Its source is `../profile_stats_community/panorama/`.
-- Passing tests do not prove that the mod renders. Never claim that the live smoke passed unless you ran it.
+Each with its test: `tests/<name>.property.test.js`.
 
-## Reviews and change proposals
+- Never a wrong rank: match loaded names, not panel order; hide doubt. `matching` I07
+- A proof holds only for its card, hero and name. `match` I08
+- Never observe a top bar card. Settled means nothing scheduled. `match` B18
+- Write classes and text only on change, or an observer wakes itself for ever. `escape` I26
+- A sensor is childless; its style depends on the ancestor's class. `missing` "each sensed state"
+- Escape asks one row at a time; a silent row ends the pass. `escape` E1
+- Accept only the latest request's answer. `bridge` P12
+- A reused profile page shows nothing of the previous player. `profile` P01
+- XML handlers, exports and IDs agree in both editions. `layouts`
+- One shared ES5 scope: unique top-level names, dotted own properties, quoted protocol keys. `integration`
 
-During reviews or change proposals, score each issue: Value (1 low-5 high), Effort (1 low-5 high), Risk (1-4). Only fix high-value low-effort low-risk ones: Value ≥4, Effort ≤2 and Risk ≤2. Stop when none remain above threshold.
+Also: missing-lane code goes in cut regions. Never edit staging or packed output. VS Community's source is `../profile_stats_community/panorama/`, shared with other mods. Bridge deploys reach released versions at once. `-Install` needs the user's go. Only claim a live smoke you ran.
 
-## Agent skills
+**Comments:** only for behaviour forced by Panorama, Deadlock, Closure or a web page we cannot change, or a bridge protocol fact; one or two lines, where it matters.
 
-Issues and specs go in `.scratch/showrank_barebones/` at the collection root. The glossary is `GLOSSARY.md` in this folder, and decisions go in `docs/adr/`. The shared setup is in the root `docs/agents/` folder.
+**Process:** in reviews score Value and Effort 1-5, Risk 1-4; fix only Value ≥4, Effort ≤2, Risk ≤2. Issues and specs: `../.scratch/showrank_barebones/`; agent setup: `../docs/agents/`.

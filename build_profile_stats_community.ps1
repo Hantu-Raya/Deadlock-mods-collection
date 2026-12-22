@@ -151,15 +151,10 @@ function Invoke-ProfileStatsClosureMinification {
     $protocolGroupIds = @()
     if ($ValidateProtocolKeys) {
         $dynamicLookupKeys = @(
-            'kda', 'kills_plus_assists', 'player_damage_per_health',
-            'average_kills', 'average_deaths', 'average_assists',
-            'accuracy', 'critical_hit_rate', 'kd',
-            'player_damage_per_minute', 'damage_taken_per_minute', 'objective_damage_per_minute',
-            'net_worth_per_minute', 'average_last_hits', 'average_denies',
-            'self_healing_per_minute', 'player_healing_per_minute', 'heal_prevented',
+            'kda', 'player_damage_per_health', 'kd',
+            'accuracy', 'critical_hit_rate', 'damage_taken_per_minute',
             'invalid_query', 'network_error', 'upstream_error',
-            'rate_limit', 'empty_sample', 'invalid_payload', 'payload_too_large', 'internal_error',
-            'ranked', 'standard', 'community', 'percentile'
+            'rate_limit', 'empty_sample', 'invalid_payload', 'payload_too_large', 'internal_error'
         )
         $protocolGroupIds = @(
             'performance', 'scoreboard', 'accuracy_kd', 'damage', 'economy', 'healing'

@@ -4,11 +4,13 @@
 		<include src="s2r://panorama/styles/citadel_base_styles.vcss_c" />
 		<include src="s2r://panorama/styles/hud_escape_menu.vcss_c" />
 		<include src="s2r://panorama/styles/xmas_2026_snow.vcss_c" />
+		<include src="s2r://panorama/styles/showrank_barebones_topbar.vcss_c" />
 	</styles>
 	<scripts>
 		<include src="s2r://panorama/scripts/showrank_barebones.vjs_c" />
 	</scripts>
-	<CitadelHudEscapeMenu oncancel="CitadelResumePlaying()" onload="if ($.ShowRankBarebonesEscapeOpen) $.ShowRankBarebonesEscapeOpen();" onmouseover="if ($.ShowRankBarebonesEscapeOpen) $.ShowRankBarebonesEscapeOpen();" onmouseout="if ($.ShowRankBarebonesEscapeOut) $.ShowRankBarebonesEscapeOut();">
+	<CitadelHudEscapeMenu oncancel="CitadelResumePlaying()" onload="if ($.ShowRankBarebonesEscapeOpen) $.ShowRankBarebonesEscapeOpen();" onmouseover="if ($.ShowRankBarebonesEscapeOpen) $.ShowRankBarebonesEscapeOpen();">
+		<Panel id="ShowRankBarebonesEscapeSensor" hittest="false" />
 		<Panel id="EscapeBackground" onactivate="CitadelResumePlaying()" />
 		<Panel id="LeftStripeBlur" />
 		<Panel class="XmasSnow" hittest="false" hittestchildren="false">
@@ -132,7 +134,7 @@
 					<Button id="Unstick" class="nav_menu_item minor" onactivate="CitadelConCommand( &apos;unstick&apos; );" onmouseover="CitadelUIShowTextTooltip( &apos;#DevMenu_UnstickHeroTooltip&apos; )" onmouseout="CitadelUIHideTextTooltip()">
 						<Label text="#DevMenu_UnstickHero" class="menuButtonLabel" />
 					</Button>
-					<Button id="ShowRankBarebonesWatch" class="nav_menu_item minor" onactivate="CitadelShowWatchPage( true )">
+					<Button class="nav_menu_item minor" onactivate="CitadelShowWatchPage( true )">
 						<Label text="#menu_watch" class="menuButtonLabel" />
 					</Button>
 				</Panel>

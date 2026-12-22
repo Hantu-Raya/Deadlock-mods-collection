@@ -4,29 +4,30 @@
 // Derives the no-missing edition from showrank_barebones/panorama by removing every
 // "[no-missing: cut begin]" ... "[no-missing: cut end]" line range (markers included). The result is never committed.
 //   node scripts/showrank-barebones-editions.js --out <dir>   write the edition to <dir>/panorama
-//   node scripts/showrank-barebones-editions.js --check       derive it in a temp folder and run both runtime suites on it
+//   node scripts/showrank-barebones-editions.js --check       derive it in memory and check what it ships
+// The tests run the derived edition themselves: harness.createGame({ edition: 'no-missing' }).
 
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const vm = require('node:vm');
+const { composeBarebonesRuntime } = require('./profile-stats-community-composition');
 
 const REPOSITORY_ROOT = path.resolve(__dirname, '..');
 const SOURCE_ROOT = path.join(REPOSITORY_ROOT, 'showrank_barebones', 'panorama');
-const TESTS_ROOT = path.join(REPOSITORY_ROOT, 'showrank_barebones', 'tests');
 const CUT_BEGIN = '[no-missing: cut begin]';
 const CUT_END = '[no-missing: cut end]';
 
 // Missing-lane names that must not survive in the no-missing edition, matched case-insensitively.
 const FORBIDDEN_MARKERS = {
   'scripts/showrank_barebones.js': [
-    'ShowRankBarebonesMissing', 'MISSING_', 'missingSession', 'missingLeader', 'missingRunning', 'missingChecks',
-    'missingNotification', 'missingRecords', 'missingHealth', 'missingWindow', 'missingActive', 'missingToast',
-    'refreshMissing', 'scheduleMissing', 'setMissing', 'resetMissing', 'readMissing', 'parseGameClock', 'GameClock',
-    'GameTime', 'gameClock', 'HealthVisible', 'HealthHidden'
+    'ShowRankBarebonesMissing', 'ShowRankBarebonesToast', 'ShowRankBarebonesNotificationRoot', 'installMissing',
+    'MISSING_', 'ENEMY MISSING', 'matchSeconds', 'GameTime', 'HealthVisible'
   ],
+  'layout/citadel_hud_top_bar.xml': ['ShowRankBarebonesNotificationRoot', 'MISSING'],
   'layout/citadel_hud_top_bar_player.xml': ['ShowRankBarebonesMissing', 'MISSING'],
-  'styles/showrank_barebones_topbar.css': ['ShowRankBarebonesMissing', 'MISSING', 'HealthVisible', 'HealthHidden']
+  'styles/showrank_barebones_topbar.css': [
+    'ShowRankBarebonesMissing', 'ShowRankBarebonesToast', 'ShowRankBarebonesNotificationRoot', 'MISSING', 'HealthVisible'
+  ]
 };
 
 function listFiles(root, relative = '') {
@@ -61,8 +62,12 @@ function deriveNoMissing() {
     files.set(file, cutRegions(fs.readFileSync(path.join(SOURCE_ROOT, file), 'utf8'), `showrank_barebones/panorama/${file}`));
   }
   for (const [file, markers] of Object.entries(FORBIDDEN_MARKERS)) {
-    const text = (files.get(file) || '').toLowerCase();
     if (!files.has(file)) throw new Error(`no-missing edition lacks ${file}`);
+    const shipped = file === 'scripts/showrank_barebones.js'
+      ? composeBarebonesRuntime(REPOSITORY_ROOT, files.get(file))
+      : files.get(file);
+    if (file.endsWith('.js')) new vm.Script(shipped, { filename: `no-missing ${file}` });
+    const text = shipped.toLowerCase();
     for (const marker of markers) {
       if (text.includes(marker.toLowerCase())) throw new Error(`no-missing ${file} still contains "${marker}"; mark it with a cut region`);
     }
@@ -79,23 +84,8 @@ function writeNoMissing(outputRoot) {
   }
 }
 
-function checkNoMissing() {
-  const hostRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'showrank-no-missing-'));
-  try {
-    writeNoMissing(hostRoot);
-    const env = { ...process.env, SHOWRANK_BAREBONES_EDITION: 'no-missing', SHOWRANK_BAREBONES_HOST_ROOT: hostRoot };
-    delete env.SHOWRANK_BAREBONES_RUNTIME;
-    const run = (...args) => execFileSync(process.execPath, args, { stdio: 'inherit', env });
-    run('--check', path.join(hostRoot, 'panorama', 'scripts', 'showrank_barebones.js'));
-    run(path.join(TESTS_ROOT, 'showrank-barebones-runtime.test.js'));
-    run(path.join(TESTS_ROOT, 'profile-stats-community-runtime.test.js'));
-  } finally {
-    fs.rmSync(hostRoot, { recursive: true, force: true });
-  }
-}
-
 function main(argv) {
-  if (argv.length === 1 && argv[0] === '--check') checkNoMissing();
+  if (argv.length === 1 && argv[0] === '--check') deriveNoMissing();
   else if (argv.length === 2 && argv[0] === '--out') writeNoMissing(argv[1]);
   else throw new Error('Usage: node scripts/showrank-barebones-editions.js --check | --out <dir>');
 }

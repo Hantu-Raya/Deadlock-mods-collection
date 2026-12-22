@@ -5,175 +5,107 @@ var fs = require("node:fs");
 var test = require("node:test");
 var vm = require("node:vm");
 
+var SUPPORTER_URL = "https://hantu-raya.github.io/hp-colors-preset-builder/supporters-strip/";
+var BRIDGE_REQUEST = /^https:\/\/hantu-raya\.github\.io\/deadlock-stats-bridge\/bridge\.html\?/;
+
 function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
   assert.equal(typeof runtimeAdapter.sourcePath, "string", "runtime adapter provides a source path");
   assert.ok(runtimeAdapter.source === undefined || typeof runtimeAdapter.source === "string", "runtime adapter source override is text");
   var sourcePath = runtimeAdapter.sourcePath;
   var source = runtimeAdapter.source === undefined ? fs.readFileSync(sourcePath, "utf8") : runtimeAdapter.source;
 
-  function runRuntime(counters, callback, thisArg, args) {
-    var previous = counters.inRuntime;
-    counters.inRuntime = true;
-    try {
-      return callback.apply(thisArg, args || []);
-    } finally {
-      counters.inRuntime = previous;
-    }
-  }
-
-  function wrapRuntimeCallback(counters, callback) {
-    return function () {
-      return runRuntime(counters, callback, this, arguments);
-    };
-  }
-
   function Panel(id, classes) {
     this.id = id;
     this.classes = classes || [];
     this.style = {};
-    this._text = "";
+    this.text = "";
     this.visible = true;
     this.events = {};
     this.children = [];
     this.urls = [];
+    this.images = [];
     this.ignoreCursor = false;
     this.valid = true;
     this.attributes = {};
     this.selectedOption = null;
-    this.counters = null;
+    this.classChanged = function () {};
   }
-
-  Object.defineProperty(Panel.prototype, "text", {
-    get: function () {
-      if (this.counters && this.counters.inRuntime) this.counters.textRead += 1;
-      return this._text;
-    },
-    set: function (value) { this._text = value; }
-  });
-
   Panel.prototype.IsValid = function () { return this.valid; };
-  Panel.prototype.FindChildTraverse = function (id) {
-    if (this.counters && this.counters.inRuntime) this.counters.findChild += 1;
-    return this.rootMap[id] || null;
-  };
+  Panel.prototype.FindChildTraverse = function (id) { return this.rootMap[id] || null; };
   Panel.prototype.SetPanelEvent = function (name, callback) {
     if (name.indexOf("HTML") === 0) throw new Error("HTML events require $.RegisterEventHandler");
-    this.events[name] = wrapRuntimeCallback(this.counters, callback);
+    this.events[name] = callback;
   };
   Panel.prototype.SetURL = function (url) { this.urls.push(url); };
+  Panel.prototype.SetImage = function (url) { this.images.push(url); };
   Panel.prototype.SetIgnoreCursor = function (value) { this.ignoreCursor = value; };
-  Panel.prototype.GetChildCount = function () {
-    if (this.counters && this.counters.inRuntime) this.counters.childCount += 1;
-    return this.children.length;
-  };
-  Panel.prototype.GetChild = function (index) {
-    if (this.counters && this.counters.inRuntime) this.counters.childRead += 1;
-    return this.children[index];
-  };
+  Panel.prototype.GetChildCount = function () { return this.children.length; };
+  Panel.prototype.GetChild = function (index) { return this.children[index]; };
   Panel.prototype.BHasClass = function (name) { return this.classes.indexOf(name) !== -1; };
-
-  Panel.prototype.AddClass = function (name) {
-    if (this.classes.indexOf(name) === -1) this.classes.push(name);
+  Panel.prototype.SetHasClass = function (name, on) {
+    if (this.classes.indexOf(name) !== -1 === !!on) return;
+    this.classes = on ? this.classes.concat(name) : this.classes.filter(function (item) { return item !== name; });
+    this.classChanged();
   };
-  Panel.prototype.RemoveClass = function (name) {
-    this.classes = this.classes.filter(function (item) { return item !== name; });
-  };
+  Panel.prototype.AddClass = function (name) { this.SetHasClass(name, true); };
+  Panel.prototype.RemoveClass = function (name) { this.SetHasClass(name, false); };
   Panel.prototype.BHasKeyFocus = function () { return this.BHasClass("keyfocused"); };
   Panel.prototype.BHasDescendantKeyFocus = function () { return this.BHasClass("descendant-keyfocused"); };
   Panel.prototype.IsSelected = function () { return this.BHasClass("selected"); };
   Panel.prototype.GetSelected = function () { return this.selectedOption; };
   Panel.prototype.GetAttributeString = function (name, fallback) {
-    if (this.counters && this.counters.inRuntime) this.counters.attributeRead += 1;
     return Object.prototype.hasOwnProperty.call(this.attributes, name) ? String(this.attributes[name]) : fallback;
   };
 
-  function FakeScheduler(nowMs, counters) {
+  function FakeScheduler(nowMs) {
     this.nowMs = nowMs;
     this.nextId = 1;
     this.tasks = {};
-    this.scheduledCount = 0;
-    this.cancelledCount = 0;
-    this.executedCount = 0;
-    this.maxPending = 0;
-    this.counters = counters;
   }
-
-  FakeScheduler.prototype.pendingCount = function () {
-    return Object.keys(this.tasks).length;
-  };
-
+  FakeScheduler.prototype.pendingCount = function () { return Object.keys(this.tasks).length; };
   FakeScheduler.prototype.schedule = function (delay, callback) {
     var id = this.nextId;
     this.nextId += 1;
-    this.tasks[id] = {
-      at: this.nowMs + (Number(delay) * 1000),
-      callback: wrapRuntimeCallback(this.counters, callback)
-    };
-    this.scheduledCount += 1;
-    this.maxPending = Math.max(this.maxPending, this.pendingCount());
+    this.tasks[id] = { at: this.nowMs + Math.round(Number(delay) * 1000), callback: callback };
     return id;
   };
-
   FakeScheduler.prototype.cancel = function (id) {
-    if (!Object.prototype.hasOwnProperty.call(this.tasks, id)) return;
+    assert.ok(this.tasks[id], "only a pending callback may be cancelled");
     delete this.tasks[id];
-    this.cancelledCount += 1;
   };
-
   FakeScheduler.prototype.nextTask = function () {
-    var ids = Object.keys(this.tasks);
-    var selected = null;
-    var index;
-    for (index = 0; index < ids.length; index += 1) {
-      if (!selected || this.tasks[ids[index]].at < selected.task.at) {
-        selected = { id: ids[index], task: this.tasks[ids[index]] };
-      }
-    }
-    return selected;
+    var tasks = this.tasks;
+    return Object.keys(tasks).sort(function (a, b) { return tasks[a].at - tasks[b].at || a - b; })[0];
   };
-
   FakeScheduler.prototype.advance = function (seconds) {
-    var target = this.nowMs + (Number(seconds) * 1000);
-    var selected = this.nextTask();
+    var target = this.nowMs + Math.round(Number(seconds) * 1000);
+    var id = this.nextTask();
+    var task;
     var guard = 0;
-    while (selected && selected.task.at <= target) {
-      delete this.tasks[selected.id];
-      this.nowMs = selected.task.at;
-      this.executedCount += 1;
-      selected.task.callback();
+    while (id && this.tasks[id].at <= target) {
+      task = this.tasks[id];
+      delete this.tasks[id];
+      this.nowMs = task.at;
+      task.callback();
       guard += 1;
       if (guard > 10000) throw new Error("scheduler did not settle");
-      selected = this.nextTask();
+      id = this.nextTask();
     }
     this.nowMs = target;
-  };
-
-  FakeScheduler.prototype.runNext = function () {
-    var selected = this.nextTask();
-    if (!selected) throw new Error("no scheduled callback");
-    this.advance((selected.task.at - this.nowMs) / 1000);
-  };
-
-  FakeScheduler.prototype.pendingCallbacks = function () {
-    return Object.keys(this.tasks).map(function (id) {
-      return this.tasks[id].callback;
-    }, this);
   };
 
   function fakeDateFor(scheduler) {
     function FakeDate(value) {
       this.value = arguments.length > 0 ? new Date(value).getTime() : scheduler.nowMs;
     }
-    FakeDate.prototype.getTime = function () { return this.value; };
     FakeDate.prototype.getDate = function () { return new Date(this.value).getDate(); };
     FakeDate.prototype.getMonth = function () { return new Date(this.value).getMonth(); };
-    FakeDate.prototype.toISOString = function () { return new Date(this.value).toISOString(); };
     FakeDate.now = function () { return scheduler.nowMs; };
     FakeDate.parse = Date.parse;
     return FakeDate;
   }
 
-  function makeHarness(account, playerName, options) {
+  function makeHarness(account, playerName) {
     var ids = [
       "HeroList", "StatsBlock", "StatsTitle", "StatsLeft", "StatsRight", "SelfName",
       "ProfileStatsCommunityButton", "ProfileStatsCommunityPanel", "ProfileStatsCommunityIdentity",
@@ -183,7 +115,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
       "ProfileStatsCommunityRetry", "ProfileStatsCommunityBridge", "ProfileStatsCommunitySupporterTicker",
       "ProfileStatsCommunityAccount", "ProfileStatsCommunityMatchCount", "ProfileStatsCommunityMatchCount50",
       "ProfileStatsCommunityMatchCount100", "ProfileStatsCommunityMatchCount150",
-      "ProfileStatsCommunityRanked", "ProfileStatsCommunityStandard"
+      "ProfileStatsCommunityRanked", "ProfileStatsCommunityStandard", "ProfileStatsCommunityRankImage"
     ];
     var metricIds = [
       "Kda", "KillsPlusAssists", "PlayerDamagePerHealth", "AverageKills", "AverageDeaths",
@@ -194,32 +126,25 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     var root = new Panel("root");
     root.paneltype = runtimeAdapter.contextPanelType || "";
     var map = {};
-    var stockHero;
-    var secondHero;
-    var stockRows;
-    var stockSectionName;
-    var rowIndex;
-    var heroRowCount;
-    var selectedHeroIndex;
-    var counters = { findChild: 0, childCount: 0, childRead: 0, attributeRead: 0, textRead: 0, inRuntime: false };
-    var scheduler = new FakeScheduler(1700000000000, counters);
-    var messages = [];
+    var scheduler = new FakeScheduler(1700000000000);
     var externalUrls = [];
     var navigation = { xmlCancel: 0, navigateBack: 0 };
+    var stockSectionName;
+    var stockRows;
     var context;
-    options = options || {};
+    var harness;
+
+    function classChanged() {
+      if (root.events.StyleClassesChanged) root.events.StyleClassesChanged(root);
+    }
     ids.forEach(function (id) {
       map[id] = new Panel(id);
     });
     metricIds.forEach(function (id) {
-      map["PSCMetric" + id + "Player"] = new Panel("PSCMetric" + id + "Player");
-      map["PSCMetric" + id + "Community"] = new Panel("PSCMetric" + id + "Community");
-      map["PSCMetric" + id + "Percentile"] = new Panel("PSCMetric" + id + "Percentile");
-      map["PSCMetric" + id + "PercentileFill"] = new Panel("PSCMetric" + id + "PercentileFill");
+      ["Player", "Community", "Percentile", "PercentileFill"].forEach(function (part) {
+        map["PSCMetric" + id + part] = new Panel("PSCMetric" + id + part);
+      });
     });
-    map.ProfileStatsCommunityMatchCount50.attributes.value = "50";
-    map.ProfileStatsCommunityMatchCount100.attributes.value = "100";
-    map.ProfileStatsCommunityMatchCount150.attributes.value = "150";
     map.ProfileStatsCommunityMatchCount.selectedOption = map.ProfileStatsCommunityMatchCount50;
     map.ProfileStatsCommunityAccount.text = String(account);
     map.SelfName.children = [new Panel("")];
@@ -227,54 +152,24 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     stockSectionName = new Panel("StockSectionName", ["statSectionName"]);
     stockSectionName.text = "HERO";
     map.StatsTitle.children = [stockSectionName];
-    stockHero = new Panel("StockHero", ["heroRow", "selected"]);
-    secondHero = new Panel("SecondHero", ["heroRow"]);
-    stockRows = [stockHero, secondHero];
-    if (options.heroRowCount) {
-      heroRowCount = Math.max(2, Math.min(64, Number(options.heroRowCount) || 2));
-      selectedHeroIndex = Number(options.selectedHeroIndex);
-      if (!isFinite(selectedHeroIndex) || selectedHeroIndex < 0 || selectedHeroIndex >= heroRowCount) {
-        selectedHeroIndex = 0;
-      }
-      stockRows = [];
-      for (rowIndex = 0; rowIndex < heroRowCount; rowIndex += 1) {
-        stockRows.push(new Panel("StockHero" + String(rowIndex),
-          rowIndex === selectedHeroIndex ? ["heroRow", "selected"] : ["heroRow"]));
-      }
-    }
+    stockRows = [new Panel("StockHero", ["heroRow", "selected"]), new Panel("SecondHero", ["heroRow"])];
     map.HeroList.children = stockRows;
-    Object.keys(map).forEach(function (id) {
-      map[id].rootMap = map;
-      map[id].counters = counters;
+    Object.keys(map).map(function (id) { return map[id]; }).concat(stockRows, root).forEach(function (panel) {
+      panel.rootMap = map;
+      panel.classChanged = classChanged;
     });
-    stockRows.forEach(function (row) {
-      row.rootMap = map;
-      row.counters = counters;
-    });
-    stockSectionName.rootMap = map;
-    stockSectionName.counters = counters;
-    root.rootMap = map;
-    root.counters = counters;
-    root.GetContextPanel = function () { return root; };
     context = {
       $: {
         GetContextPanel: function () { return root; },
         Schedule: function (delay, callback) { return scheduler.schedule(delay, callback); },
         CancelScheduled: function (handle) { scheduler.cancel(handle); },
-        Msg: function (message) { messages.push(String(message)); },
-        RegisterEventHandler: function (name, panel, callback) { panel.events[name] = wrapRuntimeCallback(counters, callback); },
+        RegisterEventHandler: function (name, panel, callback) { panel.events[name] = callback; },
         DispatchEvent: function (name, url) {
           if (name === "ExternalBrowserGoToURL") externalUrls.push(String(url));
         }
       },
       Date: fakeDateFor(scheduler),
       JSON: JSON,
-      Math: Math,
-      String: String,
-      Object: Object,
-      Error: Error,
-      isFinite: isFinite,
-      parseInt: parseInt,
       encodeURIComponent: encodeURIComponent,
       decodeURIComponent: decodeURIComponent,
       CitadelNavigateBack: function () {
@@ -286,25 +181,26 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
       navigation.xmlCancel += 1;
       context.CitadelNavigateBack();
     };
-    runRuntime(counters, function () {
-      vm.runInNewContext(source, context, { filename: sourcePath });
-    });
-    assert.equal(scheduler.pendingCount(), 1, "boot is the only initial callback");
-    scheduler.runNext();
-    return {
+    vm.runInNewContext(source, context, { filename: sourcePath });
+    scheduler.advance(0.01);
+    harness = {
       root: root,
       map: map,
       scheduler: scheduler,
-      counters: counters,
-      messages: messages,
       context: context,
       externalUrls: externalUrls,
       navigation: navigation,
       bridge: map.ProfileStatsCommunityBridge,
       stockRows: stockRows,
-      stockSectionName: stockSectionName
+      stockSectionName: stockSectionName,
+      look: function () {
+        classChanged();
+        scheduler.advance(0.05);
+      }
     };
+    return harness;
   }
+
   var metricPanelSuffixes = {
     kda: "Kda",
     kills_plus_assists: "KillsPlusAssists",
@@ -384,7 +280,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     assert.equal(map.ProfileStatsCommunityMetrics.style.visibility, "visible", "metrics are shown");
   }
 
-  function payloadFor(request, sample, matches, mode, account) {
+  function payloadFor(request, sample, matches, mode, account, kda) {
     var groups = [
       ["performance", ["kda", "kills_plus_assists", "player_damage_per_health"]],
       ["scoreboard", ["average_kills", "average_deaths", "average_assists"]],
@@ -413,7 +309,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
             var value;
             metricSerial += 1;
             value = percentMetricIds[id] ? 0.2 + (metricSerial / 100) : metricSerial + 0.25;
-            return [id, value, value + 0.25, 10 + (metricSerial * 5)];
+            return [id, id === "kda" && kda ? kda : value, value + 0.25, 10 + (metricSerial * 5)];
           })
         };
       })
@@ -443,96 +339,260 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     return match ? decodeURIComponent(match[1]) : "";
   }
 
-  function selectDifferentHero(harness) {
-    harness.stockRows[0].classes = ["heroRow"];
-    harness.stockRows[1].classes.push("selected");
-    harness.scheduler.runNext();
+  function selectHero(harness, index) {
+    harness.stockRows.forEach(function (row, at) {
+      row.classes = at === index ? ["heroRow", "selected"] : ["heroRow"];
+    });
+    harness.look();
   }
 
-  function resetRuntimeProbe(harness) {
-    harness.counters.findChild = 0;
-    harness.counters.childCount = 0;
-    harness.counters.childRead = 0;
-    harness.counters.attributeRead = 0;
-    harness.counters.textRead = 0;
-    harness.scheduler.scheduledCount = 0;
-    harness.scheduler.cancelledCount = 0;
-    harness.scheduler.executedCount = 0;
-    harness.scheduler.maxPending = harness.scheduler.pendingCount();
+  function open(harness) {
+    harness.map.ProfileStatsCommunityButton.events.onactivate();
   }
 
-  function runtimeProbe(harness) {
+  function deliver(harness, payload) {
+    harness.bridge.events.HTMLTitle(harness.bridge, "DLSTATS2:" + JSON.stringify(payload));
+  }
+
+  function errorFor(request, code, account, retryAfter) {
     return {
-      scheduled: harness.scheduler.scheduledCount,
-      cancelled: harness.scheduler.cancelledCount,
-      callbacks: harness.scheduler.executedCount,
-      maxPending: harness.scheduler.maxPending,
-      pending: harness.scheduler.pendingCount(),
-      traversal: harness.counters.findChild,
-      childCount: harness.counters.childCount,
-      childRead: harness.counters.childRead,
-      attributeRead: harness.counters.attributeRead,
-      textRead: harness.counters.textRead
+      v: 4,
+      kind: "error",
+      request: request,
+      account: account || 42,
+      matches: 50,
+      mode: "ranked",
+      code: code,
+      status: 503,
+      retry_after: retryAfter || 0
     };
   }
 
-  function assertNoRuntimeWork(probe, label) {
-    assert.deepEqual(probe, {
-      scheduled: 0,
-      cancelled: 0,
-      callbacks: 0,
-      maxPending: 0,
-      pending: 0,
-      traversal: 0,
-      childCount: 0,
-      childRead: 0,
-      attributeRead: 0,
-      textRead: 0
-    }, label);
+  function requests(harness) {
+    return harness.bridge.urls.filter(function (url) { return BRIDGE_REQUEST.test(url); });
   }
 
-  function assertActiveRuntimeBudget(probe, state) {
-    var label = state + " five-second budget";
-    var panelReads = probe.traversal + probe.childCount + probe.childRead +
-      probe.attributeRead + probe.textRead;
-    assert.equal(probe.pending, 1, label + " keeps one pending watcher");
-    assert.ok(probe.maxPending <= 1, label + " never overlaps watcher callbacks");
-    assert.equal(probe.scheduled, 10, label + " rearms at the 0.5-second cadence");
-    assert.equal(probe.callbacks, 10, label + " executes the 0.5-second cadence");
-    assert.equal(probe.cancelled, 0, label + " does not cancel stable callbacks");
-    assert.equal(probe.traversal, 0, label + " performs no full-tree traversal");
-    assert.ok(probe.childCount <= 20, label + " stays within the child-count budget");
-    assert.ok(probe.childRead <= 650, label + " stays within the 64-row child-read budget");
-    assert.ok(probe.attributeRead <= 20, label + " stays within the authority-read budget");
-    assert.ok(probe.textRead <= 40, label + " stays within the text-read budget");
-    assert.ok(panelReads > 0 && panelReads <= 730, label + " stays within the total panel-read budget");
+  function lastRequest(harness) {
+    var url = requests(harness).at(-1);
+    return {
+      nonce: requestFromUrl(url),
+      account: Number(queryValue(url, "account_id")),
+      matches: Number(queryValue(url, "matches")),
+      mode: queryValue(url, "mode")
+    };
   }
 
-  function assertCloseRuntimeBudget(probe) {
-    assert.deepEqual(probe, {
-      scheduled: 0,
-      cancelled: 0,
-      callbacks: 1,
-      maxPending: 1,
-      pending: 0,
-      traversal: 0,
-      childCount: 0,
-      childRead: 0,
-      attributeRead: 0,
-      textRead: 0
-    }, "native close consumes the pending watcher once and cannot rearm it");
+  function assertClosed(harness, label) {
+    assert.equal(harness.map.ProfileStatsCommunityPanel.style.visibility, "collapse", label);
+    assert.equal(harness.bridge.urls.at(-1), "about:blank", label);
+    assert.equal(harness.map.ProfileStatsCommunitySupporterTicker.urls.at(-1), "about:blank", label);
+    assert.equal(harness.map.ProfileStatsCommunitySupporterTicker.visible, false, label);
   }
 
-  test("stock mode has no recurring callbacks or panel scans", function () {
+  function forAllSeeds(runs, body) {
+    var seed;
+    var state;
+    function int(limit) {
+      state = (state + 0x6D2B79F5) | 0;
+      var mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+      mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed);
+      return ((mixed ^ (mixed >>> 14)) >>> 0) % limit;
+    }
+    for (seed = 1; seed <= runs; seed += 1) {
+      state = seed;
+      try {
+        body(int);
+      } catch (error) {
+        error.message = "seed " + seed + ": " + error.message;
+        throw error;
+      }
+    }
+  }
+
+  test("P02 P09: in any order of opens, answers, account and hero changes and hides, A's values never show for B and nothing stays pending", function () {
+    forAllSeeds(300, function (int) {
+      var harness = makeHarness("41");
+      var map = harness.map;
+      var account = 41;
+      var asked = [];
+      var unseenChange = false;
+      var trace = [];
+      var steps;
+      var action;
+      var request;
+
+      function onScreen() {
+        return map.ProfileStatsCommunityPanel.style.visibility === "visible";
+      }
+      function assertOwnValues() {
+        var rank = map.ProfileStatsCommunityRankImage;
+        assert.equal(rank.images.at(-1).indexOf("/players/" + account + "/") > 0, true, trace.join() + " rank image");
+        if (!harness.root.BHasClass("PageVisible")) {
+          assert.equal(onScreen(), false, trace.join() + " hidden page");
+        }
+        if (!onScreen()) return;
+        assert.equal(map.ProfileStatsCommunityTitle.text, "Player" + account + " VS COMMUNITY", trace.join());
+        if (map.ProfileStatsCommunityMetrics.style.visibility === "visible") {
+          assert.equal(map.PSCMetricKdaPlayer.text, account.toFixed(2), trace.join() + " values");
+        }
+      }
+      function changeAccount() {
+        account = account === 41 ? 42 : 41;
+        map.ProfileStatsCommunityAccount.text = String(account);
+        map.SelfName.children[0].text = "Player" + account;
+      }
+
+      map.SelfName.children[0].text = "Player41";
+      harness.root.AddClass("PageVisible");
+      harness.scheduler.advance(0.05);
+
+      for (steps = 0; steps < 30; steps += 1) {
+        action = int(10);
+        trace.push(action);
+        if (action === 0 && harness.root.BHasClass("PageVisible")) {
+          open(harness);
+          unseenChange = false;
+        } else if (action === 1 && harness.root.BHasClass("PageVisible")) {
+          assert.equal(harness.root.ProfileStatsCommunityOpen(), true, trace.join() + " automatic open");
+          assert.equal(onScreen(), true);
+          unseenChange = false;
+        } else if (action === 2) {
+          changeAccount();
+          harness.root.classChanged();
+          unseenChange = true;
+        } else if (action === 3 && asked.length) {
+          request = asked[int(asked.length)];
+          deliver(harness, payloadFor(request.nonce, 5, request.matches, request.mode, request.account, request.account));
+          unseenChange = false;
+        } else if (action === 4) {
+          selectHero(harness, int(2));
+          unseenChange = false;
+        } else if (action === 5) {
+          harness.root.SetHasClass("PageVisible", !harness.root.BHasClass("PageVisible"));
+          unseenChange = true;
+        } else if (action === 6 && onScreen()) {
+          map[int(2) ? "ProfileStatsCommunityRanked" : "ProfileStatsCommunityStandard"].events.onactivate();
+        } else if (action === 7 && requests(harness).length) {
+          request = lastRequest(harness);
+          deliver(harness, payloadFor(request.nonce, 5, request.matches, request.mode, request.account, request.account));
+          unseenChange = false;
+        } else {
+          harness.scheduler.advance([0.01, 0.05, 0.3, 30][int(4)]);
+          if (action === 9) {
+            harness.scheduler.advance(0.05);
+            unseenChange = false;
+          }
+        }
+        if (requests(harness).length) asked.push(lastRequest(harness));
+        if (!unseenChange) assertOwnValues();
+      }
+
+      harness.scheduler.advance(60);
+      assert.equal(harness.scheduler.pendingCount(), 0, trace.join() + " an idle page has nothing pending");
+      assertOwnValues();
+      harness.root.SetHasClass("PageVisible", false);
+      harness.scheduler.advance(0.05);
+      assert.equal(harness.scheduler.pendingCount(), 0, trace.join() + " a hidden page has nothing pending");
+    });
+  });
+
+  test("P09: the automatic open right after an account change opens the new player's comparison", function () {
     var harness = makeHarness("42");
 
-    assert.equal(harness.scheduler.pendingCount(), 0, "boot settles without an idle watcher");
-    resetRuntimeProbe(harness);
-    harness.scheduler.advance(5);
+    open(harness);
+    deliver(harness, payloadFor(lastRequest(harness).nonce, 5));
+    harness.map.ProfileStatsCommunityAccount.text = "43";
 
-    assertNoRuntimeWork(runtimeProbe(harness), "stock mode performs no recurring lifecycle or panel work");
+    assert.equal(harness.root.ProfileStatsCommunityOpen(), true);
+    assert.equal(lastRequest(harness).account, 43);
+    assert.equal(harness.map.ProfileStatsCommunityMetrics.style.visibility, "collapse");
+    assert.match(harness.map.ProfileStatsCommunityStatus.text, /Loading/);
+  });
+
+  test("any run of filter changes inside the debounce asks only for the last selection, and a stock change drops it", function () {
+    forAllSeeds(100, function (int) {
+      var harness = makeHarness("42");
+      var map = harness.map;
+      var mode = "ranked";
+      var matches = 50;
+      var requested = "ranked 50";
+      var before;
+      var step;
+      var drop = int(2) === 1;
+
+      open(harness);
+      before = requests(harness).length;
+      for (step = int(6) + 1; step > 0; step -= 1) {
+        if (int(2)) {
+          mode = mode === "ranked" ? "standard" : "ranked";
+          map[mode === "ranked" ? "ProfileStatsCommunityRanked" : "ProfileStatsCommunityStandard"].events.onactivate();
+        } else {
+          matches = [50, 100, 150].filter(function (count) { return count !== matches; })[int(2)];
+          map.ProfileStatsCommunityMatchCount.selectedOption = map["ProfileStatsCommunityMatchCount" + matches];
+          map.ProfileStatsCommunityMatchCount.events.oninputsubmit();
+        }
+        harness.scheduler.advance(int(25) / 100);
+      }
+      assert.equal(requests(harness).length, before, "no request while selections keep coming");
+      if (drop) {
+        selectHero(harness, 1);
+        assert.equal(harness.scheduler.pendingCount(), 0);
+      }
+      harness.scheduler.advance(0.25);
+      if (!drop) requested = mode + " " + matches;
+      assert.equal(requests(harness).length, before + (drop ? 0 : 1));
+      assert.equal(lastRequest(harness).mode + " " + lastRequest(harness).matches, requested);
+    });
+  });
+
+  test("no order of retries, filter changes and reopens asks again before Retry-After has passed", function () {
+    forAllSeeds(100, function (int) {
+      var harness = makeHarness("42");
+      var map = harness.map;
+      var asked;
+      var until;
+      var step;
+      var action;
+
+      open(harness);
+      deliver(harness, errorFor(lastRequest(harness).nonce, "rate_limit", 42, 5));
+      assert.match(map.ProfileStatsCommunityStatus.text, /Retry after 5 seconds/);
+      assert.equal(map.ProfileStatsCommunityRetry.style.visibility, "collapse");
+      asked = requests(harness).length;
+      until = harness.scheduler.nowMs + 5000;
+      for (step = 0; step < 12; step += 1) {
+        action = int(4);
+        if (action === 0) map.ProfileStatsCommunityRetry.events.onactivate();
+        if (action === 1) map[int(2) ? "ProfileStatsCommunityRanked" : "ProfileStatsCommunityStandard"].events.onactivate();
+        if (action === 2) selectHero(harness, int(2));
+        if (action === 3) open(harness);
+        harness.scheduler.advance(int(30) / 100);
+        if (harness.scheduler.nowMs < until) assert.equal(requests(harness).length, asked);
+      }
+      open(harness);
+      harness.scheduler.advance(5);
+      assert.equal(harness.scheduler.pendingCount(), 0);
+      if (map.ProfileStatsCommunityPanel.style.visibility === "visible" && requests(harness).length === asked) {
+        assert.equal(map.ProfileStatsCommunityRetry.style.visibility, "visible");
+        map.ProfileStatsCommunityRetry.events.onactivate();
+        assert.equal(requests(harness).length, asked + 1);
+      }
+      deliver(harness, errorFor(lastRequest(harness).nonce, "rate_limit", 42, 5));
+      harness.root.SetHasClass("PageVisible", true);
+      harness.scheduler.advance(0.05);
+      harness.root.SetHasClass("PageVisible", false);
+      harness.scheduler.advance(0.05);
+      assert.equal(harness.scheduler.pendingCount(), 0, "a hidden page drops the Retry-After timer");
+    });
+  });
+
+  test("an unopened comparison is unloaded and leaves nothing pending", function () {
+    var harness = makeHarness("42");
+
+    assert.equal(harness.scheduler.pendingCount(), 0);
     assert.deepEqual(harness.map.ProfileStatsCommunitySupporterTicker.urls, ["about:blank"]);
-    assert.equal(harness.map.ProfileStatsCommunityBridge.visible, false);
+    assert.equal(harness.bridge.visible, false);
+    assert.equal(harness.map.ProfileStatsCommunityPanel.style.visibility, "collapse");
   });
 
   test("viewed display name drives labels but never account identity", function () {
@@ -548,7 +608,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     assert.deepEqual(harness.externalUrls, ["https://statlocker.gg/profile/42/matches"]);
 
     harness.map.SelfName.children[0].text = "Changed Name";
-    harness.scheduler.runNext();
+    harness.look();
     assert.equal(harness.map.ProfileStatsCommunityTitle.text, "Changed Name VS COMMUNITY");
     assert.equal(harness.map.ProfileStatsCommunityPlayerHeadingLeft.text, "Changed Name");
     assert.equal(harness.map.ProfileStatsCommunityPlayerHeadingRight.text, "Changed Name");
@@ -589,362 +649,92 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
       "an account outside the Steam AccountID range fails closed");
   });
 
-  test("Escape preserves the XML profile-page cancel path", function () {
+  test("Escape keeps the XML profile-page cancel path, and a deleted page runs nothing more", function () {
     var harness = makeHarness("42");
+    var writes;
 
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
+    open(harness);
     harness.root.events.oncancel();
-
     assert.deepEqual(harness.navigation, { xmlCancel: 1, navigateBack: 1 });
-    assert.equal(harness.context.navigatedBack, true);
-    resetRuntimeProbe(harness);
+    writes = harness.bridge.urls.length;
     harness.root.valid = false;
-    harness.scheduler.advance(5);
-    assertCloseRuntimeBudget(runtimeProbe(harness));
-    resetRuntimeProbe(harness);
-    harness.scheduler.advance(5);
-    assertNoRuntimeWork(runtimeProbe(harness), "closed profile performs no recurring lifecycle or panel work");
-  });
-
-  test("active lifecycle states meet budgets and stock restoration cancels the watcher", function () {
-    var harness = makeHarness("42");
-    var staleWatcher;
-    var states = ["loading", "ready", "error"];
-    var stateHarness;
-    var request;
-    var probe;
-    var index;
-
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    assert.equal(harness.scheduler.pendingCount(), 1);
-    staleWatcher = harness.scheduler.pendingCallbacks()[0];
-    resetRuntimeProbe(harness);
-    harness.scheduler.advance(5);
-    assertActiveRuntimeBudget(runtimeProbe(harness), "loading");
-    assert.deepEqual(harness.messages, [], "production lifecycle emits no debug messages");
-
-    selectDifferentHero(harness);
+    harness.scheduler.advance(60);
     assert.equal(harness.scheduler.pendingCount(), 0);
-    assert.equal(harness.map.ProfileStatsCommunityBridge.urls.at(-1), "about:blank");
-    assert.equal(harness.map.ProfileStatsCommunitySupporterTicker.urls.at(-1), "about:blank");
-    resetRuntimeProbe(harness);
-    harness.scheduler.advance(5);
-    assertNoRuntimeWork(runtimeProbe(harness), "restored stock mode does not rearm lifecycle or panel work");
-
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    assert.equal(harness.scheduler.pendingCount(), 1);
-    staleWatcher();
-    assert.equal(harness.scheduler.pendingCount(), 1, "a cancelled watcher cannot rearm or cancel the reopened watcher");
-
-    for (index = 0; index < states.length; index += 1) {
-      stateHarness = makeHarness("42", "Ishan", { heroRowCount: 64, selectedHeroIndex: 63 });
-      stateHarness.map.ProfileStatsCommunityButton.events.onactivate();
-      request = requestFromUrl(stateHarness.bridge.urls.at(-1));
-      if (states[index] === "ready") {
-        stateHarness.bridge.events.HTMLTitle(stateHarness.bridge,
-          "DLSTATS2:" + JSON.stringify(payloadFor(request, 10)));
-      } else if (states[index] === "error") {
-        stateHarness.bridge.events.HTMLTitle(stateHarness.bridge, "DLSTATS2:" + JSON.stringify({
-          v: 4,
-          kind: "error",
-          request: request,
-          account: 42,
-          matches: 50,
-          mode: "ranked",
-          code: "network_error",
-          status: 503,
-          retry_after: 0
-        }));
-      }
-      if (states[index] === "loading") {
-        assert.match(stateHarness.map.ProfileStatsCommunityStatus.text, /Loading/,
-          "loading budget runs against the loading state");
-      } else if (states[index] === "ready") {
-        assertReady(stateHarness.map, "ready budget runs after a successful response");
-        assert.equal(stateHarness.map.ProfileStatsCommunityMetrics.style.visibility, "visible");
-      } else {
-        assert.match(stateHarness.map.ProfileStatsCommunityStatus.text, /could not be reached/,
-          "error budget runs after a rejected response");
-        assert.equal(stateHarness.map.ProfileStatsCommunityRetry.style.visibility, "visible");
-        assert.equal(stateHarness.bridge.urls.at(-1), "about:blank");
-      }
-      resetRuntimeProbe(stateHarness);
-      stateHarness.scheduler.advance(5);
-      probe = runtimeProbe(stateHarness);
-      assert.equal(probe.childRead, 650, states[index] + " exercises the last selected row");
-      assertActiveRuntimeBudget(probe, states[index]);
-    }
+    assert.equal(harness.bridge.urls.length, writes);
   });
 
-  test("viewed-account changes invalidate stale responses", function () {
-    var harness = makeHarness("42");
-    var bridge = harness.bridge;
-    var oldRequest;
-    var newRequest;
-
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    oldRequest = requestFromUrl(bridge.urls.at(-1));
-    harness.map.ProfileStatsCommunityAccount.text = "43";
-    harness.root.attributes.accountid = "43";
-    harness.scheduler.runNext();
-    assert.equal(harness.map.ProfileStatsCommunityPanel.style.visibility, "collapse");
-
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    newRequest = requestFromUrl(bridge.urls.at(-1));
-    assert.notEqual(newRequest, oldRequest);
-
-    bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payloadFor(oldRequest, 10)));
-    assert.match(harness.map.ProfileStatsCommunityStatus.text, /Loading/);
-    bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payloadFor(newRequest, 10, 50, "ranked", 43)));
-    assertReady(harness.map);
-  });
-
-  test("active timeout fails the request but keeps the view responsive", function () {
+  test("an unanswered request times out, then nothing stays pending", function () {
     var harness = makeHarness("42");
 
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
+    open(harness);
     harness.scheduler.advance(25);
 
     assert.match(harness.map.ProfileStatsCommunityStatus.text, /could not be reached/);
     assert.equal(harness.map.ProfileStatsCommunityRetry.style.visibility, "visible");
-    assert.equal(harness.map.ProfileStatsCommunityBridge.urls.at(-1), "about:blank");
-    assert.equal(harness.scheduler.pendingCount(), 1, "error view still watches for stock navigation");
-
-    selectDifferentHero(harness);
+    assert.equal(harness.bridge.urls.at(-1), "about:blank");
     assert.equal(harness.scheduler.pendingCount(), 0);
   });
 
-  test("invalid active panels disable the runtime without rearming", function () {
+  test("a hidden profile page closes the comparison and ignores late answers", function () {
     var harness = makeHarness("42");
-    var requestCount;
-
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    requestCount = harness.map.ProfileStatsCommunityBridge.urls.length;
-    harness.map.ProfileStatsCommunityPanel.valid = false;
-    harness.scheduler.runNext();
-
-    assert.equal(harness.scheduler.pendingCount(), 0);
-    assert.equal(harness.map.ProfileStatsCommunityBridge.urls.at(-1), "about:blank");
-    assert.equal(harness.map.ProfileStatsCommunitySupporterTicker.urls.at(-1), "about:blank");
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    assert.equal(harness.map.ProfileStatsCommunityBridge.urls.length, requestCount + 1, "disabled runtime does not start another request");
-    resetRuntimeProbe(harness);
-    harness.scheduler.advance(5);
-    assertNoRuntimeWork(runtimeProbe(harness), "disabled runtime performs no recurring lifecycle or panel work");
-  });
-
-  function countPageVisibleReads(harness) {
-    var counter = { reads: 0 };
-    var original = harness.root.BHasClass;
-    harness.root.BHasClass = function (name) {
-      if (name === "PageVisible") counter.reads += 1;
-      return original.call(this, name);
-    };
-    return counter;
-  }
-
-  function errorTitle(request) {
-    return "DLSTATS2:" + JSON.stringify({
-      v: 4,
-      kind: "error",
-      request: request,
-      account: 42,
-      matches: 50,
-      mode: "ranked",
-      code: "network_error",
-      status: 503,
-      retry_after: 0
-    });
-  }
-
-  test("a hidden profile page restores stock, cancels the watcher and blanks both HTML panels", function () {
-    var harness = makeHarness("42");
-    var bridge = harness.bridge;
-    var ticker = harness.map.ProfileStatsCommunitySupporterTicker;
-    var panel = harness.map.ProfileStatsCommunityPanel;
-    var status = harness.map.ProfileStatsCommunityStatus;
-    var reads;
     var oldRequest;
-    var newRequest;
     var writes;
 
     harness.root.AddClass("PageVisible");
-    reads = countPageVisibleReads(harness);
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    oldRequest = requestFromUrl(bridge.urls.at(-1));
-    assert.ok(oldRequest, "the comparison is waiting on a request");
-    reads.reads = 0;
-    resetRuntimeProbe(harness);
-    harness.scheduler.advance(5);
-    assertActiveRuntimeBudget(runtimeProbe(harness), "visible page");
-    assert.equal(reads.reads, 10, "the watcher reads PageVisible once per tick");
-    assert.equal(panel.style.visibility, "visible");
-
+    open(harness);
+    oldRequest = lastRequest(harness).nonce;
     harness.root.RemoveClass("PageVisible");
-    reads.reads = 0;
-    resetRuntimeProbe(harness);
-    harness.scheduler.runNext();
-    assertCloseRuntimeBudget(runtimeProbe(harness));
-    assert.equal(reads.reads, 1, "the leave tick reads PageVisible once and does no other panel scan");
-    assert.equal(panel.style.visibility, "collapse", "the comparison collapses and the stock stats show");
-    assert.equal(status.text, "", "the comparison status clears");
-    assert.equal(bridge.urls.at(-1), "about:blank", "the request panel unloads");
-    assert.equal(bridge.style.visibility, "collapse");
-    assert.equal(ticker.urls.at(-1), "about:blank", "the supporter ticker unloads");
-    assert.equal(ticker.visible, false);
-    assert.equal(ticker.style.visibility, "collapse");
-    resetRuntimeProbe(harness);
-    harness.scheduler.advance(60);
-    assertNoRuntimeWork(runtimeProbe(harness), "a hidden page runs no comparison callback");
-    assert.equal(reads.reads, 1, "a hidden page reads PageVisible no more");
-
-    // A title that arrives after the leave is ignored, whether it is the dropped request's result or its error.
-    writes = bridge.urls.length;
-    bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payloadFor(oldRequest, 10)));
-    bridge.events.HTMLTitle(bridge, errorTitle(oldRequest));
-    assert.equal(panel.style.visibility, "collapse", "a late title does not reopen the comparison");
-    assert.equal(status.text, "");
-    assert.equal(bridge.urls.length, writes, "a late title writes no URL");
+    harness.scheduler.advance(0.05);
+    assertClosed(harness, "hidden");
+    assert.equal(harness.map.ProfileStatsCommunityStatus.text, "");
     assert.equal(harness.scheduler.pendingCount(), 0);
 
-    // The late result never reached the cache, and its nonce stays stale on the next request.
+    writes = harness.bridge.urls.length;
+    deliver(harness, payloadFor(oldRequest, 10));
+    deliver(harness, errorFor(oldRequest, "network_error"));
+    assertClosed(harness, "late answers");
+    assert.equal(harness.bridge.urls.length, writes);
+    assert.equal(harness.root.ProfileStatsCommunityOpen(), false, "a hidden page does not open");
+
     harness.root.AddClass("PageVisible");
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    newRequest = requestFromUrl(bridge.urls.at(-1));
-    assert.ok(newRequest && newRequest !== oldRequest, "the reopened comparison makes a new request");
-    assert.equal(harness.scheduler.pendingCount(), 1, "the reopened comparison watches again");
-    bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payloadFor(oldRequest, 10)));
-    assert.match(status.text, /Loading/, "the dropped request's nonce is stale");
-    bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payloadFor(newRequest, 10)));
-    assertReady(harness.map, "the new request's own result renders");
+    open(harness);
+    assert.notEqual(lastRequest(harness).nonce, oldRequest);
+    deliver(harness, payloadFor(oldRequest, 10));
+    assert.match(harness.map.ProfileStatsCommunityStatus.text, /Loading/);
+    deliver(harness, payloadFor(lastRequest(harness).nonce, 10));
+    assertReady(harness.map);
   });
 
-  test("a hidden page's finished comparison is rendered from the memory cache when it reopens", function () {
+  test("a finished comparison is rendered from the memory cache when the page reopens", function () {
     var harness = makeHarness("42");
-    var bridge = harness.bridge;
-    var ticker = harness.map.ProfileStatsCommunitySupporterTicker;
-    var panel = harness.map.ProfileStatsCommunityPanel;
-    var supporterUrl = "https://hantu-raya.github.io/hp-colors-preset-builder/supporters-strip/";
     var payload;
-    var requestUrls;
-
-    function requestUrlCount() {
-      return bridge.urls.filter(function (url) { return url.indexOf("bridge.html?") !== -1; }).length;
-    }
+    var asked;
 
     harness.root.AddClass("PageVisible");
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    payload = payloadFor(requestFromUrl(bridge.urls.at(-1)), 10);
-    bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payload));
-    assertReady(harness.map);
-    requestUrls = requestUrlCount();
-
+    open(harness);
+    payload = payloadFor(lastRequest(harness).nonce, 10);
+    deliver(harness, payload);
+    asked = requests(harness).length;
     harness.root.RemoveClass("PageVisible");
-    harness.scheduler.runNext();
-    assert.equal(panel.style.visibility, "collapse");
-    assert.equal(ticker.urls.at(-1), "about:blank");
-    assert.equal(harness.scheduler.pendingCount(), 0);
+    harness.scheduler.advance(0.05);
+    assertClosed(harness, "hidden");
 
     harness.root.AddClass("PageVisible");
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    assert.equal(panel.style.visibility, "visible");
-    assert.equal(requestUrlCount(), requestUrls, "the cached comparison needs no new bridge request");
-    assert.equal(bridge.urls.at(-1), "about:blank", "the request panel stays unloaded");
-    assert.equal(ticker.urls.at(-1), supporterUrl, "the ticker loads again with the reopened comparison");
-    assertReady(harness.map);
+    open(harness);
+    assert.equal(requests(harness).length, asked);
+    assert.equal(harness.map.ProfileStatsCommunitySupporterTicker.urls.at(-1), SUPPORTER_URL);
     assertRenderedPayload(harness.map, payload);
-    assert.equal(harness.scheduler.pendingCount(), 1, "the reopened comparison watches again");
-  });
-
-  test("a hide before the first watcher tick still leaves", function () {
-    var harness = makeHarness("42");
-
-    harness.root.AddClass("PageVisible");
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    harness.root.RemoveClass("PageVisible");
-    harness.scheduler.runNext();
-
-    assert.equal(harness.map.ProfileStatsCommunityPanel.style.visibility, "collapse");
-    assert.equal(harness.bridge.urls.at(-1), "about:blank");
-    assert.equal(harness.map.ProfileStatsCommunitySupporterTicker.urls.at(-1), "about:blank");
+    harness.scheduler.advance(0.05);
     assert.equal(harness.scheduler.pendingCount(), 0);
   });
 
-  test("a profile root that never carried PageVisible keeps the comparison running", function () {
+  test("a profile root that never carried PageVisible keeps the comparison open", function () {
     var harness = makeHarness("42");
-    var panel = harness.map.ProfileStatsCommunityPanel;
-    var ticker = harness.map.ProfileStatsCommunitySupporterTicker;
-    var supporterUrl = "https://hantu-raya.github.io/hp-colors-preset-builder/supporters-strip/";
 
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    resetRuntimeProbe(harness);
-    harness.scheduler.advance(5);
-    assertActiveRuntimeBudget(runtimeProbe(harness), "class-less root");
-    harness.scheduler.advance(55);
-    assert.equal(panel.style.visibility, "visible", "a root without the class never reports a leave");
-    assert.equal(ticker.urls.at(-1), supporterUrl);
-    assert.equal(harness.scheduler.pendingCount(), 1);
-
-    harness.root.BHasClass = function () { throw new Error("class read unavailable"); };
-    harness.scheduler.advance(5);
-    assert.equal(panel.style.visibility, "visible", "an unreadable class is not a leave");
-    harness.root.BHasClass = undefined;
-    harness.scheduler.advance(5);
-    assert.equal(panel.style.visibility, "visible", "a root without a class reader is not a leave");
-    assert.equal(harness.scheduler.pendingCount(), 1);
-
-    // Once the root has shown the class, losing it is a leave.
-    delete harness.root.BHasClass;
-    harness.root.AddClass("PageVisible");
-    harness.scheduler.advance(1);
-    assert.equal(panel.style.visibility, "visible");
-    harness.root.RemoveClass("PageVisible");
-    harness.scheduler.advance(1);
-    assert.equal(panel.style.visibility, "collapse");
-    assert.equal(ticker.urls.at(-1), "about:blank");
-    assert.equal(harness.scheduler.pendingCount(), 0);
-  });
-
-  test("rate-limit Retry-After blocks retries and filter bypasses", function () {
-    var harness = makeHarness("42");
-    var bridge = harness.bridge;
-    var requestUrl;
-    var request;
-    var networkRequestCount;
-    var errorTitle;
-
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    requestUrl = bridge.urls.at(-1);
-    request = requestFromUrl(requestUrl);
-    errorTitle = "DLSTATS2:" + JSON.stringify({
-      v: 4,
-      kind: "error",
-      request: request,
-      account: 42,
-      matches: 50,
-      mode: "ranked",
-      code: "rate_limit",
-      status: 429,
-      retry_after: 2,
-      message: "The stats service is rate limited."
-    });
-    bridge.events.HTMLTitle(bridge, errorTitle);
-    networkRequestCount = bridge.urls.filter(function (url) {
-      return /^https:\/\/hantu-raya\.github\.io\/deadlock-stats-bridge\/bridge\.html\?/.test(url);
-    }).length;
-
-    assert.match(harness.map.ProfileStatsCommunityStatus.text, /Retry after 2 seconds/);
-    assert.equal(harness.map.ProfileStatsCommunityRetry.style.visibility, "collapse");
-    harness.map.ProfileStatsCommunityRetry.events.onactivate();
-    harness.map.ProfileStatsCommunityStandard.events.onactivate();
-    assert.equal(bridge.urls.filter(function (url) {
-      return /^https:\/\/hantu-raya\.github\.io\/deadlock-stats-bridge\/bridge\.html\?/.test(url);
-    }).length, networkRequestCount, "Retry and filter changes cannot bypass Retry-After");
-
-    harness.scheduler.advance(2);
-    assert.equal(harness.map.ProfileStatsCommunityRetry.style.visibility, "visible");
-    harness.map.ProfileStatsCommunityRetry.events.onactivate();
-    assert.equal(queryValue(bridge.urls.at(-1), "mode"), "standard");
+    open(harness);
+    harness.look();
+    assert.equal(harness.map.ProfileStatsCommunityPanel.style.visibility, "visible");
+    assert.equal(harness.map.ProfileStatsCommunitySupporterTicker.urls.at(-1), SUPPORTER_URL);
   });
 
   test("HTMLTitle renders every validated metric for the viewed profile", function () {
@@ -954,7 +744,6 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     var request;
     var title;
     var encodedUrl;
-    var replacementKdaPlayer;
     var payload;
     harness.map.ProfileStatsCommunityButton.events.onactivate();
     assert.equal(harness.map.StatsTitle.visible, true, "stock title remains mounted and visible");
@@ -975,15 +764,10 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     assert.match(harness.map.ProfileStatsCommunityStatus.text, /Loading/);
     bridge.events.HTMLURLChanged(bridge, firstUrl);
     assert.match(harness.map.ProfileStatsCommunityStatus.text, /Loading/, "initial bridge URL does not finish the request");
-    harness.map.PSCMetricKdaPlayer.valid = false;
-    replacementKdaPlayer = new Panel("PSCMetricKdaPlayer");
-    replacementKdaPlayer.rootMap = harness.map;
-    harness.map.PSCMetricKdaPlayer = replacementKdaPlayer;
     payload = payloadFor(request, 7);
     title = "DLSTATS2:" + JSON.stringify(payload);
     encodedUrl = firstUrl + "#" + harness.context.encodeURIComponent(title);
     bridge.events.HTMLTitle(bridge, title);
-    assert.equal(replacementKdaPlayer.text, "1.25", "render resolves a metric label replaced after boot");
     assertRenderedPayload(harness.map, payload);
     assert.equal(harness.map.ProfileStatsCommunitySample.text, footerText(7, "2026-08-25T00:00:00Z"));
     assert.equal(harness.map.ProfileStatsCommunityMetrics.style.visibility, "visible");
@@ -1081,60 +865,6 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     }).length, requestCount + 1, "Retry bypasses stale in-memory data");
   });
 
-  test("rapid filter changes debounce to the last request and stock cancels the pending assignment", function () {
-    var harness = makeHarness("42");
-    var bridge = harness.bridge;
-    var requestUrl;
-    var request;
-    var payload;
-    var networkRequestCount;
-
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    networkRequestCount = bridge.urls.filter(function (url) {
-      return /^https:\/\/hantu-raya\.github\.io\/deadlock-stats-bridge\/bridge\.html\?/.test(url);
-    }).length;
-
-    harness.map.ProfileStatsCommunityStandard.events.onactivate();
-    harness.map.ProfileStatsCommunityMatchCount.selectedOption = harness.map.ProfileStatsCommunityMatchCount100;
-    harness.map.ProfileStatsCommunityMatchCount.events.oninputsubmit();
-    harness.map.ProfileStatsCommunityMatchCount.selectedOption = harness.map.ProfileStatsCommunityMatchCount150;
-    harness.map.ProfileStatsCommunityMatchCount.events.oninputsubmit();
-
-    assert.equal(bridge.urls.filter(function (url) {
-      return /^https:\/\/hantu-raya\.github\.io\/deadlock-stats-bridge\/bridge\.html\?/.test(url);
-    }).length, networkRequestCount, "rapid changes do not assign intermediate bridge URLs");
-    assert.equal(harness.scheduler.pendingCount(), 2, "one watcher and one bridge assignment are pending");
-    harness.scheduler.advance(0.24);
-    assert.equal(bridge.urls.filter(function (url) {
-      return /^https:\/\/hantu-raya\.github\.io\/deadlock-stats-bridge\/bridge\.html\?/.test(url);
-    }).length, networkRequestCount);
-
-    harness.scheduler.advance(0.01);
-    requestUrl = bridge.urls[bridge.urls.length - 1];
-    assert.equal(queryValue(requestUrl, "mode"), "standard");
-    assert.equal(queryValue(requestUrl, "matches"), "150");
-    assert.equal(bridge.urls.filter(function (url) {
-      return /^https:\/\/hantu-raya\.github\.io\/deadlock-stats-bridge\/bridge\.html\?/.test(url);
-    }).length, networkRequestCount + 1, "only the final filter selection starts a request");
-
-    request = requestFromUrl(requestUrl);
-    payload = payloadFor(request, 150, 150, "standard");
-    bridge.events.HTMLTitle(bridge, "DLSTATS2:" + JSON.stringify(payload));
-    assertReady(harness.map);
-
-    harness.scheduler.advance(0.25);
-    harness.map.ProfileStatsCommunityRanked.events.onactivate();
-    harness.stockRows[0].classes = ["heroRow"];
-    harness.stockRows[1].classes.push("selected");
-    harness.scheduler.advance(0.25);
-
-    assert.equal(harness.scheduler.pendingCount(), 0, "stock mode leaves no pending bridge callback");
-    assert.equal(bridge.urls.filter(function (url) {
-      return /^https:\/\/hantu-raya\.github\.io\/deadlock-stats-bridge\/bridge\.html\?/.test(url);
-    }).length, networkRequestCount + 1, "stock restoration cancels the deferred request");
-    assert.equal(bridge.urls[bridge.urls.length - 1], "about:blank");
-  });
-
   test("runtime keeps malformed expected fragments pending and rejects wrong-origin URLs", function () {
     var malformedHarness = makeHarness("42");
     var malformedBridge = malformedHarness.bridge;
@@ -1159,86 +889,36 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     assert.equal(unexpectedBridge.urls[unexpectedBridge.urls.length - 1], "about:blank");
   });
 
+  test("the answer in the URL fragment is accepted like a title", function () {
+    var harness = makeHarness("42");
+
+    open(harness);
+    harness.bridge.events.HTMLURLChanged(harness.bridge,
+      requests(harness).at(-1) + "#" + encodeURIComponent("DLSTATS2:" + JSON.stringify(payloadFor(lastRequest(harness).nonce, 3))));
+    assertReady(harness.map);
+  });
+
   test("selected and native hero changes restore the stock profile view", function () {
     var harness = makeHarness("42");
-    var bridge = harness.bridge;
-    var requestUrl;
-    var nativeHarness;
-    harness.map.ProfileStatsCommunityButton.events.onactivate();
-    requestUrl = bridge.urls[bridge.urls.length - 1];
-    assert.equal(harness.map.StatsTitle.visible, true);
-    assert.equal(harness.map.StatsLeft.visible, true);
-    assert.equal(harness.map.StatsRight.visible, true);
-    assert.equal(harness.map.StatsTitle.style.visibility, undefined);
-    assert.equal(harness.map.StatsLeft.style.visibility, undefined);
-    assert.equal(harness.map.StatsRight.style.visibility, undefined);
-    assert.equal(harness.stockRows[0].BHasClass("selected"), true);
-    assert.equal(harness.scheduler.pendingCount(), 1, "one bounded context check is pending");
-    harness.scheduler.runNext();
+
+    open(harness);
+    harness.look();
     assert.equal(harness.map.ProfileStatsCommunityPanel.style.visibility, "visible");
-    assert.equal(bridge.urls[bridge.urls.length - 1], requestUrl, "selected baseline does not cancel the request");
-    harness.stockRows[0].classes = ["heroRow"];
-    harness.stockRows[1].classes.push("selected");
-    harness.scheduler.runNext();
-    assert.equal(harness.map.ProfileStatsCommunityPanel.style.visibility, "collapse");
-    assert.equal(harness.map.StatsTitle.visible, true, "hero change leaves stock title visible");
-    assert.equal(harness.map.StatsLeft.visible, true, "hero change leaves stock left visible");
-    assert.equal(harness.map.StatsRight.visible, true, "hero change leaves stock right visible");
-    assert.equal(harness.map.StatsTitle.style.visibility, undefined, "hero change does not write stock title visibility");
-    assert.equal(harness.map.StatsLeft.style.visibility, undefined, "hero change does not write stock left visibility");
-    assert.equal(harness.map.StatsRight.style.visibility, undefined, "hero change does not write stock right visibility");
-    assert.equal(bridge.visible, false, "hero change collapses the request bridge");
-    assert.equal(bridge.urls[bridge.urls.length - 1], "about:blank");
+    selectHero(harness, 1);
+    assertClosed(harness, "another hero row");
+    ["StatsTitle", "StatsLeft", "StatsRight"].forEach(function (id) {
+      assert.equal(harness.map[id].visible, true);
+      assert.equal(harness.map[id].style.visibility, undefined);
+    });
+    assert.equal(harness.scheduler.pendingCount(), 0);
 
-    nativeHarness = makeHarness("42");
-    nativeHarness.map.ProfileStatsCommunityButton.events.onactivate();
-    nativeHarness.stockSectionName.text = "OTHER HERO";
-    nativeHarness.scheduler.runNext();
-    assert.equal(nativeHarness.map.ProfileStatsCommunityPanel.style.visibility, "collapse",
-      "native hero heading changes restore the stock view");
-    assert.equal(nativeHarness.scheduler.pendingCount(), 0, "native hero restoration stops the watcher");
-    resetRuntimeProbe(nativeHarness);
-    nativeHarness.scheduler.advance(5);
-    assertNoRuntimeWork(runtimeProbe(nativeHarness),
-      "native hero restoration performs no recurring lifecycle or panel work");
+    open(harness);
+    harness.stockSectionName.text = "OTHER HERO";
+    harness.look();
+    assertClosed(harness, "another hero heading");
+    assert.equal(harness.scheduler.pendingCount(), 0);
   });
 
-  test("supporter ticker loads only in custom mode and unloads on stock restoration or invalid page", function () {
-    var restoreHarness = makeHarness("42");
-    var restoreTicker = restoreHarness.map.ProfileStatsCommunitySupporterTicker;
-    var cancelHarness;
-    var cancelTicker;
-    var supporterUrl = "https://hantu-raya.github.io/hp-colors-preset-builder/supporters-strip/";
-
-    assert.deepEqual(restoreTicker.urls, ["about:blank"], "stock mode keeps the ticker unloaded");
-    assert.equal(restoreTicker.visible, false);
-    assert.equal(restoreTicker.style.visibility, "collapse");
-
-    restoreHarness.map.ProfileStatsCommunityButton.events.onactivate();
-    assert.equal(restoreTicker.urls[restoreTicker.urls.length - 1], supporterUrl);
-    assert.equal(restoreTicker.visible, true);
-    assert.equal(restoreTicker.style.visibility, "visible");
-
-    restoreHarness.scheduler.runNext();
-    restoreHarness.stockRows[0].classes = ["heroRow"];
-    restoreHarness.stockRows[1].classes.push("selected");
-    restoreHarness.scheduler.runNext();
-    assert.equal(restoreTicker.urls[restoreTicker.urls.length - 1], "about:blank");
-    assert.equal(restoreTicker.visible, false);
-    assert.equal(restoreTicker.style.visibility, "collapse");
-
-    cancelHarness = makeHarness("42");
-    cancelTicker = cancelHarness.map.ProfileStatsCommunitySupporterTicker;
-    assert.deepEqual(cancelTicker.urls, ["about:blank"], "ticker does not load before custom mode");
-    cancelHarness.map.ProfileStatsCommunityButton.events.onactivate();
-    assert.equal(cancelTicker.urls[cancelTicker.urls.length - 1], supporterUrl);
-    cancelHarness.root.valid = false;
-    cancelHarness.scheduler.runNext();
-    assert.equal(cancelTicker.urls[cancelTicker.urls.length - 1], "about:blank");
-    assert.equal(cancelTicker.visible, false);
-    assert.equal(cancelTicker.style.visibility, "collapse");
-  });
- 
   test("runtime parser rejects malformed DLSTATS2 titles", function () {
     var harness = makeHarness("42");
     var bridge = harness.bridge;
@@ -1256,7 +936,7 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     bridge.events.HTMLTitle(bridge, "DLSTATS2:" + new Array(2050).join("x"));
     assert.match(harness.map.ProfileStatsCommunityStatus.text, /invalid|response/i);
     assert.equal(harness.map.ProfileStatsCommunityRetry.style.visibility, "visible");
-    selectDifferentHero(harness);
+    selectHero(harness, 1);
     assert.equal(harness.map.StatsTitle.visible, true);
     assert.equal(harness.map.StatsLeft.visible, true);
     assert.equal(harness.map.StatsRight.visible, true);

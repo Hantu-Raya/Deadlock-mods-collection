@@ -475,7 +475,6 @@ CitadelProfilePage #ProfileInfo
 	font-weight: bold;
 }
 
-/* The track spans every community match. Its middle tick is the median match. */
 .ProfileStatsCommunityTrack
 {
 	width: 98px;
@@ -500,7 +499,6 @@ CitadelProfilePage #ProfileInfo
 	background-color: offWhite&66;
 }
 
-/* Joins the median to the mark. The runtime sets its position and width. */
 .ProfileStatsCommunityFill
 {
 	width: 0%;

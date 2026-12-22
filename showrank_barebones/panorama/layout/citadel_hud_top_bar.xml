@@ -19,6 +19,7 @@
 		<Panel id="ShowRankBarebonesNotificationRoot" hittest="false" />
 		<!-- [no-missing: cut end] -->
 		<CitadelHTMLPanel id="ShowRankBarebonesSettingsPage" class="ShowRankBarebonesTotalsChart" visible="false" hittest="false" acceptsfocus="false" />
+		<Panel id="ShowRankBarebonesMatchSensor" hittest="false" />
 		<Panel id="GradientBacker" />
 		<Panel class="GameClock">
 			<Label class="GameTime" id="GameTime" text="{s:game_clock}" />

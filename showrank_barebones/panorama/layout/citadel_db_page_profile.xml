@@ -48,7 +48,7 @@
 			</Panel>
 		</snippet>
 		<snippet name="HeroRow">
-			<Panel class="heroRow" onmouseover="if ($.GetContextPanel().ShowRankBarebonesHeroListHover) $.GetContextPanel().ShowRankBarebonesHeroListHover(true);" onmouseout="if ($.GetContextPanel().ShowRankBarebonesHeroListHover) $.GetContextPanel().ShowRankBarebonesHeroListHover(false);">
+			<Panel class="heroRow">
 				<Panel id="HeroRowBackground" />
 				<Panel id="ShowRankBarebonesHeroBar" class="ShowRankBarebonesHeroBar" hittest="false">
 					<Panel id="HeroRowBackground" />
@@ -571,7 +571,7 @@
 					</Panel>
 				</Panel>
 			</Panel>
-			<Panel id="ShowRankBarebonesSettings" class="ShowRankBarebonesSettings">
+			<Panel class="ShowRankBarebonesSettings">
 				<Label id="ShowRankBarebonesSettingsLabel" class="ShowRankBarebonesCreditText" text="Top bar rank icons" hittest="false" />
 				<Button id="ShowRankBarebonesTopbarOn" class="ShowRankBarebonesRankHistoryGroup" onactivate="if ($.GetContextPanel().ShowRankBarebonesTopbarRanks) $.GetContextPanel().ShowRankBarebonesTopbarRanks(true);">
 					<Label text="ON" />
