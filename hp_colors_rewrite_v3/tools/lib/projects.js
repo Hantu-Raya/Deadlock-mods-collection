@@ -87,16 +87,9 @@ const BASE_FORBIDDEN = Object.freeze(['.js', '.xml', '.css', 'hp_colors_v2', 'un
 
 function repoPaths(root = REPO) {
   const v3 = path.join(root, V3_DIR);
-  const compilerDir = path.join(root, 'sr2compiler');
   return {
     root,
     v3,
-    compilerDir,
-    compiler: path.join(compilerDir, 'New folder.exe'),
-    prefJson: path.join(compilerDir, 'pref.json'),
-    // Get-RepoToolPath candidates, in the wrappers' order.
-    vpkToolCandidates: [path.join(root, 'vpk cli', 'vpkeditcli.exe'), path.join(root, 'passive_items_mod', 'compiler', 'vpkeditcli.exe')],
-    viewerCandidates: [path.join(root, '.tmp', 'vrf-cli-19.2', 'Source2Viewer-CLI.exe'), path.join(root, '.tmp', 'source2viewer-cli', 'Source2Viewer-CLI.exe')],
     showrankRepoVpk: path.join(root, LANES.showrank.inputDirs[0] + '_dir.vpk'),
     tools: {
       gameData: path.join(v3, 'tools', 'game-data.js'),

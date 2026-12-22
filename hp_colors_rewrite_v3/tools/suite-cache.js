@@ -4,7 +4,8 @@
 // identical inputs is not rerun.
 //   node tools/suite-cache.js --key <stageSource> <release|debug>   prints the input hash
 // Inputs hashed (paths and bytes): the staged v3 tree, every v3 source file except .build/ (this includes
-// tools/build.js and tools/lib, which the tooling tests read), the shared test adapter, the repo ignore rules
+// tools/build.js and tools/lib, which the tooling tests read), the repo's build module tools/source2 (the same
+// tests run it), the shared test adapter, the repo ignore rules
 // (audit-tooling runs git check-ignore), the local hpv2-store checkout's index.html and HEAD, the blobs that
 // `main:index.html` and `$HPV3_STORE_REF:index.html` resolve to (store-page.test.js reads them through git, and
 // a branch can move without the worktree changing), every HPV3_* variable the suite's sources read, the Node
@@ -18,6 +19,7 @@ const path = require('node:path');
 
 const v3 = path.resolve(__dirname, '..');
 const repo = path.resolve(v3, '..');
+const SOURCE2 = path.join(repo, 'tools', 'source2');
 const STORE = 'D:/hpv2-store'; // must match tests/store-page.test.js (audit-tooling checks it)
 // The one place that names the cache switch, the .build folder and the pass-marker folder/format (tools/build.js writes
 // markers, tools/timing.js reads them). Never read these through `process.env.HPV3_*` here: envNames() keys such reads.
@@ -96,6 +98,7 @@ function key(stageSource, mode) {
   hash.update('node ' + process.version + '\0mode ' + mode + '\0');
   for (const file of files(path.resolve(stageSource))) add('stage', file, path.resolve(stageSource));
   for (const file of files(v3, (full, entry) => entry.isDirectory() && full === path.join(v3, BUILD_DIR))) add('v3', file);
+  if (fs.existsSync(SOURCE2)) for (const file of files(SOURCE2)) add('source2', file);
   add('scripts', path.join(repo, 'scripts', 'hp-colors-panorama-test-adapter.js'));
   const external = [path.join(repo, '.gitignore'), path.join(repo, '.git', 'info', 'exclude'),
     path.join(STORE, 'index.html'), path.join(STORE, '.git', 'HEAD')];

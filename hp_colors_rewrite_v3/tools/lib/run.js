@@ -52,4 +52,9 @@ function normalizeFile(file, cwd = process.cwd(), repo = REPO) {
   return rel.startsWith('..') ? posix(file) : rel;
 }
 
-module.exports = { posix, listFiles, listTests, runNodeTest, gitChanged, normalizeFile };
+// `node <script> <args>` through the deps of build.js and doctor.js; the caller passes its own spawn options (stdio, env, cwd ...).
+function spawnNode(deps, script, args, options) {
+  return deps.spawnSync(deps.execPath, [script, ...args], { encoding: 'utf8', ...options });
+}
+
+module.exports = { posix, listFiles, listTests, runNodeTest, gitChanged, normalizeFile, spawnNode };

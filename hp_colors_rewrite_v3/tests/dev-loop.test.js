@@ -28,7 +28,7 @@ test('watch filter: generated and composed outputs, build trees, docs and editor
 test('generator and composer inputs', () => {
   for (const rel of ['settings/schema.json', 'settings/record.json', 'settings/news.json', 'game-data-pin.json', 'vendor/heroes.vdata', 'tools/generate.js',
     'tools/menu-layout.js', 'tools/game-data.js', 'tools/lib/schema.js', 'tools/lib/stylesheets.js']) assert.ok(dev.isGeneratorInput(V3 + '/' + rel), rel);
-  for (const rel of ['tools/lib/projects.js', 'tools/lib/toolchain.js', 'tools/test.js', 'panorama/scripts/hp_colors_v3_menu.js', 'panorama/styles/hp_colors_v3_menu.css'])
+  for (const rel of ['tools/lib/projects.js', 'tools/lib/showrank-carrier.js', 'tools/test.js', 'panorama/scripts/hp_colors_v3_menu.js', 'panorama/styles/hp_colors_v3_menu.css'])
     assert.ok(!dev.isGeneratorInput(V3 + '/' + rel), rel);
   assert.deepEqual(dev.composerInput(QOL + '/vendor/hud_escape_menu.xml'), ['qollock']);
   assert.deepEqual(dev.composerInput(QOL + '/tools/qollock.js'), ['qollock']);

@@ -296,7 +296,8 @@ test('each tool maps to its own suite, never the full suites', () => {
     assert.ok(entry.tests.includes(suite(name)), tool + ' -> ' + name);
     assert.ok(entry.tests.length <= 4, tool + ' selects only its suites: ' + names(entry.tests).join(', '));
   }
-  assert.deepEqual(names(map(V3 + '/tools/lib/toolchain.js').tests).filter(n => n === 'build-tool' || n === 'doctor').sort(), ['build-tool', 'doctor']);
+  assert.deepEqual(names(map(V3 + '/tools/lib/showrank-carrier.js').tests).filter(n => n === 'build-tool' || n === 'doctor').sort(), ['build-tool', 'doctor']);
+  for (const name of ['build-tool', 'doctor', 'logscan']) assert.ok(names(map('tools/source2/compiler.js').tests).includes(name), 'tools/source2 -> ' + name);
   assert.deepEqual(quick.RULES.find(rule => rule.match.test(V3 + '/tools/engine-facts.js')).tests, ['engine-facts']);
   assert.deepEqual(quick.RULES.find(rule => rule.match.test(V3 + '/tools/lib/engine-facts.json')).tests, ['engine-facts', 'generator']);
 });
@@ -304,7 +305,7 @@ test('each tool maps to its own suite, never the full suites', () => {
 test('generator modules: any tools/lib file but the build tools, whatever its name; menu.js also reaches legacy-shield', () => {
   const generatorModule = new RegExp('^' + V3 + '/' + quick.GENERATOR_MODULE);
   for (const rel of ['generate', 'menu-layout', 'lib/menu-a-b', 'lib/layout-compose', 'lib/stock-layouts']) assert.ok(generatorModule.test(V3 + '/tools/' + rel + '.js'), rel);
-  for (const rel of ['lib/projects', 'lib/toolchain', 'lib/cli', 'lib/tap', 'lib/run', 'test', 'dev', 'lib/x/y']) assert.ok(!generatorModule.test(V3 + '/tools/' + rel + '.js'), rel);
+  for (const rel of ['lib/projects', 'lib/showrank-carrier', 'lib/cli', 'lib/tap', 'lib/run', 'test', 'dev', 'lib/x/y']) assert.ok(!generatorModule.test(V3 + '/tools/' + rel + '.js'), rel);
   assert.ok(quick.mapFile(V3 + '/panorama/scripts/hp_colors_v3_menu.js', ctx).tests.includes(suite('legacy-shield')));
 });
 
