@@ -10,10 +10,14 @@
 		<!-- [no-missing: cut end] -->
 		<include src="s2r://panorama/styles/showrank_barebones_topbar.vcss_c" />
 	</styles>
+	<scripts>
+		<include src="s2r://panorama/scripts/showrank_barebones.vjs_c" />
+	</scripts>
 	<CitadelHudTopBar hittest="false">
 		<GlobalClassListener classes="gDetailView gShopOpen gScoreboardOpen gStreetBrawl gPVE" />
 		<!-- [no-missing: cut begin] -->
 		<Panel id="ShowRankBarebonesNotificationRoot" hittest="false" />
+		<CitadelHTMLPanel id="ShowRankBarebonesSettingsPage" class="ShowRankBarebonesTotalsChart" visible="false" hittest="false" acceptsfocus="false" />
 		<!-- [no-missing: cut end] -->
 		<Panel id="GradientBacker" />
 		<Panel class="GameClock">

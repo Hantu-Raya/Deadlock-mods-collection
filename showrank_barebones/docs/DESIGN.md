@@ -31,6 +31,8 @@ A colour change on the profile page can need an edit in all three places. Two of
 | Profile page | Rank History | Full width x 158, or 166 when it replaces failed match history |
 | Profile page | Playstyle radar | 400 x 260 |
 | Profile page | Credit | 16 px type, bottom right |
+| Profile page | Top bar switch | ON / OFF buttons, 60 from the bottom, above the credit |
+| Hover card | Stats row | 50 high, 48 x 48 gray hero image, 12 px titles, 16 px values |
 | Scoreboard | Player name link | White and underlined on hover |
 
 ## Colours today

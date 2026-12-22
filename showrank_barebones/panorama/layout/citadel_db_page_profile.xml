@@ -571,6 +571,16 @@
 					</Panel>
 				</Panel>
 			</Panel>
+			<Panel id="ShowRankBarebonesSettings" class="ShowRankBarebonesSettings">
+				<Label id="ShowRankBarebonesSettingsLabel" class="ShowRankBarebonesCreditText" text="Top bar rank icons" hittest="false" />
+				<Button id="ShowRankBarebonesTopbarOn" class="ShowRankBarebonesRankHistoryGroup" onactivate="if ($.GetContextPanel().ShowRankBarebonesTopbarRanks) $.GetContextPanel().ShowRankBarebonesTopbarRanks(true);">
+					<Label text="ON" />
+				</Button>
+				<Button id="ShowRankBarebonesTopbarOff" class="ShowRankBarebonesRankHistoryGroup" onactivate="if ($.GetContextPanel().ShowRankBarebonesTopbarRanks) $.GetContextPanel().ShowRankBarebonesTopbarRanks(false);">
+					<Label text="OFF" />
+				</Button>
+				<CitadelHTMLPanel id="ShowRankBarebonesSettingsPage" class="ShowRankBarebonesTotalsChart" visible="false" hittest="false" acceptsfocus="false" />
+			</Panel>
 			<Panel id="ShowRankBarebonesCredit" class="ShowRankBarebonesCredit">
 				<Label class="ShowRankBarebonesCreditText" text="ShowRank v1.1.0 · made by" hittest="false" />
 				<Label id="ShowRankBarebonesCreditLink" class="ShowRankBarebonesCreditText ShowRankBarebonesCreditLink" text="hanturaya" onactivate="$.DispatchEvent(&apos;ExternalBrowserGoToURL&apos;, &apos;https://x.com/hanturaya&apos;);" />

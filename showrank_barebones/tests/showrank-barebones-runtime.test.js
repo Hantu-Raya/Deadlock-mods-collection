@@ -2340,6 +2340,66 @@ const TOTALS_URL = 'https://hantu-raya.github.io/deadlock-stats-bridge/hero-tota
   own.page.root.ShowRankBarebonesRankHistoryOn(); assert.strictEqual(chart.hittest, true, 'the visible chart takes the mouse for its hover card');
   own.page.root.ShowRankBarebonesRankHistoryOff(); assert.strictEqual(chart.hittest, false);
 }
+// Hover card. How this could break: the first player's rank or stats staying for the next name (seen in game: Deadlock
+// reuses the card and starts no script); a request for every name the mouse passes; our row beside Deadlock's own.
+{
+  const h = harness(), manager = new Panel('CitadelTooltipManager'), tooltip = manager.add(new Panel('CitadelTooltipProfileCard')), card = profile('111');
+  tooltip.add(new Panel('Panel')).add(card.root);
+  const row = card.root.add(new Panel('Panel', { id: 'ShowRankBarebonesCardStats' })), hero = row.add(new Panel('CitadelHeroImage', { id: 'ShowRankBarebonesCardHero' }));
+  const matches = row.add(new Panel('Label', { id: 'ShowRankBarebonesCardMatches' })), kills = row.add(new Panel('Label', { id: 'ShowRankBarebonesCardKills' }));
+  hero.SetHeroID = (id) => { hero.shown = id; };
+  const chart = () => card.root.FindChildTraverse('ShowRankBarebonesCardChart');
+  const asked = () => (chart() ? chart().urls.filter((url) => url.includes('hero-totals.html')).map((url) => new URL(url).searchParams.get('account_id')) : []);
+  const answer = (body) => { const request = new URL(chart().urls.filter((url) => url.includes('hero-totals.html')).at(-1)).searchParams.get('request'); chart().htmlEvents.HTMLTitle(chart(), `DLHEROT1:${JSON.stringify({ v: 1, request, kind: 'ready', ...body })}`); };
+  const name = (account) => { card.witness.text = account; card.contextWitness.text = account; card.root.attributes.accountid = account; };
+  const rank = () => (card.image.visible ? (/players\/(\d+)\/rank/.exec(card.image.images.at(-1)) || [])[1] : '');
+  const shown = () => (card.root.classes.has('ShowRankBarebonesCardStatsOn') ? [hero.shown, matches.text, kills.text] : null);
+  h.evaluate(card.root); h.advance(0.7);
+  assert.deepStrictEqual([rank(), asked(), shown()], ['111', ['111'], null]);
+  answer({ favorite: 6, heroes: 'atlas.a.5.64.1.1.1.1.1.1,ghost.5.1.a.1.1.1.1.1.1' });
+  assert.deepStrictEqual(shown(), [6, '15', '230'], 'favorite hero, all matches and all kills');
+  h.advance(5); name('222'); h.advance(0.2);
+  assert.deepStrictEqual([rank() === '111', shown()], [false, null], "the last player's rank and stats go at once");
+  h.advance(0.2); assert.strictEqual(rank(), '222', 'the rank follows the name long after the card was made');
+  name('333'); h.advance(0.3); name('444'); h.advance(0.8);
+  assert.deepStrictEqual(asked(), ['111', '444'], 'names the mouse only passes are not asked for');
+  const late = chart().urls.at(-1); name('111'); h.advance(0.8);
+  assert.deepStrictEqual([shown(), asked().length], [[6, '15', '230'], 2], 'a known player shows without a request');
+  assert.ok(late); answer({ favorite: 9, heroes: 'atlas.1.1.1.1.1.1.1.1.1' });
+  assert.deepStrictEqual(shown(), [6, '15', '230'], "a late answer for another player is not shown");
+  name('555'); card.root.classes.add('StatsActive'); h.advance(2);
+  assert.deepStrictEqual([shown(), asked().length], [null, 2], "a friend keeps Deadlock's own row");
+  card.root.classes.delete('StatsActive'); name('666'); h.advance(0.8); answer({ kind: 'empty', favorite: 0, heroes: '' });
+  assert.strictEqual(shown(), null, 'a player without matches gets no row');
+  const other = harness(), plain = profile('777'); plain.root.add(new Panel('Panel', { id: 'ShowRankBarebonesCardStats' })); other.evaluate(plain.root); other.advance(10);
+  assert.deepStrictEqual([plain.root.FindChildTraverse('ShowRankBarebonesCardChart'), other.pending()], [null, 0], 'other cards are not watched');
+}
+// The switch. How this could break: icons back after a restart; the HUD not hearing the profile page; a choice shown as saved that was not.
+{
+  const settings = (host) => host.FindChildTraverse('ShowRankBarebonesSettingsPage');
+  const last = (host) => new URL(settings(host).urls.filter((url) => url.includes('settings.html')).at(-1)).searchParams;
+  const reply = (host, body) => settings(host).htmlEvents.HTMLTitle(settings(host), `DLSET1:${JSON.stringify({ v: 1, request: last(host).get('request'), kind: 'ready', ...body })}`);
+  const h = harness(), hud = new Panel('CitadelHud', { id: 'Hud' }), top = hud.add(new Panel('CitadelHudTopBar', { id: 'TopBar' })); top.add(new Panel('CitadelHTMLPanel', { id: 'ShowRankBarebonesSettingsPage' }));
+  const off = () => top.classes.has('ShowRankBarebonesTopbarRanksOff');
+  h.evaluate(top); assert.strictEqual(off(), false, 'icons show until the choice is known');
+  reply(top, { topbar: 'off' }); assert.deepStrictEqual([off(), settings(top).urls.at(-1)], [true, 'about:blank'], 'a stored choice applies at the start, and the page is let go');
+  h.signals.CitadelShowProfilePage.forEach((handler) => handler()); reply(top, { topbar: 'off' }); reply(top, { topbar: 'on', change: 1 });
+  assert.strictEqual(off(), false, 'a change on the profile page arrives while it is open');
+  reply(top, { topbar: 'off', change: 2 }); reply(top, { kind: 'error', code: 'storage' }); assert.strictEqual(off(), true, 'an error changes nothing');
+  const again = hud.add(new Panel('CitadelHudTopBar', { id: 'TopBar2' })); again.add(new Panel('CitadelHTMLPanel', { id: 'ShowRankBarebonesSettingsPage' })); h.evaluate(again);
+  assert.ok(again.classes.has('ShowRankBarebonesTopbarRanksOff'), 'a new match starts with the known choice');
+
+  const r = rankHistoryPage({ asyncState: 'AsyncSuccessState', wrap: (page) => { const box = page.root.add(new Panel('Panel', { id: 'ShowRankBarebonesSettings' })); box.add(new Panel('Label', { id: 'ShowRankBarebonesSettingsLabel' })); ['On', 'Off'].forEach((id) => box.add(new Panel('Button', { id: `ShowRankBarebonesTopbar${id}` }))); box.add(new Panel('CitadelHTMLPanel', { id: 'ShowRankBarebonesSettingsPage' })); } });
+  const root = r.page.root, choice = () => ['On', 'Off'].filter((id) => root.FindChildTraverse(`ShowRankBarebonesTopbar${id}`).classes.has('ShowRankBarebonesRankHistorySelected')).join('+'), text = () => root.FindChildTraverse('ShowRankBarebonesSettingsLabel').text;
+  r.h.advance(1); assert.deepStrictEqual([last(root).get('topbar'), choice()], [null, 'On']);
+  reply(root, { topbar: 'off' }); assert.strictEqual(choice(), 'Off', 'the page shows the stored choice');
+  root.ShowRankBarebonesTopbarRanks(true); assert.deepStrictEqual([last(root).get('topbar'), choice()], ['on', 'On']);
+  reply(root, { topbar: 'on' }); r.h.advance(8); assert.deepStrictEqual([choice(), text()], ['On', 'Top bar rank icons']);
+  root.ShowRankBarebonesTopbarRanks(false); reply(root, { kind: 'error', code: 'storage' });
+  assert.deepStrictEqual([choice(), /Could not save/.test(text())], ['On', true], 'a choice that was not stored goes back');
+  root.ShowRankBarebonesTopbarRanks(false); r.h.advance(8);
+  assert.deepStrictEqual([choice(), /Could not save/.test(text())], ['On', true], 'no answer counts as not stored');
+}
 // hidden-page-community: a profile page that lost PageVisible but stays valid, with VS COMMUNITY open. The comparison runtime treats the hide
 // like any other leave: it restores the stock view, cancels its watcher and unloads both community HTML panels. Only the host's page sentinel keeps running.
 const HIDDEN_COMMUNITY_TICKER_URL = 'https://hantu-raya.github.io/hp-colors-preset-builder/supporters-strip/';

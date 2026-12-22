@@ -523,6 +523,7 @@
                     matchAccounts: null,
                     matchRanks: null,
                     matchAveraged: false,
+                    topbarRanks: "",
                     party: null,
                     escapeRendered: false,
                     // [no-missing: cut begin]
@@ -4201,6 +4202,9 @@
         }
         applyHistoryView(charts);
         waiting = chartWaiting(charts.play) || waiting;
+        if (charts.topbarSwitch) {
+            charts.topbarSwitch.update(active);
+        }
         waiting = updateHeroTotals(charts, snapshot) || waiting;
         waiting = autoOpenCommunity(charts, snapshot) || waiting;
         if (!active) {
@@ -4324,6 +4328,7 @@
             play: createProfileChart(page, "DLPLAY1:", "ShowRankBarebonesPlaystyle", "playstyle.html", "PLAYSTYLE"),
             matches: null,
             totals: null,
+            topbarSwitch: null,
             asyncPanel: null,
             statsPanel: null,
             gamesPlayed: null,
@@ -4395,6 +4400,7 @@
             };
         }
         charts.totals = createHeroTotals(charts);
+        charts.topbarSwitch = createTopbarSwitch(page);
         armProfileCharts(charts);
         if (charts.rank) {
             listenForProfile(charts);
@@ -4404,6 +4410,260 @@
             }
         }
         return charts;
+    }
+    // Deadlock reuses one hover card for every name and starts no script for the next one, so the card watches its
+    // account for as long as it exists. Menu cards are watched too, because their stats arrive after they open.
+    var CARD_WATCH_DELAY = 0.15;
+    // Deadlock's own stats, and names the mouse only passes over, get this many checks before the page is asked.
+    var CARD_STATS_AFTER = 3;
+    var CARD_MEMORY = 60;
+    var CARD_STATS_CLASS = "ShowRankBarebonesCardStatsOn";
+    function isWatchedCard(panel) {
+        var current = panel;
+        var depth;
+        for (depth = 0; depth < 6 && isValid(current); depth += 1) {
+            if (String(current.paneltype).indexOf("CitadelTooltip") === 0 || current.paneltype === "CitadelContextMenuPlayer") {
+                return true;
+            }
+            current = current.GetParent();
+        }
+        return false;
+    }
+    function cardMemory(card) {
+        var documentRoot = getDocumentRoot(card.record.root);
+        if (!documentRoot.__showrank_barebones_cards_v1) {
+            documentRoot.__showrank_barebones_cards_v1 = {players: Object.create(null), order: []};
+        }
+        return documentRoot.__showrank_barebones_cards_v1;
+    }
+    function rememberCard(card, account, player) {
+        var memory = cardMemory(card);
+        if (!memory.players[account]) {
+            memory.order.push(account);
+        }
+        memory.players[account] = player;
+        while (memory.order.length > CARD_MEMORY) {
+            delete memory.players[memory.order.shift()];
+        }
+    }
+    function cardChart(card) {
+        var panel;
+        if (!card.chart) {
+            panel = $.CreatePanel("CitadelHTMLPanel", card.record.root, "ShowRankBarebonesCardChart");
+            panel.visible = false;
+            panel.hittest = false;
+            card.chart = createProfileChart(card.record.root, "DLHEROT1:", "ShowRankBarebonesCard", "hero-totals.html", "");
+            card.chart.titleLimit = 2048;
+            card.chart.accept = function (payload) {
+                var heroes = payload.kind === "ready" ? parseHeroTotals(payload.heroes) : null;
+                var player = {favorite: 0, matches: 0, kills: 0};
+                if (heroes && typeof payload.favorite === "number" && payload.favorite > 0) {
+                    player = {favorite: payload.favorite, matches: heroes[ALL_HEROES][0], kills: heroes[ALL_HEROES][2]};
+                }
+                if (payload.kind !== "error") {
+                    rememberCard(card, card.asked, player);
+                }
+                if (card.asked === card.account) {
+                    showCardStats(card, player);
+                }
+                unloadChart(card.chart);
+            };
+        }
+        return card.chart;
+    }
+    function showCardStats(card, player) {
+        var record = card.record;
+        card.settled = true;
+        if (!player || !player.matches) {
+            setPanelClass(record.root, CARD_STATS_CLASS, false);
+            return;
+        }
+        try {
+            card.hero.SetHeroID(player.favorite);
+            card.row.SetDialogVariableInt("showrank_hero_id", player.favorite);
+        } catch (ignore) {
+            return;
+        }
+        setPanelText(card.matches, formatTotal(player.matches));
+        setPanelText(card.kills, formatTotal(player.kills));
+        setPanelClass(record.root, CARD_STATS_CLASS, true);
+    }
+    function watchCard(card) {
+        var record = card.record;
+        var account;
+        var known;
+        if (!profileRecordIsValid(record)) {
+            return;
+        }
+        account = resolveProfileAccount(record);
+        if (account !== card.account) {
+            card.account = account;
+            card.checks = 0;
+            card.settled = false;
+            setRankImage(record, null);
+            setPanelClass(record.root, CARD_STATS_CLASS, false);
+        } else if (account) {
+            card.checks += 1;
+            // The second reading of the same account: the texts of one name do not all change at once.
+            if (card.checks === 1) {
+                setRankImage(record, account);
+            }
+            if (panelHasClass(record.root, "StatsActive")) {
+                setPanelClass(record.root, CARD_STATS_CLASS, false);
+                card.settled = true;
+            } else if (!card.settled && card.row && card.checks >= CARD_STATS_AFTER && !panelHasClass(record.root, "Loading")) {
+                known = cardMemory(card).players[account];
+                if (known) {
+                    showCardStats(card, known);
+                } else {
+                    card.settled = true;
+                    card.asked = account;
+                    loadChart(cardChart(card), account, "&account_id=" + account);
+                }
+            }
+        }
+        schedule(CARD_WATCH_DELAY, function () {
+            watchCard(card);
+        });
+    }
+    function installCardWatch(record) {
+        if (isWatchedCard(record.root)) {
+            watchCard({
+                record: record,
+                row: findChild(record.root, "ShowRankBarebonesCardStats", "Panel"),
+                hero: findChild(record.root, "ShowRankBarebonesCardHero", "CitadelHeroImage"),
+                matches: findChild(record.root, "ShowRankBarebonesCardMatches", "Label"),
+                kills: findChild(record.root, "ShowRankBarebonesCardKills", "Label"),
+                chart: null,
+                account: null,
+                asked: null,
+                checks: 0,
+                settled: false
+            });
+        }
+    }
+    // The one setting. The profile page and the match HUD are separate windows without shared panels or custom events,
+    // so both open settings.html: it keeps the choice in browser storage and tells one window what the other changed.
+    var SETTINGS_PREFIX = "DLSET1:";
+    var SETTINGS_TIMEOUT = 6;
+    var TOPBAR_OFF_CLASS = "ShowRankBarebonesTopbarRanksOff";
+    function createSettingsPage(owner, answered) {
+        var panel = findChild(owner, "ShowRankBarebonesSettingsPage", "CitadelHTMLPanel");
+        var page = {request: "", sequence: 0};
+        function accept(title) {
+            var payload;
+            if (!page.request || title.length > 512 || title.indexOf(SETTINGS_PREFIX) !== 0) {
+                return;
+            }
+            try {
+                payload = JSON.parse(title.substring(SETTINGS_PREFIX.length));
+            } catch (ignore) {
+                return;
+            }
+            if (payload && payload.v === 1 && payload.request === page.request) {
+                answered(payload.kind === "ready" && (payload.topbar === "on" || payload.topbar === "off") ? payload.topbar : "");
+            }
+        }
+        if (!isValid(panel) || typeof $.RegisterEventHandler !== "function") {
+            return null;
+        }
+        $.RegisterEventHandler("HTMLTitle", panel, function () {
+            accept(eventPayload(arguments));
+        });
+        page.open = function (choice) {
+            page.sequence += 1;
+            page.request = "s" + page.sequence.toString(36) + "x" + Math.floor(Math.random() * 2147483647).toString(36);
+            panel.SetURL(CHART_BASE_URL + "settings.html?protocol=1&request=" + page.request + (choice ? "&topbar=" + choice : ""));
+        };
+        page.close = function () {
+            if (page.request) {
+                page.request = "";
+                panel.SetURL("about:blank");
+            }
+        };
+        return page;
+    }
+    // The HUD asks once when it starts. It opens the page again with a profile, where the choice can change, and then
+    // keeps it to hear about that.
+    function installTopbarSetting(topbar) {
+        var shared = getState(topbar);
+        var listening = false;
+        var page = createSettingsPage(topbar, function (choice) {
+            if (choice && isValid(topbar)) {
+                shared.topbarRanks = choice;
+                setPanelClass(topbar, TOPBAR_OFF_CLASS, choice === "off");
+            }
+            if (!listening) {
+                page.close();
+            }
+        });
+        if (!page) {
+            return;
+        }
+        setPanelClass(topbar, TOPBAR_OFF_CLASS, shared.topbarRanks === "off");
+        page.open("");
+        PROFILE_OPEN_SIGNALS.forEach(function (name) {
+            try {
+                $.RegisterForUnhandledEvent(name, function () {
+                    if (!listening && isValid(topbar)) {
+                        listening = true;
+                        page.open("");
+                    }
+                });
+            } catch (ignore) {
+                // The choice then applies from the next match.
+            }
+        });
+    }
+    function createTopbarSwitch(profilePage) {
+        var on = findChild(profilePage, "ShowRankBarebonesTopbarOn", "Button");
+        var off = findChild(profilePage, "ShowRankBarebonesTopbarOff", "Button");
+        var label = findChild(profilePage, "ShowRankBarebonesSettingsLabel", "Label");
+        var view = {choice: "on", saved: "on", open: false, waiting: 0};
+        var page;
+        function show(choice, text) {
+            view.choice = choice;
+            setPanelClass(on, RANK_HISTORY_SELECTED_CLASS, choice === "on");
+            setPanelClass(off, RANK_HISTORY_SELECTED_CLASS, choice === "off");
+            setPanelText(label, text || "Top bar rank icons");
+        }
+        page = createSettingsPage(profilePage, function (choice) {
+            var saving = view.waiting;
+            view.waiting = 0;
+            if (choice) {
+                view.saved = choice;
+                show(choice);
+            } else if (saving) {
+                show(view.saved, "Could not save. Top bar rank icons");
+            }
+        });
+        if (!page || !isValid(on) || !isValid(off)) {
+            return null;
+        }
+        show("on");
+        root.ShowRankBarebonesTopbarRanks = function (enabled) {
+            var turn = view.waiting = page.sequence + 1;
+            show(enabled ? "on" : "off");
+            page.open(enabled ? "on" : "off");
+            schedule(SETTINGS_TIMEOUT, function () {
+                if (view.waiting === turn && isValid(profilePage)) {
+                    view.waiting = 0;
+                    show(view.saved, "Could not save. Top bar rank icons");
+                }
+            });
+        };
+        view.update = function (active) {
+            if (active !== view.open) {
+                view.open = active;
+                if (active) {
+                    page.open("");
+                } else {
+                    view.waiting = 0;
+                    page.close();
+                }
+            }
+        };
+        return view;
     }
     function installProfileStatsCommunity() {
         /* PROFILE_STATS_COMMUNITY_RUNTIME: profile_stats_community/panorama/scripts/profile_stats_community.js */
@@ -4425,6 +4685,7 @@
                 return copyAccountId(profileRecord);
             };
             startProfileWatch(profileRecord, STARTUP_REFRESH_DELAYS, true);
+            installCardWatch(profileRecord);
         }
         if (root.paneltype === "CitadelProfilePage") {
             profileCharts = profileRecord ? installProfileCharts(profileRecord) : null;
@@ -4439,6 +4700,8 @@
         // [no-missing: cut end]
         startTopbarWatch(topbarRecord);
         startMatchRoster(topbarShared, root);
+    } else if (isValid(root) && root.paneltype === "CitadelHudTopBar") {
+        installTopbarSetting(root);
     } else if (isValid(root) && root.paneltype === "CitadelHudEscapeMenu") {
         $.ShowRankBarebonesEscapeOpen = function () {
             startEscapePass(root);

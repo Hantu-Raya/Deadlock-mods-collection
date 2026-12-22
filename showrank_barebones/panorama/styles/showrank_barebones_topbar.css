@@ -1001,3 +1001,90 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 	width: 1px;
 	height: 1px;
 }
+
+/* The switch for the top bar icons, above the credit. Opacity, because the runtime owns their visibility. */
+.ShowRankBarebonesTopbarRanksOff #ShowRankBarebonesTopbarRankImage,
+.ShowRankBarebonesTopbarRanksOff #ShowRankBarebonesTopbarRankImageBadge,
+.ShowRankBarebonesTopbarRanksOff #ShowRankBarebonesTopbarRankSpinner
+{
+	opacity: 0;
+}
+
+.ShowRankBarebonesSettings
+{
+	flow-children: right;
+	horizontal-align: right;
+	vertical-align: bottom;
+	margin: 0px 40px 60px 0px;
+}
+
+#ShowRankBarebonesSettingsLabel
+{
+	vertical-align: middle;
+	margin-right: 10px;
+}
+
+/* Hover card: favorite hero, matches and kills for players without Deadlock's own row, in the look of that row. */
+.ShowRankBarebonesCardStats
+{
+	visibility: collapse;
+	flow-children: right;
+	width: 100%;
+	height: 50px;
+	background-color: #1d1c1bf8;
+	border: 1px solid #111111;
+}
+
+.ShowRankBarebonesCardStatsOn .ShowRankBarebonesCardStats
+{
+	visibility: visible;
+}
+
+.ShowRankBarebonesCardHero
+{
+	width: 48px;
+	height: 48px;
+	saturation: 0;
+	opacity: 0.5;
+}
+
+.ShowRankBarebonesCardStat
+{
+	flow-children: down;
+	width: fill-parent-flow(1.0);
+	vertical-align: middle;
+}
+
+.ShowRankBarebonesCardFavorite
+{
+	width: fill-parent-flow(1.7);
+	padding-left: 8px;
+}
+
+.ShowRankBarebonesCardTitle
+{
+	horizontal-align: center;
+	font-size: 12px;
+	letter-spacing: 1px;
+	text-transform: uppercase;
+	color: offWhite&bb;
+}
+
+.ShowRankBarebonesCardValue
+{
+	horizontal-align: center;
+	max-width: 100%;
+	font-size: 16px;
+	font-weight: semi-bold;
+	color: offWhite;
+}
+
+.ShowRankBarebonesCardFavorite Label
+{
+	horizontal-align: left;
+}
+
+#ShowRankBarebonesCardHeroName
+{
+	text-transform: uppercase;
+}

@@ -6,6 +6,12 @@ Top-bar ranks and team averages load by themselves at match start. In a match th
 
 The dashboard profile page also includes `Stats vs Community` for the viewed account. The player context menu keeps StatLocker and account-copy actions, and adds `Player Profile` through the same selected-account checks. These features ship in the ShowRank package. No separate Profile Stats VPK is required.
 
+The profile page has a `Top bar rank icons` ON / OFF switch above the credit. OFF hides the rank badges and spinners on the top bar at once and stays set after a restart. Team averages stay.
+
+## Hover card
+
+Hovering a player's name shows a card with their rank badge. For players without Deadlock's own row, such as strangers and build authors, the card also shows favorite hero, matches and kills from public match records. A player without public records gets no row.
+
 ## Party stacks
 
 After the Escape scan has verified all twelve accounts and both team sides, a hidden HTML panel loads `party.html` from the `deadlock-stats-bridge` GitHub Pages site. The page reads Steam friend lists from deadlock-api and groups players who are friends on the same team. Each group member's Players row gets a stack of stock `icon_player` icons, one per group member, to the left of the rank badge. Each group gets its own color: yellow, blue, red, green, purple, then orange.
