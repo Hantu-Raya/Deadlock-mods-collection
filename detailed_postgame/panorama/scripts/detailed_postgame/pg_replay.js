@@ -26,11 +26,6 @@
   // REPLAY-VOL:END
 
   const IMG = "s2r://panorama/images/detailed_postgame/replay/";
-  // (the query names the page version this script needs: GitHub Pages lets CEF keep a page 10 minutes, and a cached
-  // page from before EV4 answered the new request with a 400 from deadlock-api, live 2026-12-20; a new version, a new
-  // URL, fetched fresh)
-  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=11";
-  const PAGE_PREFIX = "DPS1:";
   const WORLD = 21504; // the minimap square's side, world units
   const H_EXAG = 1.0; // building heights x true scale
   // copies of the footprints between the ground and the tallest roof (live: 150 full-map panels ran at 60 fps)
@@ -91,10 +86,6 @@
   const PENDING_MS = 240; // a press that moves this long with no DragStart is a middle-button drag
   const DRAW_PENDING_MS = 320; // the same while drawing (the middle turn must not start before a slow DragStart: 270 ms seen)
   const NUDGE = 0.09; // W A S D: map sides at zoom 1
-  const HELLO_S = 2;
-  const HELLO_TRIES = 4;
-  const FIRST_CHUNK_S = 25; // the first chunk waits for the page's deadlock-api request (15 s timeout there)
-  const CHUNK_S = 8;
   const WATCH_S = 0.25;
   const SNOW_TRIES = 40; // watch ticks (10 s) the probe flake gets to show the stock sheet's size
   // Buildings on the map, where the game puts them: the first create of each CNPC_TrooperBoss (Guardian),
@@ -159,12 +150,6 @@
   const TROOPER_TEAM = ["#E7B659", "#5B79E6"];
   const FEED_ROWS = 5;
   const FEED_REAL_S = 5; // a feed row stays this long in real time at the current speed (at least 10 match seconds)
-  const EV_POLL_S = 2.5;
-  // A demo job that failed on the way (a network error, deadlock-api busy or slow, the page not answering) is asked
-  // again this long after each failure (the page keeps a failure 30 s); after the last, the status line offers RETRY
-  // (user 2026-12-20: "you need a refresher": one "post network" failure left a whole replay without its demo events)
-  const EV_RETRY_S = [32, 60, 120];
-  const CD_RETRY_S = [32, 60];
   const ITEM_CATS = ["RPCatWeapon", "RPCatVitality", "RPCatSpirit"];
   const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   const B64V = new Int8Array(128).fill(-1);
@@ -178,12 +163,9 @@
     knob: null, mode2: null, mode3: null, reset: null, proxy: null, trails: null, feed: null, evStatus: null,
     trailLabel: null, trailMinus: null, trailPlus: null };
   // the replay: id (match), data (decoded), t (match seconds), playing, speed index
-  const R = { id: "", data: null, t: 0, playing: false, speed: SPEED_START, gen: 0, state: "", error: "", chunks: [], n: 0,
-    askedAt: 0, loadMs: 0, autoplay: true, gate: false, evProg: null, cdProg: null, stProg: null,
-    // demo events (relay op ev): "" (not asked), "wait", "done", "nodemo", "fail"; ev = the decoded EV1
-    evState: "", evInfo: "", ev: null, evChunks: [], evN: 0, evAskedAt: 0,
-    // hero status spans (relay op st): "" (not asked), "wait", "done", "none", "fail"; st = the decoded SP1
-    stState: "", stInfo: "", st: null, stChunks: [], stN: 0, stAskedAt: 0 };
+  // ev, cd, st = the decoded demo events, exact cooldowns and hero statuses, null until their job is done (feed.jobs)
+  const R = { id: "", data: null, t: 0, playing: false, speed: SPEED_START, gen: 0, autoplay: true, gate: false,
+    ev: null, cd: null, st: null, estN: 0 };
   // camera now (cam) and where it is going (goal); x, y = the focus on the map (0..1), hf = height factor (0 in 2D)
   const cam = { x: 0.5, y: 0.5, yaw: 0, pitch: PITCH_3D, z: 1, hf: 1 };
   const goal = { x: 0.5, y: 0.5, yaw: 0, pitch: PITCH_3D, z: 1, hf: 1 };
@@ -293,9 +275,9 @@
     if (ok(UI.holesAll)) UI.holesAll.SetPanelEvent("onactivate", () => setHoles(true));
     setHoles(hole.all);
     writeDrawTools();
-    if (ok(UI.retry)) UI.retry.SetPanelEvent("onactivate", () => { R.state = ""; load(); });
+    if (ok(UI.retry)) UI.retry.SetPanelEvent("onactivate", load);
     if (ok(UI.begin)) UI.begin.SetPanelEvent("onactivate", () => openGate("begin now"));
-    if (ok(UI.evRetry)) UI.evRetry.SetPanelEvent("onactivate", evRetryNow);
+    if (ok(UI.evRetry)) UI.evRetry.SetPanelEvent("onactivate", () => feed.retryEvents());
     if (ok(UI.trailMinus)) UI.trailMinus.SetPanelEvent("onactivate", () => setTrailStep(trail.step - 1));
     if (ok(UI.trailPlus)) UI.trailPlus.SetPanelEvent("onactivate", () => setTrailStep(trail.step + 1));
     setTrailStep(trail.step);
@@ -306,213 +288,65 @@
     setMode(view.mode);
   }
 
-  // ---------- the save page (dps/v1): request in the URL fragment, reply in the page title ----------
-  // Same exchange as the board's relay (pg_board.js): hello (a few tries, the third from a blank page), then each op,
-  // then about:blank. Replies match by request id; a stale reply (other id) is dropped.
-  const relay = { panel: null, handlerSet: false, phase: "idle", gen: 0, seq: 0, id: "", tries: 0, cur: null, ops: [] };
-  function relayPanel() {
-    if (ok(relay.panel)) return relay.panel;
-    const wrap = mk("Panel", ctx, "RPRelayWrap", "RPRelayWrap", {});
-    wrap.style.width = "1px";
-    wrap.style.height = "1px";
-    wrap.style.opacity = "0";
-    relay.panel = $.CreatePanel("CitadelHTMLPanel", wrap, "RPRelay", { hittest: "false", acceptsfocus: "false" });
-    relay.panel.style.width = "1px";
-    relay.panel.style.height = "1px";
-    relay.handlerSet = false;
-    return relay.panel;
-  }
-  function relaySend(message) {
-    const panel = relayPanel();
-    if (!relay.handlerSet) {
-      relay.handlerSet = true;
-      $.RegisterEventHandler("HTMLTitle", panel, onTitle);
-    }
-    panel.SetURL(`${PAGE_URL}#${encodeURIComponent(JSON.stringify(message))}`);
-  }
-  function relayBlank() {
-    try { if (ok(relay.panel)) relay.panel.SetURL("about:blank"); } catch (e) { /* gone */ }
-  }
-  function relayStart(op) {
-    relay.cur = op;
-    relay.phase = "hello";
-    relay.tries = 0;
-    hello(++relay.gen);
-  }
-  function hello(gen) {
-    if (stopped || gen !== relay.gen || relay.phase !== "hello") return;
-    if (relay.tries >= HELLO_TRIES) { relayFail("the replay page did not answer"); return; }
-    try {
-      if (relay.tries === 2) relayBlank();
-      relay.tries++;
-      relay.id = `h${++relay.seq}`;
-      relaySend({ i: relay.id, o: "hello" });
-    } catch (e) {
-      relayFail(`the replay page could not open (${e})`);
-      return;
-    }
-    $.Schedule(HELLO_S, () => hello(gen));
-  }
-  // op: { o: "mp" | "ev", m: match id, k: chunk, gen: R.gen, v: the cooldowns' version }. A page with op pt: mp asks
-  // for RP3, ev for EV5 and the cooldowns for version 8; else RP2, EV4, version 6 or 5 (an older page answers RP1, EV1).
-  const hasOp = (name) => relay.ops.indexOf(name) >= 0;
-  const cdOp = (op) => !!op && op.o === "ev" && op.v >= 5 && op.v !== 7;
-  function relayOp(op) {
-    const gen = ++relay.gen;
-    relay.phase = "op";
-    relay.cur = op;
-    relay.id = `${op.o}${++relay.seq}`;
-    try {
-      const msg = { i: relay.id, o: op.o, m: op.m, k: op.k, v: op.o === "ev" ? op.v || (hasOp("pt") ? 7 : 4) : op.o === "st" ? op.v || 1 : hasOp("pt") ? 3 : 2 };
-      // (the events' request on a page with op cdd: version 9 follows, so the page reads the demo's cooldown tables beside the events' job)
-      if (op.o === "ev" && !op.v && hasOp("cdd")) msg.d = 1;
-      relaySend(msg);
-    } catch (e) {
-      relayFail(`the replay page could not be asked (${e})`);
-      return;
-    }
-    $.Schedule(op.k === 0 ? FIRST_CHUNK_S : CHUNK_S, () => {
-      if (!stopped && gen === relay.gen && relay.phase === "op") relayFail(op.k === 0 ? "deadlock-api did not answer in time" : "the replay page stopped answering");
-    });
-  }
-  function relayDone() {
-    relay.gen++;
-    relay.phase = "idle";
-    relay.id = "";
-    relay.cur = null;
-    relayBlank();
-  }
-  function relayFail(why) {
-    const op = relay.cur;
-    relayDone();
-    if (!op || op.gen !== R.gen) return;
-    if (op.o === "st") stFailed(why);
-    else if (cdOp(op)) cdFailed(why);
-    else if (op.o === "ev") evFailed("fail", why);
-    else loadFailed(why, "net");
-  }
-  function onTitle(panelOrTitle, eventTitle) {
-    if (stopped) return;
-    const title = eventTitle !== undefined ? eventTitle : panelOrTitle;
-    if (typeof title !== "string" || title.indexOf(PAGE_PREFIX) !== 0) return;
-    let reply = null;
-    try { reply = JSON.parse(title.slice(PAGE_PREFIX.length)); } catch (e) { return; }
-    if (!reply || typeof reply !== "object" || reply.i !== relay.id) return;
-    if (reply.o === "ready" && relay.phase === "hello") {
-      if (typeof reply.h !== "string" || reply.h.split("#")[0] !== PAGE_URL || reply.v !== 1 || reply.ok !== true) {
-        relayFail("the replay page answered wrongly");
-        return;
-      }
-      relay.ops = typeof reply.ops === "string" ? reply.ops.split(",") : ["mp"];
-      const want = relay.cur ? relay.cur.o : "mp";
-      if (typeof reply.ops === "string" && reply.ops.split(",").indexOf(want) < 0) {
-        const op = relay.cur;
-        relayDone();
-        if (op && op.gen === R.gen) {
-          if (op.o === "st") stFailed("the replay page has no status op");
-          else if (cdOp(op)) cdFailed("the replay page has no cooldowns", true);
-          else if (want === "ev") evFailed("fail", "the replay page has no demo events yet", true);
-          else loadFailed("the replay page is out of date (no positions op)", "old");
-        }
-        return;
-      }
-      relayOp(relay.cur);
-      return;
-    }
-    const op = relay.cur;
-    if (relay.phase !== "op" || !op || reply.o !== op.o) return;
-    if (op.o === "st") onStReply(op, reply);
-    else if (cdOp(op)) onCdReply(op, reply);
-    else if (op.o === "ev") onEvReply(op, reply);
-    else onChunk(op, reply);
-  }
-
-  // ---------- data: load, decode ----------
+  // ---------- data: the feed's jobs (pg_replay_feed.js) and what each brings ----------
+  const feed = RPFeed({
+    ctx, log,
+    decode: { mp: decode, ev: decodeEv, cd: decodeCooldowns, st: decodeSt },
+    apply: { mp: onPositions, ev: onEvents, cd: onCooldowns, st: onStatuses },
+    failed(name, kind) {
+      if (name === "mp") loadFailed(kind);
+      else if (name === "cd" && R.data) estimateCount(R.data);
+    },
+    changed(name) {
+      if (name !== "mp") { evStatus(); return; }
+      const p = feed.jobs.mp.prog;
+      if (feed.jobs.mp.state === "wait" && p) status(`LOADING PLAYER POSITIONS FROM DEADLOCK-API  ${p.k} / ${p.n}`, GATE_POS * p.k / p.n);
+    },
+  });
+  const { mp: mpJob, ev: evJob, cd: cdJob, st: stJob } = feed.jobs;
   function load() {
-    if (!R.id || R.state === "loading" || R.state === "done") return;
+    if (!R.id || mpJob.state === "wait" || mpJob.state === "done") return;
     R.gen++;
-    R.state = "loading";
-    R.error = "";
-    R.chunks = [];
-    R.n = 0;
-    R.askedAt = Date.now();
     R.gate = true;
-    R.evProg = null;
-    R.cdProg = null;
     status(`LOADING PLAYER POSITIONS FROM DEADLOCK-API`, 0.01);
     log(`asking for match ${R.id}`);
-    relayStart({ o: "mp", m: R.id, k: 0, gen: R.gen });
+    feed.load(R.id);
   }
-  function onChunk(op, reply) {
-    if (op.gen !== R.gen) { relayDone(); return; }
-    if (reply.ok !== true) {
-      relayDone();
-      const e = String(reply.e || "?");
-      loadFailed(e === "invalid_request" ? "the replay page is out of date (no positions op)" : `deadlock-api: ${e}`, e === "invalid_request" ? "old" : "net");
-      return;
-    }
-    if (reply.x !== 1) {
-      relayDone();
-      loadFailed("deadlock-api has no positions for this match yet", "missing");
-      return;
-    }
-    if (typeof reply.d !== "string" || reply.k !== op.k || !(reply.n > 0) || reply.n > 2000) {
-      relayDone();
-      loadFailed("the replay page sent a bad chunk", "net");
-      return;
-    }
-    R.n = reply.n;
-    R.chunks[op.k] = reply.d;
-    status(`LOADING PLAYER POSITIONS FROM DEADLOCK-API  ${op.k + 1} / ${R.n}`, GATE_POS * (op.k + 1) / R.n);
-    if (op.k + 1 < R.n) {
-      relayOp({ o: "mp", m: op.m, k: op.k + 1, gen: op.gen });
-      return;
-    }
-    // the page stays loaded: op ev goes on from the metadata it already holds (no second 1 MB download)
-    const text = R.chunks.join("");
-    R.chunks = [];
-    const data = decode(text);
-    if (!data) { relayDone(); loadFailed("the replay data did not decode", "net"); return; }
+  function onPositions(data, job) {
+    const ms = Date.now() - job.askedAt;
     data.id = R.id;
     R.data = data;
-    R.state = "done";
-    R.loadMs = Date.now() - R.askedAt;
     const samples = data.players.reduce((a, p) => a + p.n, 0);
-    log(`loaded match ${R.id}: ${data.players.length} players, ${samples} samples, ${data.deaths.length} deaths, ${data.objs.length} objectives, ${R.n} chunks in ${R.loadMs} ms`);
-    $.Msg(`${TAG} data replay ${JSON.stringify({ match: R.id, dur: data.dur, iv: data.iv, chunks: R.n, chars: text.length, ms: R.loadMs,
+    log(`loaded match ${R.id}: ${data.players.length} players, ${samples} samples, ${data.deaths.length} deaths, ${data.objs.length} objectives, ${job.n} chunks in ${ms} ms`);
+    $.Msg(`${TAG} data replay ${JSON.stringify({ match: R.id, dur: data.dur, iv: data.iv, chunks: job.n, chars: job.chars, ms,
       players: data.players.map((p) => [p.slot, p.hero, p.team, p.n]), deaths: data.deaths.length,
       objs: data.objs.filter((o) => o.t > 0).map((o) => [o.id, o.team, o.t]) })}`);
     onData();
-    if (relay.ops.indexOf("ev") >= 0) evStart(op);
-    else { relayDone(); evFailed("fail", "the replay page has no demo events yet", true); }
-    gateUpdate();
   }
 
   // ---------- the start gate: the replay waits for everything (positions, demo events, cooldowns and troopers) ----------
   // under one progress bar, then starts; BEGIN NOW! starts it as soon as the positions are in (the rest goes on and
   // fills in while it plays). A demo job that fails or has no demo counts as done.
   const GATE_POS = 0.15, GATE_EV = 0.55; // the bar's share: positions, demo events; the cooldowns' job the rest
-  const GATE_CREEP_MS = 15000; // a job's "reading the demo" step: the bar creeps toward its end with this time constant
-  // a demo job's progress 0..1 from its last reply: { s: stage, at: when the stage began, k, n: chunks downloaded }
-  function jobFrac(p) {
-    if (!p) return 0;
-    if (p.n > 0) return 0.85 + 0.15 * p.k / p.n;
-    const s = String(p.s || "");
-    if (/fetch|build/.test(s)) return 0.82;
-    if (/running/.test(s)) return 0.15 + 0.65 * (1 - Math.exp(-(Date.now() - p.at) / GATE_CREEP_MS));
-    if (/queued/.test(s)) return 0.12;
-    return 0.05;
+  const JOB_STAGE = { meta: "ASKING", post: "ASKING", queued: "QUEUED", running: "READING THE DEMO", fetch: "DOWNLOADING",
+    build: "DOWNLOADING" };
+  // what a job is doing, for the status lines
+  function jobText(job) {
+    const p = job.prog;
+    if (!p) return "ASKING";
+    if (p.n > 0) return `DOWNLOADING ${p.k} / ${p.n}`;
+    return (JOB_STAGE[p.s] || "WORKING") + (p.w > 0 ? ` · ABOUT ${clock(p.w)}` : "");
   }
-  function jobStage(prev, s) { return prev && prev.s === s ? prev : { s, at: Date.now(), k: 0, n: 0 }; }
-  const evSettled = () => R.evState === "done" || R.evState === "nodemo" || R.evState === "fail" || R.evState === "retry";
-  const cdSettled = () => R.evState !== "done" || R.cdState === "done" || R.cdState === "none" || R.cdState === "fail" || R.cdState === "retry";
+  const evSettled = () => !!evJob.state && evJob.state !== "wait";
+  const cdSettled = () => evJob.state !== "done" || (!!cdJob.state && cdJob.state !== "wait");
   // the exact cooldowns are still coming (asked, running, or asked again): no ability, charge counter or item shows an estimate
-  const cdPending = () => R.evState === "done" && (!R.cdState || R.cdState === "wait" || R.cdState === "retry");
+  const cdPending = () => evJob.state === "done" && (!cdJob.state || cdJob.state === "wait" || cdJob.state === "retry");
   function gateUpdate() {
     if (!R.gate || !R.data) return;
     if (evSettled() && cdSettled()) { openGate("all loaded"); return; }
-    const ev = evSettled() ? 1 : jobFrac(R.evProg), cd = evSettled() && cdSettled() ? 1 : R.evState === "done" ? jobFrac(R.cdProg) : 0;
-    const text = R.evState !== "done" ? `LOADING DEMO EVENTS: ${R.evInfo || "ASKING"}` : `LOADING EXACT COOLDOWNS AND TROOPERS: ${R.cdInfo || "ASKING"}`;
+    const evDone = evJob.state === "done"; // (then the cooldowns are what is left)
+    const ev = evDone ? 1 : feed.frac("ev"), cd = evDone ? feed.frac("cd") : 0;
+    const text = evDone ? `LOADING EXACT COOLDOWNS AND TROOPERS: ${jobText(cdJob)}` : `LOADING DEMO EVENTS: ${jobText(evJob)}`;
     status(text, GATE_POS + GATE_EV * ev + (1 - GATE_POS - GATE_EV) * cd);
     if (ok(UI.root)) UI.root.SetHasClass("RPCanBegin", true);
     const gen = R.gen;
@@ -527,67 +361,15 @@
     if (ok(UI.root)) UI.root.SetHasClass("RPCanBegin", false);
     status("", 1);
     evStatus();
-    log(`begin (${why}) after ${Date.now() - R.askedAt} ms`);
+    log(`begin (${why}) after ${Date.now() - mpJob.askedAt} ms`);
     if (R.autoplay && active()) setPlaying(true);
     wakeLoop();
   }
 
-  // ---------- demo events (relay op ev): the feed's soul bags, urn, rejuvenators, assists; casts, ult cooldowns ----------
-  // deadlock-api parses the match's demo in a job (about 1 to 4 minutes); the page polls it and answers "working" until
-  // the EV1 text is ready. The replay plays meanwhile from the metadata alone.
-  // from: the finished mp op whose page is still loaded (ask there), or nothing (a fresh hello)
-  function evStart(from) {
-    if (!R.data || R.evState === "wait" || R.evState === "done") return;
-    R.evState = "wait";
-    R.evInfo = "ASKING";
-    R.evChunks = [];
-    R.evN = 0;
-    R.evAskedAt = Date.now();
-    evStatus();
-    const op = { o: "ev", m: R.id, k: 0, gen: R.gen };
-    if (from && relay.phase === "op") relayOp(op);
-    else relayStart(op);
-  }
-  const EV_STAGE = { meta: "ASKING", post: "ASKING", queued: "QUEUED", running: "READING THE DEMO", fetch: "DOWNLOADING",
-    build: "DOWNLOADING" };
-  function onEvReply(op, reply) {
-    if (op.gen !== R.gen) { relayDone(); return; }
-    if (reply.ok !== true) {
-      relayDone();
-      const e = String(reply.e || "?");
-      evFailed(e === "nodemo" ? "nodemo" : "fail", e === "rate" ? "deadlock-api is busy" : e);
-      return;
-    }
-    if (reply.x !== 1) {
-      R.evProg = jobStage(R.evProg, reply.s);
-      R.evInfo = EV_STAGE[reply.s] || "WORKING";
-      if (reply.w > 0) R.evInfo += ` · ABOUT ${clock(reply.w)}`;
-      evStatus();
-      // the page keeps the job: ask again on the same page (no blank in between)
-      const gen = ++relay.gen;
-      relay.phase = "wait";
-      $.Schedule(EV_POLL_S, () => { if (!stopped && gen === relay.gen && op.gen === R.gen) relayOp({ o: "ev", m: op.m, k: 0, gen: op.gen }); });
-      return;
-    }
-    if (typeof reply.d !== "string" || reply.k !== op.k || !(reply.n > 0) || reply.n > 2000) {
-      relayDone();
-      evFailed("fail", "the replay page sent a bad chunk");
-      return;
-    }
-    R.evN = reply.n;
-    R.evChunks[op.k] = reply.d;
-    R.evProg = { s: "fetch", at: Date.now(), k: op.k + 1, n: reply.n };
-    R.evInfo = `DOWNLOADING ${op.k + 1} / ${R.evN}`;
-    evStatus();
-    if (op.k + 1 < R.evN) { relayOp({ o: "ev", m: op.m, k: op.k + 1, gen: op.gen }); return; }
-    const text = R.evChunks.join("");
-    R.evChunks = [];
-    const ev = decodeEv(text);
-    if (!ev) { relayDone(); evFailed("fail", "the demo events did not decode"); return; }
+  // the demo events: the feed's soul bags, urn, rejuvenators, assists; casts, ult cooldowns
+  function onEvents(ev, job) {
     R.ev = ev;
-    R.evState = "done";
-    R.evInfo = "";
-    log(`demo events for ${R.id} in ${Date.now() - R.evAskedAt} ms: ${ev.kills.length} kills, ${ev.bags.length} soul bags, ` +
+    log(`demo events for ${R.id} in ${Date.now() - job.askedAt} ms: ${ev.kills.length} kills, ${ev.bags.length} soul bags, ` +
       `${ev.rejuv.length} rejuvenator rows, ${ev.bosses.length} bosses, ${ev.urn.length} urn rows, ${ev.casts.length} casts, ` +
       `${ev.ults.length} ult cooldowns, heights for ${ev.heights.size} heroes, ${ev.rifts.length} rifts, ` +
       `net worth ${ev.nw ? "yes" : "no"}, ${ev.zn.length} zipline nodes, paths for ${ev.paths ? ev.paths.size : 0} heroes (calib ${ev.calib})`);
@@ -598,132 +380,35 @@
     evStatus();
     writeHud(true);
     wakeLoop();
-    cdStart(true);
   }
-  // ---------- the exact cooldowns (relay op ev version 5: a second deadlock-api job over the ability tables) ----------
-  // Asked once the demo events are in (the page builds on their job); while it runs the estimate shows. A page from
-  // before version 5 answers EV4: no exact cooldowns, the estimate stays.
-  // chain: the page that sent the events is still open (asked on it: it keeps their job)
-  function cdStart(chain) {
-    if (!R.data || !R.ev || R.cdState || relay.ops.indexOf("cd") < 0) {
-      if (chain) relayDone();
-      if (R.data && R.ev && !R.cdState) { R.cdState = "none"; log("no exact cooldowns: the replay page has no op cd"); }
-      return;
-    }
-    R.cdState = "wait";
-    R.cdInfo = "ASKING";
-    R.cdChunks = [];
-    R.cdN = 0;
-    R.cdAskedAt = Date.now();
-    evStatus();
-    // version 6 (CD2) adds the troopers, version 8 is CD2 on the positions' job (version 7), version 9 reads the tables the
-    // demo has (op cdd); a page without op tr makes version 5 (CD1) only
-    const op = { o: "ev", v: hasOp("cdd") ? 9 : hasOp("pt") ? 8 : hasOp("tr") ? 6 : 5, m: R.id, k: 0, gen: R.gen };
-    if (chain && relay.phase === "op") relayOp(op);
-    else { if (chain) relayDone(); relayStart(op); }
-  }
-  function onCdReply(op, reply) {
-    if (op.gen !== R.gen) { relayDone(); return; }
-    if (reply.ok !== true) { relayDone(); cdFailed(String(reply.e || "?"), reply.e === "nodemo"); return; }
-    if (reply.x !== 1) {
-      R.cdProg = jobStage(R.cdProg, reply.s);
-      R.cdInfo = EV_STAGE[reply.s] || "WORKING";
-      if (reply.w > 0) R.cdInfo += ` · ABOUT ${clock(reply.w)}`;
-      evStatus();
-      const gen = ++relay.gen;
-      relay.phase = "wait";
-      $.Schedule(EV_POLL_S, () => { if (!stopped && gen === relay.gen && op.gen === R.gen) relayOp({ o: "ev", v: op.v, m: op.m, k: 0, gen: op.gen }); });
-      return;
-    }
-    if (typeof reply.d !== "string" || reply.k !== op.k || !(reply.n > 0) || reply.n > 2000) { relayDone(); cdFailed("a bad chunk"); return; }
-    R.cdN = reply.n;
-    R.cdChunks[op.k] = reply.d;
-    R.cdProg = { s: "fetch", at: Date.now(), k: op.k + 1, n: reply.n };
-    R.cdInfo = `DOWNLOADING ${op.k + 1} / ${R.cdN}`;
-    evStatus();
-    if (op.k + 1 < R.cdN) { relayOp({ o: "ev", v: op.v, m: op.m, k: op.k + 1, gen: op.gen }); return; }
-    const text = R.cdChunks.join("");
-    R.cdChunks = [];
-    // CD2|records|troopers (version 6) or CD1|records (version 5)
+  // the exact cooldowns, CD2|records|troopers or CD1|records; another text is from a page before them (the estimate stays)
+  function decodeCooldowns(text) {
     const parts = text.split("|");
-    if (!(parts[0] === "CD1" && parts.length === 2) && !(parts[0] === "CD2" && parts.length === 3)) {
-      R.cdState = "none"; R.cdInfo = ""; log("no exact cooldowns: the replay page is from before them"); evStatus(); stStart(true); return;
-    }
+    if (!(parts[0] === "CD1" && parts.length === 2) && !(parts[0] === "CD2" && parts.length === 3)) return "none";
     const cd = decodeCd(`CD1|${parts[1]}`);
-    if (!cd) { cdFailed("did not decode", true); stStart(true); return; }
+    return cd && { cd, troopers: parts.length === 3 ? decodeTroopers(parts[2]) : null };
+  }
+  function onCooldowns({ cd, troopers }, job) {
     R.cd = cd;
-    R.cdState = "done";
-    R.cdInfo = "";
-    R.cdTries = 0;
-    troops.data = parts.length === 3 ? decodeTroopers(parts[2]) : null;
+    troops.data = troopers;
     troops.key = "";
-    log(`exact cooldowns for ${R.id} in ${Date.now() - R.cdAskedAt} ms: ${cd.size} ability / item records` +
+    log(`exact cooldowns for ${R.id} in ${Date.now() - job.askedAt} ms: ${cd.size} ability / item records` +
       (troops.data ? `; troopers: ${troops.data.tracks.length} tracks over ${troops.data.times.length} samples` : ""));
     derive(R.data);
     buildRows();
     evStatus();
     writeHud(true);
     wakeLoop();
-    stStart(true);
   }
-  // ---------- the hero status spans (relay op st: a third deadlock-api job on the events' clock) ----------
-  // Asked on the same page once the cooldowns are in (it keeps the events' job). Nothing here may disturb the replay: a
-  // page without op st, a failed or empty job leaves the map and the rows as they are (no strip, no badge, no error).
-  function stStart(chain) {
-    if (!R.data || !R.ev || R.stState || !hasOp("st")) {
-      if (chain) relayDone();
-      if (R.data && R.ev && !R.stState) { R.stState = "none"; log("no hero statuses: the replay page has no op st"); }
-      return;
-    }
-    R.stState = "wait";
-    R.stInfo = "ASKING";
-    R.stChunks = [];
-    R.stN = 0;
-    R.stAskedAt = Date.now();
-    evStatus();
-    const op = { o: "st", v: hasOp("st2") ? 2 : 1, m: R.id, k: 0, gen: R.gen };
-    if (chain && relay.phase === "op") relayOp(op);
-    else { if (chain) relayDone(); relayStart(op); }
-  }
-  function onStReply(op, reply) {
-    if (op.gen !== R.gen) { relayDone(); return; }
-    if (reply.ok !== true) { relayDone(); stFailed(String(reply.e || "?")); return; }
-    if (reply.x !== 1) {
-      R.stProg = jobStage(R.stProg, reply.s);
-      R.stInfo = EV_STAGE[reply.s] || "WORKING";
-      if (reply.w > 0) R.stInfo += ` · ABOUT ${clock(reply.w)}`;
-      evStatus();
-      const gen = ++relay.gen;
-      relay.phase = "wait";
-      $.Schedule(EV_POLL_S, () => { if (!stopped && gen === relay.gen && op.gen === R.gen) relayOp({ o: "st", v: op.v, m: op.m, k: 0, gen: op.gen }); });
-      return;
-    }
-    if (typeof reply.d !== "string" || reply.k !== op.k || !(reply.n > 0) || reply.n > 2000) { relayDone(); stFailed("a bad chunk"); return; }
-    R.stN = reply.n;
-    R.stChunks[op.k] = reply.d;
-    R.stInfo = `DOWNLOADING ${op.k + 1} / ${R.stN}`;
-    evStatus();
-    if (op.k + 1 < R.stN) { relayOp({ o: "st", v: op.v, m: op.m, k: op.k + 1, gen: op.gen }); return; }
-    relayDone();
-    const text = R.stChunks.join("");
-    R.stChunks = [];
-    const st = decodeSt(text);
-    if (!st) { stFailed("did not decode"); return; }
+  // The hero status spans. Nothing here may disturb the replay: a page without them, a failed or empty job leaves the
+  // map and the rows as they are (no strip, no badge, no error).
+  function onStatuses(st, job) {
     R.st = st;
-    R.stState = "done";
-    R.stInfo = "";
-    log(`hero statuses for ${R.id} in ${Date.now() - R.stAskedAt} ms: ${st.count} spans, ${st.abil.length} abilities`);
+    log(`hero statuses for ${R.id} in ${Date.now() - job.askedAt} ms: ${st.count} spans, ${st.abil.length} abilities`);
     if (ok(UI.root)) UI.root.SetHasClass("RPStRows", st.count > 0);
     evStatus();
     writeHud(true);
     wakeLoop();
-  }
-  function stFailed(why) {
-    R.stState = "fail";
-    R.stInfo = "";
-    R.st = null;
-    log(`no hero statuses: ${why}`);
-    evStatus();
   }
   // SP1|ids|records and SP2|ids|records (dps/v1 op st, version 1 and 2): ids = ability ids in base 36; records
   // "slot.state.start.dur.ab.caster", times in match deciseconds (base 36), ab an index into ids and caster a slot (both
@@ -786,34 +471,6 @@
   // an ability or item icon path of the generated tables, "" when there is none
   const stIcon = (id) => { const rec = id ? TABLES.abilities[id] || TABLES.items[id] : null; return rec && rec[0] ? rec[0] : ""; };
 
-  // a failed job is asked again CD_RETRY_S later (the page holds a failure 30 s) like the events' job; the abilities stay empty until
-  // it is settled (cdPending); "nodemo" and a page without cooldowns are final
-  function cdFailed(why, final) {
-    R.cdInfo = "";
-    log(`no exact cooldowns: ${why}`);
-    const n = R.cdTries || 0;
-    if (!final && why !== "nodemo" && n < CD_RETRY_S.length && R.evState === "done") {
-      R.cdState = "retry";
-      R.cdTries = n + 1;
-      R.cdRetryAt = Date.now() + CD_RETRY_S[n] * 1000;
-      const gen = R.gen;
-      const again = () => {
-        if (gen !== R.gen || R.cdState !== "retry") return;
-        if (stopped) { R.cdState = "fail"; evStatus(); return; }
-        if (relay.phase !== "idle") { $.Schedule(5, again); return; }
-        log(`exact cooldowns: asking again (${R.cdTries} / ${CD_RETRY_S.length})`);
-        R.cdState = "";
-        cdStart(false);
-      };
-      $.Schedule(CD_RETRY_S[n], again);
-      const tick = () => { if (gen === R.gen && R.cdState === "retry") { evStatus(); $.Schedule(1, tick); } };
-      $.Schedule(1, tick);
-    } else {
-      R.cdState = "fail";
-      if (R.data) estimateCount(R.data);
-    }
-    evStatus();
-  }
   // CD1|slot.kind.id.d0.l0.d1.l1...: per record the windows in match deciseconds, base 36, d the gap from the window
   // before's end (the first: from 0), l the length; kind 0..2 ability slots, 3 the ultimate, 4..7 those slots'
   // recharges, 9 an active item (keyed with its id), 13 an item's recharges. -> Map key -> [{ s, e }] in seconds.
@@ -855,58 +512,28 @@
     }
     return map;
   }
-  // state "fail" (asked again EV_RETRY_S later, while tries are left, unless final) or "nodemo"
-  function evFailed(state, why, final) {
-    R.evInfo = "";
-    log(`no demo events: ${why}`);
-    const n = R.evTries || 0;
-    if (state === "fail" && !final && n < EV_RETRY_S.length) {
-      R.evState = "retry";
-      R.evTries = n + 1;
-      R.evRetryAt = Date.now() + EV_RETRY_S[n] * 1000;
-      const gen = R.gen;
-      const again = () => {
-        if (gen !== R.gen || R.evState !== "retry") return;
-        if (stopped) { R.evState = "fail"; evStatus(); return; }
-        if (relay.phase !== "idle") { $.Schedule(5, again); return; }
-        log(`demo events: asking again (${R.evTries} / ${EV_RETRY_S.length})`);
-        R.evState = "fail";
-        evStart();
-      };
-      $.Schedule(EV_RETRY_S[n], again);
-      const tick = () => { if (gen === R.gen && R.evState === "retry") { evStatus(); $.Schedule(1, tick); } };
-      $.Schedule(1, tick);
-    } else {
-      R.evState = state;
-    }
-    evStatus();
-  }
-  // RETRY on the status line: a new round of tries
-  function evRetryNow() {
-    if (R.evState !== "fail" || relay.phase !== "idle") return;
-    R.evTries = 0;
-    evStart();
-  }
   // the quiet line under the feed: what the feed is missing and why
   function evStatus() {
-    const left = R.evState === "retry" ? Math.max(0, Math.ceil((R.evRetryAt - Date.now()) / 1000)) : 0;
-    const cdLeft = R.cdState === "retry" ? Math.max(0, Math.ceil((R.cdRetryAt - Date.now()) / 1000)) : 0;
-    const text = !R.data ? "" : R.evState === "done" && R.cdState === "wait" ? `EXACT COOLDOWNS: ${R.cdInfo}`
-      : R.evState === "done" && R.cdState === "retry" ? `EXACT COOLDOWNS NOT REACHED · ASKING AGAIN IN ${clock(cdLeft)} (${R.cdTries} / ${CD_RETRY_S.length})`
-      : R.evState === "done" && R.stState === "wait" ? `HERO STATUSES: ${R.stInfo}`
-      : R.evState === "wait" ? `DEMO EVENTS: ${R.evInfo}`
-      : R.evState === "nodemo" ? "NO DEMO FOR THIS MATCH: NO SOUL BAGS, URN, REJUVENATORS OR COOLDOWNS"
-        : R.evState === "retry" ? `DEMO EVENTS NOT REACHED · ASKING AGAIN IN ${clock(left)} (${R.evTries} / ${EV_RETRY_S.length})`
-          : R.evState === "fail" ? "DEMO EVENTS NOT REACHED: NO SOUL BAGS, URN, REJUVENATORS OR COOLDOWNS"
-            : R.evState === "done" && R.estN > 0 && R.cdState === "fail" ? "EXACT COOLDOWNS NOT REACHED: ~ MARKS AN ESTIMATE"
-              : R.evState === "done" && R.estN > 0 && R.cdState === "none" ? "THE REPLAY PAGE HAS NO EXACT COOLDOWNS: ~ MARKS AN ESTIMATE"
-                : R.evState === "done" && R.estN > 0 && R.cdState === "done" ? `NO COOLDOWN DATA IN THIS DEMO FOR ${R.estN} ABILITIES OR ITEMS: ~ MARKS AN ESTIMATE` : "";
+    const again = (what, job) => `${what} NOT REACHED · ASKING AGAIN IN ${clock(Math.max(0, Math.ceil((job.retryAt - Date.now()) / 1000)))} (${job.tries} / ${job.retries})`;
+    const ev = evJob.state, cd = cdJob.state;
+    let text = "";
+    if (!R.data) text = "";
+    else if (ev === "wait") text = `DEMO EVENTS: ${jobText(evJob)}`;
+    else if (ev === "retry") text = again("DEMO EVENTS", evJob);
+    else if (ev === "nodemo") text = "NO DEMO FOR THIS MATCH: NO SOUL BAGS, URN, REJUVENATORS OR COOLDOWNS";
+    else if (ev === "fail") text = "DEMO EVENTS NOT REACHED: NO SOUL BAGS, URN, REJUVENATORS OR COOLDOWNS";
+    else if (ev !== "done") text = "";
+    else if (cd === "wait") text = `EXACT COOLDOWNS: ${jobText(cdJob)}`;
+    else if (cd === "retry") text = again("EXACT COOLDOWNS", cdJob);
+    else if (stJob.state === "wait") text = `HERO STATUSES: ${jobText(stJob)}`;
+    else if (R.estN > 0 && cd === "fail") text = "EXACT COOLDOWNS NOT REACHED: ~ MARKS AN ESTIMATE";
+    else if (R.estN > 0 && cd === "none") text = "THE REPLAY PAGE HAS NO EXACT COOLDOWNS: ~ MARKS AN ESTIMATE";
+    else if (R.estN > 0 && cd === "done") text = `NO COOLDOWN DATA IN THIS DEMO FOR ${R.estN} ABILITIES OR ITEMS: ~ MARKS AN ESTIMATE`;
     setText(UI.evStatus, R.gate ? "" : text);
     if (ok(UI.evStatus)) UI.evStatus.SetHasClass("RPEvOn", !!text && !R.gate);
     gateUpdate();
     // (not while it asks again on its own: the page holds a failure 30 s, a click then would get the same)
-    const retry = !!R.data && R.evState === "fail";
-    if (ok(UI.evRetry)) UI.evRetry.SetHasClass("RPEvRetryOn", retry);
+    if (ok(UI.evRetry)) UI.evRetry.SetHasClass("RPEvRetryOn", !!R.data && ev === "fail");
   }
   // EV1|calib|kills|bags|rejuv|bosses|urn|dict|casts|ults (dps/v1 op ev); times are match deciseconds. EV2 adds |Z:
   // the heroes' heights, slot.s0.samples (2 base-36 digits a match second from s0: z = (value - 400) x 16). EV3 adds
@@ -1064,10 +691,7 @@
     const i = clamp(t - hz.s0, 0, hz.z.length - 1), k = Math.floor(i), f = i - k;
     return k + 1 < hz.z.length ? hz.z[k] + (hz.z[k + 1] - hz.z[k]) * f : hz.z[k];
   }
-  function loadFailed(why, kind) {
-    R.state = "failed";
-    R.error = why;
-    log(`no replay: ${why}`);
+  function loadFailed(kind) {
     const text = kind === "missing" ? "DEADLOCK-API DOES NOT HAVE THIS MATCH'S POSITIONS YET. TRY AGAIN LATER"
       : kind === "old" ? "THE REPLAY PAGE IS OUT OF DATE. TRY AGAIN LATER"
         : "DEADLOCK-API NOT REACHED. TRY AGAIN LATER";
@@ -3645,23 +3269,13 @@
     Object.assign(cam, goal);
     view.lastKey = "";
     R.data = null;
-    R.state = "";
     R.t = 0;
     setPlaying(false);
-    relayDone();
+    feed.reset();
     R.ev = null;
-    R.evState = "";
-    R.evInfo = "";
-    R.evTries = 0;
     R.cd = null;
-    R.cdState = "";
-    R.cdInfo = "";
-    R.cdTries = 0;
     R.estN = 0;
     R.st = null;
-    R.stState = "";
-    R.stInfo = "";
-    R.stProg = null;
     if (ok(UI.root)) UI.root.SetHasClass("RPStRows", false);
     troops.data = null;
     troops.key = "";
@@ -3734,7 +3348,7 @@
           log("shown");
           input.off = null; // the wheel panel may have moved while hidden: read it afresh, then centre it again
           input.centre = null;
-          if (R.state === "" || (R.state === "failed" && !R.data && Date.now() - R.askedAt > 60000)) load();
+          if (!mpJob.state || (mpJob.state === "fail" && Date.now() - mpJob.askedAt > 60000)) load();
           try { UI.pad.SetFocus(); } catch (e) { /* no focus */ }
           if (input.centre === null) recentre();
           if (R.data && R.autoplay && R.t === 0 && !R.gate) setPlaying(true);
@@ -3743,7 +3357,7 @@
         }
         if (on && input.centre === null && !input.recentring) recentre();
         // the match changed while the screen stayed shown
-        if (on && wasActive && R.id && R.state === "") { load(); wakeLoop(); }
+        if (on && wasActive && R.id && !mpJob.state) { load(); wakeLoop(); }
         if (!on && wasActive) {
           log("hidden");
           if (R.playing) { R.playing = false; if (ok(UI.play)) UI.play.RemoveClass("RPPlaying"); }
@@ -3759,8 +3373,7 @@
   }
   function stop() {
     stopped = true;
-    try { relayBlank(); } catch (e) { /* gone */ }
-    try { if (ok(relay.panel)) relay.panel.GetParent().DeleteAsync(0); } catch (e) { /* gone */ }
+    feed.stop();
     try { dropMap(); clearMarks(); } catch (e) { /* gone */ }
   }
   ctx.RPStop = stop;

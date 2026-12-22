@@ -153,7 +153,7 @@ The relay is hpv2-store's `dps/v1` ([contract](../ARCHITECTURE.md#the-relay-and-
 
 Skip this section if the page did not change.
 
-1. If the page's ops changed, raise the number in `PAGE_URL` (`?ev=`) in `pg_replay.js`.
+1. If the page's ops changed, raise the number in `PAGE_URL` (`?ev=`) in `pg_replay_feed.js`.
 2. Run the five [relay tests](../BUILD.md#relay-tests).
 3. Stage the page:
 
