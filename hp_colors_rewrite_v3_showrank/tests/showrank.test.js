@@ -24,7 +24,9 @@ const composed = () => ({ menu: readFrom(ROOT, OUTPUTS.menu), topbar: readFrom(R
 const refs = text => [...text.matchAll(/\s(?:src|id)="([^"]+)"/g)].map(match => match[1]);
 const rootAttrs = (text, tag) => { const node = parseLayout('<root>' + text.match(new RegExp('<' + tag + '\\b[^>]*>'))[0] + '</' + tag + '></root>'); return node.children[0].attrs; };
 const once = (text, from, to) => { assert.equal(count(text, from), 1, from); return text.replace(from, () => to); };
-const SHOWRANK_IDS = ['ShowRankBarebonesPartyBridge', 'ShowRankBarebonesNotificationRoot', 'ShowRankBarebonesTeamAverageLayer', 'ShowRankBarebonesAverageFriendlyImage', 'ShowRankBarebonesAverageEnemyImage'];
+const MENU_IDS = ['ShowRankBarebonesEscapeSensor', 'ShowRankBarebonesPartyBridge'];
+const TOPBAR_IDS = ['ShowRankBarebonesNotificationRoot', 'ShowRankBarebonesSettingsPage', 'ShowRankBarebonesMatchSensor', 'ShowRankBarebonesTeamAverageLayer',
+  'ShowRankBarebonesAverageFriendlyImage', 'ShowRankBarebonesAverageEnemyImage', 'ShowRankBarebonesAverageFriendlyImageBadge', 'ShowRankBarebonesAverageEnemyImageBadge'];
 
 test('compose is deterministic, the written layouts are current and --check passes on fresh output', () => {
   const a = showrank.compose(v3(), sr()), b = showrank.compose(v3(), sr());
@@ -106,6 +108,7 @@ test('every v3 node, include, id and attribute survives; only the v3 root handle
   assert.deepEqual(out.topbar.match(/hp_colors_v3_\w+\.vjs_c/g), base.topbar.match(/hp_colors_v3_\w+\.vjs_c/g));
   const menuScripts = out.menu.match(/src="s2r:\/\/panorama\/scripts\/[^"]+"/g);
   assert.equal(menuScripts.at(-1), 'src="' + SCRIPT + '"', 'ShowRank script loads after the v3 scripts');
+  assert.equal(out.topbar.match(/src="s2r:\/\/panorama\/scripts\/[^"]+"/g).at(-1), 'src="' + SCRIPT + '"', 'also in the topbar');
 });
 function walkNodes(text) {
   const list = [], open = [];
@@ -121,15 +124,16 @@ function walkNodes(text) {
   return list;
 }
 function isShowRank(node) {
-  const id = node.attrs.id || '', src = node.attrs.src || '';
-  return id.startsWith('ShowRankBarebones') || /showrank_barebones|citadel_hud_game_announcements/.test(src);
+  const id = node.attrs.id || '', src = node.attrs.src || '', cls = node.attrs.class || '';
+  return id.startsWith('ShowRankBarebones') || cls.startsWith('ShowRankBarebones') || /showrank_barebones|citadel_hud_game_announcements/.test(src);
 }
 
 test('every ShowRank piece appears exactly once, ids are unique and handler order is v3 then ShowRank', () => {
   const out = composed(), source = sr();
-  for (const id of ['ShowRankBarebonesPartyBridge']) assert.equal(count(out.menu, 'id="' + id + '"'), 1, id);
-  for (const id of SHOWRANK_IDS.slice(1)) assert.equal(count(out.topbar, 'id="' + id + '"'), 1, id);
-  assert.equal(count(out.menu, SCRIPT), 1);
+  for (const id of MENU_IDS) assert.equal(count(out.menu, 'id="' + id + '"'), 1, id);
+  for (const id of TOPBAR_IDS) assert.equal(count(out.topbar, 'id="' + id + '"'), 1, id);
+  assert.equal(count(out.menu, SCRIPT), 1); assert.equal(count(out.topbar, SCRIPT), 1);
+  assert.equal(count(out.menu, 'showrank_barebones_topbar.vcss_c'), 1);
   assert.equal(count(out.topbar, 'showrank_barebones_topbar.vcss_c'), 1);
   assert.equal(count(out.topbar, 'citadel_hud_game_announcements.vcss_c'), 1);
   for (const key of ['menu', 'topbar']) {
@@ -140,8 +144,10 @@ test('every ShowRank piece appears exactly once, ids are unique and handler orde
   for (const line of source.menu.match(/^\t\t<CitadelHTMLPanel id="ShowRankBarebonesPartyBridge"[^\n]*\n/m)) assert.ok(out.menu.includes(line));
   const average = source.topbar.slice(source.topbar.indexOf('\t\t<Panel id="ShowRankBarebonesTeamAverageLayer"'), source.topbar.indexOf(PIECES.averageAnchor));
   assert.ok(out.topbar.includes(average));
-  // Same structural spots as ShowRank: before GradientBacker, before StretBrawlContainer, last Escape child.
-  assert.ok(out.topbar.indexOf('ShowRankBarebonesNotificationRoot') < out.topbar.indexOf('id="GradientBacker"'));
+  // Same structural spots as ShowRank: first and last Escape child, before GradientBacker, before StretBrawlContainer.
+  assert.match(out.menu, /<CitadelHudEscapeMenu [^\n]*>\n\t\t<Panel id="ShowRankBarebonesEscapeSensor" hittest="false" \/>\n\t\t<Panel id="EscapeBackground" /);
+  const spots = ['ShowRankBarebonesNotificationRoot', 'ShowRankBarebonesSettingsPage', 'ShowRankBarebonesMatchSensor', 'GradientBacker'].map(id => out.topbar.indexOf('id="' + id + '"'));
+  assert.deepEqual(spots, [...spots].sort((a, b) => a - b));
   assert.ok(out.topbar.indexOf('id="ShowRankBarebonesTeamAverageLayer"') < out.topbar.indexOf('id="StretBrawlContainer"'));
   assert.ok(out.topbar.indexOf('id="TeamScoreEnemy"') < out.topbar.indexOf('id="ShowRankBarebonesTeamAverageLayer"'));
   assert.ok(out.menu.includes(PIECES.bridgeId + '" visible="false" hittest="false" acceptsfocus="false" style="width: 260px; height: 30px;" />\n\t</CitadelHudEscapeMenu>'));
@@ -150,8 +156,8 @@ test('every ShowRank piece appears exactly once, ids are unique and handler orde
   assert.equal(root.onload, base.onload + '; ' + srRoot.onload, 'v3 boot first, ShowRank guarded call after');
   assert.ok(root.onload.indexOf('HPColorsMenuBoot') < root.onload.indexOf('ShowRankBarebonesEscapeOpen'));
   // v3 sets no hover handlers today, so ShowRank's guarded calls stand alone.
-  assert.equal(base.onmouseover, undefined); assert.equal(base.onmouseout, undefined);
-  assert.equal(root.onmouseover, srRoot.onmouseover); assert.equal(root.onmouseout, srRoot.onmouseout);
+  assert.equal(base.onmouseover, undefined);
+  assert.equal(root.onmouseover, srRoot.onmouseover);
   assert.equal(showrank.chain(null, 'b()'), 'b()');
   assert.equal(showrank.chain('a()', 'b()'), 'a(); b()');
   assert.equal(showrank.chain('if (x) y();', 'b()'), 'if (x) y(); b()');
@@ -175,13 +181,24 @@ test('composition fails closed: missing v3 anchors, missing ShowRank pieces and 
   assert.throws(() => showrank.compose(topbarV3(PIECES.notificationAnchor), source), /topbar notification anchor missing/);
   assert.throws(() => showrank.compose(topbarV3(PIECES.averageAnchor), source), /topbar team-average anchor missing/);
   assert.throws(() => showrank.compose(topbarV3('\t</styles>\n'), source), /topbar styles anchor missing/);
+  assert.throws(() => showrank.compose(topbarV3('\t</scripts>\n'), source), /topbar scripts anchor missing/);
+  assert.throws(() => showrank.compose(menuV3('\t</styles>\n'), source), /menu styles anchor missing/);
+  assert.throws(() => showrank.compose(menuV3('\t\t<Panel id="EscapeBackground" ', '\t\t<Panel id="EscapeBackgroundX" '), source), /menu sensor anchor missing/);
   assert.throws(() => showrank.compose({ ...base, topbar: base.topbar.replace(PIECES.notificationAnchor, PIECES.notificationAnchor + PIECES.notificationAnchor) }, source), /notification anchor missing or ambiguous/);
   const srMenu = (from, to = '') => ({ ...source, menu: once(source.menu, from, to) });
   const srTopbar = (from, to = '') => ({ ...source, topbar: once(source.topbar, from, to) });
   const bridge = source.menu.match(/\t\t<CitadelHTMLPanel id="ShowRankBarebonesPartyBridge"[^\n]*\n/)[0];
   assert.throws(() => showrank.compose(base, srMenu(bridge)), /lacks its party bridge/);
   assert.throws(() => showrank.compose(base, srMenu('\t\t<include src="' + SCRIPT + '" />\n')), /lacks its script include/);
-  assert.throws(() => showrank.compose(base, srMenu(' onmouseout="if ($.ShowRankBarebonesEscapeOut) $.ShowRankBarebonesEscapeOut();"')), /lacks its onmouseout handler/);
+  assert.throws(() => showrank.compose(base, srMenu('\t\t<include src="s2r://panorama/styles/showrank_barebones_topbar.vcss_c" />\n')), /Escape layout lacks its style include showrank_barebones_topbar/);
+  const sensor = '\t\t<Panel id="ShowRankBarebonesEscapeSensor" hittest="false" />\n';
+  assert.throws(() => showrank.compose(base, srMenu(sensor)), /lacks its Escape sensor/);
+  assert.throws(() => showrank.compose(base, srMenu(sensor, sensor + '\t\t<Panel />\n')), /Escape sensor no longer precedes EscapeBackground/);
+  assert.throws(() => showrank.compose(base, srTopbar('\t\t<include src="' + SCRIPT + '" />\n')), /topbar layout lacks its script include/);
+  const settingsPage = source.topbar.match(/\t\t<CitadelHTMLPanel id="ShowRankBarebonesSettingsPage"[^\n]*\n/)[0];
+  assert.throws(() => showrank.compose(base, srTopbar(settingsPage)), /lacks its settings page/);
+  assert.throws(() => showrank.compose(base, srTopbar(settingsPage, settingsPage + '\t\t<Panel />\n')), /settings page no longer precedes the match sensor/);
+  assert.throws(() => showrank.compose(base, srTopbar('\t\t<Panel id="ShowRankBarebonesMatchSensor" hittest="false" />\n')), /lacks its match sensor/);
   assert.throws(() => showrank.compose(base, srMenu(' onload="if ($.ShowRankBarebonesEscapeOpen) $.ShowRankBarebonesEscapeOpen();"')), /lacks its onload handler/);
   assert.throws(() => showrank.compose(base, srMenu(bridge, bridge + '\t\t<Panel />\n')), /no longer the last Escape child/);
   assert.throws(() => showrank.compose(base, srTopbar('\t\t<include src="s2r://panorama/styles/showrank_barebones_topbar.vcss_c" />\n')), /lacks its style include showrank_barebones_topbar/);
@@ -215,14 +232,13 @@ function handlerRun(name, extra) {
   return { events, run: () => vm.runInContext(node.attrs[name], context), node };
 }
 test('root handlers: v3 and ShowRank both fire in order; a missing ShowRank export neither throws nor blocks v3', () => {
-  const withShowRank = events => ({ ShowRankBarebonesEscapeOpen: () => events.push('sr-open'), ShowRankBarebonesEscapeOut: () => events.push('sr-out') });
+  const withShowRank = events => ({ ShowRankBarebonesEscapeOpen: () => events.push('sr-open') });
   let h = handlerRun('onload', withShowRank); h.run();
   assert.deepEqual(h.events, ['v3-boot', 'sr-open']);
   h = handlerRun('onmouseover', withShowRank); h.run(); assert.deepEqual(h.events, ['sr-open']);
-  h = handlerRun('onmouseout', withShowRank); h.run(); assert.deepEqual(h.events, ['sr-out']);
   h = handlerRun('oncancel', withShowRank); h.run(); assert.deepEqual(h.events, ['v3-cancel', 'dispatch:CitadelResumePlaying'], 'v3 cancel-before-resume is untouched');
   // pak89 not installed: $.ShowRankBarebones* are undefined.
-  for (const name of ['onload', 'onmouseover', 'onmouseout', 'oncancel']) {
+  for (const name of ['onload', 'onmouseover', 'oncancel']) {
     h = handlerRun(name, () => ({ }));
     assert.doesNotThrow(() => h.run(), name);
   }
@@ -249,7 +265,8 @@ test('Escape menu boots the real v3 scripts from the composed layout with the Sh
   const bridge = find('ShowRankBarebonesPartyBridge');
   assert.equal(bridge.GetAttributeString('visible', ''), 'false'); assert.equal(bridge.GetAttributeString('hittest', ''), 'false');
   assert.equal(h.$.ShowRankBarebonesEscapeOpen, undefined, 'no ShowRank runtime in this tree');
-  for (const name of ['onmouseover', 'onmouseout']) assert.doesNotThrow(() => runInVm(boot.panelNode.attrs[name], boot.context, name));
+  assert.ok(find('ShowRankBarebonesEscapeSensor'));
+  assert.doesNotThrow(() => runInVm(boot.panelNode.attrs.onmouseover, boot.context, 'onmouseover'));
   const before = h.dispatches.filter(event => event[0] === 'CitadelResumePlaying').length;
   runInVm(boot.panelNode.attrs.oncancel, boot.context, 'oncancel');
   assert.equal(h.dispatches.filter(event => event[0] === 'CitadelResumePlaying').length, before + 1, 'v3 cancel still resumes');
@@ -278,18 +295,17 @@ test('update notice: the composed ShowRank menu offers the ShowRank download, ne
 
 test('with the ShowRank runtime present both boot and hover run; ShowRank does not disturb v3\'s boot', () => {
   const boot = bootLayout('hud_escape_menu.xml');
-  runInVm('$.srCalls = []; $.ShowRankBarebonesEscapeOpen = function () { $.srCalls.push("open"); };' +
-    '$.ShowRankBarebonesEscapeOut = function () { $.srCalls.push("out"); };', boot.context, 'showrank-stub');
+  runInVm('$.srCalls = []; $.ShowRankBarebonesEscapeOpen = function () { $.srCalls.push("open"); };', boot.context, 'showrank-stub');
   boot.includeScripts(); boot.onload();
   assert.ok(latestPublishedConfig(boot.harness));
-  runInVm(boot.panelNode.attrs.onmouseover, boot.context, 'onmouseover'); runInVm(boot.panelNode.attrs.onmouseout, boot.context, 'onmouseout');
-  assert.deepEqual(Array.from(boot.harness.$.srCalls), ['open', 'open', 'out']);
+  runInVm(boot.panelNode.attrs.onmouseover, boot.context, 'onmouseover');
+  assert.deepEqual(Array.from(boot.harness.$.srCalls), ['open', 'open']);
 });
 
 test('composed topbar keeps the ShowRank panels and runs the v3 pickup and ultimate timers', () => {
   const f = setup({ load: bootLayout }), topRoot = f.top.harness.contextPanel;
   assert.ok(topRoot.BHasClass('HPColorsV3TimersTopBar'));
-  for (const id of ['ShowRankBarebonesNotificationRoot', 'ShowRankBarebonesTeamAverageLayer', 'ShowRankBarebonesAverageFriendlyImage', 'ShowRankBarebonesAverageEnemyImage', 'GradientBacker', 'StretBrawlContainer', 'TeamFriendly', 'TeamEnemy'])
+  for (const id of [...TOPBAR_IDS, 'GradientBacker', 'StretBrawlContainer', 'TeamFriendly', 'TeamEnemy'])
     assert.ok(topRoot.FindChildTraverse(id), id);
   assert.ok(f.top.harness.$.HPColorsV3Timers, 'v3 topbar timers booted');
   f.advance(3000); f.border.style.clip = 'radial(50% 50%, 0deg, -270deg)'; f.remote.radial.style.clip = 'radial(50% 50%, 0deg, 120deg)'; f.advance(3000);

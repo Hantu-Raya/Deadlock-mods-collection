@@ -7,6 +7,7 @@
 		<include src="s2r://panorama/styles/citadel_ui_color_picker.vcss_c" />
 	<include src="s2r://panorama/styles/hp_colors_v3_world.vcss_c" />
 	<include src="s2r://panorama/styles/hp_colors_v3_menu.vcss_c" />
+		<include src="s2r://panorama/styles/showrank_barebones_topbar.vcss_c" />
 	</styles>
 	<scripts>
 		<include src="s2r://panorama/scripts/hp_colors_v3_settings.vjs_c" />
@@ -18,7 +19,8 @@
 		<include src="s2r://panorama/scripts/hp_colors_v3_menu.vjs_c" />
 		<include src="s2r://panorama/scripts/showrank_barebones.vjs_c" />
 	</scripts>
-	<CitadelHudEscapeMenu onload="$.HPColorsMenuBoot(); if ($.ShowRankBarebonesEscapeOpen) $.ShowRankBarebonesEscapeOpen();" oncancel="if (!$.HPColorsMenuCancel()) $.DispatchEvent(&apos;CitadelResumePlaying&apos;, $.GetContextPanel())" onmouseover="if ($.ShowRankBarebonesEscapeOpen) $.ShowRankBarebonesEscapeOpen();" onmouseout="if ($.ShowRankBarebonesEscapeOut) $.ShowRankBarebonesEscapeOut();">
+	<CitadelHudEscapeMenu onload="$.HPColorsMenuBoot(); if ($.ShowRankBarebonesEscapeOpen) $.ShowRankBarebonesEscapeOpen();" oncancel="if (!$.HPColorsMenuCancel()) $.DispatchEvent(&apos;CitadelResumePlaying&apos;, $.GetContextPanel())" onmouseover="if ($.ShowRankBarebonesEscapeOpen) $.ShowRankBarebonesEscapeOpen();">
+		<Panel id="ShowRankBarebonesEscapeSensor" hittest="false" />
 		<Panel id="EscapeBackground" onactivate="if (!$.HPColorsMenuCancel()) $.DispatchEvent(&apos;CitadelResumePlaying&apos;, $.GetContextPanel())" />
 		<Panel id="LeftStripeBlur" />
 		<Panel class="XmasSnow" hittest="false" hittestchildren="false">
