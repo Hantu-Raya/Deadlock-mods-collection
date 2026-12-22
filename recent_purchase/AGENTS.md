@@ -57,11 +57,11 @@ Manual commands:
 
 ```powershell
 # Source/debug compile only
-& "F:\Users\FoxOS_User\Desktop\Deadlock-mods-collection\sr2compiler\New folder.exe" "F:\Users\FoxOS_User\Desktop\Deadlock-mods-collection\recent_purchase"
+& ".\sr2compiler\New folder.exe" "$PWD\recent_purchase"
 
 # Pack + deploy (single-file VPK)
-& "F:\Users\FoxOS_User\Desktop\Deadlock-mods-collection\passive_items_mod\compiler\vpkeditcli.exe" "F:\Users\FoxOS_User\Desktop\Deadlock-mods-collection\recent_purchase_compiled" -o "F:\Users\FoxOS_User\Desktop\Deadlock-mods-collection\pak81_dir.vpk" -s --no-progress
-cp "F:\Users\FoxOS_User\Desktop\Deadlock-mods-collection\pak81_dir.vpk" "F:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons\pak81_dir.vpk"
+& ".\vpk cli\vpkeditcli.exe" "$PWD\recent_purchase_compiled" -o "$PWD\pak81_dir.vpk" -s --no-progress
+cp ".\pak81_dir.vpk" "F:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons\pak81_dir.vpk"
 ```
 
 ## Source Files

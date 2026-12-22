@@ -16,7 +16,7 @@ Use the lane's tools for every change; do not replace them with hand-run steps, 
 3. **New setting:** `tools/new-setting.js` (try `--dry-run` first). Do not hand-edit slots, `recordVersion` or `slotAdditions`; then work through the checklist it prints. A feature with several settings bumps the record once: pass `--same-version` for every setting after the first.
 4. **Before a renderer, preview or menu change:** `tools/budgets.js --save .tmp/budgets-before.json`; afterwards `--compare` it and put the deltas in the ticket. Raise a limit only on purpose, with the reason in the ticket.
 5. **While editing:** keep `tools/dev.js` running, or run `tools/test.js` after each change. Write the failing test first, as the test rules below require.
-6. **Before hand-off:** `tools/test.js --all`, `node --test scripts/validate-hp-colors-rewrite-v2-storage.test.js`, `tools/engine-facts.js --check`, and the three generator `--check`s (`doctor.js` runs those).
+6. **Before hand-off:** `tools/test.js --all`, `tools/engine-facts.js --check`, and the three generator `--check`s (`doctor.js` runs those).
 7. **Builds:** only `tools/build.js --project <p> --skip-deploy`. A change to the menu, topbar or shared scripts needs `--project all`. Record each pak with `tools/vpk-check.js hash`, and prove a feature reached the pak with `vpk-check.js has`.
 8. **After the user tests in game:** `tools/logscan.js` is the console check (exit 1 means errors). Quote its summary and the installed-pak line in the ticket and the live ledger. Use `tools/timing.js` when a build or the suite gets slower.
 9. **Keeping the tools true:** when you add a source file or tool, add its rule to the table in `tools/test.js`. When the game updates, refresh `tools/lib/engine-facts.json` (`engine-facts.js --refresh`) along with the pin. When a tool is missing a step you did by hand twice, add it to the tool, with a test, and document it here.
@@ -57,11 +57,10 @@ node hp_colors_rewrite_v3/tools/timing.js                      # where build tim
 node hp_colors_rewrite_v3/tools/new-setting.js --key k --name "Name" --type enum --side side-aware --page "HP Text" --after <key> ... [--dry-run]
 node hp_colors_rewrite_v3/tools/ticket.js new --title "..." [--project p] [--map] [--spec-after N]
 
-# full suites (what test.js --all runs, plus v2 storage)
+# full suites (what test.js --all runs)
 node --test hp_colors_rewrite_v3/tests/*.test.js
 node --test hp_colors_rewrite_v3_qollock/tests/*.test.js
 node --test hp_colors_rewrite_v3_showrank/tests/*.test.js
-node --test scripts/validate-hp-colors-rewrite-v2-storage.test.js
 
 # repo hygiene (repo root tool; report only unless --apply)
 node tools/clean.js > .tmp/clean-report.md

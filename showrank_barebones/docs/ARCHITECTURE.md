@@ -35,7 +35,7 @@ The entry picks by the context panel's type. Each window has its own script cont
 
 Player cards (`citadel_hud_top_bar_player`) run no script of their own: their `onload` hands the card to the top bar ([ADR 0005](adr/0005-one-owner-for-the-top-bar.md)). Escape and hover cards reach the match through `windowRoot(panel).ShowRankBarebonesMatch`, which can be absent.
 
-`build_hp_colors_rewrite_v2.ps1 -ShowRankBarebones` also reads the Escape and top bar layouts and the built script. Check it after changing them.
+The ShowRank variant of HP Colors v3 (`hp_colors_rewrite_v3_showrank/`) also uses the Escape and top bar layouts and the built script. Rebuild it after changing them.
 
 ## Waiting
 

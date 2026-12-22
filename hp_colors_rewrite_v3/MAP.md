@@ -278,7 +278,7 @@ Released as 3.1.1 at the user's request (2026-10-18); the 3.1.0 builds were neve
 
 ## Out of scope
 
-- Legacy full `hp_colors/`, `hp_colors_minimal/`, Rewrite V1 and the web preset builders (deprecated, `hp_colors_rewrite_v2/AGENTS.md:11`).
+- Legacy full `hp_colors/`, `hp_colors_minimal/`, Rewrite V1 and V2, and the web preset builders (removed 2026-12-23; source at git tag `deprecated-mods-20261223`).
 - Lane trooper colors (engine-drawn).
 
 ## Audit 2026-10-16
