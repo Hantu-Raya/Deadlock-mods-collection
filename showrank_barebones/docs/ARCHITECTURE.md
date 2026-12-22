@@ -24,8 +24,10 @@ The host also owns one private ES5 Escape readiness module. Its single `classify
 ## Initialization
 
 - Profile contexts resolve account/image panels, export four `ShowRankBarebones*` panel handlers, and start bounded startup refreshes. Hover refresh increments `refreshToken`; stale callbacks stop. Hideout replacements require stable direct identity samples; a hideout popup watch with an unchanged account ends after 13 fast (0.2 s) and 10 slow (1 s) ticks (about 12.8 s including the first sample), and any account change restarts it. Dashboard contexts additionally install the composed comparison runtime.
-- Deadlock keeps one hover card per window and starts no script for the next name, so `watchCard` checks the account of tooltip and player-menu cards every 0.15 s for as long as the card exists. A new account clears the badge and the stats row before anything loads.
-  - The row (`ShowRankBarebonesCardStats`) is only for players without Deadlock's own stats. After 3 checks on the same account the card asks `hero-totals.html` for the favorite hero, matches and kills, and remembers the last 60 players per window.
+- Deadlock keeps one hover card per window and starts no script for the next name, so `watchCard` checks the account of tooltip and player-menu cards every 0.15 s. A new account clears the badge and the stats row before anything loads.
+  - A tooltip card without Deadlock's `TooltipVisible` class is off screen: only that class is read, every 0.2 s. `startProfileWatch` does not run for tooltip cards, because in the hideout it would load names the mouse only passes.
+  - The rank image loads on the second check of the same account, the stats on the third. After an error the card asks for no stats for 60 s.
+  - The row (`ShowRankBarebonesCardStats`) is only for players without Deadlock's own stats. The card asks `hero-totals.html` for the favorite hero, matches and kills, and remembers the last 60 players per window.
 - The top bar switch is the only setting. The profile page and the HUD are separate windows without shared panels or custom events, so both open `settings.html` from the `deadlock-stats-bridge` site. It keeps the choice in browser storage and passes changes on as `DLSET1:` titles.
   - OFF puts `ShowRankBarebonesTopbarRanksOff` on the top bar, which sets the opacity of badges and spinners to 0. Their visibility still belongs to the rank code. No answer from the page leaves the icons on.
 - Topbar-player contexts register missing records independently of rank-image readiness and perform two startup rank refreshes.

@@ -2341,10 +2341,11 @@ const TOTALS_URL = 'https://hantu-raya.github.io/deadlock-stats-bridge/hero-tota
   own.page.root.ShowRankBarebonesRankHistoryOff(); assert.strictEqual(chart.hittest, false);
 }
 // Hover card. How this could break: the first player's rank or stats staying for the next name (seen in game: Deadlock
-// reuses the card and starts no script); a request for every name the mouse passes; our row beside Deadlock's own.
+// reuses the card and starts no script); a request for every name the mouse passes; our row beside Deadlock's own; work
+// for a card nobody sees; more requests while the service refuses them.
 {
   const h = harness(), manager = new Panel('CitadelTooltipManager'), tooltip = manager.add(new Panel('CitadelTooltipProfileCard')), card = profile('111');
-  tooltip.add(new Panel('Panel')).add(card.root);
+  tooltip.add(new Panel('Panel')).add(card.root); tooltip.classes.add('TooltipVisible');
   const row = card.root.add(new Panel('Panel', { id: 'ShowRankBarebonesCardStats' })), hero = row.add(new Panel('CitadelHeroImage', { id: 'ShowRankBarebonesCardHero' }));
   const matches = row.add(new Panel('Label', { id: 'ShowRankBarebonesCardMatches' })), kills = row.add(new Panel('Label', { id: 'ShowRankBarebonesCardKills' }));
   hero.SetHeroID = (id) => { hero.shown = id; };
@@ -2371,6 +2372,29 @@ const TOTALS_URL = 'https://hantu-raya.github.io/deadlock-stats-bridge/hero-tota
   assert.deepStrictEqual([shown(), asked().length], [null, 2], "a friend keeps Deadlock's own row");
   card.root.classes.delete('StatsActive'); name('666'); h.advance(0.8); answer({ kind: 'empty', favorite: 0, heroes: '' });
   assert.strictEqual(shown(), null, 'a player without matches gets no row');
+  const ranks = () => card.image.images.filter(Boolean).length, before = ranks();
+  for (const account of ['801', '802', '803']) { name(account); h.advance(0.3); }
+  assert.deepStrictEqual([ranks(), asked().length], [before, 3], 'sweeping over names asks for no rank and no stats');
+  name('111'); h.advance(0.8); tooltip.classes.delete('TooltipVisible'); h.advance(0.3); h.resetWork(); h.advance(10);
+  assert.ok(card.root.classes.has('ShowRankBarebonesCardHidden'));
+  const hidden = h.snapshotWork();
+  assert.deepStrictEqual([hidden.queries.filter((query) => query.method !== 'IsValid' && query.method !== 'BHasClass').length, hidden.callbacksByDelay['0.15']], [0, undefined], 'a hidden card searches for nothing');
+  name('888'); h.advance(5); assert.strictEqual(asked().length, 3, 'a hidden card asks for nothing');
+  tooltip.classes.add('TooltipVisible'); h.advance(0.25);
+  assert.deepStrictEqual([card.root.classes.has('ShowRankBarebonesCardHidden'), rank() === '111', shown()], [false, false, null], 'the next name never opens with the last player');
+  h.advance(0.7); assert.deepStrictEqual([rank(), asked().at(-1)], ['888', '888']);
+  answer({ kind: 'error', code: 'rate_limited' }); name('999'); h.advance(30);
+  assert.deepStrictEqual([rank(), asked().length], ['999', 4], 'after an error the rank still shows and no stats are asked for');
+  h.advance(31); assert.strictEqual(asked().at(-1), '999', 'a minute later the card asks again');
+  // The hideout has a second watch for reused popups. It must leave hover cards alone, or it loads what this one skips.
+  const den = harness({ hideout: true }), tip = den.documentRoot.add(new Panel('CitadelTooltipProfileCard', { classes: ['TooltipVisible'] })), guest = profile('111');
+  tip.add(guest.root); den.evaluate(guest.root); den.advance(1);
+  const loads = () => guest.image.images.filter(Boolean).length, rename = (account) => { guest.witness.text = account; guest.contextWitness.text = account; guest.root.attributes.accountid = account; };
+  assert.strictEqual(guest.image.images.at(-1), rankUrl('111'), 'a hover card in the hideout shows its rank');
+  const first = loads(); for (const account of ['801', '802', '803', '804']) { rename(account); den.advance(0.3); }
+  assert.strictEqual(loads(), first, 'sweeping over names in the hideout asks for no rank');
+  tip.classes.delete('TooltipVisible'); den.advance(0.3); rename('805'); den.advance(15);
+  assert.strictEqual(loads(), first, 'a hidden card in the hideout asks for no rank');
   const other = harness(), plain = profile('777'); plain.root.add(new Panel('Panel', { id: 'ShowRankBarebonesCardStats' })); other.evaluate(plain.root); other.advance(10);
   assert.deepStrictEqual([plain.root.FindChildTraverse('ShowRankBarebonesCardChart'), other.pending()], [null, 0], 'other cards are not watched');
 }

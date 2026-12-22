@@ -1040,6 +1040,14 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 	visibility: visible;
 }
 
+/* The last player's rank must not flash when the card opens for the next one. */
+.ShowRankBarebonesCardHidden #ShowRankBarebonesRankImage,
+.ShowRankBarebonesCardHidden #ShowRankBarebonesRankImageBadge,
+.ShowRankBarebonesCardHidden .ShowRankBarebonesCardStats
+{
+	opacity: 0;
+}
+
 .ShowRankBarebonesCardHero
 {
 	width: 48px;

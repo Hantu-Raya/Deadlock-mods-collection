@@ -4412,22 +4412,30 @@
         return charts;
     }
     // Deadlock reuses one hover card for every name and starts no script for the next one, so the card watches its
-    // account for as long as it exists. Menu cards are watched too, because their stats arrive after they open.
+    // account while it is on screen. Menu cards are watched too, because their stats arrive after they open.
     var CARD_WATCH_DELAY = 0.15;
+    var CARD_HIDDEN_DELAY = 0.2;
+    var CARD_MENU_DELAY = 0.5;
+    var CARD_VISIBLE_CLASS = "TooltipVisible";
+    var CARD_HIDDEN_CLASS = "ShowRankBarebonesCardHidden";
+    // The first check after a new name is too early: the texts of one name do not all change at once.
+    var CARD_RANK_AFTER = 2;
+    // After an error, such as a rate limit, this card asks for no more stats for a while.
+    var CARD_ERROR_PAUSE = 60;
     // Deadlock's own stats, and names the mouse only passes over, get this many checks before the page is asked.
     var CARD_STATS_AFTER = 3;
     var CARD_MEMORY = 60;
     var CARD_STATS_CLASS = "ShowRankBarebonesCardStatsOn";
-    function isWatchedCard(panel) {
+    function watchedCardHost(panel) {
         var current = panel;
         var depth;
         for (depth = 0; depth < 6 && isValid(current); depth += 1) {
             if (String(current.paneltype).indexOf("CitadelTooltip") === 0 || current.paneltype === "CitadelContextMenuPlayer") {
-                return true;
+                return current;
             }
             current = current.GetParent();
         }
-        return false;
+        return null;
     }
     function cardMemory(card) {
         var documentRoot = getDocumentRoot(card.record.root);
@@ -4462,6 +4470,11 @@
                 }
                 if (payload.kind !== "error") {
                     rememberCard(card, card.asked, player);
+                } else if (!card.paused) {
+                    card.paused = true;
+                    schedule(CARD_ERROR_PAUSE, function () {
+                        card.paused = false;
+                    });
                 }
                 if (card.asked === card.account) {
                     showCardStats(card, player);
@@ -4495,6 +4508,18 @@
         if (!profileRecordIsValid(record)) {
             return;
         }
+        // Deadlock keeps the card after the mouse has left. Nobody sees it then, so this one class is all that is read.
+        if (card.tooltip && !panelHasClass(card.tooltip, CARD_VISIBLE_CLASS)) {
+            if (!card.hidden) {
+                card.hidden = true;
+                card.checks = card.settled ? card.checks : 0;
+                setPanelClass(record.root, CARD_HIDDEN_CLASS, true);
+            }
+            schedule(CARD_HIDDEN_DELAY, function () {
+                watchCard(card);
+            });
+            return;
+        }
         account = resolveProfileAccount(record);
         if (account !== card.account) {
             card.account = account;
@@ -4504,8 +4529,7 @@
             setPanelClass(record.root, CARD_STATS_CLASS, false);
         } else if (account) {
             card.checks += 1;
-            // The second reading of the same account: the texts of one name do not all change at once.
-            if (card.checks === 1) {
+            if (card.checks === CARD_RANK_AFTER) {
                 setRankImage(record, account);
             }
             if (panelHasClass(record.root, "StatsActive")) {
@@ -4515,21 +4539,27 @@
                 known = cardMemory(card).players[account];
                 if (known) {
                     showCardStats(card, known);
-                } else {
+                } else if (!card.paused) {
                     card.settled = true;
                     card.asked = account;
                     loadChart(cardChart(card), account, "&account_id=" + account);
                 }
             }
         }
-        schedule(CARD_WATCH_DELAY, function () {
+        if (card.hidden) {
+            card.hidden = false;
+            setPanelClass(record.root, CARD_HIDDEN_CLASS, false);
+        }
+        schedule(card.tooltip || !card.settled ? CARD_WATCH_DELAY : CARD_MENU_DELAY, function () {
             watchCard(card);
         });
     }
     function installCardWatch(record) {
-        if (isWatchedCard(record.root)) {
+        var host = watchedCardHost(record.root);
+        if (host) {
             watchCard({
                 record: record,
+                tooltip: host.paneltype === "CitadelContextMenuPlayer" ? null : host,
                 row: findChild(record.root, "ShowRankBarebonesCardStats", "Panel"),
                 hero: findChild(record.root, "ShowRankBarebonesCardHero", "CitadelHeroImage"),
                 matches: findChild(record.root, "ShowRankBarebonesCardMatches", "Label"),
@@ -4538,6 +4568,8 @@
                 account: null,
                 asked: null,
                 checks: 0,
+                hidden: false,
+                paused: false,
                 settled: false
             });
         }
@@ -4671,8 +4703,13 @@
     if (root && (root.paneltype === "CitadelProfileCard" || root.paneltype === "CitadelProfilePage")) {
         var profileRecord = buildProfileRecord(root);
         if (profileRecord) {
+            var cardHost = watchedCardHost(root);
+            // The card watch alone serves a hover card. This one would also load names the mouse only passes.
+            var hoverCard = !!cardHost && cardHost.paneltype !== "CitadelContextMenuPlayer";
             root.ShowRankBarebonesRefresh = function () {
-                startProfileWatch(profileRecord, PROFILE_REFRESH_DELAYS);
+                if (!hoverCard) {
+                    startProfileWatch(profileRecord, PROFILE_REFRESH_DELAYS);
+                }
                 armProfileCharts(profileCharts);
             };
             root.ShowRankBarebonesOpenStatlocker = function () {
@@ -4684,7 +4721,9 @@
             root.ShowRankBarebonesCopyAccount = function () {
                 return copyAccountId(profileRecord);
             };
-            startProfileWatch(profileRecord, STARTUP_REFRESH_DELAYS, true);
+            if (!hoverCard) {
+                startProfileWatch(profileRecord, STARTUP_REFRESH_DELAYS, true);
+            }
             installCardWatch(profileRecord);
         }
         if (root.paneltype === "CitadelProfilePage") {
