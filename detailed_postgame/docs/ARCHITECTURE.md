@@ -15,6 +15,7 @@ flowchart LR
     RX --> RJ[pg_replay.js]
     RJ --> RT[pg_replay_tables.js]
     RJ --> RF[pg_replay_feed.js]
+    RJ --> RM[pg_replay_model.js]
   end
   S[stock post-game page and its graphs] --> P
   BJ <-- "DPS1 fragment / title" --> R[relay: hpv2-store dps/v1]
@@ -44,7 +45,8 @@ flowchart LR
 | `layout/detailed_postgame/pg_replay.xml`, `styles/detailed_postgame/pg_replay.css` | The MATCH REPLAY page. |
 | `styles/detailed_postgame/pg_snow.css` | A verbatim copy of the game's winter snow sheet, included by the replay page. |
 | `scripts/detailed_postgame/pg_replay_feed.js` | The replay's data feed (`RPFeed`): the relay client and the four jobs over it (`mp`, `ev`, `cd`, `st`), with their polling, chunks, failures and retries. |
-| `scripts/detailed_postgame/pg_replay.js` | The replay: decoders (RP, EV, CD, SP), the 3D map as leaves, lane cables, markers, camera and input, playback, side panels, trails, drawing, the feed. |
+| `scripts/detailed_postgame/pg_replay_model.js` | The replay's match model (`RPModel`): decoders (RP, EV, CD, SP), what is worked out from them (levels, cooldowns, charges, feed, mid-boss, bridge buffs, urn, buildings, cable owners) and the match at any second. No panels, no clock. |
+| `scripts/detailed_postgame/pg_replay.js` | The replay: the 3D map as leaves, lane cables, markers, camera and input, playback, side panels, trails, drawing, the feed. |
 | `scripts/detailed_postgame/pg_replay_tables.js` | Generated `RP_TABLES`: hero abilities, ability and item records and status tiers from GameTracking vdata (`gen-replay-tables.py`). |
 | `images/detailed_postgame/replay/` | 49 textures (`.png` + `.vtex` pairs): `rp_nav` (`gen-replay-nav.py`), `rp_hole` (the soft disc of a hole) and `rp_vol_0..46` (`gen-replay-volume.py`). |
 | `raw/shaders/vfx/panorama_pc_50_ps.vcs` | The building shader: the game's Panorama pixel shader with the textured variants of the `hue` blend mode replaced (`gen-replay-shader.py`, `scripts/shader/buildings.hlsl`). The build copies it into the pak as it is. |
@@ -84,7 +86,7 @@ flowchart LR
    - The mod asks `v: 2` (SP2) when `hello` lists `st2`. An older page answers SP1, which the same decoder reads ([REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#hero-statuses)).
    - `decodeSt` makes per-slot spans with a tier from `RP_TABLES.tiers`. `statusAt` picks a hero's active spans at the replay time, main first (tier, disable severity, newer start).
    - A page without `st`, a failed job or a match without a demo leaves the map and the rows as they are.
-7. `pg_replay_tables.js` turns ids into hero abilities, cooldowns per level, charges per level, cast timing and item modifiers. Building positions come from the demo-derived `BUILDINGS` table in `pg_replay.js`.
+7. `pg_replay_tables.js` turns ids into hero abilities, cooldowns per level, charges per level, cast timing and item modifiers. Building positions come from the demo-derived `BUILDINGS` table in `pg_replay_model.js`.
 8. Closing the page drops the map. The decoded match stays until another match opens, and the drawing and the dummies are cleared then.
    - Texture memory of the volume is 486 MB if the textures stay uncompressed RGBA (not measured; [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#textures-and-packing-final-build-8)).
 

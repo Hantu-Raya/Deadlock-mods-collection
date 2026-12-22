@@ -25,8 +25,13 @@
   const GROUND = {"n":256,"abc":"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKL","rle":"*649.eC.ejC*10.eC*2.*243.eC.ejC*10.eC*2.*243.eC.ejC*11.eC.*243.eC.ejC*11.eC.*233.eC*11.ejC*11.eC*11.*223.eC.eiC*6.ejC*2.eqC.eqvC.ejC*11.eqC.ejC*2.eiC*7.eC.*222.eC*2.eiC*7.ejC.ejqC.ejqvC.ejC*11.ejqC.ejC*2.eiC*7.eC*2.*220.eC*2.eiC*8.ejC.ejqC.ejvC.ejC*11.ejqC.ejC*2.eiC*8.eC*2.*219.eC*2.eiC*8.ejC.ejqC.ejvC.ejC*11.ejqC.ejC*2.eiC*8.eC*2.*218.eC*2.eiC*9.ejC.ejqC.evC.ejC*10.ejpC.eqvC.ejC*2.eiC*9.eC*2.*217.eC.epC.eiC*9.elC*2.evC.ejD*10.ejC.eC.elC.eiC*10.eC*3.*215.eC*2.epC.eiqC.eiC*8.elD.eD.evD.ejqD*5.ejqDF.ejqD*4.eD*3.eiD.eiC*7.eiqC*2.eiC.eC*2.*214.eC.eiC.euC.eirC*2.eiqC*2.eiC*4.eiD*2.elD.evD.eD.elqDF.ehlqDF.ehqDF.ejqDF.ejqDG.ejqCG.ejqDF.ehqDF.ehlqDF.elqDF.eDF.eD*2.eiD*3.eiC*4.eiqC.eirC*2.erC.eC*3.*213.eiC*4.eirC*2.erC.epC.eiC.eiD*4.evDF.eivDF.eivCG.eiCG.ehCG*2.egJ.egjJ*2.egJ.egCG.ehCG*2.eiCG.eiDF.eDF*2.eiD*4.eiC.epC.eirC*2.eiC*5.*212.eiC*7.eirC.eiD.euD*2.eiD.eiDF.eiDG.eiCG.eivCG.eiCG.ehJ*3.egJ*5.ehJ*2.eiJ.eiCG*3.eiDF*2.eD.euD.eiuD.eiC*8.eC.*210.eC.eiC*7.eiD.euD.eiuD.euDF.eiuDG.eiCG.eiJ*3.eiCK.ehCK.ehK*2.egJ*4.egK.ehK*2.eiK.eiJ*3.eiCG*2.euDF.eiuD.euD.eiuD.eiC*7.eC*2.*209.eC.eiC*6.eiD*2.eqD.euDF.euCG.eiuCG.eiJ*2.eiCK*2.eiCJ.eiJ.ehJ*2.egJ*5.ehJ*2.eiJ.eiK*3.eiJ*2.eiuCG.euDF.evDF.eiqD.eiD*2.eiC*6.evC.*208.evC.eiC*6.eiD*2.eiqD.eiqDF.eiCG.eiuCG.eiK*2.eiCK.eiCJ*2.eiJ*2.ehJ.egJ*6.ehJ.eiJ*5.eiK*3.eiuCG.eiDG.ekqDF.eiD*2.eiC*6.eivC.evC.*207.eivC.eiC*5.eiD*2.eiqD.eiqDF.eiCG*2.eiK*2.eiCJ*3.iJ.gJ*2.egJ*8.gJ*2.iJ.eiJ*4.eiK*2.eiCG*2.eiqDF.eiD*2.eiC*5.eivC.evC.*207.eivC.eiC*4.eiD*3.eiqDF.eiCG.eiCK.eiK*2.eiCJ*3.iJ.gJ*4.egJ*6.gJ*5.iJ.eiJ*3.eiK.eiCK.eiCG.eiqCG.eiqDF.eiD*2.eiC*4.eivC*2.*207.eivC.eiC*4.eiD*2.eiqDF.eiqCG.eiCK.eiK.iJ.ehCJ.eiCJ*2.iJ.gJ*17.iJ.eiJ.ehJ*2.eiK.eiCK.eiCG.eiqDG.eiDF.eiD*2.eiC*3.eivC*2.*207.evC.eiC*3.eiD*2.eiqDF.eiqCG.eiCG.eiK.eiJ.ehCJ*3.iJ.gJ*19.eiJ.ehJ*2.eiJ.eiK.eiCK.eiCG.eiqDF.eiD*2.eiC*3.eivC.eC.*207.eivC.eC.eiC.eiD*3.eiqDG.eiCG.eiK*2.ehJ*3.iJ.gJ*7.fJ*6.gJ*8.ehJ*3.eiCJ.eiK.eiCK.eiqCG.eiqDF.eiD*2.eiC*2.emvC.evC.*207.eivC.eiC*2.eitD.eiD.eiqDF.eiqCG.eiCJ.eiK.egiJ.egJ.ehJ*2.gJ*6.fJ*2.eJ*6.fJ*2.gJ*6.iJ.ehJ.egJ.egCJ.eiJ.eiK.eiCG.eqDG.eiD*2.eitC.eiC.evC.eivC.*207.evC.eiC*2.eD.eiD.eiDG.eiuCG.eiCK.eiJ.egJ*3.gJ*6.fJ*2.eJ*9.fJ*2.gJ*5.egJ*3.egiCJ.eiK.eiCK.eivCG.eiDF.eiD*2.eiC.eivC.evC.*207.evC.eiC.eiD*2.eDF.eiuCG.iuCJ.eiK.egiJ.egJ*3.gJ*6.eJ*12.fJ.gJ*6.egJ*2.egCJ.eiK.eiuCK.eiuCG.eiDF.eiD*2.eiC.eivC.envC.*207.evC.eiC.eiD*2.eDF.iuCG.iuCJ.gJ*3.egJ.gJ*7.eJ*13.gJ*6.egJ*2.gJ.iJ.guCK.uCGJ.eCG.eiDF.eiD.eiC.eivC.envC.*207.evC.eiC.eiD.eD.eDG.guCG.gCK.gJ*10.eJ*6.eK*3.eJ*5.gJ*10.gK.guCJ.eCG.enDF.eiD*2.eivC.evC.*207.evC.ejC.ejD.eDF.eCG.gCJ.gCK.gJ*10.eJ*4.eK*6.eJ*5.gJ*9.gK.gCJ.eCG.enDF.ejD*2.ejvC.evC.*207.ejvC.ejD*2.eDF.eCG.uCGJ.gJ*10.eJ*5.eK*7.eJ*4.gJ*10.guCK.uCG.eDG.ejD*2.ejvC.evC.*207.ejvC.ejD*2.eDF.eCG.uCJ.gJ*10.eJ*4.eK*8.eJ*4.gJ*10.guCK.quCG.eDG.ejD*2.ejvC.evC.*207.evC.ejD*2.ejDF.eqCG.uCJ.gK.gJ*9.eJ*4.eK*8.eJ*4.gJ*10.guK.vCJ.eCG.ejD*2.ejvC.evC.*207.ejnvC.ejD*2.ejDF.gjqCG.gCJ.gJ*10.eJ*5.eK*7.eJ*4.gJ*10.gK.gqCGJ.gjCG.ejDF.ejD.ejvC.envC.*207.ejvC.ejD.gjD.gDF.fCG.fCGJ.fJ*2.hJ.gJ*8.eJ*4.eK*6.eJ*5.gJ*8.fJ*2.fCK.fqCG.fDG.gjD.ejD.ejvC*2.*189.r.ekr*2.er.r*3.kr.ekr.or.djor.dj*5.dt.ejvC*2.ejD.gjD.fDF.fCG.fqCJ.fCK.fJ*2.gJ*8.eJ*6.eK*3.eJ*5.gJ*8.fJ*3.fCK.fqCG.fDG.fD.gjD.ejvC*2.*166.cg.E.C*2.*19.kr*2.elr.er*4.or.ekr.or.dr.djp.dj*4.tC.ejvC*2.gjD.fD.fDF.fCG.fqCJ.fCK.fJ*3.gJ*8.eJ*13.gJ*8.fJ*3.fCK.fCG.fDF.fD.gjD.ejvC*2.*165.cg*2.D.dE.C*2.*17.ejrC.rC.dr*10.dp.d*4.tC.ejvC*2.gjC.fD.fDF.fCG.fqCGJ.fCK.fJ*3.gJ*5.fJ.gJ*2.eJ*12.gJ*2.fJ.gJ*6.fJ*2.fCJ*2.fCG.fDF.fD.gjD.ejvC*2.*164.ce.i.ci*2.dD.E.C*2.*14.jlC.dlC.eD.D.dpD.dp*10.d*4.tC.evC.ejvC.gjC.fD*2.fDF.fqCG.fCJ.fJ*3.gJ*4.fJ*5.eJ*11.fJ*4.gJ*5.fJ*2.fCK.fqCJ.fCG.fDF.fD.gjD.ejvC*2.*163.ce*2.ci*4.D.E.C*2.*10.dlC*3.djD.dD.dlD.d*16.tvC.evC.ejvC.ejC.gjD.fD.fDF.fCG.fCJ.fCK.fJ.gJ*4.fJ*7.eJ*8.fJ*7.gJ*4.fJ*2.fCK.fqCG.fDG.fD*2.gjC.ejvC.evC.*4.b*3.bj.bdj.b.*152.cf.i.ei.ci*4.c.D.E.C.dC.*7.dlC*3.dE.dD.dl*2.d*17.tvC.vC.ejvC.ejC.gjD*2.fDF.fCG.fCGJ.fCK.gJ*4.fJ*24.gJ*4.fJ.fCJ.fqCG.fDF.fD.gjD.ejC.ejvC.evC.vC.bt.bi*3.bd*3.bdj*2.b.*150.cf*2.ci.i.ci*3.c*3.D.E.dC*2.*4.dlC*2.dD*2.dlD.dl*2.d*19.dsC.vC.evC.ejC*2.ejD.gjD.gjDF.gqCG.guCJ.gK.gJ*4.fJ*23.gJ*3.gK.gCJ.gCG.jqCG.gjDF.gjD.ejD.ejC.ejvC.vC.bsC.bdr.bd*7.bdj*3.b.*148.it.cit.ci.i.ci*2.c*5.D.E.dC*2.djC.djlC.djC.dD.dE.dl*3.d*21.dsC.vC.esvC.ejC*2.ejD*2.euDF.euCG.guCG.guCK.gJ*5.fJ*21.gJ*4.gK.guCGJ.euCG.euDF.eD.ejD.ejC*2.evC.esvC.bsvC.bdr.bd*9.bdj.bl.l.*147.t.it*2.ci*2.c*7.D.E.jlC.dD.dE.dD.dl*3.d*23.ds.svC.etvC.vC.eC.ejC.ejD.eD.eknuDF.eknuCG.guCGJ.gCK.gJ*3.fJ*23.gJ*2.gK.gCJ.guCG.eknuDG.euDF.ejD*2.ejC.eC.pC.vC.bsv.bdr.bd*10.bdl.l.bl*2.*146.t.it.cit.c*9.clD.D.dD.dl*2.d*26.ds.s.tv*2.v.ejv.ejvD.ejD.gDF.guDG.guCG.gCGJ.gCK.gJ.eJ*2.fJ*21.eJ*2.gK.gCGJ.guCG.huCG.huDF.jD.ejvD.ejvC.jv.v.ptv.tv.bds.bdr.bd*11.bdl.l.bel.bq.*146.t.rt.ct.c*10.d*29.ds*2.etv*2.ev.ejv.ejvD*2.eD.eDF.eCG*2.eCJ.eCK.eJ*3.fJ*18.eJ*4.eCK.eCG*2.evDF.eD.ejD.ejvD.ejv.ev*2.eptv.etv.bds.bd*11.bdm.bem*3.bmq.blq*2.*144.cimprt.pt.it.c*10.d*29.ds*2.etv*2.ev.ejv*2.ejD.ejvD.eD.evDF.evCG*2.eCGJ.eCK.eK.eJ.fJ.eJ.fJ*15.eJ*3.eK.eCGJ.evCG*2.evDF.evD.eD.ejvD.ejv*2.ev*2.eptv.etv.bds.bd*11.bem.ben*3.bem.bemq.blq.bq.*144.fimprt.t.c*10.d*29.ds*2.etv*2.ev*2.ejv*2.ejvD.eD*2.evDF.evCG*2.eCG.eCJ.eK.eJ*3.fJ*12.eJ*4.eK.eCGJ.eCG.evCG.evDF.evD.eD.ejvD.ejC.ejv*2.ev*2.eptv.etv.bds.bd*10.bm.ben*5.bem.l*2.bl*2.*123.x.tx.x*2.tx.x*3.t*9.mrt.pt.cit.ilt.c*10.d*29.ds*2.etv*2.epv.ev.ejv*3.ejD.eD*2.evDF*2.eCG*2.eCJ.eJ.eK.eJ*2.fJ.eJ*4.fJ.eJ*3.fJ.eJ*2.eK*2.eEJ.eCG*3.evDF.evD.eD.evD.ejC.ejv*2.ev*3.eptv.etv.bds.bd*10.bem.ben*2.en.ben.bdn.bdm.bdl.l*2.bl*2.*122.nt.cmt.ct*15.ilt.it.cilt.c*11.d*29.ds*2.etv.eptv.ev*3.ejv*3.eD*3.eDF.eF.eG.eCEG.eEG.eEJ.eEK.eEJ.eK*2.eJ*2.eEJ*3.eJ*2.eK*2.eEJ*2.eEGJ.eEG.eCEG.eG.eDF.eD*3.ejC.ejv*3.ev*3.eptv.etv.bds.bd*10.be.bem.en.ben*2.bem.bdm.bd*2.bdl.l*2.bl*2.*120.n.c*29.d*8.dh.d*21.ds*2.etv.eptv.ev*3.ejv*4.eC.eD*2.eE.eF*2.eG.eEG*3.eEJ*3.eJ.eK*2.eJ.eEJ*3.eEGJ.eEG*3.eG.eF*2.eD*2.evD.ejC.ejv*3.ev*4.eptv.etv.bds.bd*10.be.bem*5.e.bd*3.bdl.l.dl.bl*2.*119.cm.c*11.cK*2.c*16.d*7.i.dh.di.d*20.ds*2.etv.eptv.ev*4.ejv*4.eC.evD.eD.eE*2.eF*2.eG.eEG*12.eG*2.eF*2.eE*2.evD*2.ejv*4.ev*5.eptv.etv.bds.bd*8.be*5.bem.be*4.bd*4.bdl.dl.bl*2.*117.hp.p*2.cp*3.dp*5.p.hK.K*3.cp.cs*2.c*12.d*7.di.dh.di.d*20.ds*2.ltv.lptv.v*3.kv*2.ejv*3.jv.jvC.evC.eE*3.evE.evF*3.evG*8.evF*4.eE*3.evE.evC.jv*2.ejv*2.jv.kv*2.v*3.lptv.tv.bds.bdr.bd*6.be*13.bd*2.d*2.dl.l*8.jl.*99.q*14.dq*2.q*5.K*2.q*2.K.q.hq.cs*2.c*11.d*30.ds.s.tv.ptv.etv.ev.kv.fkv.ekv.ejv*6.ejE.evCE.eE.evE*4.evF*8.evE*5.eE.evE.ejvE.ejv*5.ekv*2.fkv.ev*2.etv.ptv.tv.bes.bdr.bd*7.be*13.bd*2.d.c.cl.l*2.cl*5.bl.*99.q.dhq*2.gq.fq.dq*6.dgq*8.dq.dK*2.dq*4.dK.q.hq.cs*2.c*11.d*29.ds.s.etv*3.ev.v.fkv.ev.ejv*6.ejvE*2.jE.jvE.evE.ekvE.evE*5.fvE.evE*5.ekvE.vE.jvE.ejE.ejvE*2.ejv*5.ekv*2.fkv.ev*2.etv*3.bfs.bdr.bd*6.be*15.e.d.c*8.cj.bj.*99.q*2.dgq.gq.fq.dq*7.dgq*6.dq.dK*2.dq*6.dK.q.kq.cs*2.c*10.d*29.ds.s.etv*3.ev.v.fjv.ejv*2.ejvy.ejv*4.ejvE*2.ejE.jE.ekE.kE.E.eE*3.fvE*2.evE.eE*3.E.kE.jE.ejE.ejvE*3.ejv*3.ejvy*2.ejv*2.fv.ev*2.etv*2.tv.bfs.bdr.bd*3.b.be*16.e.be*2.c*8.cj.bj.*99.q.hq.fq*3.dq*13.dK.dq*9.dK.r.dhr.cs*2.c*10.d*28.ds.s.etv*3.ev.v.fjv.ejvy*2.ejvz.ejvy*2.ejv*2.ejvyE*2.ejvE.ejyE*2.jxE.evxE*4.fvxE*2.evxE*4.jvxE.ejE.ejyE*2.ejvE.ejvyE.ejv*2.ejvy*2.ejvz*2.ejvy.fjvy.fv.ev*2.etv*2.tv.bes.bd*4.be*2.e.be*15.e.be*2.ce.c*6.cj.bj.*99.q.dhq.dq*15.dK.dq*10.dr.dhK.dr*2.cs*2.c*10.d*27.ds.s.etv*3.ev.v.fvy.evz*3.ejvz*2.ejvy.ejv*6.jv.ejv*4.fjv.fjvD.ejv*4.jv.ejv*6.ejvy.ejvz*2.evz*3.evy.fv.ev*2.etv*2.tv.bes.be*5.e.be*16.bd*2.e.be*2.c*4.cf.f.bj*2.*98.q*2.dq*14.dK.dq*2.8dq*2.dq*8.dr.dK.dhs*2.cs*2.c*9.5c.5d*10.5dr*2.5djr*2.5dkr.5d.5dq*2.5dp*8.5dps.5s.5etv*3.ev.v.evy.evz.evA*2.ejvA.ejvz*2.ejvy.ejv*23.ejvy.ejvz.ejvA.evA*2.evz*2.evy.ev*2.etv*2.tv.bes.be*6.e.be*2.e.be*11.bd*4.e.be.e.c*3.f*2.g.bgj.bj*2.*96.q.dq*14.dK.dq*2.8dq*4.dq*8.ds.dhK.ds.dr.cs*2.c*8.5c*2.5d*4.5dr*2.5dkr*5.5dr*3.5ir.5ipr.5ir.5q.5p.5dp*6.5dps.5s.5etv*3.ev.v.evy.evz.evA*2.fjvA.fjvz.ejvz.ejvy.ejv*23.ejvy.fjvz.fjvA.evA*2.evz*2.evy.ev*2.etv*2.tv.bes.be*21.bd*4.d.c*4.cf*2.cg.g.j.bfj.bj*2.c.i.c*2.cy*3.ciy.cy.cx.cmx.hmx*2.bm.bmw*2.*79.q.dq*13.dK.dq*3.8dq*4.dq*9.ds.dK.dr.hr.cs*2.c*7.5c.5d*3.5dir.5dr*2.5djr.5dr*4.5ipr*7.5dq.5dp*7.5dps.5s.5etv*3.ev.v.evy.evz*2.evA.fjvz*2.fvy.ev.ejv*4.ev.v.erv*2.ev*7.erv.elrv*2.ejv*5.evy.fjvz*2.fvA.evA.evz*2.evy.ev*2.betv*2.btv.bfs.be*22.bd*3.c*4.cf*3.cg*2.f.j*3.c.i.ciz*2.ciy*3.iy.cx.bx.hx*2.hw*3.blw.*79.q.dq*9.8dq*3.dK.dq*5.8dq*2.dq*11.dr.dhK.r.q.cs*2.c*6.5c.5d.5dq*2.5dr*2.5ir.5ipr*5.5dipr*2.5ipr*5.5q.5dp*7.5dps.5s.5etv*3.ev.v.evy*2.vz.fvz.fjvz.fjvy.fvy.ev*3.emv.ev*2.rv*2.erv.ev*7.rv*2.elrv.elv*3.emv*2.fmv.fvy.fjvz*2.vz.evz.evy.ev*2.etv.betv*2.btv.bfs.bf.be*4.bd*6.be*8.bd.be*3.bd.c*5.cf*2.cg*2.cf*2.c*5.cz*2.cy*4.cx*2.hx.hw.cw*2.cv.blv.*79.q.dq*9.8dq*2.8dK.dq*21.dK.q.hq.cs*2.c*2.cp.cq*2.5q.5r.5ipr*5.5dipr*7.5ipr*5.5diq.5d*7.5ds.5s.5dtv*3.dtv.dv*3.dvy*2.vy*2.v*3.tv*7.etv*6.eltv.tv*2.dtv*4.dv.emv*2.ev.evy*4.ev*3.etv*3.tv.fs.f.bf.be*3.bd*7.e.be*2.e.be*3.bd*3.be.d.c*4.cf*2.cg*3.cf*2.c*4.cz*3.cy*4.cx*2.hw*2.cw.cv.cu.blt.*74.c*2.ch*2.d.dq.dgq*2.dq*7.8dq.8dK.8dq.dq*22.dhK.q*2.cs.cp.cnp*2.r.jnpr.5pr*2.5ipr.5dipr*11.5ipr*5.5dq.5d*7.5ds.5s.5v*3.v*18.ev*6.elv.v*20.tv.fs.f*2.bf.be*2.bd*8.e*2.be*3.bd*5.c*4.cf*3.cg*2.cf*2.c*5.cA.cz*3.cy*2.cx*2.clx.hlw*2.clv.clu.lt.or.*73.xF.f*2.h.hp.dhq.dq.dgq*2.dq*7.dK.dq*24.diq.K.q.cnp.cinp*3.inr.inpr.5inpr.5ipr*2.5dipr*10.5ipr*2.5dipr*3.5ipr.5eq.5d*7.5ds*5.ds*2.ju.dju.du*2.dqu*3.eqs.dqs.ds*2.dqs.eqs*4.es*6.eqs*5.dqs.ds.dqs.fqs.gqu*2.iqu*2.iu*3.is*6.fs.f*3.be*2.bd*10.e.be*3.bd*3.c*5.cf*2.cg*2.cf*2.c*5.cA*2.cz*3.cy*2.cx*2.clw.blw.blv.blu.blr.or.*74.xF.d*2.dh.dhp.dhq*2.dgq*2.dq*6.dK.dq*14.8dq*2.dq*9.diq.iq.iK.cinp*4.inr.inpr.5inpr.5ipr*2.5dipr*7.dipr*3.ipr.dipr*2.dpr.dipr.ipr.eiq.d*2.5d*10.d*2.dj.j.d*2.dq*3.q.dq.d*2.dq.q.eq.q.eq.e*6.eq.q.eq*2.dq.d*2.dq*2.q*2.iq*2.i*10.f*4.be*2.bd*2.d*3.bd.d*4.e*4.bd.d.c*4.cf*2.cg*3.cf*2.c*5.cB.cA*2.cz.dz.cy*2.cx*2.clw.blw.blu.blt.bor.*75.xF.c*2.dh.dhp.dhq*2.dgq*2.dq*5.dK.dq*14.8dq*4.dq*8.diq.iq*2.cinK.cinp*3.inr.inpr.5pr*2.5ipr.5dipr*4.dipr*8.dpr*2.dipr.ipr.diq.d*5.5d*7.d*2.dj*2.d*3.dq*3.d*4.dq*3.d.e*7.d.dq*2.d*5.gq*2.i*13.f*4.bd*2.d.c*8.d*2.e*2.be.e.c*3.cf*3.cg*2.cf*2.c*6.cB*2.cA.cz.dz.cz.cy.cx*2.clw.clv.clu.clr.ot.*75.xF.c*2.dh.hp.dhq*2.dgq*2.dq*6.dK.dq*13.8dq*4.dq*8.diq.q*2.cinq.cinK.cnp*2.r.pr.5kpr.5ipr*2.5dipr*2.dipr*11.dpr.dipr.ipr.dq.d*7.5d*5.d*2.dj*2.d*17.e.d*11.g*2.i*14.f*3.bd.d.c*3.e*3.c*3.d*4.e*2.c*3.f.cf.cg*2.cf*2.c*7.cC.cB.cA*2.dz.cz.cy.cx*2.clw.clnv.clnt.cor.t.*57.m*3.x*11.cx*3.cxF.xF.c*2.dj.djp.dgjq.dq.dgq*2.dq*7.dK.dq*13.8dq*2.dq*9.dis.qs.q.cq.cK.cp*2.r.pr.5cikpr.5ikpr.5ipr*2.dipr*9.ipr*2.dipr.dpr.dipr.ipr.diq.d*8.5d*4.d*2.dj*2.d*29.g*2.i*15.f*2.d*2.c*3.e.d.e.c*11.cf*2.cg*3.cf*2.c*7.cC.cB*2.cA*2.cz.cy.cx*2.clw.clnu.clnt.cot.t.*57.m.gm.m.x*2.gx.x*3.gx.x*4.cx*2.cxF*2.xF.c*2.dj.djp.dgjq.dq.dgq*2.dq*8.dK.dq*22.ds.qs*2.ks.cK.cp*3.q.cpr.5ckpr.5ikpr.5eipr.dipr*9.ipr*3.dipr*3.ipr.diq.d*9.5d*3.d*2.dj*2.d*29.g*2.i*16.f.c*5.e*3.c*10.cf*3.cg*2.cf*2.c*8.cD.cC.cB*2.cA.cz.cy.cx*2.clw.cnu.clot.cot.ct.*57.m.em*2.ex*8.cx*5.cxF*3.c*2.dj.djp.cgjq.cq.dq*9.8dq*2.8dK.dq*20.ds.dqs.qs.K.cK.cs.c*3.q.cpr.5ckpr.5cipr.cipr.dipr*9.ipr*3.dipr*3.ipr.q.d*10.5d*2.d*2.dj*2.d*29.gn.n*13.in.n.in.n*2.c*18.cf*2.cg*2.cf*2.c*10.cD.cC.cB.cA*2.cz.cy.cx.clw.cou.clor.cot.ct.*57.gm.em*2.ex*8.cx*5.cxF*3.c*2.cj.djp.cjq.cq.dq*9.8dq*3.dK.dq*18.ds.dqs.qs.hs.cK.cs.c*4.cq.cpr.5pr.5cipr.cipr.dipr*11.ipr.cipr*3.ipr.diq.d*10.5d*2.d*2.dj*2.d*29.n.ln*13.iln.ln*3.n.c*17.f.cf.cg*3.cf*2.c*11.cD.cC.cB.cA.cz.cy.cx.clw.clnu.clnt.cot.t.*57.m.em*2.ex*3.x*3.cx*7.xF*3.cn.c.cj.cjp.cjq.cq.dq*9.8dq*3.dq.dK.dq*4.8dq*2.dq*10.ds*2.s.hs.cK.cs.c*5.cq.cpr.5cpr.5ipr.cipr.dipr*11.eipr.cipr*4.diq.d*10.5d*2.d*2.j*2.do*2.mo.o*2.do.dmo.o*2.do*2.d*18.gn.ln.fln.ln*3.gln.ln*2.gln*2.ln*7.n.c*17.f.cf.cg*2.cf*2.c*13.cD.dC.cB.cA.cz.cy.clw.clnw.clnt.cor.t.*57.m.em*2.ex*3.x*3.cx*7.x*3.n.c*2.cp.cq.q*2.dq*13.dK.dq*2.8dq*4.dq*8.ds*2.s.dhs.cK.cs.c*6.cq.cpr.5cpr.5ipr.cipr.ipr*11.cipr*4.ir.cq.c.d*8.5d*3.d*2.dj*2.mp.o*4.do*2.o*2.p.eo.e*2.d*15.dq.q.lq.flq.elq*3.flq.dflq*3.dglq*2.lq*2.lnp*4.np.cn.c*15.cf.f.cg*2.cf*2.c*14.cG.dG.cC.cB.cA.cy.clx.clw.clnv.cor.ot.*57.m.em*2.ex*3.x*4.cx*6.x*4.c*2.cp.cq*2.dhq.dq*14.dK.dq.8dq*4.dq*7.dK.ds.s.dhs.cK.cs.c*7.cq*2.5cq*2.5q.q*3.cq*2.iq.ciq.cq*2.q*7.cp.c*2.d*7.5d*3.dt*2.j.djo.p.o.cot*2.do*4.o.p.eo.e*2.d*14.dq*2.q.r*2.er*3.fr.dflr.dfr.dgr.dglr.dgr*2.r.pr*3.r.q.cp*10.chp*2.ch.c*3.cf*2.cg*2.cf.f.c*14.cJ.dI.cG*3.cA.ly.blx.blw.blt.bor.*57.gm.em*2.ex*3.x*5.cx*5.x*4.c*2.cp.cq*2.dhq.dq*15.dK.dq.8dq*2.dq*7.ds*2.s.dhs.cs*2.c*10.5c*3.5cl.ci*10.cl.c*10.d*3.5d*4.t.rt.t*3.ct*3.do.ds.do*2.o.p.fo.f*3.d*13.dq*2.q.r.dps.dnps*7.dlnps.dhlnps.dhnps*2.nps*3.r.q.hq.q*2.cq*2.q*2.bq*4.hq.n.cn*2.nx.ix.fix.cgx*3.ix.cix.cx*6.c*9.cK*2.cI.cH.lC.blC*2.blK.blrK.or.*56.gm.egm.em.ex*2.egx.x*5.cx*5.x*4.c*2.cp.cq.q*2.dq*16.dK.dq*7.ds*3.s.dhs.cs*2.c*11.5c*4.5ci*2.ci*8.c*12.5c*2.5d*4.t.crt*5.ct.cr.cs*3.co.o.p.fo.f*3.d*13.dq.q*2.r.dnps*8.dlnps.hlnps.hnps*2.nps*3.ns*2.hns.cns*5.ns*4.bhnr.dhq.chq*2.chqx.x*2.px.cix*2.ix.px.ux.u.pux*2.pu.u.x.cx.c*10.cK*2.dlK.bdlK*4.lrK.orK.bmor.*54.m.em*2.emx*3.x*5.cx*5.x*4.c*2.cp.cq*2.hq.fq*2.dq*15.dK.dq*5.ds*2.dqs.qs.dhs.cs*2.c*12.5c*4.5i.5ci*3.ci*6.c*10.5c*6.5d*2.t.crt*5.ct.cr.cs*3.cr.co.cp.cfo.cf.f.cf.d.c*2.d.c*2.d*4.c*3.chs.t.dq.pr.dnps*8.49dhlnps.9dhlnps.9dhnps*2.9dnps.9nps*2.9ns*3.cns*2.acns*3.ans*2.ns*3.dhnr.chnr*2.chnrx.nx.px.p.cip*5.cpu*2.fpu.cpu*2.u.x.cx.c*12.bdK*5.blK.bmrK.*54.m.em*3.emx*2.x*7.cx*2.x*3.mx.x.c*2.cp.cq*2.hq.gq.fq*2.dq*15.dK.dq*4.ds.dqs.qs.hns.cs*2.c*13.5c*4.5ci*8.ci*2.c*6.5c*12.t.crt*5.ct.cr*2.cs*2.co*2.cp.cfo.cf.f.cf.c*13.dht*2.dps.ps.dnps*8.dhlnps.9dhnps*3.dnps.nps*5.dnps*5.nps*5.dhnps*3.dhps.dnx.px.lp.cip*5.cpu*5.jpu.u.x.cx.c*10.d.bd*3.bdK*2.blK.bmK.*53.m*2.em*2.eoswz.eA.em.m.im.eho.dhE.dhm*2.chm.choswz.chz.cim.im.mx*2.x.c*2.cp.cq*2.dhq.dgq.fq*2.dq*2.diq*9.dq*3.dgq*2.dgK.dgq*2.dgs.qs*2.hs.cs*2.c*14.5c*5.5ci*8.5c*5.5g*2.5cg*2.5g*2.5f.5c*7.t.crt*6.ct.co*5.cp.cfo.cf.f.cf.c*13.djt.dt.dpu.pu.dnpu*3.3dnpu*5.39dhlnpu.39dhnpu*2.3dhnpu*13.3dhnps*8.3dnx.3x.lp.cip*5.cpu*5.pu.cu.ux*2.x.c*9.d*2.bd*4.bl.bm.*48.gm*2.m*2.gm*2.im.eim.em.eA.ewz.oswz*2.eoswz*2.dE.cosz*3.cwz*2.cmw.cimw.cm*2.x.c*2.cp.q*4.qs*4.dqs.ds*7.qs*5.q*2.K.hq.s.qs.s.cs*2.c*15.5c*18.5i.5ci*2.5cg*3.5g.5c*7.ct.crt*5.ct.cr.co*3.o.p.cfo.cf*2.f.c*14.cis.ps.pu.dptv.dnptv*3.3dnptv*4.39dnptv.39dhlnptv*2.3dhnptv*13.3dhnpv.3dhnps*8.3dhnx.3hpx.lp.cip*5.cipu.cpu.cipu*3.kpu.pu.pux.x.ix.c*10.d*5.l.dm*7.d.b.*40.gm.em*3.egm.em.eim.em*3.emsw.gmw*2.dmw.emw.dmsw.cm*4.cmw*3.cm*2.cn.c*2.cp*3.chp.chq.hs*3.s.is.dis*7.is.hs*4.chq.cp.chp.hK.hq.cjK.cs*2.c*13.d.f*2.5c*4.5d.5f.5d.5c*4.5d.5f.5d.5c*4.5i.5ci*3.5cg*3.5c*7.ct.crt*5.ct.cr.co*2.p.fo*2.f.cf*2.c*15.cj.cps.dpu.dptv.dnptw*3.3djnptw.3dnptw*3.39dnptw.39dhlnptw.3dhlnptw.3dhnptw*10.6dhnptw*2.6dhnptv.6dhnpv.6dhnps*8.6dhnx.3hpx.lp.cip*5.cipu.cpu.cipu*3.kpu.pux.impux.pux.ix.c*10.d*2.bd.d.bd*8.d*2.b.*40.gmz.em*3.egm.em.eim.em*3.emsw.gmw*2.dmw*2.cmsw.cm*4.cmw*3.cm*2.cn.c*6.cq.cs*17.cq.c*2.h.chK.cq.cs.c*14.d.f*2.5c.5b*2.5c.5f.5d.5f.5c.5b*2.5d.5f*3.5c*4.5g.5ci*4.5cg*2.5c*2.5ct*2.5c.5d.5dt.t.crt*5.ct.cr.p.o.fo.f*2.cf.c*17.cj.cps.dpu.dptv.dnptw*2.djnptx.3djnptx*2.3dnptx.39dnptx*2.3dhlnptx*2.3dhnptx*10.dhnptw*2.dhnptv.dhnpv.dhnps*8.dhnx.3hpx.lp.cip*3.p.cp*2.p.pux.x.ux*2.pux.ux.iux.ix.c*12.d*2.bd.d*2.bd*4.d*3.b.*40.gmz.egmz.egm*3.m*2.im.m*2.msw.m*2.dm*2.cmsw.cm*4.cmw*3.cm*2.cx.c*20.e*4.c*3.ch*2.c*7.b*9.d.f*2.5c.5b*2.5c.5d.5f.5d.5b*3.5c.5d.5f.5d.5b*3.5c.5g.5cg*2.5ci*2.5cg.5g.5c*2.5ct.5crt*4.rt*2.crt*4.art.at.afo.f*3.c*6.9c*13.9cj.9cps.9dpu.9dptv.9dnptw*2.9djnptx.39djnptx*2.39dnptx*2.3dnptx.3dhlnptx*2.3dhnptx*10.6dhnptx.dhnptw.dhnptv.dhnpv.dhnps*8.6dhnx.3hx.lp.cip*7.cix*2.cx*3.ix.kx.c*16.d*2.c*6.g*2.*40.egmpvB.empvz.empv.emz.gm.m*5.msw.m*2.cm*2.cmsw.cm*4.cmw*3.cm*2.cx.c*19.ce.e*5.c*2.ch*2.c*7.b*29.c.g*6.f.c*2.ct.crt.rt.rtz*2.rt.crt.rt.crt*2.ct.act.aft.af.cf.c*11.9c*7.c*3.ci.cps.dgpu.dptv.dnptw*2.djnptw*2.dnptw*3.4dnptw.4dhlnptw*2.4dhnptw*11.6dhnptw.6dhnptv.6dhnpv.6dhnps*4.dhnps*4.dhnx.hpx.lp.cip*7.cix.cx.c*29.g*2.*40.egmpK.empK*2.emw.gmw.m*5.msw.m*2.cm*2.cmsw.cm*4.cmw*3.cm*2.cx.c*27.ch*2.c*6.b*30.c*10.t.rt.rtz*4.rt*3.ct*2.ac*2.c*13.9c*7.c*3.cis.ps.pu.dptv.dnptv*7.4dnptv.4dhlnptv*2.4dhnptv*13.4dhnpv.4dhnps*4.dhnps*4.dhnx.hpK.lp.p.cp.p*5.pK.cx.c*15.d*2.c*12.g*2.*40.egmpvz.empK.empwK.emwK.gmwH.m*5.msz.mz*2.cm*2.cmsw.cm*4.cmw*3.cm*2.cn.c*27.ch*2.c*6.b*30.c*10.t.rt*2.rtz*3.drt.dt.ct.c*17.9c*6.c*4.dhs.dt.pu.pv.dgnpv*2.gnpv*4.dnpv.4dnpv.4dhlnpv*2.4dhnpv*5.4dnpv*2.4dhnpv*6.4dhnpu.4dnps*3.4dhnps.dhnps*4.nx.x*2.cx*4.x*4.ckx.c*15.d*5.c*9.g*2.*40.gmpz.dmpv.dmpwH.dmwK.gmK.mK*2.m*3.msz.mz*2.cmz.cm.cmsw.cm*4.cmw*3.cm*2.cn.c*26.ch.h.ch.c*7.b*29.c*10.ct.rt.t.rt.rtz.ct.cpt.c*29.dht*2.t.dhu.dhnpu*5.dgnpu.dnpu.4dnpu.4npu*2.4dhnpu*3.4dinpu*5.4dnpu.4dhnpu*3.4dnpu.4dinpu.4dinps*4.dinps.dhnps*2.dnps.nsx.qx.kx.ku.kx*2.ku.kx*4.ckx.c*5.f.c.b*2.c.f.b*3.f.c*2.d*2.c*5.b*5.g*2.*40.m.dmz*2.dm.jmK.mK.bnK.mK*2.m.amsz.amz.mz*2.m.cmsw.cmw*4.mw*3.cm*2.cx.c*12.cf*2.cfh*2.ch*3.K.hK*3.K.ch*3.h*2.c*6.b*30.c*10.cgt*2.cgr.cgt*2.ct.c*30.chs.t.q.r.nps*7.4nps*2.4dhlnps.4chnps*2.4dhnps.4bdinps*5.4dnps.4dhnps*3.4dnps.4bdinps*5.dinps.chnps*2.dhlnps.ns.q.k*9.ck.c.b*3.c.b*10.c*2.d.c*6.b*6.g.*40.9i.9d*3.9bd.m.nK.jK.lK.oK.az.amz*3.am.asw.amw*3.aw.asw.amsw*4.x.m.b*5.c*6.cf.q*2.cfhq.chq.cq.K*2.hK*2.K*2.q.cehq*2.hq.q.K.e*6.be*3.e*2.f*2.b*3.8b*5.8*5.8b*6.b*2.8b*2.d.c*8.cg*4.c*32.cq.q*2.r.dnps.cnps*6.4nps.4cnps.4dhlnps.4chnps*2.4dhnps.4dinps*4.dinps.4dinps*2.dinps.4dinps*7.dhnps.chnps*2.dhlnps.cns.q.ck.bk*9.b*15.c*2.b*2.c*4.b*6.bg.g*3.f.fo.*36.9di.9d*3.9bd.b*3.bK.osK.K.osK.osz.osw*2.x.osw.y.sw.B*2.x.y.x.m*3.b*7.c*4.clq.lq.q*4.cq*2.chq.hq.cq*2.q*4.bq*2.be*6.9be*3.be.bf*2.f.g.b*2.8b*6.8*3.8b*7.b*2.c*8.ce*3.cg*4.c*32.cq*2.q.r.dnps.cnps*7.4chnps.4chlnps.4chnps*3.4cinps*4.cinps.5cinps.5cnps.cinps.4cnps.4cinps*5.cinps.chnps*3.chlnps.chns.cq.ck*2.bk*8.b*21.c*3.b*5.bg*4.bf.fo.*36.9i.9d*3.9bd.b*4.bm.bmK.dmK.bdmK.bhmK.bho.bdo.bdr*2.ber.bdr.bhr.bdr*2.d.b*14.blq*2.bq*11.beq*5.be*6.9be*2.9bej.bek*3.k.9h.f.b.8b*16.a.b.8c.c*5.K*2.cK*3.K*4.cK.cf.e.ce*2.e.c*26.cq.q*3.er.cnr*7.chnr.chlnr.chnr*6.cir*2.5cir*2.cir*5.chnr*6.chlnr.chnq.cq.ck*3.bk*7.b*22.c.b*6.bg.g*2.bg.bf.fmo.*36.9.9d*2.9i.9bi.i*2.b*2.bm*2.bdm.bhmK*2.boK.benK.beor.ber*3.bjr.bhr.ahr.adr.b*14.blq*2.bq*11.beq*5.be*6.9be.9bej.9bel.beo*3.bo.9bk.fi.f.8b*16.a.b.8c.c*5.K*2.cK*3.K*2.i.K.cK.cf.f.ce.e*2.c*18.cu.ct.c*2.d.c*4.cq*2.nq*2.cnq*7.chnq.chlnq.chnq*4.cht*2.cioq*2.5cioq*2.cioq*3.cgoq.cioq.cht.chqt.chnq*4.chlnq.chnq.q.k*5.bk*2.k*2.bk.b*30.g*2.bg.bf.fmo.*37.d.i*4.l.b*4.bdl.bl.bh.bhoK.benK.beK.be*2.bh*3.bl.adl.a.b*13.bK.blq.bq*11.beq*3.bq.bqK.be*6.9bek.9bel.9bfo*2.9bfs*2.9bfo.9fo.9fk.9f.9b.8b*15.a.b.8c.c*5.cK*5.n.i*2.K.cK.cf.f.e*3.c*9.d*2.c*5.cv.v.x.v.d*3.ds.s.cs.c*2.cp*2.q.cq*4.q*3.chq*6.cht.cgpt.cit.cimt.6cimt*2.cimt*3.cgmt.cit.cgt.cht.chmq*4.chlq*2.l.k*4.bk*3.k*2.bk.b*4.d.b*25.g*2.bg.bf.fo.*42.l.b*3.bl.l.bd.beh.hn.ben.be*2.en.be.bh*2.bd.d.a.b*13.bK.blq.bq*7.bjq.eq*2.bq.beq.eq*2.beq*2.bK.be*5.9cel.9cfo.cfo.cs*2.9cs.9s.9fo.9fk.9fj.9b.8b*15.a.b.8c.c*5.cK.K.s*2.K.i*3.K.cK.cf.f.e*3.c*8.d*2.c*4.cu.cv.x.tx.x*2.dv.ds*3.s*2.c*10.cm.m.cm.chm*3.cgm*2.cgmt*3.cim.6cim*2.bim.cim*3.cgmt*3.cgm*2.chm*2.chl.cl.l.k*4.bk*3.k*2.bk.bd*3.d*2.bd.b*23.g*2.f.bf*2.fo.*42.l.b*4.hl.bhl*2.hl.bhl*3.eho.be.e.bd.b*16.bK.blq.bq*5.bjq*3.cjq.cq.dq.eq*4.beq.beK.be*4.bei.9bel.cfo.cs*2.cw.w.9s.9fo*2.fk.9b.8b*15.a.b.8c.c*5.cK.s*3.is.i*3.K.cK.cf.f.e*2.c*14.cv.cx.x.txD*3.x.v.ds*3.s*3.c*10.bgm.cm*2.cgm*6.cg.ci.6ci.6bi.bi.7bi.8ci*2.cg.cgm.8cgm*5.8cl.8l.l.k*10.bd*3.d*3.b*23.g*2.f.bf*2.fo.*42.l.b*4.bhl*4.bl*3.el.be.e.b*17.bK.blq.bq*5.bjq*3.cjq*2.dq.eq*4.beq.beK.be*4.bej.9bel.9bfp.as*2.9t.9w.9s.9fs.9fo.fk.8b*16.b*2.8c.c*5.cK.s*2.is*2.i*3.K.cK.cf.f.e*2.c*12.cv.x*2.ctx*2.txD*3.tx.dx.dt.ds*3.s*3.c*9.bgl.l.cgl.bgm.8bgm.bgm.8bgm*3.bg*2.7bi*2.bi.8bi*2.8bg*2.8bgm*6.8cgl.8l*2.8k*2.9k*6.k.bi*4.i.di*2.bdi.b*19.c.b*2.g*2.f.bf*2.f.*42.l.b*4.hq.bhl*2.hl.bl*3.eo.be.e.b*17.bK.blq.bq*5.bjq*3.cjq.cq.dq.eq*4.beq.beK.be*4.bel.9bel.cfp.cp.cr.cs.s.9s.9fo*2.fj.9b.8b*15.b*2.8c.c*5.cK.K.s.is.i*4.K.cK.cf.f.e*2.c*10.cv.v.bx.x.ctx*2.btx.btxD*2.txD.tx.x.v.ds*3.s.x*2.s.cs.c*7.l.bgl*2.8bgm*5.8bg.bg.8bg.7bg*2.8bgo*2.8bg*4.8bgm*5.8bgl*2.8l.8k*2.9k*6.k.bi*4.i.di*3.b*22.g*2.f.bf*2.f.*42.l.b*4.ehq.behl*2.ehlp.behl*3.eo.be.e*3.b*15.bK.blq.bq*6.bjq*2.eq*2.7eq*4.7beq*2.7bK.7be*2.be*3.9cek.9cfp.cfp.cp.cr.9cs.9o.9fo.9fk.9fj.9b.8b*15.b*2.8c.c.d.c*3.cK.K.i*6.K.cfK.cf.e*3.c*8.cmt.cv.x.bxG.btxG*7.tx*3.x.v.ds*2.x*4.s*2.c*4.8c*2.8l.8bgl*2.8bgm*4.8bfm.8bfn.bfn.8bfn.8bfo*3.bfo.8bf*4.8bfm.8bgm*4.8bgl.8bl.8l.8k.9k*3.9i*3.ai.i*2.bh*2.bdh.h.di*3.i.b*21.d.f*2.bf*2.f*2.*41.l.b*4.ehl.behl*2.ehl.behl*3.beho.beh.e.b*17.bK.blq.bq*10.7bq.7beq*3.7bq.7bqK.7be*3.be*3.9bej.9bel.9bfn.9bfp*2.9bfo*2.9fl.9fj.9f.9b.8b*15.b*2.8c.c*5.cK.i*7.K.cK.c*2.e.c*9.cu.bx.bxG.btG.tFH.btFH*2.bftFH*3.tFH.tG.tx*3.v.dv.ds.x*4.9s*2.9cs.8c*5.8l.8bgl*3.8bgm.8bfm*3.8bfn*3.8bfo*3.bfo.8bf*4.8bfm*3.8bgm.8bgl*2.8bl.l.k*4.i.ai*3.i*2.h.bh.bdh*2.bdi.di*2.ei.b*7.bj.k.km*3.k.bj.b*8.f*2.bf*2.f*2.*41.l.b*4.ehl.behl*2.ehl.behl*3.beho.beh.eh.bh.b*16.blq*2.bq*10.7bq.7beq*5.7be.be.8be.be*3.9be.9bej.9bel.bel*3.bl.9bk.f*2.8b*16.b*2.8c.c*5.K.ci*7.3K.cK.c*12.fv.bfx.bftxG.btFH.btxFH.btxFI*3.bftxFI*2.btxFH.txG.tx*3.x.dv.ds.x*4.9s*3.8c*5.8l.8bgl*2.8bfl.8bfm*4.8bfn.8bn*2.8bo*4.8b*3.8bf.8bfm*4.bfl.bgl.bl.l.k*4.i.ai*3.i*2.h.bh*3.bdi.bdl*2.ei.e*2.be*5.ej.k.im.bim.im.k.bj.b*7.bf*5.f*4.*39.m.b*4.ehl.behl*2.ehl.behl*5.eho.bh*2.b*15.blq*2.bq*10.7bq.7beq*5.7be.8be*2.be*3.9be*3.bei.bel*2.i.9h.g.b.8b*7.8.8b*8.b*2.8c.c*5.28K.3iK.ciK*5.cK.3K.cK.c*12.cfv.cfx.cftxG.ftFH.btxFH.bftxFI*5.bftxFH.ftxG.etx*3.dtx.dx.dtx.sw.w.9sw*5.sw.cw.c.8c*2.8l.8bl.8bfl*2.8bfm*3.8bm*2.8bn*3.8bo*3.8bn.8b*2.8bm*2.8bfm*2.bfm.bfl*2.bl.l.k.bk*2.k.i.bi*3.i*2.h.bh*3.bdi*3.i.be*3.e*2.be*2.bej.ek.bim*3.bk.bj.b*7.bg.bf*7.f.*39.m.b*4.r.ehl*2.p.behl*3.bp.bel.ehl.b*17.lq*2.bq*10.7bq.7beq*3.7bq*2.7be*2.8be.be*3.9be*3.be*2.bf*2.f.b*2.8b*6.8*4.8b.28b*5.2b*2.28c*2.2c*15.2d*2.2c*9.2cfv.2cfx.2cftxG.2bftFH.2btxFH.2bftxFI*4.2aftxFI.2aftxFH.2aftzG.2aetxz*2.2exz.2dz.2dA.dz.xA*2.9z.9xA*2.9xz.wA.gsw.cw.c*3.8l.bl*2.bfl.bfm.8bm*5.8bn*7.8bm*3.bm*2.bfm.bfl*2.bl.l.bk*3.k.bi*4.i*2.h.bh*2.bdh.bdi.di.bdi.ei.be*2.e*4.be.bej.bek.bim*3.bk.bj.b*7.bg.bf*7.f.*39.m.b*4.ehl*4.behl*4.bel.el.b*13.h.dh.h*3.lq.q*4.K*2.hK*2.K*2.q*4.K*2.e*2.8e.e*3.be*2.e*3.f*2.b*3.8b*5.8*5.8b.28b*3.58b*2.5b*2.58d.58.5d.5c*7.5co*2.5c*5.5d*2.5c*2.2c*7.2cfv.2cfx.2cftxG.2bftFH.2btxFH.2bftxFH*3.2bftFH.2aftFH*2.2aftzG.2aetzE*3.2adtE.2adB.adB.9B*6.xB.gA.bw.b*3.8bl.bl*3.dl.8bm*6.8bn*5.8bm*3.9bm.bm*2.bl.bfl.bl.l*2.bk*3.k.bi*4.i.bi*3.i.bdi*2.di*2.i.e*2.be*2.e.be*2.ej.ek.bim*3.bk.bj.b*7.bg.bf*7.f.*39.m.b*4.ehl*4.behl*4.bel.el.b*13.bh*11.bK.bhK*3.bK.bh*2.h*2.b*4.8b.b*14.8b*2.b*7.8b.28b.2b.5b.b*5.c*8.co.o*2.co*2.c*3.d*2.c*2.2c*7.2uC.2E.2G*2.2bBFH.2bfBFH*5.2fBFH.2aBG.2azBE*3.2aD.2adB.adB.9B*6.xB.gA.bw.b*3.8bl.bl*4.bm*6.8bm*3.bm*8.bl*3.l.fl.b*8.bi*2.di*2.i.bi*2.i.bi.i.b*7.ej.k.km*3.k.bj.b*7.bg.bf*4.f.bf*2.f.*39.m.b*4.ehl*4.behl*4.bel.el.b*13.bh*18.h*2.b*19.8b*2.b*7.8b.28b.2b.b*6.c*8.o.co*4.c*7.2c*7.2uC.2tB.2C.2BE*2.2fBE*6.2afBE.2afzBE.2fzBE.2fwzBE.2dfD.2dfB.dfB.fB*5.cfB.cxB.cgA.bw.b*3.bl*6.bm*5.8bm*3.bm*7.bl*4.l*2.b*25.bj.ck.ckm*3.k.bj.b*7.bf*2.f*4.bf*2.f.*39.m.b*4.ehl*4.behl*4.bel.el.b*13.bh*20.b*3.ce*4.b*12.8b*2.b*7.8b*2.b*7.c*6.5c*2.5o.5co*3.5ko.5c*7.2c*7.2cuC.2tB.2C.2BE.BE.fBE*6.bfBE.bfzBE*2.fzBE.fD.fB*7.cfB.cxB.cgA.bw.b*3.bl.bel.bl*5.bm*4.8bm*3.bm*6.bl*7.b*40.f*5.bf*2.f.*39.m.b*4.n.el*2.o.bo.bl*2.p.bl.en.b*13.bh*20.b*3.ce*4.b*12.8b*2.b*7.8b*2.b*7.c*4.co*2.3co*2.3ao.3aho*3.3aco.3acf.3ac*13.3acuC.3atB.3aC.3aBE.aBE.afBE*4.fBE*2.bfBE.bfzBE*2.fzBE.fD.fB*2.3fB*2.fB.4fB.B*2.xB.5gB.bw.b*3.5bl.bel.bl*7.bm*2.8bm*3.bm*4.bl*9.b*40.f*5.bf*2.f.*39.m.b*27.bh*20.b*3.ce*4.b*2.8b*5.b*3.c*2.8c.8b*3.8c*7.c*10.ho*3.3ht.3aho*2.3acho*3.3aco.3acf.3ac*13.3acuC.3atB.3aCF.3aK*2.3afK*3.3afF.3fK*2.3bK.3bBE*2.3yBE.3D.3B*5.4B*2.5B.5xB.5gA.5bw.5b*3.5l.bel.bl*5.cl*4.cm.8cm*2.cm*2.cl*4.bl*7.b*9.bn.bo.bn*4.b*24.g.f.bf*6.f.*39.m.b*10.bu*2.b*15.bi*2.bj.bh*13.bi*2.i.h.b*8.8b*6.b*3.d.c.8d.8b.b*2.8c*7.c*10.cho*2.3cho.3acht.3acho*5.3aco.3acg.3c.3ac*12.3acuC.3actB.3acK.3cE.cE*7.bK.bBE*2.bwyBE.bD.bB*3.5bB*5.5bxB.5bgA.5bw.5b*2.5l*2.l*4.gjl.l.cl*5.8cl*7.cl.l.gl.l*5.b*8.bm.n.boq.bnq.nq.dq.n.b*5.d.bd*2.d*2.b*14.g.f.bf*2.f*5.*39.m.b*9.bu*4.b*14.bi*2.bj.bh*12.bi*3.i*2.b*3.8b*14.8c.8d.8c.8b.b*2.8c*4.8cp.8ap.8ao.ao*3.co*3.c*3.ac.acho*2.3acho.3acht.3acho*5.3aco.3acg.35ac*4.3ac*9.3acuC.3actB.3cCK.3cE.cE*7.bK.bBE*2.byBE.bD.bB*4.5bB*4.5bxB.5bgA.5bw.5b*2.5l*2.l*4.7jl.5jl.5l.cl*4.8cl*7.l*8.b*8.bo.q.bnq*3.bdnq.q.bm.b*3.d.bd*4.d*2.b*13.g.f.bf*2.f*3.*41.l.b*8.bu.eu.bu*4.b*13.n.dn.bn*13.p*2.bp.p*3.b*2.8b*14.8c*2.8b*2.b*2.c*3.aco.ap.acp*2.aco*2.acu.aco*2.ao.aco.ac*3.acho*2.3achow.3achtw.3achow.3acht.3cht*3.3co.cg.3c*4.c*6.5c.35c.5c.cuC.ctB.cCF.cE*8.bBF.bBE*2.byBE.bD.bB*6.5bB*2.5bxB.5bgA.5bw.5b*3.5l*5.5cl*2.7cl.cl*3.8cl*8.cl*7.bl.b*8.bm.q.bnq*3.bdnq.q.bm.b*3.bd*7.b*13.g.f.bf*2.f*2.*42.l.b*7.bu.eu.u.eu.bu*4.b*12.n*2.bn*14.n*4.p.b*2.8b*18.b*2.c*3.aco.acp.acq.acoq.aco*2.acu.aco*7.aho*2.3achow*2.3ahow.3acho.3cho*3.3co.cg.c.3c*4.4c*3.5c*3.35c*2.35cuC.35tB.5cK*2.5cE*7.5bK.5bBE.5cBE.5bwyBE.5bD.5bB*4.bB*2.5bB*2.5bxB.5bgA.5bw.5b*4.5c*2.5k.5l.5cl*2.7ck.ck*3.8ck*8.ck*7.k.b*8.bm.bq.bnq*3.bdnq.bq.bn.b*3.bd*7.b*13.g.f.bf*2.f*2.*42.l.b*6.bu.eu.u.bu.u.eu.bu*4.b.a*2.b*4.a*2.b*2.n*2.bn*14.n*2.nt*2.p.be.b.8b*4.8bj*9.8b*4.8c.c*4.7c.co.cp.cq.coq.co*2.cu.3co*3.3ho.cho*3.3o.3co.3cow*3.3cho*4.3co.cf.c.3c*4.4c*3.5c*3.35c*2.35cuC.5tB.5cCF.5cK*3.5cE*5.5cBF.5cBE*2.5byBE.5bD.5bB*8.5bxB.5bgA.5bw.5b*4.b*2.5k.5l.5cl.5ck.ck*4.8ck*8.ck*4.k*4.b*8.bo.bq.bnq*3.bdnq.bq.bm.b*3.d.bd*5.d.b*13.i*2.f*4.*42.l.b*5.bu.beu.bu*2.beu.bu.u.eu.au*2.a*5.b*3.a*4.n*11.bn*4.n*2.nt*3.p.be.b.8b*4.8bj.8j*7.8bj.8b.b*2.8b*2.c*4.7c.o.p.cq.coq.co.cow*2.ctw.ct*2.cht*4.ct*2.cow*3.ho*2.5ho.ho.co.cf.c.3c*4.4c*3.5c*5.5uC.5tB.5cCF.8cK*3.8cE*4.5cE.5cK.5cBE*2.5byBE.5bD.5bB*8.5bxB.5bgA.5bw.5b*4.b*2.k*2.cl*2.ck*3.k.8ck*5.8k.8hk.8ck.ck*6.k.9k.9b.b*7.bo.bq.bnq*3.bdnq.bq.bm.b*4.d.bd*3.d.b*14.i*2.g.f*3.*42.l.b*2.c.b.bu.eu.u.bu.aeu.beu.aeu.au.u.aeu.a*12.an.n*12.bn*3.n*2.nt*3.p.be.b*2.8b*2.b.bj.8j.bj*7.b*3.8b*2.c*4.36c.3o.3p.3cq.3coq.3co.3cow.cow.cw.co*2.cho*4.co*2.cw.cow*2.co.4co.5co.15co.1o.13c*6.135c.15c*3.158c.1358c*3.158uC.1358uC.8cK.358cK*2.8cK.8cE.38cE.37cE.36cE.6cE.5cK.5cBE*2.5wyBE.5bD.5bB*4.5B.5bB*3.5bxB.5gA.5bw.5b*4.b*2.ck*8.8k*4.8hk.8ck*3.ck*6.k.9k.a.b*7.bp.bt*4.bq.n.b*6.d*3.b*18.g.f.*43.l.b*3.cu.eu.u.bu.beu.aeu*2.au*2.eu.au.a*12.an.n*12.an*2.n*6.p.be.b*2.8b.b*2.bj.j.bj*7.b*3.8b.8c.c*4.36c.3t*2.3ct*2.3co*2.3cu.co*3.cho*4.o.co*2.ct.co.4co*3.15co.13o.13c*6.135c*4.1358c*4.158chm.1358cuC.1358cmuCF.8cmK.8cK.48cK*3.38cF.8cK.6cK.5cK.5cBE*2.5yBD.5bD.5bB*4.B.bB.5bB.5B.5xB.5gA.bw.b*6.ck*8.8ck*8.ck*6.k*2.a.b*7.bp.bt.bpt*2.bt.bp.e.a*2.b*9.a*2.b*4.a*2.b*8.g.f.*33.ak*9.l*2.b*2.bu*2.eu.bu*2.beu.aeu.au*2.aeu.au.a*11.8a*2.8an.n*12.an*2.n*6.p.be.b*2.8b.b*2.bj*9.b*7.c*2.36c.36ct.3t.3ct*3.3co.3cu.3co.co*2.ko.cko*3.o.co*2.ct.co.5co.5cot.cot.13ot.13co.13c.3c*6.35c*3.1358c*4.1358chm.158cm.1358cu.158cuC.8cC.48cCF.48cC*2.7cC.6cC*2.5cC*2.5C.5yC.5bB*2.bB*3.B.cB*2.5B.5xB.5gA.bw.b*6.ck*8.8ck*8.ck*7.k.a.b*7.bo.bt.bpt*2.bt.beo.e.a*2.b*9.a*2.b.a*2.b.a*2.b*8.g.f.*33.k*10.l.b*2.bu*3.eu.u.au*3.aeu.au.a*12.8a*3.n*12.an*3.n*5.p.b*3.8b.b*2.bj*9.b.a.9*3.a*2.c*2.3c.36c.3t*3.3o*2.3cu.3co.3o.o.cko.cgo*2.cfo.o.co.4co.4ct.co*2.5co.3cot.13cot.13co.3c.38c*3.38b.3b.b.5b*3.358b.1358b.1358c*3.135cm.15cm.15uC.4uC*3.4uD.4cuC.cuC*2.uC*3.yC.B.bB.bxB*3.xB.cxB*2.5xB*2.5gA.bw.b*6.k.ck.k*6.8k*4.8ck*3.8k.k*8.9.b*7.bp.bt*2.brt.bt.ep.e.a*21.b*6.g.f.*33.b*14.bu*3.eu.u*2.eu.au.a*11.b.a.8b.8a*2.8n.n*11.an*3.o*4.n*2.b*6.dj.j*7.bj.b.a.9*3.a.c*3.3c*2.36c.3ct.3o*3.3co*2.3o.3co.3c.cf.cg.c.co.o.4o*3.o.3o.3co.13co.13c*2.138c.38c.28c.268b*2.28b*4.58b.358b.1358c*3.138c.13c*2.4cu.4c*2.4cC.cC*6.cuwC.iuw.giw.iw*2.hw.cgwz.chw*2.5cgw.5gw.5iw.bw.b*6.k.bk.k*5.ck.8ck.8k*5.8bk.8k*6.9k*3.9.b*8.bq.br*2.q.d.a*22.b*6.g*5.f*2.*28.b*15.bu*2.au.eu*2.au.a*13.b.a*3.n*6.8n*5.n.an*2.bn.n.o*3.n.bn.b*8.bh*4.b*4.a.9*3.a.c*4.3c*3.3ce*5.3c*4.c*5.4c*2.3c*3.13c*3.138c.38c.28b.268b*2.28b*5.58b.358b.358c.138c*3.139c.39c.59c.39c.9c.39c.c*13.5c*2.5b*2.b*3.a*2.b*2.k.bk.k*5.ek.8ek.8k*5.8bk.8k*2.k*7.b*9.e*4.a*23.b.bd.be*3.bd.b*2.g*4.f.*28.b*16.bu.au*3.a*16.8a.9*4.a*3.8a*4.8b.b.9*2.b*2.a*3.b*10.bh*4.b*4.9*4.a.c*5.3c*2.35c*2.3c*2.35c*2.3c.4c*2.c*6.3c*4.13c*2.3c.38c.38b.28b.268b*2.28b*6.58b.38b.38c*2.138c*2.39c*4.9c*2.c*3.8c*2.7c*3.6c*2.5c*4.5b*2.b*3.a*2.b*2.k*10.8k*3.k.8bk.k*8.8k.b*12.bm.a*2.ah*2.ag.a*18.b.be*5.b*5.g.f.*28.bj.b*15.a.au*2.a*17.9*6.a*6.b*2.9*3.b.a*4.b*9.bh*4.b*4.9*5.a.c*5.3c*2.35c*5.c.4c*2.3c*2.c*3.3c*5.1c.1b.2b.28b*6.38b*2.28b.28c.28b*5.18c.13c.3c*3.39c*2.9c.c*5.8c.7c*2.6c*2.5c*5.d.b*3.a*2.b*3.bk.b*5.bh*2.b*2.bk.b*2.8b.b*7.bk.b*12.bm.a.ah*2.a*22.b.9b*4.b*5.i*2.*28.bj*2.b*8.9*2.9b*3.b.a*20.9*25.9c*4.9*2.9h*4.9*11.c*16.4c*3.3c*5.1c.1b.2b.28b*9.28c*2.28b*4.18c.1c.3c*4.39c*2.ac.a*2.b*2.c*10.d*2.b.a.9*2.b*9.bh*2.b*20.8*3.a*3.am.a.ah*2.a*22.b.9b*5.b*4.i*2.b.*27.aj*2.bj.b*7.9*2.9b*3.b.a*23.9*22.9c*4.9*2.9h*4.9*13.9c.8d.8c*3.7c.7d.7c.6c*2.5c*3.c.4c.4e.4c.3c*4.3e.1e.1b.2b.28b*5.2b*3.2bd.28d*2.28b*2.28be.2e.1c.1e.3e.3c*3.39c.9c.4e*2.5e*2.5d.5c.6c*2.7c.7d.7c.8c*3.8d.9d.9*5.b.9b.b*7.bh*2.b*19.8.7*4.7a*2.7am.7a.7ah*2.7a.7e.bf.a*19.b.9b*5.b*5.h.b.*27.aj*3.bj.b*6.9*2.9b*3.b.a*19.8a*4.a.9*21.9c*4.9*2.9h*4.9*13.9c.8d.8c*3.7c*3.6c.6d.5d*3.5e.e*2.ce.4ce*2.3ce.3e*2.13e*2.38e.28be*2.28bf*4.2bf*2.28bf.28f*2.28bf.28be.28e.38e.13e*2.3e*2.3ce.49ce*2.9ce.4e*2.5e.5d*3.6d.6c.7c*3.8c*3.8d.9d.9*6.b*8.h.bh.b*18.8*2.7*4.7a*3.7am.7a.7adh.7eh.7f*2.af*4.cf.c.a*12.b*2.9b*5.b*5.bh.b.*28.aj*3.b*6.9b*4.b.c*2.ac*16.adg.adf.8adf.8a*3.a.9*5.a.9*15.9c*4.9*2.9h*4.9*13.9c.8d.8c*3.7c*3.6c.6d.5d*3.5e.4e*2.4ce.49ce*2.39ce.3ae*2.13be*2.38be.28be*9.28e*2.28be*2.28e.38be.13be.13ae.3ae*2.39ce.49ce*3.4e*2.5e.5d*3.6d.6c.7c*3.8c*2.8d*2.9d.9*14.9h*2.9*3.9c*4.9*6.79*2.9.8*4.7*4.7a*3.7am*2.7adh.7ai.7ei.7eh.ck.k*2.gj.cg*2.ad*6.ac.c*7.b.9b*4.b*5.bh.b.*28.aj*3.b*6.9b*4.b.c*2.ac*16.adj.adf.8adf.8a*3.a.9*5.a.9*15.9c*4.9*2.9h*4.9*13.9c.8d*2.8c*2.7c*3.6c.6d.5d*3.5e.4e*2.49ce*3.39ce.3ae*2.13ae.13be.38be.28be*3.28e*2.28be*8.28e.38be.13be*2.3ae*2.39ce.49ce*2.4ce.4e*2.5e.5d*3.6d.6c.7c*3.8c*3.8d.9d.9*14.9h*2.9*3.9c*4.9*6.79*2.9.8*4.7*4.7a*4.7am.7aci.7ai.7ei.7eh.ack.k.ck*2.cg*2.adh*3.ad*3.ac.c*7.b.9b*4.b*5.bh.b.*27.aj*3.bj.b*6.9*2.9b*3.b.a*19.8a*4.a*2.9*10.b*16.bh*4.b*7.9*6.9c.8d.8c*3.7c*3.6c.6d.5d*3.5e.e*2.9ce.49ce*2.3ce.3e*2.13e*2.38e.28be*2.28bf.28f*2.28bf.2bf*2.28bf*4.28be.28e.38e.13e*2.3e*2.3ce.4ce*2.ce.4e*2.5e.5d*3.6d.6c.7c*3.8c*3.8d.9d.9*14.9h*2.9*3.9c*4.9*6.79*2.9.8*4.7*4.7a*5.7c.7iq.7eim.7ck.dk.adk.ak.a*2.ah.a.ah.a*10.b*2.9b*5.b*5.bh.b.*27.aj.bj*2.b*7.9*2.9b*3.b.a*23.9*11.b*17.bh*4.b*6.9b.b.9*5.9c.8d.8c*3.7c.7d.7c.6c*2.5c.5d.5e.e.4e*2.49c.39c.3c*3.3e.1e.1c.2e.28be.28b*2.28d*2.2bd.2bf.2b*2.28b*5.2b.1b.1e.3e.3c*4.c.4e.4c.5c*4.6c*2.7c.7d.7c.8c*3.8d.9c.9*14.9h*2.9*3.9c*4.9*6.79*2.9.8*4.7*4.7a*6.7ciq.7bkmq.ckm.bk.a*18.b.9b*5.b*4.h.i.b.*27.bj*2.b*8.9*2.9b*3.b.a*20.9*13.b*18.bhk*3.bh.b*8.9*2.a.b.c*12.b*2.a.4a.4ac.49c.39c.3c*4.1c.18c.28b*4.28c*2.28b*9.2b.1b.1c.3c*5.c*19.9*12.9h*2.9*3.9c*4.9*6.79*2.9.8*4.9*3.a*7.ap.aq.amq.a*19.b.9b*5.b*4.fi*2.d.*27.bj.b*15.a*20.9*5.b*21.8b.b*3.bk.k.bk*8.b*3.a*2.b*2.c*4.5c*3.c*10.9c.39c*2.3c*3.13c.18c.28b*5.28c.28b.38b*2.28b*7.1b.1c.3c*5.c*3.3c*5.c.4c*4.c.3c*3.c*3.a.9*5.b*2.j*7.b*12.a*5.b*5.a*8.aq*3.a*17.b.9b*4.b*5.i*2.*28.b*17.a*19.9*4.b*22.8b.b*3.bk*10.b*3.a*2.b*5.c.5c.6c*2.c*2.7c*2.c.8c.c*4.9c*2.39c*4.138c*2.38c*2.38b.58b.28b*6.268b*2.28b.38b.38c*2.13c*2.3c*4.c*6.3c*3.4c*5.c.3c*4.c*3.a.9*4.b.bj.j*7.b*13.a.aq*3.bq*4.bp*2.a*26.b.be*5.b*5.g*2.*28.b*2.bn.b*14.a*19.9*3.b.9b.b*10.8dj*4.8e.8be.8e*4.8b*5.8bk.bk*3.bfk*3.bk*3.b*3.a*2.b*3.bn.b.c.5c.6c*2.5c.c*10.49c*2.39c.59c.39c.139c.138c*3.358c.358b.58b.28b*5.268b*2.28b.38c.138c.13c*3.3cr*3.cq.cr*2.cq.cr*3.3c*4.3cf*2.3f*3.3c.35c.3c*2.c*3.a.9*4.b.bj.j.bgj*5.j.b*8.bp.br.r*3.ar*2.at.t.at.dt*3.dr*3.r*2.br.ap.a*21.b.bd*2.be*3.b*2.g*4.f.*28.b*2.bn.cn.b*13.a*22.b*3.be*2.b*6.d.8j*2.8bj.8j.8i.8bgi.8e.8be.8e*2.8b*5.8bk.bk*4.bek*2.bk*3.b*8.bt*2.ct.c*2.5ct*2.t*2.ct*2.c.cE.chE*3.4chE*3.cE.4crK.4crE.13cAE.13c.138c.1358c*3.358b.58b.28b*4.268b*2.28c.38c.138c.13c*2.13cr.3cr.3fr.3r.4r.r*3.cr*3.c.3c*3.3cf*2.3f.3cf.3f.3c.35c.3c*2.c*3.a.9*4.b.bj.j.cgj*4.bgj.j.b*7.bp.r.br.ar*3.r.ar.at.t.at*4.ar*6.r.ap.a*16.ae.e*2.j.b*7.g*4.f*2.*28.b*2.c.cn.bn.b*12.a*21.b*3.be*3.b*6.d.8j.8bj*2.8bgj.8gi.8bgi*2.8bei.8e*2.8b*6.bk.k*3.ek.bek.bk*3.b*8.xD.cxD.txD.ctxD.4ctxD.xD.bxD*2.btxD.bxD.x.xE.E*4.4cE*3.3E.5E.4K.15E.15cA.135ch.1358c*3.1358b.358b.5b*3.b.3b.38b.38c*3.3c.13cr.13r.3r.3fr.4r*3.r.er*3.cr.cgn.cn.3cn*2.3cr.3cq*3.3r.3c*4.c*2.a*2.9*3.b*2.bj.j.bgj*5.bj.b*3.8b.b*3.bp.r*6.ar.at.t*5.r*7.ap.a*15.af.g.agn.bfj.aej.b*6.g*2.bf.*32.ci*2.i*2.in.i.l.i*3.b*9.a*2.b*4.a*2.m.gm*5.em.bm.bhm.ahm*2.bm*3.bem*3.b*6.d.8j.8bj*2.8bgj.8bj.8bgj*2.8bi*3.8b*6.b*17.fxD.xD.cxD*3.xD.bxD*4.bxE.K.E.cK*4.4cK.3cK.35cK.5cK*2.15cK.1358cxE.15cA.1358c*4.135c.35c*3.3c*6.13cr.13r*2.3cnr.4cnr*3.4dr.dr*4.cr.cn*3.3cn.3cq*4.3q.3c*3.36c.c*2.b*7.bj.j.bgj*2.bj*2.bgj.bj.b*3.8b.b*3.dp.r*6.ar.at.t*5.r*7.ap.a*14.af.ago.aho.ao.am.bg.b*7.f.*42.i.bi.b*8.a*2.b*4.a*2.em.bem*5.em.bhm*5.bm.bem*4.b*7.8j.bj*2.8bgj*4.8bgi*2.8bdi.8b*6.b*17.xB*2.bxB.5bxB*2.4xB.bxB*3.bE.bK.4eK.cK*5.3cK*2.cK.4cK*2.58cK.1358cE.1358E.158cAE.1358c*4.135c*4.13c*4.13cr.13rK.13K.1cnrK.1cnr.4cr*3.dr*2.drK*2.cK.crK.cn*3.cen.3cp*4.3p.3c*2.36c*2.c*4.8c.8b.b*3.bj*2.bgj*2.bj*2.bgj.j.b*3.8b.b*2.bd.bdp.r.dr.r*4.ar.at.t*5.r*7.ap.a*13.ae.g.aho.ao*2.an.g.b*8.*42.i.b*17.em.bem*6.bhm*5.bm.bem*4.b*7.8j.bj*2.8gj*2.8bgj*2.8bgi*2.8di.8b*6.b*17.xA*2.bxA*3.xA.bxA*2.bxAE.bK*2.K.cK*5.3cK*2.cK*2.5cK.358cK.8cEK.1358E.158xK.1358c*3.158c.15c*3.135c.13c*4.13cr.13rK.1cnK.1cnrK.cr*4.dr*3.drK.cfK.cr.cn*3.cen.co.3co*3.3o.3c*3.36c.c*4.8b*2.b*2.8b.8bj*2.8bgj*4.8gj.8j.8b*4.b*2.bd.dp.dr*2.r*4.br.bt.t*5.r*7.ap.a*14.e.ao*2.an.m.bg.b*8.*42.bj*2.j.bj.l.b*13.em.bem*6.bhm*5.bm.bem*4.b*7.8j.bj*2.8gj*2.8bgj.8bi*2.8gi.8di.8b*6.b*3.7b*2.6b*2.5b*10.bxz*7.4bxz.4bxzE.4bE.4bB.4bK.4cK*2.cK*8.5cK*2.5BE.5rBE.5c*3.58c.5c.4c*3.3c*3.cf.cfr.crC.cnK.nr.cnr*4.dnr*2.dr.dnr.dK.cr.c*3.cn*3.3cn*2.3n.3c*3.37c.c*4.8b*2.b.8b*3.8l*2.8j*5.8b*5.b.bd.dp.dr*2.r.br.r.br*2.bt.t*5.r*7.ap.b.a*2.b*4.a*2.b.a*3.b.aej.bm.am*2.bg*2.b*8.*42.bj*2.l.k.l.b*13.bem*3.ben.beo*3.bhm*5.bm.bem*4.b*7.8ej.9bej.bj.8bgj.8gj.8bgi.8bi*2.8i.di.b*11.7b.6b.5d*5.5b*5.by*8.4byE.4bE.4bB.4bK.4cK*2.cK*8.5cK*2.5CE.35rE.35cC*2.5cC*3.4cC*3.3cC*3.cfC.cfrC.crC.cnK.cnr*2.3acnr.cnr*2.dnr*2.dr.dnr.dK.cr.c*4.cn*3.3cn.3n.3ct*3.37ct.ct*4.8ct.8bt*6.8b*11.b*2.bp.r*3.br.r.br*10.r*5.bp.b.a*2.b*4.a*2.b*5.bj.bg.g*2.bg.b*7.h.b.*42.k.bk*2.k.bk.b*13.bem*3.ben.beo*3.bhm*5.bhmr.bemr.bem*2.8bem.8b*7.8ej.9bej.9j.9gj.8gj.8bgi*3.bgi.di.b*12.5b.5bd*2.bd.4bd*2.4b*5.4bx*6.bx*2.bxE.4bE.4bBK.4bK.4cK.4bK.bK.cK*7.5cK.5cEK.5cE.35chE.35cC*2.5cC*3.4cC*3.3cC*3.cgC.crC*2.cnK.cnr*2.3cnr.acnr*2.dnr*2.cr.cnr.K.cr.c*3.ac.acn*3.3acn*2.3act*2.37act.37ct.ct*2.bt*2.8bt*7.8b*5.8c.8b*5.b*2.bp.r*3.br.r.br*2.bnr*6.br*2.hr*4.r.bp.b*26.h.b.*42.k.bk.bl.l.bl.b*13.eo.bem*2.ben.beo*3.bhm*2.bdhm*2.bdhmr.bemr*2.bem*2.8bem.8b*7.ej*2.9j*2.i*2.8i.i*2.b*14.d.bd*4.b*5.bx*3.bC*2.4bC*2.bx.bxE.bE.4bBK.bK.4bK*2.bK.cK*8.cEK*2.3chE.cC.5cC.cC*7.3cC.cC.cgC.3crC*2.3cnK.cnr*2.3cnr*2.cnr*3.cr.cnr.crK.cr.c*4.acn*2.an.3an*2.3act*2.3acfu.3cfu.cfu.cfpu.bfpu.bfpv.8bfpv*2.8bfv*3.8bft.8bt.8b*11.b*2.bp.r*5.br*4.nr.bnr.br*3.bhr*2.hr*3.r.p.b*26.h.b.*42.bk*2.bl.l.bl.b*13.beo.bem*2.ben.beo*3.bhm*2.bdhm*3.bem*5.8b*7.b*23.h.bh*4.b*5.bx*2.bC.bD*2.4bD.4bC*2.bxE.bE*2.4bK.bK.4bK.bK.cK*3.acK*2.cK*3.cEK.cE.3acE.acC.5acC.acC*7.3acC.acC.acgC.acrC*2.acnK.acnr*2.3acnr.3cnr*2.cnr*2.acr*2.acK.acr.ac*4.achn*2.ahn.3ahn*2.3act*2.3acfu.3uC.uC*3.vC.8vC*4.8fvB.8bft.8bt.8b*11.b*3.bhp*3.hp.bhp*5.hp.bhp*10.b*29.*39.bjl.bl*5.jl.bl.b*13.beo.em*2.eo*4.bm.bhm.bdhm*3.em*2.beo*3.8b*14.b*16.h.beh*3.eh.bh.b*3.bw.bx*2.bC.bD*2.4bD*2.4bC.4bxE.bE.bB.bK.4bK*2.bK.cK*3.acK*2.cK*3.3cBK.3hBE.3K.3ac.35ac*2.3ac*2.3c.3ac*5.3acg.3acr.3acrK.3acnK.3acnrK.3acnr.3cnr*4.cnr.cr.crK.cK.cr.c*6.3c*3.3ct*2.3cfu.3uC.cuCH*3.cvCH.cuCH.cvCH*2.cvCJ.8cfvC.8bft.bt.8b*6.b*8.bh*9.h.bh*10.b*29.*39.bjl*5.bm.jm.bm.b*22.bdg*3.b*5.8b*14.b*12.be*4.h.beh*4.bi.b*3.bw.x*2.C.D*2.4D*2.4C.4xE*2.BE.K.bK.4bK*2.4K.3K*4.aK.3aK*2.3aBEK.3BE.3hK.3c.35c*2.3ac*8.3acf.3acfr.3acrK.3cnK*6.3cgK.3dgK*4.3crK.3c.c*3.3c*2.36c*2.3c.3ct*2.3cfu.3uCH.cuCH*8.cuC.bft.bt.8b*4.8be.e*3.be.e*5.h*2.bh*14.h*4.b*14.n.bg*3.n.b*10.*39.bjn*5.bo.jm.bm.b*22.bdg*3.b*4.8b*15.b*12.be*4.h.beh*4.bi.b*3.bw.8x.x.C*3.4C*2.4x.4xE.4E*2.E.bK*2.4bK.4fK.3fK*3.3K.aK.3aK*4.3lE.3c.35c*2.35ac.3ac*7.3acf.3acfr.3acr.3crK.3cr*5.3r.dr*3.drK.cr.c*9.ct*2.cfu.uC.cuCH.cuH.cuK*2.cuH*2.cuCH*2.fuC.bft.bt.b*4.be*10.h*2.bh*14.h.bh*3.b*14.q*2.bms.mq.q.e.b*9.*39.bjmo*5.bo.bjn.bn.b*8.bj.bk*4.bj.b*8.bdg*3.b*4.8b*6.8d.8b.b*19.be*4.h.beh*2.eh*2.bi.b*4.x*3.jx.fiC.4iC.4ix.4fix.4ixE.4iE.4fiE.4fiK.bfiK.bfiE.bfiC.fC*3.3fC.3fK.fK*2.3fB.3fK.3nAE.3AE.3c*2.35c*2.3ac*3.3c.c*2.ac*2.acgr.r.cr*2.r*3.dr.r.dr.d*3.c*10.ct*2.cfu.uC.cuCG.cuK.cuH*4.cuCG*2.fuC.bft.bt.b*4.be*10.h*2.bh*18.b*14.q.bmu.bm.bmu.bms.b*7.c.b*2.*39.bjo.bjp.jp.bjp*2.bp.bjn.bn.b*8.bj.hk*3.k.bj.b*6.c*2.bdg*3.b*4.8b*2.b*4.d.b*14.d*2.b*4.be*4.h.beh*2.eh.beh.bi.b*4.cfx.cx.cfx.fjsx.fsx.4fsx*2.4fx.4ftxE.4fE*3.4fK.4afE.afE.fE.3fE*6.3fK.3fA.3A*2.3c*3.35c.35ac.3ac*2.3c.c*2.ac*2.acgr.r.fnr*2.r*5.dr.d*3.c*6.d.c*3.ct*2.cfu.cuC.cuCG.cuK.cuH*3.cuK.cuCG*2.fuC.bft.bt.b*4.e.be*9.h*2.bh*18.b*14.q.bmu.bm.bmu.bms.b*7.c.b*2.*39.bjnp*2.jnp.bjnp*2.bp.bjo.bo.b*8.bk.k.ck*2.k.bj.b*2.bh.i*3.k.bk.bdk.dk.bdk.bk*2.8bk.8k.8j.8k.b*4.d.b*14.8b.d.b*2.8b*2.8be.be.8be.be.h.beh*2.h.beh.bi.b*4.cfs.cs.9cfs.9fjs.9fs.49fs*2.4fs.4afs.4afsC.4dfC.4adfC.4afC.4afK.4afE.fE.3bfE.4bfE.bfE*2.3bfE.bhK.3A*3.3flA.3c*3.35c*2.3c*3.c*4.cr*2.fnr*2.fr.r*2.dr.r.dr.d*3.c*2.cm*6.c*2.ct*2.cfu.cuC.cuCG.cuK.cuH.cH*2.cuH.cuCG*2.fuC.bft.bt.b*3.e*2.be*9.h*2.bh*7.h.bh*10.b*13.i.n.bmq.bms.bmq.q.i.b*6.h.b*2.*39.bjo.bjp*4.bp.bjn.bn.b*8.bk.k*4.bj.b*2.h.i*3.k.dk*3.bdk*2.8bdk.8bk.8k.8j.8k.bi*3.i.d.b*11.8b*4.8d.8b*7.b.h.bh*2.ch.bh.bi.b*4.8s.9s*7.afs.afsC.adfC*2.afC*5.bfC*5.bfA.cfA*2.3clA.3c.c*2.5c.c*8.cr*2.r*6.dr*2.d*4.dm.m*6.c*2.ct*2.cfu.cuC.cuCG.cuK.cuH*4.cuCG*2.fuC.bft.bet.be*3.e.be.beg*3.be*6.h*2.bh*2.h.bh*3.h*4.ch*2.h*4.bh.h.b*12.i*2.n.bk.bl.bk.n.i*2.b*5.h.b*2.*39.bjmo*5.bo.bjn.bn.b*7.bd.bdk.k*4.bfj.bf*2.h.i*3.k.dk*3.8bdk*3.8bk.8k.8j.8k.bi*3.i.d.b*11.8b*4.8d.8b*7.b.h.bh*2.ch.bh.b*5.9s*8.ads.adC*2.aeC*2.afC*4.bfC*5.bfA.cfA*2.3clA.3c.c*2.5c.c*8.cr*2.cp.dr*2.dp*2.dr*3.d*4.dm.fm*5.m.c*2.ct*2.cfu.uC.cuCG.cuK.cuH*4.cuCH.cuCG.fuC.bft.bet.be*3.e.be.beg*3.be*6.h*2.bh*4.h.bdh.h*12.g.b*12.h.bi.bj.bl*2.bi.h.dh.b*5.c.b*2.*39.bjn*5.bo.bjm.bm.b*7.bd.bdk.k*4.bfj.bf*2.h.i*3.k.dk.8dk*2.8bdk.8bk.8bdk.8bk.8k.8j.8k.bi*3.i.d.b*8.8b*26.9s*5.s*3.ds.dB.dC.eC*2.fC.afC.bfC*7.fA.cfA.fA.flA.c*13.K.hK*3.dhK*3.hK.K.d*4.dm.fm*5.m.c*2.ct*2.cfju.uC.cuCH.cuH*3.cuK*2.cuCH*2.uC.bft.bt.b*3.e.be.beg*3.be*6.eh*2.bh*5.b*6.h*7.g.b*12.h.bi.bk.bl*2.bi.h.bh.b*5.c.b*2.*39.bjl*5.bjm*2.bm.b*7.bd.bdj.k*4.bfhj.bf*2.h.i*3.9k.dk.8dk*2.8bdk.8bk*3.8k.8j.8k.ai*3.i.b*9.8b*8.b*4.8b*14.9br.9r*4.r*3.dr*3.dA.A*3.bfA*7.bA*3.lA.c*13.iK.h*3.dh*3.h*2.d*4.dm.fm*5.m.c*2.ct*2.cfu.vCH.cvCH.cuCH*7.uC.bft.bt.b*3.e.be.bg.beg.bg.be*6.eh*2.bh*5.b*5.g.h*7.g.b*9.d.g*2.i.bi.bk.bl.bk.bi.i.h.b*5.c.b*2.*41.bl*5.l.d.b*6.d.dj.hj.k*3.bej.be*2.h.i*3.9k.dk*3.bdk.8bk*3.8k.8j.8k.ai*3.i.b.d.e.d.b*5.8b*8.b*4.8b*14.9b.9cr.9r*3.r*3.dr.drz*2.dA.A*3.fA.bfA*6.bA*2.bnA.A.c*13.K.hD*3.dhD*4.dD.d*4.dm.fm*6.c*2.ct*2.cfu.vC.cvCH*2.vCH*2.uCH.cuCH*2.cuC.fuC.bft.bt.b*3.e*2.be*4.e.be.beh*3.h.eh.h*5.bd*2.b*21.f.bg*2.bi*2.bk.bm.bk.bi.i.h.b*5.c.b.bu.*41.bk*3.bl*2.l.bd*2.b*6.bj*2.bk*3.bj.b*2.h.i*3.9k.dk*3.bdk.bk*3.k.j.k.agi.9gi*2.gi.ei*5.i.b*2.8b*9.b*4.8b*13.b*2.c.r*6.drz*3.rz.A*3.bA*5.eA*2.bA*2.A.clA.cl.c*9.cf*3.DK.hD*7.dD.d*4.dm.fm*6.c*2.ct*2.cfu.vC*6.uC.cuC*2.cfuC.bft.bt.b*3.e*3.be*2.e.8e.e.eh*3.h*3.bh*3.h.bd*2.b*22.dg.bg.bh.bi.bj.bl*2.bi.h.bh.b*5.c.bv.u.*41.bk*3.bl*2.l.bd*2.b*15.i*3.k*2.dk*2.k*2.bk*3.k*2.9gi*4.9ei*2.8ei*4.8b*11.b*4.8b*12.b*3.c.cr*2.r*4.drz*3.rz.rA.A*2.bA*4.cA*2.A*2.lA.c*12.f.cf.cq.DK.hD*7.D.d*4.dm.m.fm*5.c*2.ct*2.cfu.cfv*2.cjv*2.cgjv.cfjv.cfu*4.bft.bt.b*9.8d.d.dh.eh*2.h*7.bd*2.b*21.f.dg.bg.bi*2.bk.bl.bk.bi.i.h.b*5.h.bv.bs.*41.bk*6.bd.b*19.bd*6.b*4.gi.9gi*4.9ei*2.8ei*4.8b*6.8bj*5.8j.bj*3.8bj*4.8j.8bj.b*9.c*2.eo*2.r.cr.er.dr.drz*3.r.A*5.cA*3.flA.cl.c*12.d.f.cf.cft.K.hD*7.D.d*4.dm.m*5.cm.c*2.ct*5.cjt.jt.cjt*2.ct*3.bt*3.b*9.7b.b*2.be*4.b*28.d.g*2.i.bi.bl*3.bi.i.h.b*5.h.bx.bu.*41.bj*3.bl.bk.l.b*20.bd*6.b*4.gi*5.ei*6.8b*2.b*4.j*2.8fj.8j.j.fj.j.bfj*5.bj*3.dj.c.b*5.c*3.co*3.fo.r*3.dr*3.cr.s.A*5.clA.cflA.c*14.e.f.cf.cft.DK.hD*7.D.d*3.c*2.em*4.dm.c*3.ct*5.bjt*4.bt*6.b*9.7b*3.7be.be*3.b*30.c.h.bi.bl*3.bi.h.bh.b*5.h.bv.su.*41.bj*3.j*3.b*23.bd.b*6.i.bi*9.i.b*6.j*2.9fj*2.fj*2.j.bfj.fj*4.j*4.d.c*2.b*3.bo.co*5.c*2.r*3.cr*2.c.ds.A*4.fsA.cf.c*3.d*2.c*9.e*2.f.cf*2.DK.hD*7.D.d*3.c*2.e*4.d.c*8.bj*4.b*15.7b*3.7be.be*3.b*31.h.bi.bl*3.bi.di.bh.b*5.c.bv.bu.*41.bdl*3.bl.j*2.d.b*21.d*2.b*6.bh*3.dh*3.ch*5.c.b*4.c.j*2.afj*2.fj*2.j.cfj.cgj.gj*3.j.q*3.lq.q.o*2.eo.o*3.co*3.c*3.cr.r.cr.c*4.drA.A.sA.c*5.d*2.c*11.e.f.cf*2.K.hD*3.ch*3.h.D.c*18.cj.j.cj.bj.b*15.7bq*3.7beq.beq*2.be.b.bm*3.b*3.m*2.b*21.i.j*2.l.m.l.j.i*2.b*5.c.b.hu.su.bsu.*39.bdl*3.dl.j.bj*2.b*3.bk*2.b*16.d*3.b*5.bh*3.dh*3.ch*4.c*7.j*2.8afj*2.8k*2.ck*3.j*3.q.o*2.lo*2.o*3.eo*2.o.co.o.co.c*12.cl.c*19.e.f.cf*2.K.hD*3.ch*3.h*2.c*3.cf.ce*5.cf.c*8.cj*2.j.bj.b*3.bn*2.bjn*3.bn*2.b*5.7bq.7oq.7eoq*2.eoq.emq.m*3.bm*3.m*7.b*32.dh.bh*3.bs.*39.bdm*4.bj.bi*3.bj.k.bko.bo.bko.o*2.bo*3.b*10.d*3.b*5.bh*2.ch*2.dh*2.ch*4.c*7.j*2.8bgj*2.8j.8cj.cj*4.j*2.cq.co*2.clo*2.cfo.o*2.eo*3.ceo.co.o.c*34.cf.ci.DK.hD*2.D.ch*3.h.hK.c*2.cf.cfp.cp*5.cfp.cf.c*6.ck.k*6.n*8.bj*5.7bjq.7os.7boqt.7ot.9eos.9emq.em.m*2.bm*3.cm*6.m.b*32.d.bd*2.bh.bs.*39.bdm*4.f.b.bj*3.ck.o.dn.bn*5.bo.b*11.d.b*7.c*16.j*2.8bgj*2.8cj*2.cj*6.cfq.cfo*5.jo.o.eo*3.ceo.co.o.c*36.cg*4.ce*3.c*3.cf.cfp.cp.cgp*5.cp.cfp.ce.c*4.ck.k*7.n*8.j*2.bj*2.j.jq.oq.coq.7oqt.9oq.mq.m*3.bm*3.cm*6.c.b*9.f.e.b*2.c.b*12.o*2.r*2.ko.d*2.bd*2.bh.bs.*42.bn.f.b*4.ck.o.dn.bn*5.o.be.ce*2.b*8.c.b*5.bq.cq*11.c*5.ej.j.8cj*2.8cgj*2.8cj.cj*4.cgj.cj.cq.co*4.cfo.jo.o.eo*3.ceo.co.o.c*36.cg*4.c*6.cep.cp.cgp*7.p.cep.c*3.ck*2.k*7.n*7.jn.cj.j.bj*2.j.ejq.joq.oq.coq.oq.mq.m*3.bm*3.fm.cm*5.d*3.c.b*2.c.b*2.c.b.c.b*2.c.b*2.t.q*5.r*2.q*2.r.t.ru.qt.q.d*2.bd*2.bh.bs.*42.bn.f.b*4.ck.n.bn*2.bnp*4.co.ce*3.c.b*12.q.p*11.q.c*4.ej.cj.j.8cj.8ck*2.8cgj.8c.c.cj*2.ck*2.cj.co*5.cfo.jo.o.eo*3.ceo.co.o.c*35.cs*5.c*6.cep.cp.cgp*7.p.ce.c*4.k*8.n*2.nr*3.n*2.jn.dj*2.cj*2.dj.djq.cq.mq*4.m*2.gm.bm*3.cm*6.d*3.c*7.b.c*6.ct.bos*3.bot.bos.bs*2.bos.bot.bs.bos.bou.bos.bdhq.bq.bd*3.bh.bs.*42.bn.f.b*4.cko.n.bn.bp.bnp*4.co.ce*3.c*2.b*10.c.cq.cgjp*3.cjp*8.q.c*4.ehj.cj.cfj.8cj.8ck*2.8cgj.8c.c*2.ck*3.cj.cq.co*4.cgo.jo.o.eo*3.ceo.co.o.c*32.cs.s*2.cs.sD.s.is.s.c*6.cep.cp.cgp*7.p.ce.c*4.k*8.n*2.nr*3.n*3.d.c*4.d.c.m*7.cm*9.d*3.c*14.cu.cot*2.bot.bou*2.bot*2.bou*2.boqt.bot.bou.bos.bdq.bo.bd*3.bo.bs.*42.bn.f.b*3.bk.o.n.bn.bp.bnp*4.ceo.ce*3.c*3.b*9.c.cq.cgjp.cfjp.cgjp.cjp*2.ejp.cjp*2.cjs*2.cjp.q.c*4.cj*4.ck*2.cgj.c*3.ck*2.cgk.cj.cq.co*4.cgo.jo.o.eo*3.ceo.co.q.cq*4.cp.c*2.9c*7.c*12.ac*5.cs.s.cD.cjD.F.D*2.F*2.c*6.cep*2.cgp*7.p.ce.c*4.k*2.r*7.n*7.c*7.cm.m*5.gm.cm*9.d*3.c*14.cu.cot.coqt.bot.bou*6.boqu.bou*2.bos.bdq.bo.bd*3.bo.bs.*42.fq.f.b*3.bk.co.n.cn.cnp*5.o.c*13.b*2.c.cq.fp.cp*4.p.cp*3.cjp*2.q.c*4.cj*2.cfj*2.ck*2.cj.c*3.ck*2.cgk.cj.cq.co*5.jo.o.eo*3.ceo.co.q*3.cq.q*2.cp.c.9c*7.c*12.acf.ac*2.acs.as.acsD.acD*2.ajD.aF.D*2.F.D.c*6.cep*2.cgp*7.p.cep.c*4.cfk.r*8.n.fn.cfn*2.fn*2.cfn.c*8.cm.m*5.cm*3.m*6.d*2.c*15.t.cos*2.bos.bot.bosC*7.bouy.bos.bq*2.be*3.beh.bs.*42.f.fq.b*3.bk.bo.bn.cn.cnp*3.cns.cnp.co.c*16.cq.cp*9.cjp*2.q.c*4.ej.j*2.cj.cfk.cgk.j.c*2.cj*2.ck*2.cj.cq.co*4.o.jo.o.eo*4.o.p*3.kp.p.q.cp.c.9c*7.c*12.af.afs.acs.acsD.acF.acD.cD*2.cjG.G*3.cG.cD*2.c*5.cep*2.cgp*7.cp.ce.c*4.cf.r.kr.fr*5.r*2.cf.c*17.cf*2.c*6.m.c*19.kt.q*2.s.qt.kqC.bquC.bquI*3.bquB.bsuB.bpy.bos.bq*2.be*3.beh.bs.*42.b.f.bq.b*2.bk.bn*2.cn.cnp*5.co.c*16.cq.cp*11.q.c*4.e.cj*2.cgj.cfj*2.cj*6.cfj.cj.cq.co*4.o.jo.o.eo*4.o.p*5.q.cq.c.9c*11.c*5.cf.f.acfo.aco.as.acs.acsD.acD*2.cG*2.cjG.cG*4.cD*2.c*5.cep.p.cgp*7.cp.ce.c*4.ce.r*2.fr*5.r*2.ce.c*17.cf*2.c*27.ce.cq.beps.bept.bpC.bepuI.bepu.bpuI.bepu.bepuI.bpuC.bpy.beps.bs.bev.bew*2.bex.bew.bs.*42.d*2.b*3.cko.n.ns.ps.nps*5.ps.cs*2.cks*3.cjs*2.cks*5.cjs.cks*3.qs.cp*9.chp*2.q.c*4.e.cj*2.cgj.cfj*3.cj*5.cfj*2.cq.co*5.jo.o.eo*2.do*4.dr*2.ckr.clr.cr.cor.c*16.cf*2.cfo.co*3.cs.cD*2.cG*3.jG.cjG*3.jG.D.cD.c*5.cep.p.cgp*7.cp.ce.c*4.ce.r*2.fr*5.r.cfhr.ce.c*17.cf*2.c*27.ce.cq.beps.bept.bepC.bepuC.bepu.bepuI.bepu.bepuI.bepuC.bepy.bept*2.bev.bew.beuw*2.bev.bu.*42.b.d.b.bh.bk.ko.ns*2.*5.jnps.os.ds.dks.djs*2.cjs*8.js.dfjs*3.s.cs.cp*8.ehp*2.q*2.cq*2.q*2.cq*2.cgq.cfq*3.cq*5.cfjq*2.cq*4.co.cgo.jo.o*6.do.dr*2.ckr.clr.cr*2.c*14.cf*2.cfo.co*5.cs.csD.cD.cG*3.cjG.cK.cG*3.cD*2.c*5.cep.p.cgp*7.cep.ce.c*4.ceh.fr*8.cfhr.ce.c*17.cf*2.c*27.ce.cq.beps.bept.bepC.bepuC.bepu.bepuI*3.bepuC.bepC.bept.bepu.bev.bew*3.bev.bs.*42.f.g.bg*2.bhk.o.ns.*7.dos.ds.djs*4.cjs*7.dfjs*4.dfs.chs.chp.cp*7.ehp*2.p.cp*3.p*2.cp*2.cfp*3.cfjp.cp*4.cq.cfjq.cjp.cq.cp*2.cq.cm.cgm.m.cmo.co*5.c.cr*2.ckr.clr.cr.cor.c*12.cf*2.cfo.fo.co*6.cs.cD*2.cG*3.cjK.cG.cK*2.cG.cD*2.c*5.ce.chp.cp.cgp*5.p.cep.ce.c.e.c*2.ceh.fr*8.cfhr.ce.c*9.cf.f*3.fn.m*3.cfm.cf.c*14.d*2.e.g.c*3.g*2.c*4.ce.cgq.beps.bept.bepC.bpuC.bpuI.bepuI*2.bpuI.bpuC.bpC.bpt.bpu.sv.bsw*4.bs.*56.ps.es.ds*5.cs*6.dfs*5.cs.chp.cp.cu.cp*5.ehp.ep.p.cp*3.p*2.cp*2.cfp*2.cp.jp.cp*3.ckp.ckq.cfjp*2.cq.cp*2.cq.cm.cgm.cm*2.c*6.cr*2.ckr.clr.cr*2.c*11.cf.f.cf.cfo.co*7.cs.cD*2.cG*2.cK.jG.cG*2.cK.cG.cD*2.c*6.ce.cfp.cp*5.cfp.ce.c.e.d.e.c.ce.cfr.fr*6.r.cfhr.ce.c*8.cf.fo.co*3.mo.m*4.cm*2.c*8.d*4.e*3.g*7.c*5.cq.bps.bpt.bpC.epuC.cepu.cepuI.epuI.bepuI.bepuB.bdpC.bdpt.bdpu.bsv.bs*4.*57.jos.ces.ds*5.cs*7.ds*3.fs.chs.chp*4.hp.chp*3.ehp.ep.hp.chp*3.hp.gp*2.cgp.cfp*2.cp.jp.cp*3.ckp.cq.cfjp*2.cq.cp*2.cq.cm.cgm.cm*2.c*6.cr*2.ckr.clr.cr*2.c*11.cf.f.cf.cfo.co*7.cs.csD.cD.cG*2.cK.jG.cG*2.cK.cG.D.cD.c*7.ce*2.cen.ce*4.c*2.e.d.e.c.ce.r*2.fr*5.r*2.ce.c*7.cf.f.co*4.mo.m*4.cm.m.cm.c.ci*4.c*2.m*4.fm.m*5.cf*3.g.c*3.kq.q.kq.bps.bpt.bpC.cepuC.cepu*2.epu.bepuI.bepuC.bdpy.bdpt.bpu.bdsv.*61.jos.ces.ds*5.s.cx.cs*6.ds*3.chs.chp*4.hp.chp*3.cehp.ep.hp.chp*3.hp.gp.agp*2.afp*2.ap.jp.chp*2.9chp.9ckp.9ckq.9cfjp.cfjp.cq.cp*2.cq.cm.cgm.cm*2.c*6.cr.r.hkr.hlr.r.cr.c.d*4.c*2.d.c*2.d.cf.f.cfo*2.co*7.cs.cD*2.cG*3.jK.cDG.cDK*2.dG.cD*2.c*16.e.d.e.c.ce.r.kr.fr*5.r*2.ce.c*7.fo.co*4.mo*2.m*2.im.cm*2.m.cm.cim.ci*4.c*2.m*10.cf*3.g.c*3.t.cor.kor.bos.bort.boC.couC.couI.couC*2.couI.couB.bdoy.bdot.bdou.bdov.*61.jos.ces.ds*6.cs*8.ds.s*2.chp*4.hp.chp*4.p.hp.chp*3.hp*2.gp.agp.afp*2.ap.p.chp*2.9chp.9p.9cq.9jp.cjp.cq.ct.cp.cq.cm.m*2.cm.c*6.dr*2.dkr.dlr.dr*2.d*11.f*2.fo.fp.o*3.co*2.o*2.s.sD.D*2.G*2.jG.dK.dG*3.cD*2.c*20.ce.r*6.kr.r*2.ce.c*6.cf.fo.co*3.mo*3.m*2.cm*3.cmo.co*2.cm*2.c*5.co*3.m*6.cf*3.g.c*3.ct.cot.coqt.bot*2.boC.coA.coB.couC.coC*3.bdoy.bdot.bdou*2.*61.eos.es.ds*6.cps*9.cs*2.cq*4.cgq*11.dgq*6.cq*4.kq.q.cjmp*2.cq.cp*2.cq.m.cm.m.cm.c*5.d.dr.ir.dr*2.r.dr.d*3.m.h.d*5.f.m.f.fp*2.do.o*2.co.o*3.s*2.dF.dD*3.djD.dD*4.dF.ds.d.c*19.cf.cfr.r*7.cf*2.c*6.cf.fo.co*2.mo*4.di.ci.c*2.co.cp*3.co.cm*2.c*3.co*4.cm.o*2.mo.m*2.cf*3.g.c*3.cu.cou*2.bou*3.couC*4.douC*2.bdpu.bdoqt.bdot*2.*61.eos.ds*7.cp*9.c*6.cg*11.dg*6.d.c*3.ck*2.cj*2.cq.cp*2.cq.m.cm.m.cm.c*4.d*2.dr.r.dr*5.d*2.n*2.d.dp*4.fn.n.f.ep*2.do.o*2.do*2.o*2.s*4.ds*2.js.ds*6.d.c*19.cf*11.c*6.cf.fo.co.mo*4.io.dio.c*2.cn.co.cp*3.co.cm*2.c.cn*2.co.cp.cnq.coq.co*2.mo*3.m.cf*3.g.c*3.ct.cos*2.bos*3.cos*5.dos.bdp.bdos*2.bos.*61.ejos.es*2.ds*5.cp*8.c*7.cg*10.dg*7.d*4.dk.ck.cj*2.cq.cp*2.cq.m.cm.m.cm.c*4.d*2.dr*7.d*10.e*2.eo.ep.do.ho*2.dho*2.ho*3.s*3.ds*2.s.ds*4.s.d*5.c*7.e.c*25.cf.mo*5.cp*2.cq*3.en.co*5.c*2.cn*2.co*2.cp.cnr.cr*2.cq.co.cmo.mo.m.cf*3.g.c*3.t.r.cr.br*2.kr.cr*4.dr*2.bdp.bdoq.bos*2.*61.ejs.es*3.ds*4.cp*7.c*17.d*12.dk.ck.cj*2.cq.cp*2.cq.m*3.cm.c*3.d*3.dr.r.dr*2.r.dr*2.d*13.do.dho.do*4.dho.do.dho.do.i*2.d*14.c*4.e*3.c*19.cm*4.c*2.df.mo*4.mp.coq.cor.cq.cr*2.en.eo.co*2.c*5.cn.co*2.coq.cmr.cr*3.r.mo.o.n.cf*3.g.c*3.kq.cq.ho*4.cho*2.ho*3.bho.bhp.bhq.bh.bhs.*61.js.es.ces*2.es.ds*2.s.dp.cp*5.c*18.d*12.dk.k.j*2.q.p*2.q.m*12.dm.h.d*25.di.dj.j.di.d*14.c*4.cn*5.c*7.cm*6.m.cm*8.m.mo*4.mq.coq.cor.cr*3.cq.cp.co.c*7.cn*2.cr*2.cs*2.cr.mr.mq.cgn*2.cf*3.g.c*5.cho*9.bho.*65.js.es.ces*3.ds*3.dp.cp*4.c*18.d*12.e.ek.k.j*2.jq.jp*2.jq*7.q.jq.q*2.m*2.dm.h.d*25.di.dj.j.di.d*15.e*2.n*6.in.ci*5.cin.em.m.em.m.cm.m*4.cm*4.m*3.mo*5.moq.mor.cr*3.cq*2.c*8.cn.c.cr.cs*3.cr.r.mq.gnq.n.gn.g*2.cg.c*5.chn*9.bhn.*65.ejs.es.ces*3.es.ds*2.dp*2.cp*2.c*19.d*9.e.ce*3.ek.k*3.q.p*2.kp.jp*8.p.q.dmq.dm.do.h.d*25.di.dj*2.di.d*17.o.m*5.cio.ci*5.cio.cm*5.n.cm*10.m*2.cm*2.cn.cnq.ckq.cr*3.cq.cp.c*8.cn.co*2.cr.cs.cr*3.cmq*2.cn.c*9.chm*9.hq.*65.ejs.es*6.ds.ep*2.cp.c*19.d*8.ce*6.h.k*2.gk.gmq.gq.q.p.jp*8.p.q.dmq.dm.do.h.d*25.di.dj*2.di.d*17.o.m*5.o.ci*2.i.ci*2.cio.cm*3.m*2.n.c*3.cm*4.c*7.cn*3.cq*4.co.c*9.cn.co.cn.cr.coq*2.cq.iq.co.cn.c*9.hl*8.ehl.hq.*65.ejs.es*7.fp*2.c*19.d*8.ce*3.cf*2.ce.f*2.dg*5.hq.p.jp*6.p*3.q.mq.j.dj.h.d*25.di.dj*2.di.d*17.do.m*5.io.di*2.i.di*2.o.dm.m*3.cm.n.cn.c*13.cn*5.coq.co*2.c*10.cn*2.cmo.cmp.co.cn.cil.c*11.k*3.hk*4.k*2.n.*65.fjs.fs.es*6.fp.f.e.c*12.d.cg*3.dg.d*8.e.ce*2.cf*3.df.f.df*6.dfq.p.jp*9.jq*2.j.dj.h.d*2.e*15.d*8.di.dj*2.di.d*17.do.dm*5.o.di*2.i.di*2.do.dm.m*3.cm.cn*2.c*13.cn*4.cnp.co.cmo.cn.cm.c*10.co.cmq*2.cmo.cn.ci.co.c*9.h.c.*74.js.dfs.fs*6.f*2.d*2.c*9.cf.c.d.dg*5.d*6.e.ce*3.cf*2.df*9.dfq.p.jp.djp*4.jp*4.q.jq.j.dj.h.d*2.e*16.d*7.di.j*2.di.d*17.o.dm*5.do.di*5.do.dm.m*3.cm.cn*2.c*14.cm*2.cmp.cnp*2.co*2.cm*2.c*8.cn.cq*2.cr*2.ckq.cio.co*2.c*8.h.c.*74.js.dfs*6.s.f*2.e.d*3.c*6.d.f.d*2.dg*5.d*5.e*2.ce*3.cf.df*10.dfq.dfp.dp*6.jp*3.jq*2.j.dj.h.d*2.e*2.eo*2.eq.ep*6.eo*2.e*3.d*8.i*2.d*11.e*4.do.eo.e.o.m*5.o.di*5.m.dm.m*4.n.d*2.c*14.ckmp.cp*4.co.cm*2.c*7.cn*2.cr.cmr*3.cr.in.co*2.cn.c*7.h.c.*74.dfjs.dfs*6.fs.df.f.cf*2.df*2.cf*5.df*2.f*2.df.dg*5.d*4.e*2.ce*4.df*3.dg*2.df*6.dfq.dfp.dp*2.q*2.dp*5.dq.jq.j.H.G*4.e.q.H.q.eq*6.q.H.eq.e.G*3.d*12.H.fm*4.o*16.di*5.n.m*5.n.d*3.c*8.cq*2.c*3.cmo.cp*4.c*10.co.cmp.cmr.cms*2.cmr*2.cnr.co*2.c*2.f.i.c*3.g.c*2.*74.dfjs.dfs*6.cfs.cf*4.df*12.dg*5.d*2.e*2.ce*5.e.f.df*2.dg*3.df*5.dfq.fp.p.x.qx*2.x*4.wG.G*12.eG*6.G*13.x*6.H.f*4.o*16.di*2.i*3.in.n*6.d*3.c*5.ciq.q.cq*4.q.cq.ckq.cq*2.cp*2.cm.c*8.cm.co*2.cr.cms*2.cmr.hmr*2.hmo.cho.ch.h.f.cf*4.f.c*2.*74.dgjs.dgs*2.dfs*4.cfs.cf*4.f.df*11.dg*5.d.e.ce*6.e*2.f.df*2.dg*3.df*5.dfq.gp.p.x.qx*3.fjpx*2.jx.gwG*2.gjwG*3.gjG.fjG.fkG.fjpwG.fjpG.pG.G.pwG.epwG*2.ewG.epwG*2.epG.pwG.G.fwG.fjwG.fjruwG.fjwG*2.fjpwG*2.fjwG.fwG.fxG.fjxG.fjpx*2.fpx.x*3.H.f*4.o*16.d*2.dg*2.dh*2.dg*2.d*6.c*5.d.q*2.cq*4.q*2.oq.cq*2.cp.cm*5.c*5.cm.cp*2.cr*2.cms.cmr.hmr.hmq.hn.chn*2.h.f.*81.djs.dgs*2.dfs*4.cfjs.cf*4.f.df*11.dg*4.eg.ce*7.e*3.f.df*2.dg*3.df*5.dq.gp*2.x.qx*3.jx*3.grwG*2.grtwG.gjrtwG.gjwG.gjvG.fjvG*2.fjwG*2.jG.eG.ewG.ertwG.erwG*2.ewG*4.jwG.fjwG.fjruwG*4.fjwG.fjruwG*2.fruwG.frwG.fwG.fjx*2.fjpx.x*3.H.f*4.o*16.d*2.dg*2.dh*2.dg*2.d*7.c*3.d*2.q*2.cq*2.cs.cq.q.ceq.ceoq*2.coq.cm.co.cmp.cm.c.cm*2.c*3.cm*2.cq.cor.cnq.cq.cmq.cmr*2.hmq.hn.chn*2.h.f.*81.sy.dgsy*2.dfsy*4.sy.cfy*4.fy.df*11.dg*4.ceg.ce*6.e*4.f.df*2.dg*3.df*5.q.dgq.q.x.qx*2.x.fjx.gjx.fjx.frwG*2.frtwG.fjrtwG.fjwG.fjrtvG*4.fjwG.ejG*2.ejwG.ejrtwG*2.ejrwG.ejwG.ejrwG*2.ejrtwG*2.fjwG.fjruwG*4.fjwG.fjruwG*2.fruwG.frwG.fwG.fjx*3.x*4.f*4.o*16.d*2.dg*2.dh*2.dg*2.d*12.q*4.s.q*2.mq.q.ceq*2.cp*5.cm*2.c*2.cm.co.cnr.cmr*3.cq*2.cmq.mq.hmq.hn.chn.ch.h.c.*81.cy.y.dy*2.y*4.cy*2.y*2.hy.y.d*10.dg*3.eg.ceg.ce*5.e*6.df*11.dgq*2.x.qx*2.x.fjx*3.frwG.fruwG*2.fjrwG.fjwG.fjrtvG*4.fjwG.ejG*2.ejwG.ejrtwG*2.ejrwG.ejwG.ejrwG.ejrtwG*3.fjwG.fjruwG*2.fjuwG*2.fjwG.fjruwG*2.fruwG.frwG.fwG.fjx*3.x*4.fn*4.o*2.do*14.d*2.dg*2.dh*2.dg*2.d*12.q*9.eq.ceq.cep.cp*3.co.c*3.cmo*2.cn.cnr.cmr*3.cr*2.cm*2.hn*2.ch*2.h.c.*93.dy.y.d*9.dn.gn.n*4.cf*4.e*7.df*12.q.x.qx*2.x.fjx*3.fwG*3.fjwG*2.fjrtvG*4.fjwG.fjG.ejG.ejwG.ejrtwG*3.ejwG.ejrwG.ejrtwG*2.fjrtvG.fjwG*2.fjuwG*3.fjwG.fjruwG*2.fruwG.frwG.fwG.fjx*3.x*4.f*4.o*2.do*5.eo*6.o.p.do.d*2.dg*5.d*13.q*4.eq*7.cep*2.cp*2.c.cm*2.c.cmo*2.cn.cnq.cmr*3.cr.co.cn.cm.hm*2.ch*2.h.c.*93.dy.y.d*3.e.d*3.dn*2.n*2.o*2.co.cn*3.cf.df*2.e*7.df*11.f.x.qx*2.x.fjx*3.fjG.fjwG*3.fjvG.fjrtvG*3.fjrvG.fjG*2.ejG.ewG*2.ejwG*4.ertwG.ejrG.fjrvG.fjG*3.fjwG*3.fjtwG.fjwG*2.fjG*2.fjx*2.fjpx.x*3.f*5.do*5.jo.eo.o.eo.o.p*4.d*5.dg*3.d*14.q*2.w*2.ew*6.eqw.o.cekp.cep.cp.cm*3.c.cm.cmo.cn.cq.cmr*2.ckmr.cmr.co*2.hn.hm*2.ch*2.h.c.*93.dy.y.d.e*3.ce*2.cen.en.n.eo*2.ceo*4.co.cn*2.df.g.e*10.f.df*5.f*3.x.qx*3.fjx*3.fjG*4.fjvG*2.gjvG*2.fjvG.fjG.joG.fG*6.fwG.fvG.fG.jG.fjoG.fjG*10.fjx*2.fjpx.x*3.f*5.o*5.jo.o*3.e*2.d*25.e*2.ew*3.ewB.ew*4.ekw.mo.ceho*2.eho.ehkm.cekm*2.cek*4.cq.hr.hq.hr.hm.ho*2.h*2.ch*3.h.c.*93.iy.y.d.e.ce*3.cem.cen.n.ceo*4.*4.cgo.cn.dn.g.e*11.df*4.f.e*2.f.x.dx*2.dqx.fjpx*3.fjpG*3.jpG*2.gjpG*4.jpG.G.hpG.fpG*8.G*2.gjpG*4.jpG*2.fjpG*4.fjpx*2.fpx.x*4.f.e*6.d*30.e*5.w*2.wB.wA*2.w*2.ekw*2.ek.hk.h.hk.ek.cek*2.cel*3.ceo.cep.hp*2.hq.hn*3.h.ch*3.h*2.c.*93.vy.y.d.i.ce*3.cfm.fn.cfo.ceo*2.ce.*6.cgo.n.df.e*11.f.df*3.e*3.eq.H.dox*2.ox.fjx*2.ejx.ejG.fjG*2.jG.fG*19.gG*3.fG.jG.fjG*2.ejG*2.ejx.fjx.fjox.x*4.e*2.d*38.e*2.w*2.wA*3.w*2.kw.ekw.ek*5.cek.cel*4.ceo*2.ep.eo.dhn.dh.ch*6.h*2.c.*94.y.dh.ceh.ce.cf.cfm.cfn.n.cfo*2.cf.*7.cgo.n.fn.e*12.f.df.e*4.eq.x.dox*2.ox.kx.ejx*2.ejG*2.jG*2.fG*23.jG*3.ejG*2.ejx.jx.kox.x*3.q.e*2.d*38.e*2.*7.w.kw.ek*5.cek.cel*4.cek.ceko.eko.ek.dh*2.ch*5.h*3.*114.n*2.e*18.eq.x*3.kx.ekx*2.ex.eG*3.fG*26.eG*3.ex.ekx.ekpx.x*3.eq.e*2.d*33.*15.w.k*5.cek.cel*4.cek*2.k*2.h*9.*115.n.en.e*18.eq.ex*4.ekx.fx*2.fG*32.fx.fkx.ekpx.ex*3.eq.e*2.d*23.e*2.d*8.*20.k*9.*124.ceo.n.en.e*18.ep.ex*4.ekx.fx*2.fG*32.fx.fkx.ekpx.ex*3.eq.e*2.d*21.dq.ep*2.dp.dq*2.d*6.*153.ceo.n.en.e.el*6.e*11.ep.ex*4.ekx.fx*2.fG*10.hG*2.fG*20.fx.fkx.ekpx.ex*3.eq.e*2.d*20.dq.dr.eq.dr*4.dq.dr.d*4.*151.cfo*2.cen.en*2.el*3.em*3.el*2.e*10.ep.ex*4.ekx.fx*2.fG*10.hG*3.fG*6.hG*2.fG*11.fx.fkx.ekpx.ex*3.eq.e*2.d*19.dr*2.ds*3.dt.ds*3.dr*2.d*3.*151.dfo.n*2.en.em.el.m*4.n.m.em.el.e*9.eq.ex*4.ekx.fx*2.fG*10.hG*3.fG*6.hG*2.fG*11.fx.fkx.ekpx.ex*3.eq.e*2.d*19.dr.es.et*2.dt*2.*159.n*2.fn.em*2.m.n.fn.dfn*2..m*2.fm.dfm.df*2.f*2.e*4.eq.x.ox*2.px.fkx.fx*2.fG*10.hG*3.fG*6.hG*2.fG*11.fx.fkx.fkox.x*3.q.e*2.d*18.dr.es.t.eu.u*2.*160.en.m.fm*2.m.n.en.fo.dfo.*4.o.dfm*2.df*4.f.e*2.eq.x.dox*2.ox.fkx.fx*2.fG*11.fhG.fG*7.hG*2.fG*11.fx.fkx.fox.fx*3.q.e*2.d*14.p*2.d.dp.u.hkt.u.nu.nv.hv.*160.cehm.cem.cel.m*2.fn.fo.f.*6.m.dgm.df*6.f.H.x.dfox*2.dfkox.fkx.fx*2.fG*32.fx.fkx*3.fx.x*3.ex.dx*5.x.dx.x.dx.d*4.p.dp.dmp.p*2.hu.dmu.du.dv*3.*160.ceh*2.cel.m.n.fn.fo.f.*6.o.dgm.dg*3.df*3.f.x.fx.dfx.dfkx*2.fkx.fx*2.fG*32.fx*2.fkx*2.fx*2.x*2.ex.*185.cfh.cfhl.cm.g*3.*7.m.dhm.dh.dg*3.dgk.fk*2.x.fx.dfkx*3.fx*3.fG*32.fx*3.fkx*2.fx.x*2.*199.m*2.dl.di.dl*2.dk.dhk.k.x.fkx.dfkx*2.dfx.fx*3.hG.fG*31.fx*3.hx.kx*2.adx.ax.*199.m.dm.di*3.dl*2.adik.ak.ax.akx*2.ax*2.fx*3.fG.hG.fG*11.eG.fG.eG*3.fG*12.hG.fG.fx*2.ax*2.akx*2.ax*2.*199.jm.d*2.di*3.adl.adk.ak.aux.akx*2.ax.ahx.fhx.fx*2.fG*7.iG*2.fG*2.eG*9.fG*2.gG.iG*2.fG*7.fx.fhx.ahx.ax.ajx.akx.amx.ax.*208.aux.akx*2.ax.ahx.fhx*2.fx.fG*7.G.iG.gG.fG.eG*11.iG.G.iG.fG*7.fx.fhx.ahx*2.ax.akx.amx.ax.*208.aux.akx*2.ax.ahx.fhx*2.fx.fG.fuG.fG*5.hG*2.eG*13.hG.iG.fG*8.fx.fhx.ahx*2.ax.akx.amx.ax.*208.aux.akx*2.ax*2.fx*3.fG*9.eG*14.fG*9.fx*2.ax*3.akx.amx.ax.*208.ux.fkx*2.fx*5.fG*8.eG*15.fG*9.fx*5.fkx.fmx.gx.*208.ux.fkx*2.fjx.gx*2.fx*2.fG.fuG.fG*5.fiG.eG*15.fiG*2.fG*7.fx.gx*2.fx.fjx.fkx.mx.x.*208.ux.fx*2.gjx*4.fjx.fG.fuG.gG.fG*4.fiG.eG*15.fiG*2.fG*3.gG*2.fG.fjG.gjx*5.gx.x.gx.*208.ux.fx*2.gx.gjx*3.jx.G.uG.gG*2.fG*3.fiG.eG*15.fiG*2.fG*2.gG*2.uG.G.jG.gjtx*2.gjx*2.gx*2.x.gx.*208.x.kx*2.x.jmx*2.jnx.x.G*2.hG*2.gG.fG*2.fiG.eG*15.fiG*2.fG.gG*2.hG*2.G.jG.jx*3.x*5.*210.kv.v.jv*4.gjuG.iG.hG*2.gG.fG*2.fiG.eG*15.fiG*2.fG.gG*2.hG*2.uG.jG.jv*3.v*3.*213.lv.jv*4.jG.juG.hG*2.gG.fG*2.fiG.iG.eG*14.fiG*2.fG*2.gG.hG.iG.jG*2.jv*4.v.*214.lv.jv*4.jG.juG.giG*2.gG.fG*2.fhG.iG.eG*12.fG*2.fhG.fG*2.gG*3.iG.jG*2.jv*4.v.*214.lv.jv*4.jG.juG.fiG.giG.gG*2.fG.iG*3.eG*11.fG.iG*3.fG.gG*3.fG.jG*2.jv*4.v.*214.v.jv*4.jG.G.fjG.gjG.gG*3.G*2.fhG.hG.gG.eG*7.fG.hG.fhG.iG.G.iG.fG.gG*2.fjG*2.G.jG.jv*4.v.*214.v.jv*4.jG.G.jG*3.gG*3.fG*3.gG*2.fG*6.gG*2.fG*2.iG.fG*2.gG.jG*3.G.jG.jv*4.v.*214.v.jv*4.jG.G.jG*3.gG.fG*21.gjG.jG*2.G.jG.jv*4.v.*214.lv.jv*4.jG.G.jG*3.fG*18.gG*3.fG.jG*3.G.jG.jv*4.v.*214.dlv.jv*4.jG*5.fpG*2.fG.gG.fG*5.gG*4.fG*4.gG*5.jG*5.jv*4.v.*214.dlv.jv*4.jG*5.gG*5.fG*3.hG.gG*4.fG*4.gG*5.jG*5.jv*4.v.*214.dv.djv.jv*3.jG*2.juG*3.guG.gG.G.iG.fG*4.hG*5.fhG.fG*3.iG.G.gG*2.guG.juG*3.jG*2.jv*4.v.*214.ev.djv.jv*3.G.jG*4.G*3.jG.fjG.fG.fixG*2.fhxG*6.fixG.fG.fjG.jG.G*4.jG*4.G.jv*3.v*2.*214.ev.djv*2.jv*2.jG*8.ejG.eiG*3.ehG*8.eiG*3.jG*9.jv*4.v.*214.ejnv.ejv.djv.jv*2.jG*8.ejG.eiG*3.ehG*8.eiG*3.jG*9.jv*4.v.*214.fjnv.ejv.djv.jv*2.jG*8.G.mG.emG.mG*9.emG*2.mG.G.jG*8.jv*4.v.*214.fv.ejv.djv*2.jv.jG*8.mG.jG*14.G.jG*8.jv*4.v.*214.gv.fjv.ejv.djv.jv.jG*32.jv*4.v.*214.gv.fjv.ejv.djv.jv.jG*32.jv*4.v.*214.gv.gjv.ejv.djv*2.jG*8.jxG*13.jG*11.jv*4.v.*214.gv.gjv.fjv.ejv.djv.jG*6.G.uG.G.jG*13.G*2.jG*8.jv*3.v*2.*214.gjv*2.fjv.ejv.djv.jG*6.G.euG.G.jG*14.G.jouG.G.jG*6.jv*4.v.*226.G.jG*15.G*2.*238.G.jG*15.G.jG.*238.G.jG*15.G.jG.*238.G.jG*15.G.juwDG.*238.G*2.jG*10.jDG*2.jADG*2.ADG.juwDG.*238.uG.G.knG.nG*2.knG*6.knCG.knwADG.nwADG.knADG*2.ADG.juDG.*238.uG.nG.knG.nG.knG*7.knCG.knwADG*2.knADG*2.ADG.kDG.*239.jnG*10.jnCG.jnwADG*4.wADG.luwADG.*646"};
   // REPLAY-VOL:END
 
+  // RP_TABLES (pg_replay_tables.js, generated from the game's vdata): heroes -> four ability ids, ability and item records.
+  const TABLES = (typeof RP_TABLES === "object" && RP_TABLES) || { heroes: {}, abilities: {}, items: {} };
+  // what the relay's texts mean and what the match looked like at t (pg_replay_model.js)
+  const model = RPModel({ tables: TABLES, zips: ZIPS, log });
+  const { WORLD, JUMP, BUILDINGS, BRIDGES } = model;
+
   const IMG = "s2r://panorama/images/detailed_postgame/replay/";
-  const WORLD = 21504; // the minimap square's side, world units
   const H_EXAG = 1.0; // building heights x true scale
   // copies of the footprints between the ground and the tallest roof (live: 150 full-map panels ran at 60 fps)
   const MAP_FILL = 0.86; // the map's side at zoom 1, of the view's shorter side
@@ -69,15 +74,13 @@
   // his button down to it (user 2026-12-20: "don't make the hero buttons hover on the ground, rather when mid air you
   // should have that line [to the] ground"; the line ends on the roof or deck under him, not the street).
   const AIR_H = 220;
-  // The rift (EV3): its capture radius (world units, scripts/misc.vdata citadel_koth_cashin), how long its result stays
-  // after its zone goes, its stock minimap icon (116 x 151)
+  // The rift (EV3): its capture radius (world units, scripts/misc.vdata citadel_koth_cashin), its stock minimap icon
+  // (116 x 151)
   const RIFT_R = 787.4;
-  const RIFT_AFTER_S = 5;
   const RIFT_PX = [30, 39];
   const OBJ_H = 260;
   const SKULL_H = 60;
   const SKULL_S = 8; // a death marker stays this long (match seconds)
-  const JUMP = 0.19; // |du| + |dv| (map sides) in one metadata second: more is a teleport, no sliding between the two
   const ORBIT_YAW = 0.3; // degrees per px
   const ORBIT_PITCH = 0.22;
   const WHEEL_ZOOM = 0.0028; // zoom x e^(this x layout px scrolled)
@@ -88,25 +91,6 @@
   const NUDGE = 0.09; // W A S D: map sides at zoom 1
   const WATCH_S = 0.25;
   const SNOW_TRIES = 40; // watch ticks (10 s) the probe flake gets to show the stock sheet's size
-  // Buildings on the map, where the game puts them: the first create of each CNPC_TrooperBoss (Guardian),
-  // CNPC_Boss_Tier2 (Walker), CNPC_BarrackBoss (Base Guardian, two per lane), CCitadel_Destroyable_Building (Shrine)
-  // and CNPC_Boss_Tier3 (Patron) in match 151652821's demo (world = cell * 512 + vec - 32768; u = 0.5 + x / WORLD,
-  // v = 0.5 - y / WORLD). deadlock-api's objective_positions sit about 0.05 map sides off, so they are not used.
-  // [owner team, kind, team_objective_id, u, v, lane]. Ids by lane: 1 (yellow) 1 5 12, 4 (blue) 3 7 14, 6 (green) 4 8 15;
-  // Shrines 10 11, Patron 9 (0 = its core, the match's end). Ids from BossKilledEvent.objective_mask_change.
-  const BUILDINGS = [
-    [0, "t1", 1, 0.119, 0.5863, 1], [0, "t1", 3, 0.5, 0.5833, 4], [0, "t1", 4, 0.8274, 0.5923, 6],
-    [1, "t1", 1, 0.1726, 0.4077, 1], [1, "t1", 3, 0.5, 0.4167, 4], [1, "t1", 4, 0.878, 0.4137, 6],
-    [0, "t2", 5, 0.2083, 0.7202, 1], [0, "t2", 7, 0.4401, 0.6615, 4], [0, "t2", 8, 0.7617, 0.7353, 6],
-    [1, "t2", 5, 0.2481, 0.2664, 1], [1, "t2", 7, 0.5599, 0.3385, 4], [1, "t2", 8, 0.7997, 0.2779, 6],
-    [0, "base", 12, 0.3586, 0.7974, 1], [0, "base", 12, 0.3586, 0.8142, 1], [0, "base", 14, 0.4501, 0.7536, 4],
-    [0, "base", 14, 0.4308, 0.7538, 4], [0, "base", 15, 0.5223, 0.7974, 6], [0, "base", 15, 0.5223, 0.8142, 6],
-    [1, "base", 12, 0.4777, 0.2026, 1], [1, "base", 12, 0.4777, 0.1843, 1], [1, "base", 14, 0.5696, 0.2464, 4],
-    [1, "base", 14, 0.5495, 0.2464, 4], [1, "base", 15, 0.6414, 0.2026, 6], [1, "base", 15, 0.6414, 0.1843, 6],
-    [0, "shrine", 10, 0.5139, 0.8504, 0], [0, "shrine", 11, 0.367, 0.8504, 0],
-    [1, "shrine", 10, 0.4881, 0.1496, 0], [1, "shrine", 11, 0.631, 0.1496, 0],
-    [0, "titan", 9, 0.4405, 0.8736, 0], [1, "titan", 9, 0.5595, 0.1257, 0]
-  ];
   const OBJ_CLASS = { t1: "RPT1", t2: "RPT2", base: "RPBase", shrine: "RPShrine", titan: "RPTitan" };
   const OBJ_NAME = { t1: "GUARDIAN", t2: "WALKER", base: "BASE GUARDIAN", shrine: "SHRINE", titan: "PATRON" };
   // The stock minimap's buttons (hud_minimap.css .map_button: boss_icon_t1 40 px, boss_icon_t2 64, boss_barracks_icon
@@ -115,22 +99,11 @@
   const STOCK_MAP_PX = 807;
   const OBJ_PX = { t1: 40, t2: 64, base: 40, shrine: 32, titan: 80 };
   const PIT_PX = 64;
-  // BossKilledEvent.entity_killed_class -> kind (match 151652821); 8 is the mid-boss
-  const BOSS_CLASS = { 5: "t1", 29: "t2", 30: "base", 28: "shrine", 31: "titan" };
   const LANE_CLASS = { 1: "RPLaneYellow", 4: "RPLaneBlue", 6: "RPLaneGreen" };
-  // The mid-boss pit (CNPC_MidBoss at world 0, 0) and the two bridge buff spawners (CCitadel_PickupItemSpawner).
-  const MIDBOSS_UV = [0.5, 0.5];
-  const BRIDGES = [[0.317, 0.4937], [0.683, 0.506]];
-  // their world height: on the bridge decks, over a street at -8 (dl_midtown's collision mesh at the spawners: up
+  const MIDBOSS_UV = [0.5, 0.5]; // the mid-boss pit (CNPC_MidBoss at world 0, 0)
+  // the bridge buff spawners' world height: on the bridge decks, over a street at -8 (dl_midtown's collision mesh at the spawners: up
   // faces at 912 and 895; user 2026-12-20: "the bridge buff should be here", it drew on the street under the bridge)
   const BRIDGE_Z = [912, 895];
-  // misc.vdata neutral_camp_midboss: spawns at 0:00, back 420 s after a kill, 60 s less each time, never under 300
-  // (match 151652821: killed 21:42, back 28:42; killed 29:41, back 35:41). citadel_item_powerup_spawner: first at
-  // 5:00, then every 300 s from the clock (not from the pickup).
-  const MIDBOSS_RESPAWN = (k) => Math.max(300, 420 - 60 * k); // k = kills before this one
-  const BRIDGE_FIRST = 300, BRIDGE_EVERY = 300;
-  const BRIDGE_TAKE = 260 / WORLD; // a hero this close to a waiting buff takes it (metadata has no pickup times)
-  const BRIDGE_DEMO = 400 / WORLD; // a demo powerup this close to a bridge spawner is its buff (they sit 1-10 units apart)
   // Twelve trail colours, team-shaded (stock tokens): Amber colorEnemy, courageBrightColor, laneYellowColor, shivColor,
   // lanePurpleColor, werewolfColor; Sapphire steamBlue, blueAPTextColor, deadlockGreen, laneGreenColor,
   // spiritBrightColor, atlasColor. A player's colour is his place in his team (slot order).
@@ -151,9 +124,6 @@
   const FEED_ROWS = 5;
   const FEED_REAL_S = 5; // a feed row stays this long in real time at the current speed (at least 10 match seconds)
   const ITEM_CATS = ["RPCatWeapon", "RPCatVitality", "RPCatSpirit"];
-  const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-  const B64V = new Int8Array(128).fill(-1);
-  for (let i = 0; i < B64.length; i++) B64V[B64.charCodeAt(i)] = i;
   const DEG = Math.PI / 180;
 
   const UI = { page: null, screen: null, view: null, marks: null, input: null, pad: null, mid: null, bind: null, root: null,
@@ -162,10 +132,10 @@
     clock: null, matchId: null, hint: null, play: null, speed: null, time: null, track: null, trackFill: null, ticks: null,
     knob: null, mode2: null, mode3: null, reset: null, proxy: null, trails: null, feed: null, evStatus: null,
     trailLabel: null, trailMinus: null, trailPlus: null };
-  // the replay: id (match), data (decoded), t (match seconds), playing, speed index
-  // ev, cd, st = the decoded demo events, exact cooldowns and hero statuses, null until their job is done (feed.jobs)
+  // the replay: id (match), parts (each job's decoded value, by its name in feed.jobs), data (the match the model makes of
+  // them, null before the positions; remodel is the only one that sets it), t (match seconds), playing, speed index
   const R = { id: "", data: null, t: 0, playing: false, speed: SPEED_START, gen: 0, autoplay: true, gate: false,
-    ev: null, cd: null, st: null, estN: 0 };
+    parts: {} };
   // camera now (cam) and where it is going (goal); x, y = the focus on the map (0..1), hf = height factor (0 in 2D)
   const cam = { x: 0.5, y: 0.5, yaw: 0, pitch: PITCH_3D, z: 1, hf: 1 };
   const goal = { x: 0.5, y: 0.5, yaw: 0, pitch: PITCH_3D, z: 1, hf: 1 };
@@ -181,8 +151,8 @@
   // drawing: on, the colour index, the strokes ({ color, pts: [[u, v], ...] } on the street), the segment panels, the
   // stroke being drawn, the last point's view px
   const draw = { on: false, color: 0, strokes: [], segs: [], cur: null, lastPx: null, key: "" };
-  // troopers: decoded tracks (decodeTroopers), the dot panels
-  const troops = { data: null, dots: [], key: "" };
+  // troopers: the dot panels
+  const troops = { dots: [], key: "" };
   let loopOn = false;
   let menuOpen = false;
   let lastFrame = 0;
@@ -291,14 +261,15 @@
   // ---------- data: the feed's jobs (pg_replay_feed.js) and what each brings ----------
   const feed = RPFeed({
     ctx, log,
-    decode: { mp: decode, ev: decodeEv, cd: decodeCooldowns, st: decodeSt },
+    decode: model.decode,
     apply: { mp: onPositions, ev: onEvents, cd: onCooldowns, st: onStatuses },
-    failed(name, kind) {
-      if (name === "mp") loadFailed(kind);
-      else if (name === "cd" && R.data) estimateCount(R.data);
-    },
+    failed(name, kind) { if (name === "mp") loadFailed(kind); },
     changed(name) {
-      if (name !== "mp") { evStatus(); return; }
+      if (name !== "mp") {
+        // (the exact cooldowns given up: the estimates show from now on)
+        if (R.data && R.data.pending !== cdPending()) remodel(); else evStatus();
+        return;
+      }
       const p = feed.jobs.mp.prog;
       if (feed.jobs.mp.state === "wait" && p) status(`LOADING PLAYER POSITIONS FROM DEADLOCK-API  ${p.k} / ${p.n}`, GATE_POS * p.k / p.n);
     },
@@ -312,16 +283,36 @@
     log(`asking for match ${R.id}`);
     feed.load(R.id);
   }
+  // The match anew from the parts that are in, and on the screen what it changed: the players (their abilities, items and
+  // cooldowns) make the rows, the feed its rows and the play bar's marks.
+  function remodel() {
+    const was = R.data;
+    const d = R.data = model.build(Object.assign({ pending: cdPending() }, R.parts));
+    if (!was) buildMarks();
+    if (!was || d.players !== was.players) {
+      log(`derived: ${d.feed.length} feed rows, ${d.midKills.length} mid-boss kills, ` +
+        `${d.takes.map((b) => b.length).join("+")} bridge buffs taken, ${d.urn.length} urn spans` +
+        `, abilities known for ${d.players.filter((p) => p.abil.some((a) => a.img)).length}/12 heroes`);
+      for (const m of marks.heroes) m.pl = d.bySlot.get(m.pl.slot);
+      buildRows();
+    }
+    if (!was || d.feed !== was.feed) { buildTicks(); clearFeed(); }
+    evStatus();
+    writeHud(true);
+    wakeLoop();
+  }
   function onPositions(data, job) {
     const ms = Date.now() - job.askedAt;
-    data.id = R.id;
-    R.data = data;
     const samples = data.players.reduce((a, p) => a + p.n, 0);
     log(`loaded match ${R.id}: ${data.players.length} players, ${samples} samples, ${data.deaths.length} deaths, ${data.objs.length} objectives, ${job.n} chunks in ${ms} ms`);
     $.Msg(`${TAG} data replay ${JSON.stringify({ match: R.id, dur: data.dur, iv: data.iv, chunks: job.n, chars: job.chars, ms,
       players: data.players.map((p) => [p.slot, p.hero, p.team, p.n]), deaths: data.deaths.length,
       objs: data.objs.filter((o) => o.t > 0).map((o) => [o.id, o.team, o.t]) })}`);
-    onData();
+    R.t = 0;
+    clearTrails();
+    R.parts.mp = data;
+    remodel();
+    if (R.autoplay && active() && !R.gate) setPlaying(true);
   }
 
   // ---------- the start gate: the replay waits for everything (positions, demo events, cooldowns and troopers) ----------
@@ -368,154 +359,37 @@
 
   // the demo events: the feed's soul bags, urn, rejuvenators, assists; casts, ult cooldowns
   function onEvents(ev, job) {
-    R.ev = ev;
     log(`demo events for ${R.id} in ${Date.now() - job.askedAt} ms: ${ev.kills.length} kills, ${ev.bags.length} soul bags, ` +
       `${ev.rejuv.length} rejuvenator rows, ${ev.bosses.length} bosses, ${ev.urn.length} urn rows, ${ev.casts.length} casts, ` +
       `${ev.ults.length} ult cooldowns, heights for ${ev.heights.size} heroes, ${ev.rifts.length} rifts, ` +
       `net worth ${ev.nw ? "yes" : "no"}, ${ev.zn.length} zipline nodes, paths for ${ev.paths ? ev.paths.size : 0} heroes (calib ${ev.calib})`);
-    derive(R.data);
-    buildRows(); // the rows hold the old ability records
-    buildTicks(); // the demo's rejuvenators, urn deliveries and exact kill times
-    clearFeed();
-    evStatus();
-    writeHud(true);
-    wakeLoop();
+    R.parts.ev = ev;
+    remodel();
   }
-  // the exact cooldowns, CD2|records|troopers or CD1|records; another text is from a page before them (the estimate stays)
-  function decodeCooldowns(text) {
-    const parts = text.split("|");
-    if (!(parts[0] === "CD1" && parts.length === 2) && !(parts[0] === "CD2" && parts.length === 3)) return "none";
-    const cd = decodeCd(`CD1|${parts[1]}`);
-    return cd && { cd, troopers: parts.length === 3 ? decodeTroopers(parts[2]) : null };
-  }
-  function onCooldowns({ cd, troopers }, job) {
-    R.cd = cd;
-    troops.data = troopers;
-    troops.key = "";
+  function onCooldowns(value, job) {
+    const { cd, troopers } = value;
     log(`exact cooldowns for ${R.id} in ${Date.now() - job.askedAt} ms: ${cd.size} ability / item records` +
-      (troops.data ? `; troopers: ${troops.data.tracks.length} tracks over ${troops.data.times.length} samples` : ""));
-    derive(R.data);
-    buildRows();
-    evStatus();
-    writeHud(true);
-    wakeLoop();
+      (troopers ? `; troopers: ${troopers.tracks.length} tracks over ${troopers.times.length} samples` : ""));
+    R.parts.cd = value;
+    remodel();
   }
   // The hero status spans. Nothing here may disturb the replay: a page without them, a failed or empty job leaves the
   // map and the rows as they are (no strip, no badge, no error).
   function onStatuses(st, job) {
-    R.st = st;
     log(`hero statuses for ${R.id} in ${Date.now() - job.askedAt} ms: ${st.count} spans, ${st.abil.length} abilities`);
     if (ok(UI.root)) UI.root.SetHasClass("RPStRows", st.count > 0);
-    evStatus();
-    writeHud(true);
-    wakeLoop();
+    R.parts.st = st;
+    remodel();
   }
-  // SP1|ids|records and SP2|ids|records (dps/v1 op st, version 1 and 2): ids = ability ids in base 36; records
-  // "slot.state.start.dur.ab.caster", times in match deciseconds (base 36), ab an index into ids and caster a slot (both
-  // empty when no ability was found). SP1: state 0 stun, 1 silence, 2 sleep, 3 cube, 4 ability movement, start the start.
-  // SP2: the state in base 36 (5 curse, 6 root, 7 hex, 8 chained, 9 eternal night, a dragged, b pulled down, c fear, d blind,
-  // e crow, f disarm, g bleed; d to g are ESTIMATED: their start is exact, their end the ability's base duration) and the
-  // start a gap from the same slot's previous record's start (the first from 0).
-  // -> { count, abil: [id], bySlot: Map slot -> [{ s, from, to, ab, by, tier, est }] } with times in seconds, ab the ability id
-  // ("" for none), by the caster's slot (0 for none), tier 0 cube, 1 ultimate, 2 game-changing, 3 other; sorted by from.
-  function decodeSt(text) {
-    const parts = String(text).split("|");
-    const v2 = parts[0] === "SP2";
-    if (parts.length !== 3 || (parts[0] !== "SP1" && !v2)) return null;
-    try {
-      const abil = parts[1].split(",").filter(Boolean).map((x) => String(parseInt(x, 36)));
-      const bySlot = new Map(), prev = new Map();
-      let count = 0;
-      for (const rec of parts[2].split(",")) {
-        if (!rec) continue;
-        const f = rec.split(".");
-        const slot = parseInt(f[0], 36), s = v2 ? parseInt(f[1], 36) : Number(f[1]), dur = parseInt(f[3], 36) / 10;
-        let from = parseInt(f[2], 36) / 10;
-        if (v2) { from += prev.get(slot) || 0; prev.set(slot, from); }
-        if (!(slot >= 1 && slot <= 12) || !(s >= 0 && s < (v2 ? ST_N : ST_N_SP1)) || !(from >= 0) || !(dur > 0)) continue;
-        const ab = f[4] !== "" && f[4] !== undefined ? abil[parseInt(f[4], 36)] || "" : "";
-        const by = f[5] ? parseInt(f[5], 36) || 0 : 0;
-        if (!bySlot.has(slot)) bySlot.set(slot, []);
-        bySlot.get(slot).push({ s, from, to: from + dur, ab, by, tier: stTier(s, ab), est: s >= ST_EST });
-        count++;
-      }
-      for (const list of bySlot.values()) list.sort((a, b) => a.from - b.from || a.to - b.to);
-      return { count, abil, bySlot };
-    } catch (e) {
-      return null;
-    }
-  }
-  // the spans of a hero active at t, the main one first: TIER (the cube 0, an ultimate 1, a game-changing ability 2, the rest
-  // 3), then how much the state disables (ST_SEV), then the later start. Tier 1 and 2 come from RP_TABLES.tiers (the span's
-  // ability), so an ultimate's slow beats a plain stun, and a cube beats everything.
-  const ST_N_SP1 = 5, ST_N = 17, ST_EST = 13;
+  // the statuses' classes, by state (pg_replay_model.js decodeSt)
   const ST_NAMES = ["Stun", "Silence", "Sleep", "Cube", "Move", "Curse", "Root", "Hex", "Chain", "Night", "Drag", "Pulldown", "Fear", "Blind", "Crow", "Disarm", "Bleed"];
-  // by state: 0 most disabling (stun, sleep, hex, fear, pulled down, dragged, curse, root, chained, silence, eternal night,
-  // ability movement, then the estimated blind, disarm, crow, bleed)
-  const ST_SEV = [0, 9, 1, 0, 11, 6, 7, 2, 8, 10, 5, 4, 3, 12, 14, 13, 15];
-  const ST_NONE = [];
-  const stTier = (s, ab) => (s === 3 ? 0 : (TABLES.tiers && TABLES.tiers[ab]) || 3);
-  const stOrder = (a, b) => a.tier - b.tier || ST_SEV[a.s] - ST_SEV[b.s] || b.from - a.from;
-  function statusAt(slot, t) {
-    const list = R.st && R.st.bySlot.get(slot);
-    if (!list) return ST_NONE;
-    let out = null;
-    for (const x of list) {
-      if (x.from > t) break;
-      if (t < x.to) (out || (out = [])).push(x);
-    }
-    if (!out) return ST_NONE;
-    if (out.length > 1) out.sort(stOrder);
-    return out;
-  }
   // an ability or item icon path of the generated tables, "" when there is none
   const stIcon = (id) => { const rec = id ? TABLES.abilities[id] || TABLES.items[id] : null; return rec && rec[0] ? rec[0] : ""; };
 
-  // CD1|slot.kind.id.d0.l0.d1.l1...: per record the windows in match deciseconds, base 36, d the gap from the window
-  // before's end (the first: from 0), l the length; kind 0..2 ability slots, 3 the ultimate, 4..7 those slots'
-  // recharges, 9 an active item (keyed with its id), 13 an item's recharges. -> Map key -> [{ s, e }] in seconds.
-  // Kind 20..23 (ability slot kind - 20, hpv2-store page of 2026-12-21): the charges left, slot.kind.id.d0.n0.d1.n1...
-  // (d the time from the change before, n the charges from then on) -> [{ t, n }].
-  function decodeCd(text) {
-    const parts = String(text).split("|");
-    if (parts.length !== 2 || parts[0] !== "CD1") return null;
-    const map = new Map();
-    try {
-      for (const rec of parts[1].split(",").filter(Boolean)) {
-        const f = rec.split(".");
-        const slot = Number(f[0]), kind = Number(f[1]), id = f[2];
-        if (!(slot >= 1 && slot <= 12) || !(kind >= 0)) continue;
-        if (kind >= 20 && kind <= 23) {
-          const steps = [];
-          let at = 0;
-          for (let k = 3; k + 1 < f.length; k += 2) {
-            at += parseInt(f[k], 36);
-            const n = parseInt(f[k + 1], 36);
-            if (n >= 0) steps.push({ t: at / 10, n });
-          }
-          map.set(`${slot}.${kind}`, steps);
-          continue;
-        }
-        const wins = [];
-        let end = 0;
-        for (let k = 3; k + 1 < f.length; k += 2) {
-          const s = end + parseInt(f[k], 36), e = s + parseInt(f[k + 1], 36);
-          if (!(e > s)) continue;
-          wins.push({ s: s / 10, e: e / 10 });
-          end = e;
-        }
-        map.set(kind === 9 || kind === 13 ? `${slot}.${kind}.${id}` : `${slot}.${kind}`, wins);
-      }
-    } catch (e) {
-      log(`CD decode: ${e}`);
-      return null;
-    }
-    return map;
-  }
   // the quiet line under the feed: what the feed is missing and why
   function evStatus() {
     const again = (what, job) => `${what} NOT REACHED · ASKING AGAIN IN ${clock(Math.max(0, Math.ceil((job.retryAt - Date.now()) / 1000)))} (${job.tries} / ${job.retries})`;
-    const ev = evJob.state, cd = cdJob.state;
+    const ev = evJob.state, cd = cdJob.state, est = R.data ? R.data.estimated : 0;
     let text = "";
     if (!R.data) text = "";
     else if (ev === "wait") text = `DEMO EVENTS: ${jobText(evJob)}`;
@@ -526,514 +400,20 @@
     else if (cd === "wait") text = `EXACT COOLDOWNS: ${jobText(cdJob)}`;
     else if (cd === "retry") text = again("EXACT COOLDOWNS", cdJob);
     else if (stJob.state === "wait") text = `HERO STATUSES: ${jobText(stJob)}`;
-    else if (R.estN > 0 && cd === "fail") text = "EXACT COOLDOWNS NOT REACHED: ~ MARKS AN ESTIMATE";
-    else if (R.estN > 0 && cd === "none") text = "THE REPLAY PAGE HAS NO EXACT COOLDOWNS: ~ MARKS AN ESTIMATE";
-    else if (R.estN > 0 && cd === "done") text = `NO COOLDOWN DATA IN THIS DEMO FOR ${R.estN} ABILITIES OR ITEMS: ~ MARKS AN ESTIMATE`;
+    else if (est > 0 && cd === "fail") text = "EXACT COOLDOWNS NOT REACHED: ~ MARKS AN ESTIMATE";
+    else if (est > 0 && cd === "none") text = "THE REPLAY PAGE HAS NO EXACT COOLDOWNS: ~ MARKS AN ESTIMATE";
+    else if (est > 0 && cd === "done") text = `NO COOLDOWN DATA IN THIS DEMO FOR ${est} ABILITIES OR ITEMS: ~ MARKS AN ESTIMATE`;
     setText(UI.evStatus, R.gate ? "" : text);
     if (ok(UI.evStatus)) UI.evStatus.SetHasClass("RPEvOn", !!text && !R.gate);
     gateUpdate();
     // (not while it asks again on its own: the page holds a failure 30 s, a click then would get the same)
     if (ok(UI.evRetry)) UI.evRetry.SetHasClass("RPEvRetryOn", !!R.data && ev === "fail");
   }
-  // EV1|calib|kills|bags|rejuv|bosses|urn|dict|casts|ults (dps/v1 op ev); times are match deciseconds. EV2 adds |Z:
-  // the heroes' heights, slot.s0.samples (2 base-36 digits a match second from s0: z = (value - 400) x 16). EV3 adds
-  // |RF|RP|NW: the rifts (n.emerge.warn.open.start.giveup.end.x.y.z.reward.trailTeam.trailGold.win.winT.disabled, -1
-  // for a time that never came), their capture state a second (n.s0.samples, 7 characters a second: each team's percent
-  // in 2 base-36 digits, each team's capturers in 1, flags 1 Amber blocked / 2 Sapphire / 3 both) and each team's net
-  // worth per 5 s (team.i0.samples, 4 base-36 digits a sample from bucket i0).
-  function decodeEv(text) {
-    const parts = String(text).split("|");
-    const v5 = parts.length === 16 && parts[0] === "EV5";
-    const v4 = v5 || (parts.length === 15 && parts[0] === "EV4");
-    const v3 = v4 || (parts.length === 14 && parts[0] === "EV3");
-    const v2 = v3 || (parts.length === 11 && parts[0] === "EV2");
-    if (!v2 && (parts.length !== 10 || parts[0] !== "EV1")) return null;
-    const rows = (s) => s.split(",").filter(Boolean).map((r) => r.split("."));
-    const n = Number;
-    const slotOf = (c) => parseInt(c, 36);
-    try {
-      const kills = rows(parts[2]).map((f) => ({ t: n(f[0]) / 10, victim: n(f[1]), killer: n(f[2]),
-        assists: (f[3] || "").split("").map(slotOf).filter((s) => s >= 1 && s <= 12), gold: n(f[4]) || 0, ability: f[5] || "0",
-        fb: f[6] === "1" }));
-      const bags = rows(parts[3]).map((f) => ({ t: n(f[0]) / 10, picker: n(f[1]), owner: n(f[2]), gold: n(f[3]) || 0 }));
-      const rejuv = rows(parts[4]).map((f) => ({ t: n(f[0]) / 10, slot: n(f[1]), type: n(f[2]), team: n(f[3]), killTeam: n(f[4]) }));
-      const bosses = rows(parts[5]).map((f) => ({ t: n(f[0]) / 10, cls: n(f[1]), team: n(f[2]), mask: f[3] === "" ? -1 : n(f[3]),
-        killer: n(f[4]), gold: n(f[5]) || 0 }));
-      const urn = rows(parts[6]).map((f) => ({ t: n(f[0]) / 10, kind: f[1], x: n(f[2]), y: n(f[3]),
-        u: 0.5 + n(f[2]) / WORLD, v: 0.5 - n(f[3]) / WORLD }));
-      const dict = parts[7].split(",").filter(Boolean);
-      const casts = rows(parts[8]).map((f) => ({ t: n(f[0]) / 10, slot: n(f[1]), id: dict[n(f[2])] || "0" }));
-      const ults = rows(parts[9]).map((f) => ({ slot: n(f[0]), s: n(f[1]) / 10, e: n(f[2]) / 10 })).filter((u) => u.e > u.s);
-      for (const list of [kills, bags, rejuv, bosses, urn, casts]) list.sort((a, b) => a.t - b.t);
-      const heights = new Map();
-      if (v2) {
-        for (const f of rows(parts[10])) {
-          const s = f[2] || "", z = new Float32Array(s.length >> 1);
-          for (let i = 0; i < z.length; i++) z[i] = (parseInt(s.substr(2 * i, 2), 36) - 400) * 16;
-          if (z.length) heights.set(n(f[0]), { s0: n(f[1]), z });
-        }
-      }
-      const rifts = [];
-      let nw = null;
-      if (v3) {
-        const tm = (x) => (n(x) < 0 ? -1 : n(x) / 10);
-        for (const f of rows(parts[11])) {
-          rifts.push({ n: n(f[0]), emerge: tm(f[1]), warn: tm(f[2]), open: tm(f[3]), start: tm(f[4]), end: tm(f[6]),
-            z: n(f[9]), u: 0.5 + n(f[7]) / WORLD, v: 0.5 - n(f[8]) / WORLD, reward: n(f[10]) || 0, win: n(f[13]),
-            winT: tm(f[14]), s0: -1, prog: "" });
-        }
-        for (const f of rows(parts[12])) {
-          const r = rifts.find((q) => q.n === n(f[0]));
-          if (r && f[2] && f[2].length % 7 === 0) { r.s0 = n(f[1]); r.prog = f[2]; }
-        }
-        const teams = [null, null];
-        for (const f of rows(parts[13])) if ((f[0] === "0" || f[0] === "1") && f[2] && f[2].length % 4 === 0) teams[n(f[0])] = { i0: n(f[1]), s: f[2] };
-        if (teams[0] && teams[1]) nw = teams;
-      }
-      // EV4 |ZN: the zipline nodes, lane.node.x.y.z then (match deciseconds, owner 0 / 1 / 2 nobody) pairs
-      const zn = [];
-      if (v4) {
-        for (const f of rows(parts[14])) {
-          if (f.length < 7) continue;
-          const tl = [];
-          for (let k = 5; k + 1 < f.length; k += 2) tl.push([n(f[k]) / 10, clamp(n(f[k + 1]), 0, 2)]);
-          zn.push({ lane: n(f[0]), node: n(f[1]), x: n(f[2]), y: n(f[3]), z: n(f[4]), tl });
-        }
-      }
-      return { calib: parts[1], kills, bags, rejuv, bosses, urn, dict, casts, ults, heights, rifts, nw, zn, zipMap: null,
-        paths: v5 ? decodePaths(parts[15]) : null };
-    } catch (e) {
-      log(`EV1 decode: ${e}`);
-      return null;
-    }
-  }
-  // EV5 |PT: per slot "slot.keys", varints of 5 bits (32 = more follows) in the B64 alphabet: the first key t, zz(x),
-  // zz(y), zz(z), each next dt * 2 + cut, zz(dx), zz(dy), zz(dz); t in 1/8 s, x y in 4 world units, z in 8; cut: no
-  // line from the key before. -> Map slot -> { t (s), u, v (map), z (world), cut }
-  function decodePaths(section) {
-    const out = new Map();
-    for (const rec of section.split(",")) {
-      const dot = rec.indexOf(".");
-      if (dot < 1) continue;
-      const nums = [];
-      let val = 0, mul = 1;
-      for (let i = dot + 1; i < rec.length; i++) {
-        const d = B64V[rec.charCodeAt(i)];
-        if (!(d >= 0)) { nums.length = 0; break; }
-        val += (d & 31) * mul;
-        if (d & 32) mul *= 32; else { nums.push(val); val = 0; mul = 1; }
-      }
-      const n = nums.length >> 2;
-      if (!n || nums.length % 4) continue;
-      const tr = { t: new Float64Array(n), u: new Float32Array(n), v: new Float32Array(n), z: new Float32Array(n), cut: new Uint8Array(n) };
-      const zz = (x) => (x % 2 ? -(x + 1) / 2 : x / 2);
-      let t = 0, x = 0, y = 0, z = 0;
-      for (let k = 0; k < n; k++) {
-        const a = nums[4 * k];
-        if (k) { t += Math.floor(a / 2); tr.cut[k] = a % 2; } else { t = a; tr.cut[k] = 1; }
-        x += zz(nums[4 * k + 1]); y += zz(nums[4 * k + 2]); z += zz(nums[4 * k + 3]);
-        tr.t[k] = t / 8;
-        tr.u[k] = 0.5 + x * 4 / WORLD;
-        tr.v[k] = 0.5 - y * 4 / WORLD;
-        tr.z[k] = z * 8;
-      }
-      out.set(Number(rec.slice(0, dot)), tr);
-    }
-    return out;
-  }
-  // the demo's path of a slot at t: [u, v, z] on a curve through the keys around t, the key before a cut held until
-  // the cut (a teleport), null outside the path or in a gap (dead)
-  const PATH_HOLD = 0.25; // s: a cut this close after its key is a teleport, a longer one a gap
-  const PATH_TAN_MAX = 3; // a key's speed: at most this x the slower of its two chords
-  // the path's velocity at key k, world units a second [x, y, z]
-  function pathTangent(tr, k) {
-    const n = tr.t.length;
-    const prev = k > 0 && !tr.cut[k] ? k - 1 : -1, next = k + 1 < n && !tr.cut[k + 1] ? k + 1 : -1;
-    const chord = (a, b) => {
-      const h = tr.t[b] - tr.t[a];
-      return [(tr.u[b] - tr.u[a]) * WORLD / h, -(tr.v[b] - tr.v[a]) * WORLD / h, (tr.z[b] - tr.z[a]) / h];
-    };
-    if (prev < 0 && next < 0) return [0, 0, 0];
-    if (prev < 0) return chord(k, next);
-    if (next < 0) return chord(prev, k);
-    const a = chord(prev, k), b = chord(k, next);
-    if (a[0] * b[0] + a[1] * b[1] <= 0) return [0, 0, 0];
-    const m = chord(prev, next);
-    const cap = PATH_TAN_MAX * Math.min(Math.hypot(a[0], a[1], a[2]), Math.hypot(b[0], b[1], b[2]));
-    const len = Math.hypot(m[0], m[1], m[2]);
-    return len > cap ? m.map((x) => x * cap / len) : m;
-  }
-  function pathAt(slot, t) {
-    const tr = R.ev && R.ev.paths ? R.ev.paths.get(slot) : null;
-    if (!tr) return null;
-    const n = tr.t.length;
-    if (t < tr.t[0] || t > tr.t[n - 1]) return null;
-    let lo = 0, hi = n - 1;
-    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (tr.t[mid] <= t) lo = mid; else hi = mid; }
-    if (tr.t[lo] > t) return null;
-    const j = Math.min(lo + 1, n - 1);
-    if (j === lo || t === tr.t[lo]) return [tr.u[lo], tr.v[lo], tr.z[lo]];
-    if (tr.cut[j]) return tr.t[j] - tr.t[lo] > PATH_HOLD ? null : [tr.u[lo], tr.v[lo], tr.z[lo]];
-    const h = tr.t[j] - tr.t[lo], s = (t - tr.t[lo]) / h, s2 = s * s, s3 = s2 * s;
-    const h00 = 2 * s3 - 3 * s2 + 1, h10 = (s3 - 2 * s2 + s) * h, h01 = 3 * s2 - 2 * s3, h11 = (s3 - s2) * h;
-    const m0 = pathTangent(tr, lo), m1 = pathTangent(tr, j);
-    return [tr.u[lo] * h00 + tr.u[j] * h01 + (m0[0] * h10 + m1[0] * h11) / WORLD,
-      tr.v[lo] * h00 + tr.v[j] * h01 - (m0[1] * h10 + m1[1] * h11) / WORLD,
-      tr.z[lo] * h00 + tr.z[j] * h01 + m0[2] * h10 + m1[2] * h11];
-  }
-  // a hero's world height at match time t (the demo's path, else its heights once a second eased between), or null
-  // without the demo's
-  function heroZ(slot, t) {
-    const at = pathAt(slot, t);
-    if (at) return at[2];
-    const hz = R.ev && R.ev.heights ? R.ev.heights.get(slot) : null;
-    if (!hz) return null;
-    const i = clamp(t - hz.s0, 0, hz.z.length - 1), k = Math.floor(i), f = i - k;
-    return k + 1 < hz.z.length ? hz.z[k] + (hz.z[k + 1] - hz.z[k]) * f : hz.z[k];
-  }
   function loadFailed(kind) {
     const text = kind === "missing" ? "DEADLOCK-API DOES NOT HAVE THIS MATCH'S POSITIONS YET. TRY AGAIN LATER"
       : kind === "old" ? "THE REPLAY PAGE IS OUT OF DATE. TRY AGAIN LATER"
         : "DEADLOCK-API NOT REACHED. TRY AGAIN LATER";
     status(text, -1);
-  }
-  // RP1|duration|interval|players|deaths|objectives|positions (see dps/v1 replayText)
-  function decode(text) {
-    const parts = String(text).split("|");
-    const v2 = parts.length === 9 && (parts[0] === "RP2" || parts[0] === "RP3");
-    if (!v2 && (parts.length !== 7 || parts[0] !== "RP1")) return null;
-    const dur = Number(parts[1]), iv = Number(parts[2]) || 1;
-    const players = parts[3].split(",").filter(Boolean).map((s) => {
-      const f = s.split(".").map(Number);
-      return { slot: f[0], hero: f[1], team: f[2] === 1 ? 1 : 0, account: f[3], n: f[4] | 0 };
-    });
-    if (!players.length || !(dur > 0)) return null;
-    const pos = parts[6];
-    let off = 0;
-    for (const p of players) {
-      if (off + p.n * 5 > pos.length) return null;
-      p.x = new Float32Array(p.n);
-      p.y = new Float32Array(p.n);
-      p.hp = new Uint8Array(p.n);
-      for (let s = 0; s < p.n; s++, off += 5) {
-        const a = B64V[pos.charCodeAt(off)], b = B64V[pos.charCodeAt(off + 1)], c = B64V[pos.charCodeAt(off + 2)],
-          d = B64V[pos.charCodeAt(off + 3)], h = B64V[pos.charCodeAt(off + 4)];
-        if ((a | b | c | d | h) < 0) return null;
-        p.x[s] = (a * 64 + b) / 4095;
-        p.y[s] = (c * 64 + d) / 4095;
-        p.hp[s] = h;
-      }
-      p.deaths = [];
-      p.kills = [];
-      p.runs = []; // [dead from s, alive again at s]
-      let from = -1;
-      for (let s = 0; s < p.n; s++) {
-        if (!p.hp[s] && from < 0) from = s;
-        if (p.hp[s] && from >= 0) { p.runs.push([from * iv, s * iv]); from = -1; }
-      }
-      if (from >= 0) p.runs.push([from * iv, Infinity]);
-    }
-    if (off !== pos.length) return null;
-    const bySlot = new Map(players.map((p) => [p.slot, p]));
-    const deaths = parts[4].split(",").filter(Boolean).map((s) => {
-      const f = s.split(".").map(Number);
-      return { victim: f[0], t: f[1], killer: f[2], u: 0.5 + f[3] / WORLD, v: 0.5 - f[4] / WORLD };
-    }).filter((d) => bySlot.has(d.victim)).sort((a, b) => a.t - b.t);
-    for (const d of deaths) {
-      bySlot.get(d.victim).deaths.push(d.t);
-      if (bySlot.has(d.killer) && d.killer !== d.victim) bySlot.get(d.killer).kills.push(d.t);
-      d.team = bySlot.get(d.victim).team;
-    }
-    const objs = parts[5].split(",").filter(Boolean).map((s) => {
-      const f = s.split(".").map(Number);
-      return { id: f[0], team: f[1], t: f[2] };
-    });
-    players.sort((a, b) => a.team - b.team || a.slot - b.slot);
-    // RP2: every items[] row (abilities and shop items) and the mid-boss kills
-    for (const p of players) p.buys = [];
-    const midboss = [];
-    if (v2) {
-      for (const s of parts[7].split(",")) {
-        if (!s) continue;
-        const f = s.split(".");
-        const p = bySlot.get(Number(f[0]));
-        if (p) p.buys.push({ t: Number(f[1]), id: f[2], up: f[3], sold: Number(f[4]) || 0, info: Number(f[5]) || 0 });
-      }
-      for (const s of parts[8].split(",")) {
-        if (!s) continue;
-        const f = s.split(".").map(Number);
-        midboss.push({ t: f[0], killed: f[1], claimed: f[2] });
-      }
-      midboss.sort((a, b) => a.t - b.t);
-    }
-    return { dur, iv, players, deaths, objs, bySlot, midboss, v2 };
-  }
-  // a player at match second t: { u, v, hp (0..1) } or null while dead / before the path starts. The demo's path (8
-  // keys a second where needed) when it has him, else the metadata's samples, a second apart.
-  function sampleAt(p, t) {
-    const s = t / R.data.iv;
-    if (s < 0 || p.n < 1) return null;
-    let i = Math.floor(s);
-    if (i >= p.n - 1) i = p.n - 1;
-    const tr = R.ev && R.ev.paths ? R.ev.paths.get(p.slot) : null;
-    if (tr && t >= tr.t[0] && t <= tr.t[tr.t.length - 1]) {
-      // inside the demo's path a gap is death (its rows are the alive ones)
-      const at = pathAt(p.slot, t);
-      return at ? { u: at[0], v: at[1], hp: (p.hp[i] || p.hp[Math.min(p.n - 1, i + 1)] || 63) / 63 } : null;
-    }
-    if (!p.hp[i]) return null;
-    let j = Math.min(i + 1, p.n - 1);
-    let f = Math.min(s - i, 1);
-    if (!p.hp[j] || Math.abs(p.x[j] - p.x[i]) + Math.abs(p.y[j] - p.y[i]) > JUMP) { j = i; f = 0; }
-    return { u: p.x[i] + (p.x[j] - p.x[i]) * f, v: p.y[i] + (p.y[j] - p.y[i]) * f, hp: p.hp[i] / 63 };
-  }
-  const countTo = (list, t) => { let n = 0; for (const x of list) if (x <= t) n++; return n; };
-  function respawnIn(p, t) {
-    for (const [a, b] of p.runs) if (t >= a && t < b) return b - t;
-    return 0;
-  }
-
-  // ---------- derived timelines: abilities, items, feed, mid-boss, bridge buffs, urn, buildings ----------
-  // RP_TABLES (pg_replay_tables.js, generated from the game's vdata): heroes -> four ability ids, ability and item records.
-  const TABLES = (typeof RP_TABLES === "object" && RP_TABLES) || { heroes: {}, abilities: {}, items: {} };
-  const OBJ_KIND = { 1: "t1", 3: "t1", 4: "t1", 5: "t2", 7: "t2", 8: "t2", 9: "titan", 0: "titan", 10: "shrine", 11: "shrine",
-    12: "base", 14: "base", 15: "base" };
-  const OBJ_LANE = { 1: 1, 5: 1, 12: 1, 3: 4, 7: 4, 14: 4, 4: 6, 8: 6, 15: 6 };
-  const lastAtOrBefore = (list, t) => { let r = -1; for (const x of list) { if (x <= t) r = x; else break; } return r; };
-  function derive(data) {
-    const ev = R.ev;
-    const place = [0, 0];
-    for (const p of data.players) {
-      p.color = p.team * 6 + Math.min(5, place[p.team]++);
-      const ids = TABLES.heroes[String(p.hero)] || [];
-      p.abil = [0, 1, 2, 3].map((i) => {
-        const id = ids[i] || "";
-        const rec = TABLES.abilities[id] || null;
-        // an ability's items[] rows: upgrade_info >> 16 is the mask (1 << level) - 1 (level 1 = unlocked, 4 = all three
-        // upgrades); a row can be missing, so the level is the mask's, not a count of rows
-        const steps = p.buys.filter((b) => b.id === id).map((b) => [b.t, popcount(b.info >>> 16)]).sort((a, b) => a[0] - b[0]);
-        // T: [cast delay, channel, cooldown from the channel's end, lockout between charges, channel x duration bonus]
-        const T = rec && Array.isArray(rec[3]) ? rec[3] : [0, 0, 0, 0, 0];
-        // charges: a number, or [l1..l4] when an upgrade adds charges (gen-replay-tables.py)
-        return { id, img: rec ? rec[0] : "", cds: rec ? rec[1] : [0, 0, 0, 0], charges: rec ? rec[2] : 1, T, steps, casts: [], cd: null, rc: null,
-          chg: null };
-      });
-      p.items = p.buys.filter((b) => TABLES.items[b.id]).map((b) => {
-        const r = TABLES.items[b.id];
-        // M: [cooldown reduction %, item cooldown reduction %, ultimate cooldown reduction %, ability duration %, bonus charges]
-        return { id: b.id, t: b.t, sold: b.sold, img: r[0], cat: r[1], tier: r[2], cd: r[3], M: Array.isArray(r[4]) ? r[4] : null, casts: [], cdw: null };
-      }).sort((a, b) => a.cat - b.cat || a.t - b.t);
-      p.ults = [];
-    }
-    if (ev) {
-      for (const c of ev.casts) {
-        const p = data.bySlot.get(c.slot);
-        if (!p) continue;
-        const a = p.abil.find((x) => x.id === c.id);
-        if (a) a.casts.push(c.t);
-        else for (const it of p.items) if (it.id === c.id) it.casts.push(c.t);
-      }
-      for (const u of ev.ults) { const p = data.bySlot.get(u.slot); if (p) p.ults.push(u); }
-      for (const p of data.players) {
-        const ua = p.abil[3];
-        p.ults = cdWindows(p.ults.map((u) => [u.s, u.e]), ua ? Math.max(...ua.cds) : 0);
-      }
-    }
-    // the exact windows (relay op ev version 5, CD): per ability slot, its recharges, per active item
-    const cd = R.cd;
-    if (cd) {
-      for (const p of data.players) {
-        p.abil.forEach((a, i) => {
-          a.cd = cd.get(`${p.slot}.${i}`) || null;
-          a.rc = cd.get(`${p.slot}.${i + 4}`) || null;
-          a.chg = cd.get(`${p.slot}.${i + 20}`) || null;
-        });
-        for (const it of p.items) { const w = cd.get(`${p.slot}.9.${it.id}`); it.cdw = w || null; }
-      }
-    }
-    estimateCount(data);
-    data.feed = buildFeed(data, ev);
-    data.mid = midbossTimeline(data, ev);
-    data.bridges = BRIDGES.map((uv) => bridgeTimeline(data, uv, ev));
-    data.urn = urnTimeline(data, ev);
-    data.bdown = buildingDowns(data, ev);
-    log(`derived: ${data.feed.length} feed rows, ${data.mid.kills.length} mid-boss kills, ` +
-      `${data.bridges.map((b) => b.takes.length).join("+")} bridge buffs taken, ${data.urn.length} urn spans` +
-      `, abilities known for ${data.players.filter((p) => p.abil.some((a) => a.img)).length}/12 heroes`);
-  }
-  // the abilities and active items that were cast but have no exact cooldown (the demo has no table for them, or no cooldown job
-  // answered): they show the estimate, and the status line counts them
-  function estimateCount(data) {
-    let n = 0;
-    for (const p of data.players) {
-      p.abil.forEach((a, i) => { if (a.casts.length && !(a.cd || a.rc || a.chg) && !(i === 3 && p.ults.length) && a.cds.some((c) => c > 0)) n++; });
-      for (const it of p.items) if (it.casts.length && !it.cdw && it.cd > 0) n++;
-    }
-    R.estN = n;
-  }
-  // The controller's ultimate rows (EV, no ticks) -> cooldown windows, used only without CD1 kind 3: a row starting at
-  // or after the previous end is a new cast, the rows between rescale it; a merge never outgrows the longest cooldown + 5 s.
-  function cdWindows(rows, longest) {
-    const out = [];
-    const cap = longest > 0 ? longest + 5 : Infinity;
-    let prevE = null;
-    for (const [s, e] of rows) {
-      if (!(e > s)) continue;
-      const last = out[out.length - 1];
-      if (prevE === null || s >= prevE - 0.01) out.push({ s, e });
-      else if (e - last.s <= cap) last.e = e;
-      else out.push({ s: Math.max(s, last.e), e });
-      prevE = e;
-    }
-    return out.filter((w) => w.e > w.s);
-  }
-  const teamOf = (data, slot) => { const p = data.bySlot.get(slot); return p ? p.team : -1; };
-  const popcount = (n) => { let c = 0; for (let x = n >>> 0; x; x >>>= 1) c += x & 1; return c; };
-  // an ability's level (0 = not learned, 1..4) at t
-  function levelAt(a, t) {
-    let lv = 0;
-    for (const [at, l] of a.steps) { if (at > t) break; if (l > lv) lv = l; }
-    return Math.min(lv, 4);
-  }
-  function buildFeed(data, ev) {
-    const rows = [];
-    if (ev && ev.kills.length) {
-      for (const k of ev.kills) rows.push({ t: k.t, kind: "kill", killer: k.killer, victim: k.victim, assists: k.assists,
-        gold: k.gold, ability: k.ability, fb: k.fb });
-    } else {
-      for (const d of data.deaths) rows.push({ t: d.t, kind: "kill", killer: d.killer !== d.victim ? d.killer : 0, victim: d.victim,
-        assists: [], gold: 0, ability: "0", fb: false });
-    }
-    const evObjs = ev ? ev.bosses.filter((b) => BOSS_CLASS[b.cls]) : [];
-    if (evObjs.length) {
-      for (const b of evObjs) rows.push({ t: b.t, kind: "obj", obj: BOSS_CLASS[b.cls], team: b.team, lane: OBJ_LANE[b.mask] || 0,
-        killer: b.killer, gold: b.gold });
-    } else {
-      for (const o of data.objs) if (o.t > 0 && o.id !== 0 && OBJ_KIND[o.id])
-        rows.push({ t: o.t, kind: "obj", obj: OBJ_KIND[o.id], team: o.team, lane: OBJ_LANE[o.id] || 0, killer: 0, gold: 0 });
-    }
-    const evMid = ev ? ev.bosses.filter((b) => b.cls === 8) : [];
-    if (evMid.length) for (const b of evMid) rows.push({ t: b.t, kind: "mid", killer: b.killer, team: teamOf(data, b.killer) });
-    else for (const m of data.midboss) rows.push({ t: m.t, kind: "mid", killer: 0, team: m.killed });
-    if (ev) {
-      for (const j of ev.rejuv) if (j.type === 4) rows.push({ t: j.t, kind: "rejuv", slot: j.slot, stolen: j.team !== j.killTeam && j.killTeam <= 1 });
-      for (const b of ev.bags) rows.push({ t: b.t, kind: "bag", picker: b.picker, owner: b.owner, gold: b.gold,
-        stolen: teamOf(data, b.picker) !== teamOf(data, b.owner) });
-    }
-    // urnTimeline adds the urn rows and sorts
-    return rows.sort((a, b) => a.t - b.t);
-  }
-  function midbossTimeline(data, ev) {
-    const evMid = ev ? ev.bosses.filter((b) => b.cls === 8).map((b) => b.t) : [];
-    const kills = evMid.length ? evMid : data.midboss.map((m) => m.t);
-    const back = kills.map((t, k) => t + MIDBOSS_RESPAWN(k));
-    // rejuvenator crystals: the claims (RejuvStatus type 4) after each kill, until the next spawn
-    const claims = kills.map((t, k) => (ev ? ev.rejuv.filter((j) => j.type === 4 && j.t >= t && j.t < back[k]).map((j) => j.t) : []));
-    return { kills, back, claims };
-  }
-  // A buff waits on each bridge from 5:00, every 5:00 (citadel_item_powerup_spawner). With the demo: exactly while its
-  // powerup is active ("b1" / "b0" rows within BRIDGE_DEMO of the spawner; who took it is not shown, the demo does not
-  // say). Without the demo (the metadata has no pickup times) it is a guess: taken when a hero's path first passes
-  // within BRIDGE_TAKE of the spawner after it spawned.
-  function bridgeTimeline(data, uv, ev) {
-    const takes = []; // [spawn, taken, slot]
-    if (ev) {
-      let on = -1;
-      for (const e of ev.urn) {
-        if ((e.kind !== "b1" && e.kind !== "b0") || Math.hypot(e.u - uv[0], e.v - uv[1]) > BRIDGE_DEMO) continue;
-        if (e.kind === "b1" && on < 0) on = e.t;
-        else if (e.kind === "b0" && on >= 0) { takes.push([on, e.t, 0]); on = -1; }
-      }
-      if (on >= 0) takes.push([on, Infinity, 0]);
-      if (takes.length) return { uv, takes, demo: true };
-    }
-    for (let T = BRIDGE_FIRST; T < data.dur; T += BRIDGE_EVERY) {
-      if (takes.length && takes[takes.length - 1][1] > T) continue; // still waiting from an earlier spawn
-      let best = Infinity, who = 0;
-      for (const p of data.players) {
-        const iv = data.iv;
-        for (let s = Math.floor(T / iv); s < p.n - 1 && s * iv < best; s++) {
-          if (!p.hp[s] || !p.hp[s + 1]) continue;
-          const ax = p.x[s], ay = p.y[s], bx = p.x[s + 1], by = p.y[s + 1];
-          if (Math.abs(bx - ax) + Math.abs(by - ay) > JUMP) continue;
-          const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
-          const f = L > 0 ? clamp(((uv[0] - ax) * dx + (uv[1] - ay) * dy) / L, 0, 1) : 0;
-          if (Math.hypot(ax + dx * f - uv[0], ay + dy * f - uv[1]) < BRIDGE_TAKE) {
-            const when = Math.max(T, (s + f) * iv);
-            if (when < best) { best = when; who = p.slot; }
-            break;
-          }
-        }
-      }
-      takes.push([T, best, who]);
-    }
-    return { uv, takes };
-  }
-  // The urn (demo only): on the ground from a spawn ("s") or a drop ("d0" / "d1") until its entity is deleted ("p"); carried
-  // from "c<slot>" (the carrier's own pawn flag, set on the delete's tick) to "e<slot>.<how>" (how 1 returned, 2 dropped,
-  // 0 ended for a reason the demo does not give). Nothing is inferred: without "c" rows nobody is shown carrying it, and a
-  // return names its carrier only from "e" (the older "r" row is ignored). -> [{ from, to, u, v, carrier }] (0 = ground)
-  function urnTimeline(data, ev) {
-    const spans = [];
-    if (!ev) return spans;
-    let ground = null, carried = null;
-    const endGround = (t) => { if (ground) { spans.push(Object.assign(ground, { to: t })); ground = null; } };
-    const endCarry = (t) => { if (carried) { spans.push(Object.assign(carried, { to: t })); carried = null; } };
-    const slotIn = (k) => { const s = Number(k.slice(1)); return s >= 1 && s <= 12 ? s : 0; };
-    for (const e of ev.urn) {
-      const k = e.kind || "";
-      if (k === "s" || k === "d0" || k === "d1") {
-        endGround(e.t);
-        endCarry(e.t);
-        ground = { from: e.t, u: e.u, v: e.v, carrier: 0 };
-      } else if (k === "p") {
-        endGround(e.t);
-      } else if (/^c\d+$/.test(k)) {
-        const who = slotIn(k);
-        endGround(e.t);
-        endCarry(e.t);
-        if (who) {
-          carried = { from: e.t, u: e.u, v: e.v, carrier: who };
-          data.feed.push({ t: e.t, kind: "urnTake", slot: who });
-        }
-      } else if (/^e\d+$/.test(k)) {
-        const who = slotIn(k);
-        if (carried && carried.carrier === who) endCarry(e.t);
-        if (who && e.x === 1) data.feed.push({ t: e.t, kind: "urnReturn", slot: who, team: teamOf(data, who), gold: 0 });
-        else if (who && e.x === 2) data.feed.push({ t: e.t, kind: "urnDrop", slot: who });
-      }
-    }
-    endGround(Infinity);
-    endCarry(Infinity);
-    data.feed.sort((a, b) => a.t - b.t);
-    return spans;
-  }
-  // when each BUILDINGS entry went down (Infinity = standing). Base Guardians come in pairs under one objective id: with
-  // the demo the first kill goes to the one nearer its killer; without it both fall at the metadata time.
-  function buildingDowns(data, ev) {
-    const down = BUILDINGS.map(() => Infinity);
-    BUILDINGS.forEach(([team, kind, id], i) => {
-      for (const o of data.objs) if (o.id === id && o.team === team && o.t > 0) down[i] = o.t;
-    });
-    const evBase = ev ? ev.bosses.filter((b) => b.cls === 30 && b.mask >= 0) : [];
-    const groups = new Map();
-    for (const b of evBase) {
-      const k = `${b.team}.${b.mask}`;
-      if (!groups.has(k)) groups.set(k, []);
-      groups.get(k).push(b);
-    }
-    for (const kills of groups.values()) {
-      const pair = BUILDINGS.map((x, i) => i).filter((i) => BUILDINGS[i][1] === "base" && BUILDINGS[i][2] === kills[0].mask && BUILDINGS[i][0] === kills[0].team);
-      if (pair.length !== 2) continue;
-      const first = kills[0];
-      const killer = data.bySlot.get(first.killer);
-      const s = killer ? sampleAt(killer, first.t) : null;
-      const [a, c] = pair;
-      const nearA = !s || Math.hypot(BUILDINGS[a][3] - s.u, BUILDINGS[a][4] - s.v) <= Math.hypot(BUILDINGS[c][3] - s.u, BUILDINGS[c][4] - s.v);
-      down[nearA ? a : c] = first.t;
-      down[nearA ? c : a] = kills.length > 1 ? kills[1].t : Infinity;
-    }
-    return down;
   }
   // dl_midtown's collision mesh as VOL.layers world-height layers (gen-replay-volume.py), one panel each at
   // the layer's top: a bare Image (no wrapping Panel: a transformed Panel with children is rasterised into its own
@@ -1067,107 +447,7 @@
     img.style.washColor = volWash(G);
     view.leaves.push({ panel: img, h: VOL.z0 + VOL.dz * (G + 1) - Z_REF, G, shown: true, k });
   }
-  const zip = { lanes: [], key: "", ownT: -1, ownEv: null, own: null };
-  // per cable: its points (u, v, world z) and its stretches' zones
-  function zipPrep() {
-    zip.lanes = ZIPS.map((z) => ({ lane: z.lane, pts: z.pts, n: z.pts.length / 3, zone: z.zone, zones: z.zones }));
-    zip.own = null;
-    zip.key = "";
-  }
-  // a building is down at t (the demo's BossKilledEvent times, else the objectives' kill times)
-  function buildingDown(i, t) {
-    const data = R.data;
-    if (!data) return false;
-    if (data.bdown) return t >= data.bdown[i];
-    const b = BUILDINGS[i];
-    for (const e of data.objs) if (e.id === b[2] && e.team === b[0] && e.t > 0 && e.t <= t) return true;
-    return false;
-  }
-  // a cable zone's guard [team, kind, lane] is down: its building (a base pair: both)
-  function guardDown(g, t) {
-    let any = false;
-    for (let i = 0; i < BUILDINGS.length; i++) {
-      const b = BUILDINGS[i];
-      if (b[0] !== g[0] || b[1] !== g[1] || b[5] !== g[2]) continue;
-      if (!buildingDown(i, t)) return false;
-      any = true;
-    }
-    return any;
-  }
-  // who controls each zone of each cable at t: 0 the Hidden King, 1 the Archmother, 2 nobody (between the Guardians
-  // while both stand). A team's stretch goes to the enemy once one of its guards falls; the middle goes to the team
-  // whose Guardian still stands.
-  function zipControl(t) {
-    return zip.lanes.map((l) => l.zones.map(([own, guards]) => {
-      if (own < 2) return guards.some((g) => guardDown(g, t)) ? 1 - own : own;
-      const d0 = guards.some((g) => g[0] === 0 && guardDown(g, t)), d1 = guards.some((g) => g[0] === 1 && guardDown(g, t));
-      return d0 && !d1 ? 1 : d1 && !d0 ? 0 : 2;
-    }));
-  }
-  // The demo's zipline nodes (EV4 ZN) matched to the cables: per cable, for each stretch the node nearest its middle
-  // (world units, height included) and the node's owner timeline; cached on R.ev. null without them.
-  function zipDemo() {
-    const ev = R.ev;
-    if (!ev || !ev.zn || !ev.zn.length || !zip.lanes.length) return null;
-    if (ev.zipMap && ev.zipMap.lanes === zip.lanes) return ev.zipMap;
-    const map = { lanes: zip.lanes, seg: [], times: [] };
-    for (const l of zip.lanes) {
-      const nodes = ev.zn.filter((nd) => nd.lane === l.lane);
-      const seg = new Array(l.n - 1).fill(null);
-      if (nodes.length) {
-        for (let i = 0; i + 1 < l.n; i++) {
-          const x = ((l.pts[3 * i] + l.pts[3 * i + 3]) / 2 - 0.5) * WORLD, y = (0.5 - (l.pts[3 * i + 1] + l.pts[3 * i + 4]) / 2) * WORLD;
-          const z = (l.pts[3 * i + 2] + l.pts[3 * i + 5]) / 2;
-          let best = null, bd = Infinity;
-          for (const nd of nodes) {
-            const d = (nd.x - x) ** 2 + (nd.y - y) ** 2 + (nd.z - z) ** 2;
-            if (d < bd) { bd = d; best = nd; }
-          }
-          seg[i] = best;
-        }
-      }
-      map.seg.push(seg);
-    }
-    for (const nd of ev.zn) for (const [T] of nd.tl) map.times.push(T);
-    map.times.sort((a, b) => a - b);
-    ev.zipMap = map;
-    return map;
-  }
-  // who can ride each stretch of each cable at t (0 the Hidden King, 1 the Archmother, 2 nobody), and a key that
-  // changes only when that does: the demo's node owners when it has them (the push of the troopers, user 2026-12-20:
-  // "the zip line did not get updated when the minion is pushed"), else the Guardians' and Walkers' deaths
-  // (zipControl); a cable the demo has no nodes for falls back too
-  // (the last entry of a sorted [time, ...] list at or before t, by halves: a real match has thousands of changes)
-  function atOrBefore(list, t, key) {
-    let lo = 0, hi = list.length - 1, k = -1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (key(list[mid]) <= t) { k = mid; lo = mid + 1; } else hi = mid - 1;
-    }
-    return k;
-  }
-  function zipOwners(t) {
-    if (zip.ownT === t && zip.ownEv === R.ev && zip.ownData === R.data && zip.own) return zip.own;
-    const dm = zipDemo(), ctl = zipControl(t);
-    const own = zip.lanes.map((l, li) => {
-      const out = new Int8Array(Math.max(0, l.n - 1));
-      const seg = dm ? dm.seg[li] : null;
-      for (let i = 0; i + 1 < l.n; i++) {
-        const nd = seg && seg[i];
-        if (nd) {
-          const k = atOrBefore(nd.tl, t, (p) => p[0]);
-          out[i] = nd.tl.length ? nd.tl[Math.max(k, 0)][1] : 2;
-        } else out[i] = ctl[li][l.zone[i]];
-      }
-      return out;
-    });
-    const n = dm ? atOrBefore(dm.times, t, (T) => T) + 1 : 0;
-    zip.ownT = t;
-    zip.ownEv = R.ev;
-    zip.ownData = R.data;
-    zip.own = { own, key: `${dm ? `d${n}` : "b"}|${ctl.map((z) => z.join("")).join(",")}` };
-    return zip.own;
-  }
+  const zip = { key: "" };
   // The lane cables at their real height, on top of the 3D map (user 2026-12-20: interleaved with the layers, stretches
   // behind a taller block went missing): one view-sized canvas at the bottom of RPMarks, under every marker, drawn at
   // screen resolution (a canvas in the 3D map was resampled and its glow went blocky). A team's stretch: a wide faint
@@ -1191,17 +471,18 @@
   }
   function writeZips() {
     const c = marks.zips && ok(marks.zips.panel) ? marks.zips.panel : null;
-    if (!c || !zip.lanes.length) return;
-    const owners = zipOwners(R.t);
+    if (!c || !view.built) return;
+    const match = R.data || model.empty;
+    const owners = match.zipOwnersAt(R.t);
     // (with the canvas's size: one drawn before its first layout shows nothing)
-    const st = riftAt(R.t), ring = st && (st.phase === "open" || (st.phase === "won" && (st.r.end < 0 || R.t < st.r.end)));
+    const st = match.riftAt(R.t), ring = st && (st.phase === "open" || (st.phase === "won" && (st.r.end < 0 || R.t < st.r.end)));
     const rk = ring ? `${st.r.n}.${st.phase}.${st.pct.map((p) => p.toFixed(1)).join(".")}` : "";
     const key = `${view.lastKey}|${owners.key}|${c.actuallayoutwidth}|${rk}`;
     if (key === zip.key) return;
     zip.key = key;
     c.ClearJS("#00000000");
     const w = clamp(Math.pow(cam.z, 0.35), 1, 2.4);   // a little heavier when zoomed in
-    zip.lanes.forEach((l, li) => {
+    model.lanes.forEach((l, li) => {
       const P = [];
       for (let i = 0; i < l.n; i++) {
         const p = project(l.pts[3 * i], l.pts[3 * i + 1], l.pts[3 * i + 2] - Z_REF);
@@ -1281,7 +562,7 @@
     view.H = H;
     view.M = Math.min(W, H) * MAP_FILL;
     view.cutG = VOL.layers;
-    zipPrep();
+    zip.key = "";
     buildHoles();
     for (let G = 0; G < VOL.layers; G++) volPanel(G);
     view.built = true;
@@ -1325,9 +606,9 @@
     const out = coach.list.map((c) => ({ u: c.u, v: c.v, z: c.z }));
     for (const m of marks.heroes) {
       if (!hole.all && view.follow !== m.pl.slot) continue;
-      const at = sampleAt(m.pl, R.t);
+      const at = R.data.sampleAt(m.pl, R.t);
       if (!at) continue;
-      const z = heroZ(m.pl.slot, R.t);
+      const z = R.data.heroZ(m.pl.slot, R.t);
       out.push({ u: at.u, v: at.v, z: z === null ? Z_REF : z });
     }
     return out;
@@ -1406,8 +687,8 @@
   // above it are hidden: the layer it is in shows its floors, rooms and walls from above.
   function cutHeight() {
     if (view.cutZ !== null) return view.cutZ;
-    if (view.follow >= 0) {
-      const z = heroZ(view.follow, R.t);
+    if (view.follow >= 0 && R.data) {
+      const z = R.data.heroZ(view.follow, R.t);
       if (z !== null) return z + CUT_ABOVE;
     }
     return Infinity;
@@ -1784,39 +1065,31 @@
     if (m[key] !== text) { m[key] = text; setText(label, text); if (ok(label)) label.SetHasClass("RPEmpty", !text); }
   }
   // the urn span at t (urnTimeline), or null
-  function urnAt(t) {
-    const spans = R.data && R.data.urn;
-    if (!spans) return null;
-    for (const s of spans) if (t >= s.from && t < s.to) return s;
-    return null;
-  }
   function writeMarks() {
     const t = R.t;
-    const data = R.data;
+    const data = R.data, match = data || model.empty;
     for (const o of marks.objs) {
-      let down = false;
-      if (data && data.bdown) down = t >= data.bdown[o.i];
-      else if (data) for (const e of data.objs) if (e.id === o.id && e.team === o.team && e.t > 0 && e.t <= t) down = true;
+      const down = match.buildingDown(o.i, t);
       if (down !== o.down) { o.panel.SetHasClass("RPDown", down); o.down = down; }
       place(o, project(o.u, o.v, OBJ_H), sizeTo(o, OBJ_PX[o.kind]), o.px);
     }
-    writePit(t);
-    writeBridges(t);
-    const urn = urnAt(t);
+    writePit(match, t);
+    writeBridges(match, t);
+    const urn = match.urnAt(t);
     if (marks.urn) {
       if (urn && !urn.carrier) place(marks.urn, project(urn.u, urn.v, SKULL_H), 26, 26);
       else hide(marks.urn);
     }
-    writeRift(t);
+    writeRift(match, t);
     writeZips();
     if (!data) return;
     const stems = [];
     for (const m of marks.heroes) {
-      const s = sampleAt(m.pl, t);
+      const s = data.sampleAt(m.pl, t);
       // dead: the button stays where the hero fell, a skull over the face, and fades out over SKULL_S
-      const d = s ? null : lastDeath(m.pl.slot, t);
+      const d = s ? null : data.lastDeath(m.pl.slot, t, SKULL_S);
       const at = s || d;
-      const zw = at ? heroZ(m.pl.slot, s ? t : Math.max(0, d.t - 0.5)) : null;
+      const zw = at ? data.heroZ(m.pl.slot, s ? t : Math.max(0, d.t - 0.5)) : null;
       const h = zw === null ? 0 : zw - Z_REF;
       place(m, at ? project(at.u, at.v, h + HERO_H) : null, 40, 46);
       const dying = !!d;
@@ -1847,48 +1120,10 @@
         if (carry) raiseHero(m);
       }
       m.panel.SetHasClass("RPFollow", view.follow === m.pl.slot);
-      if (R.st || m.stKey) writeHeroStatus(m, d ? ST_NONE : statusAt(m.pl.slot, t));
+      if (data.hasStatuses || m.stKey) writeHeroStatus(m, d ? [] : data.statusAt(m.pl.slot, t));
     }
     for (const c of coach.list) if (!c.free && c.z - Z_REF > AIR_H) stems.push({ u: c.u, v: c.v, h: c.z - Z_REF, g: 0, team: c.pl.team, a: 1 });
     writeStems(stems);
-  }
-  // [the Hidden King's, the Archmother's] net worth at t: the demo's team sums (EV3 NW, a sample per 5 s, eased
-  // between), or null without them
-  function teamNetWorth(t) {
-    const nw = R.ev && R.ev.nw;
-    if (!nw) return null;
-    return nw.map((s) => {
-      const m = s.s.length / 4, b = t / 5 - s.i0;
-      if (m < 1 || b < 0) return 0;
-      const at = (i) => parseInt(s.s.substr(4 * clamp(i, 0, m - 1), 4), 36) || 0;
-      const k = Math.floor(b), f = b - k;
-      return k + 1 < m ? at(k) + (at(k + 1) - at(k)) * f : at(m - 1);
-    });
-  }
-  // The rift at t (EV3): the one whose window (its HUD warning, 20 s before it opens, to its zone's end, or the match's
-  // end for one the demo left open, plus RIFT_AFTER_S for the result) holds t, with that second's capture state
-  // (eased to the next second): { r, phase "warn" | "open" | "won" | "gone", pct [Amber, Sapphire], cap, blocked },
-  // or null
-  function riftAt(t) {
-    const rifts = R.ev && R.ev.rifts;
-    if (!rifts || !rifts.length) return null;
-    for (const r of rifts) {
-      const from = r.warn >= 0 ? r.warn : r.open, to = r.end >= 0 ? r.end : (R.data ? R.data.dur : Infinity);
-      if (r.open < 0 || from < 0 || t < from || t >= to + RIFT_AFTER_S) continue;
-      let pct = [0, 0], cap = [0, 0], blocked = 0;
-      const m = r.prog.length / 7;
-      if (m > 0 && t >= r.s0) {
-        const i = Math.min(Math.floor(t - r.s0), m - 1), j = Math.min(i + 1, m - 1), f = Math.min(1, t - r.s0 - i);
-        const p = (k, a) => clamp(parseInt(r.prog.substr(7 * k + 2 * a, 2), 36) || 0, 0, 100);
-        pct = [0, 1].map((a) => p(i, a) + (p(j, a) - p(i, a)) * f);
-        cap = [0, 1].map((a) => parseInt(r.prog[7 * i + 4 + a], 36) || 0);
-        blocked = +r.prog[7 * i + 6] || 0;
-      }
-      const won = r.win < 2 && r.winT >= 0 && t >= r.winT;
-      const phase = t < r.open ? "warn" : won ? "won" : t >= to ? "gone" : "open";
-      return { r, phase, pct, cap, blocked };
-    }
-    return null;
   }
   // 23456 -> "23.5K"
   function souls(v) {
@@ -1926,12 +1161,6 @@
     const a = project(u, v, h), c = project(u + 100 / WORLD, v, h);
     return a && c ? Math.hypot(c[0] - a[0], c[1] - a[1]) / 100 : null;
   }
-  // the latest death of a hero at or before t, within SKULL_S, or null
-  function lastDeath(slot, t) {
-    let best = null;
-    for (const d of R.data.deaths) if (d.victim === slot && d.t <= t && t - d.t < SKULL_S && (!best || d.t > best.t)) best = d;
-    return best;
-  }
   // A hero in mid air (AIR_H over the surface under him, groundUnder): a line from his button straight down to that
   // surface (the roof, bridge deck or street under him) with a ring there, so a hero on a zipline reads apart from one
   // on the roof under it (user 2026-12-20). A hero standing on something has none. Dark edge under a team-coloured line;
@@ -1964,24 +1193,12 @@
   }
   // The mid-boss pit: up (the stock mid-boss marker), or down with its rejuvenator crystals still on the ground (demo
   // claims; without the demo the crystal shows for 10 s) and the time until it is back.
-  function writePit(t) {
+  function writePit(match, t) {
     const m = marks.mid;
     if (!m) return;
-    const mid = R.data && R.data.mid;
-    let st = "up", txt = "", n = "";
-    if (mid) {
-      let k = -1;
-      for (let i = 0; i < mid.kills.length; i++) if (mid.kills[i] <= t) k = i;
-      if (k >= 0 && t < mid.back[k]) {
-        txt = clock(mid.back[k] - t);
-        const claims = mid.claims[k];
-        let left = 0;
-        if (claims.length) left = claims.filter((c) => c > t).length;
-        else if (!R.ev && t < mid.kills[k] + 10) left = 1;
-        st = left > 0 ? "crystal" : "down";
-        n = left > 1 ? String(left) : "";
-      }
-    }
+    const mid = match.midbossAt(t);
+    const st = mid.up ? "up" : mid.left > 0 ? "crystal" : "down", n = mid.left > 1 ? String(mid.left) : "";
+    const txt = mid.up ? "" : clock(mid.back - t);
     if (st !== m.st) {
       m.panel.SetHasClass("RPPitDown", st !== "up");
       m.panel.SetHasClass("RPPitCrystal", st === "crystal");
@@ -1995,10 +1212,10 @@
   // The rift (EV3): from its HUD warning the stock minimap icon over its site, dim with the time to its opening under
   // it, bright while it is open (its capture radius is a ring on the ground, writeZips), in the scorer's colour once
   // it is secured; gone with its zone.
-  function writeRift(t) {
+  function writeRift(match, t) {
     const m = marks.rift;
     if (!m) return;
-    const st = riftAt(t);
+    const st = match.riftAt(t);
     const phase = st && st.phase !== "gone" ? st.phase === "won" ? `won${st.r.win}` : st.phase : "";
     if (phase !== m.phase) {
       m.panel.SetHasClass("RPRiftWarn", phase === "warn");
@@ -2019,17 +1236,10 @@
     else hide(m.tm);
   }
   // Bridge buffs: waiting (the stock powerup spawn marker) or taken, with the time to the next spawn.
-  function writeBridges(t) {
+  function writeBridges(match, t) {
     for (const m of marks.bridges) {
-      const br = R.data && R.data.bridges ? R.data.bridges[m.b] : null;
-      let up = false, txt = "";
-      if (br) {
-        for (const [T, taken] of br.takes) if (T <= t && t < taken) up = true;
-        if (!up) {
-          const next = t < BRIDGE_FIRST ? BRIDGE_FIRST : BRIDGE_FIRST + BRIDGE_EVERY * Math.ceil((t - BRIDGE_FIRST + 0.001) / BRIDGE_EVERY);
-          if (next < R.data.dur) txt = clock(next - t);
-        }
-      }
+      const { up, next } = match.bridgeAt(m.b, t);
+      const txt = next >= 0 ? clock(next - t) : "";
       if (up !== m.up) { m.panel.SetHasClass("RPBridgeUp", up); m.up = up; }
       const pt = project(BRIDGES[m.b][0], BRIDGES[m.b][1], BRIDGE_Z[m.b] - Z_REF + HERO_H);
       place(m, pt, 56, 56);
@@ -2080,7 +1290,7 @@
         const key = mk("Panel", box, "", "RPAbilKey", {});
         setText(mk("Label", key, "", "RPAbilKeyN", {}), String(i + 1));
         const chg = mk("Label", box, "", "RPAbilChg", {}); // the charges left, bottom right like the stock HUD's
-        return { a, box, cd, n, chg, lv: -1, clip: "", txt: "", est: null, cast: null, chgTxt: null };
+        return { box, cd, n, chg, lv: -1, clip: "", txt: "", est: null, cast: null, chgTxt: null };
       });
       const items = mk("Panel", kit, "", "RPItems", {});
       const strip = mk("Panel", body, "", "RPRowSt", {}); // the active statuses (writeRowStatus), under the kit
@@ -2100,152 +1310,6 @@
     }
     return r.tiles[i];
   }
-  // the items a player owns at t (bought at or before, not sold yet)
-  function ownedAt(pl, t) {
-    return pl.items.filter((it) => it.t <= t && !(it.sold > 0 && it.sold <= t));
-  }
-  // the vdata's modifiers of the items owned at t: [cooldown x, item cooldown x, ultimate cooldown x, duration x, + charges]
-  function modsAt(pl, t) {
-    let cdr = 1, icdr = 1, ucdr = 1, dur = 0, ch = 0;
-    for (const it of ownedAt(pl, t)) {
-      const M = it.M;
-      if (!M) continue;
-      cdr *= 1 - (M[0] || 0) / 100;
-      icdr *= 1 - (M[1] || 0) / 100;
-      ucdr *= 1 - (M[2] || 0) / 100;
-      dur += M[3] || 0;
-      ch += M[4] || 0;
-    }
-    return [cdr, icdr, ucdr, 1 + dur / 100, ch];
-  }
-  // a window list [{ s, e }] (sorted) -> the one holding t, as a cooldown, or null
-  function inWindows(wins, t, exact) {
-    if (!wins) return null;
-    for (const w of wins) {
-      if (w.s > t) break;
-      if (t < w.e) return { rem: w.e - t, frac: (w.e - t) / (w.e - w.s), exact };
-    }
-    return null;
-  }
-  // the charges an ability holds at its level at t: the vdata's (an upgrade can add one) + the bonus charge items; 1 = none
-  function chargesMax(pl, a, t) {
-    const lv = clamp(levelAt(a, t), 1, 4);
-    const c = Array.isArray(a.charges) ? a.charges[lv - 1] || 1 : a.charges || 1;
-    return c > 1 ? c + modsAt(pl, t)[4] : 1;
-  }
-  // the step series [{ t, n }] (CD1 kind 20..23) at t, or -1 before its first step
-  function stepAt(steps, t) {
-    let n = -1;
-    for (const s of steps) { if (s.t > t) break; n = s.n; }
-    return n;
-  }
-  // the charge counter at t: { n, exact } for an ability holding 2+ charges then (CD1 kind 20..23, else estimated), or null
-  function chargeCountAt(pl, a, t) {
-    const max = chargesMax(pl, a, t);
-    if (a.chg) {
-      const n = stepAt(a.chg, t);
-      if (n < 0) return null;
-      const seen = a.chg.some((s) => s.t <= t && s.n >= 2);
-      return max > 1 || seen ? { n, exact: true } : null;
-    }
-    if (max <= 1) return null;
-    if (a.cd || a.rc) return null; // exact windows but no counts (a page from before them): no guess
-    if (cdPending()) return null;
-    const lv = clamp(levelAt(a, t) - 1, 0, 3);
-    if (!(a.cds[lv] > 0)) return null;
-    return { n: chargesAt(pl, a, t, max).avail, exact: false };
-  }
-  // The cooldown at t: { rem, frac, exact, active } or null; active: cast, channelling, the cooldown not started yet.
-  // Exact when the demo has it (relay op ev version 5, CD): the abilities from their cooldown tables (with the charges
-  // left and the recharges for charge abilities), the ultimate from the controller's rows read with their ticks (else
-  // the EV rows merged per cast). Else estimated from the game
-  // files (user 2026-12-20: "if the player has a cooldown or duration increase the ability cooldown should be applied,
-  // but ... the cooldown does not start [at the cast], only when casting is done"): the base cooldown of the level it
-  // had at the cast x the cooldown reductions of the items owned then (the ultimate's own too), starting after the cast
-  // delay and, for an ability whose cooldown waits for its channel, after the channel (longer with ability duration
-  // items when the channel scales with it); charges: one recharge at a time, each the reduced cooldown, the short
-  // lockout between charges shown, the full sweep only once none are left.
-  function cooldownAt(pl, a, i, t) {
-    // exact (the demo's ability tables through the relay's CD job; the ultimate from the controller's rows with their
-    // ticks): with the charges left known, the recharge only shows with none left, else the lockout between charges
-    if (a.cd || a.rc || a.chg) {
-      const lock = inWindows(a.cd, t, true);
-      if (a.chg) {
-        const n = stepAt(a.chg, t);
-        return n === 0 ? inWindows(a.rc, t, true) || lock : lock;
-      }
-      const charges = chargesMax(pl, a, t);
-      if (lock || charges <= 1) return lock;
-      const left = chargesAt(pl, a, t, charges);
-      return left.avail > 0 ? null : inWindows(a.rc, t, true) || left.cool;
-    }
-    if (i === 3 && pl.ults.length) return inWindows(pl.ults, t, true);
-    if (cdPending()) return null;
-    const tc = lastAtOrBefore(a.casts, t);
-    const charges = chargesMax(pl, a, t);
-    if (tc < 0) return null;
-    const lv = clamp(levelAt(a, tc) - 1, 0, 3);
-    const base = a.cds[lv];
-    if (!(base > 0)) return null;
-    const m = modsAt(pl, tc);
-    const len = base * m[0] * (i === 3 ? m[2] : 1);
-    if (charges > 1) {
-      const left = chargesAt(pl, a, t, charges, len);
-      if (left.lock) return left.lock;
-      return left.avail > 0 ? null : left.cool;
-    }
-    const T = a.T;
-    // (a channel the vdata gives as 9999 lasts until released: its length is unknown, the cast delay only)
-    const chan = T[2] && T[1] > 0 && T[1] < 300 ? T[1] * (T[4] ? m[3] : 1) : 0;
-    const startAt = tc + (T[0] || 0) + chan;
-    if (t < startAt) return { rem: startAt + len - t, frac: 1, exact: false, active: true };
-    if (startAt + len <= t) return null;
-    return { rem: startAt + len - t, frac: (startAt + len - t) / len, exact: false };
-  }
-  // a charge ability at t from its casts: { avail, cool, lock }: the charges left, the recharge under way as a cooldown
-  // (null when full), the lockout between charges (T[3]) as a cooldown or null. len: the reduced cooldown (estimate),
-  // or from the exact recharge windows when given.
-  function chargesAt(pl, a, t, max, len0) {
-    let avail = max, end = null, lock = null, len = len0 || 0;
-    const step = (to) => {
-      while (end !== null && end <= to) {
-        avail++;
-        end = avail < max ? end + len : null;
-      }
-    };
-    for (const tc of a.casts) {
-      if (tc > t) break;
-      if (!len0) {
-        const lv = clamp(levelAt(a, tc) - 1, 0, 3), m = modsAt(pl, tc);
-        len = (a.cds[lv] || 0) * m[0];
-      }
-      if (!(len > 0)) continue;
-      step(tc);
-      if (avail > 0) avail--;
-      if (end === null) end = tc + len;
-      const bc = a.T[3] || 0;
-      lock = bc > 0 ? { s: tc, e: tc + bc } : null;
-    }
-    step(t);
-    const cool = avail === 0 && end !== null ? { rem: end - t, frac: (end - t) / len, exact: false } : null;
-    const lk = lock && t < lock.e ? { rem: lock.e - t, frac: (lock.e - t) / (lock.e - lock.s), exact: false } : null;
-    return { avail, cool, lock: lk };
-  }
-  // when an active item was last used at or before t: its last cast (the events), or the start of its last exact window
-  function itemUsedAt(it, t) {
-    let u = lastAtOrBefore(it.casts, t);
-    if (it.cdw) for (const w of it.cdw) { if (w.s > t) break; if (w.s > u) u = w.s; }
-    return u;
-  }
-  // an active item's cooldown at t: the demo's windows, else the last cast + its cooldown x the item cooldown reductions
-  function itemCooldownAt(pl, it, t) {
-    if (it.cdw) return inWindows(it.cdw, t, true);
-    if (!(it.cd > 0) || cdPending()) return null;
-    const tc = lastAtOrBefore(it.casts, t);
-    if (tc < 0) return null;
-    const len = it.cd * modsAt(pl, tc)[1];
-    return tc + len > t ? { rem: tc + len - t, frac: (tc + len - t) / len, exact: false } : null;
-  }
   // the hero's button last among the hero buttons (drawn over the others): after the one raised before it, or the last
   // built when none was
   function raiseHero(m) {
@@ -2264,7 +1328,7 @@
     // on top of the heroes beside it: Mo & Krill's Combo drags the victim under the caster's button, and a cube or stun
     // in a fight was hidden by the other buttons (live 2026-12-21, match 158203530)
     if (x) raiseHero(m);
-    for (let s = 0; s < ST_N; s++) m.panel.SetHasClass(`RPSt${ST_NAMES[s]}`, !!x && x.s === s);
+    for (let s = 0; s < ST_NAMES.length; s++) m.panel.SetHasClass(`RPSt${ST_NAMES[s]}`, !!x && x.s === s);
     const icon = x ? stIcon(x.ab) : "";
     if (icon && ok(m.badgeImg)) m.badgeImg.SetImage(`file://{images}/${icon}`);
     m.panel.SetHasClass("RPStAb", !!icon);
@@ -2292,7 +1356,7 @@
         c.panel.SetHasClass("RPStMain", !!x && i === 0);
         c.panel.SetHasClass("RPStEst", !!x && x.est);
         c.est = !!x && x.est;
-        for (let s = 0; s < ST_N; s++) c.panel.SetHasClass(`RPSt${ST_NAMES[s]}`, !!x && x.s === s);
+        for (let s = 0; s < ST_NAMES.length; s++) c.panel.SetHasClass(`RPSt${ST_NAMES[s]}`, !!x && x.s === s);
         const icon = x ? stIcon(x.ab) : "";
         if (icon) c.img.SetImage(`file://{images}/${icon}`);
         c.panel.SetHasClass("RPStAb", !!icon);
@@ -2308,16 +1372,13 @@
       if (txt !== r.chips[i].txt) { setText(r.chips[i].n, txt); r.chips[i].txt = txt; }
     });
   }
-  function writeRow(r, t, assists) {
-    const pl = r.pl;
-    const s = sampleAt(pl, t);
-    const k = countTo(pl.kills, t), d = countTo(pl.deaths, t);
-    const txt = assists !== null ? `${k} / ${d} / ${assists}` : `${k} / ${d}`; // assists only come with the demo
+  function writeRow(r, t) {
+    const pl = r.pl, now = R.data.rowAt(pl, t), s = now.at;
+    const txt = `${now.kills} / ${now.deaths}${now.assists !== null ? ` / ${now.assists}` : ""}`; // assists only come with the demo
     if (txt !== r.txt) { setText(r.stat, txt); r.txt = txt; }
     const dead = !s;
     if (dead !== r.dead) { r.panel.SetHasClass("RPDead", dead); r.dead = dead; }
-    const wait = s ? 0 : respawnIn(pl, t);
-    const waitTxt = !s && wait > 0 && wait < 1e6 ? String(Math.ceil(wait)) : "";
+    const waitTxt = now.respawn > 0 && now.respawn < 1e6 ? String(Math.ceil(now.respawn)) : "";
     if (waitTxt !== r.waitTxt) { setText(r.wait, waitTxt); r.waitTxt = waitTxt; }
     const hp = s ? Math.round(s.hp * 40) : 0;
     if (hp !== r.hp) {
@@ -2330,10 +1391,10 @@
     const on = trailOn(pl.slot);
     if (on !== r.trail) { r.panel.SetHasClass("RPTrailOn", on); r.trail = on; }
     r.panel.SetHasClass("RPFollow", view.follow === pl.slot);
-    if (R.st || r.stKey) writeRowStatus(r, dead ? ST_NONE : statusAt(pl.slot, t));
+    if (R.data.hasStatuses || r.stKey) writeRowStatus(r, now.statuses);
     // abilities: learned or not, upgrades as pips, the cooldown sweep
     r.ab.forEach((x, i) => {
-      const lv = levelAt(x.a, t);
+      const { level: lv, cooldown: c, charges: ch, castAt } = now.abilities[i];
       if (lv !== x.lv) {
         x.box.SetHasClass("RPLearned", lv > 0);
         // as the stock HUD (hud_abilities.css): from one upgrade the dashed ring (.ability_ring, ability_static_frame_border),
@@ -2344,7 +1405,6 @@
         x.box.SetHasClass("RPTier3", lv >= 4);
         x.lv = lv;
       }
-      const c = lv > 0 ? cooldownAt(pl, x.a, i, t) : null;
       // (cast or channelling: lit, no sweep: the cooldown has not started)
       const act = !!c && !!c.active;
       if (act !== x.act) { x.box.SetHasClass("RPActive", act); x.act = act; }
@@ -2354,7 +1414,6 @@
       if (est !== x.est) { x.box.SetHasClass("RPEst", est); x.est = est; }
       const n = c && !act ? `${est ? "~" : ""}${Math.ceil(c.rem)}` : "";
       if (n !== x.txt) { setText(x.n, n); x.txt = n; }
-      const ch = lv > 0 ? chargeCountAt(pl, x.a, t) : null;
       const chTxt = ch ? `${ch.exact ? "" : "~"}${ch.n}` : "";
       if (chTxt !== x.chgTxt) {
         setText(x.chg, chTxt);
@@ -2362,16 +1421,15 @@
         x.box.SetHasClass("RPChgEmpty", !!ch && ch.n === 0);
         x.chgTxt = chTxt;
       }
-      const cast = lastAtOrBefore(x.a.casts, t);
-      const flash = cast >= 0 && t - cast < Math.max(0.6, SPEEDS[R.speed] * 0.35);
+      const flash = castAt >= 0 && t - castAt < Math.max(0.6, SPEEDS[R.speed] * 0.35);
       if (flash !== x.cast) { x.box.SetHasClass("RPCast", flash); x.cast = flash; }
     });
     // items owned at t, weapon / vitality / spirit, in buy order
-    const owned = (pl.items || []).filter((it) => it.t <= t && !(it.sold > 0 && it.sold <= t));
-    const key = owned.map((it) => `${it.id}@${it.t}`).join(",");
+    const owned = now.items;
+    const key = owned.map(({ it }) => `${it.id}@${it.t}`).join(",");
     if (key !== r.itemKey) {
       r.itemKey = key;
-      owned.forEach((it, i) => {
+      owned.forEach(({ it }, i) => {
         const tile = itemTile(r, i);
         if (tile.it !== it) {
           tile.it = it;
@@ -2383,20 +1441,19 @@
       for (let i = owned.length; i < r.tiles.length; i++) { r.tiles[i].panel.style.visibility = "collapse"; r.tiles[i].it = null; }
     }
     // active items: the sweep, the seconds left (~ estimated) and a flash when used
-    for (const tile of r.tiles) {
-      const it = tile.it;
+    r.tiles.forEach((tile, i) => {
+      const own = owned[i] || null, ic = own ? own.cooldown : null;
       let clip = "";
-      const ic = it ? itemCooldownAt(pl, it, t) : null;
       if (ic) clip = sweep(ic.frac);
       if (clip !== tile.clip) { tile.cd.style.clip = clip || sweep(0); tile.panel.SetHasClass("RPCooling", !!clip); tile.clip = clip; }
       const est = !!ic && !ic.exact;
       if (est !== tile.est) { tile.panel.SetHasClass("RPEst", est); tile.est = est; }
       const txt = ic ? `${est ? "~" : ""}${Math.ceil(ic.rem)}` : "";
       if (txt !== tile.txt) { setText(tile.n, txt); tile.txt = txt; }
-      const used = it ? itemUsedAt(it, t) : -1;
+      const used = own ? own.usedAt : -1;
       const flash = used >= 0 && t - used < Math.max(0.6, SPEEDS[R.speed] * 0.35);
       if (flash !== tile.cast) { tile.panel.SetHasClass("RPCast", flash); tile.cast = flash; }
-    }
+    });
   }
   function writeHud(force) {
     const now = Date.now();
@@ -2413,21 +1470,17 @@
       UI.knob.style.x = `${(f * tw - 7).toFixed(1)}px`;
     }
     if (!R.data) return;
-    const kills = [0, 0];
-    for (const d of R.data.deaths) if (d.t <= t) kills[1 - d.team]++;
+    const kills = R.data.scoreAt(t);
     setText(UI.kills[0], String(kills[0]));
     setText(UI.kills[1], String(kills[1]));
-    // each team's net worth at t (the players' souls, teamNetWorth), beside the clock
-    const nw = teamNetWorth(t);
+    // each team's net worth at t (the players' souls), beside the clock
+    const nw = R.data.netWorthAt(t);
     for (let k = 0; k < 2; k++) {
       setText(UI.netText[k], nw ? souls(nw[k]) : "");
       if (ok(UI.net[k])) UI.net[k].SetHasClass("RPEmpty", !nw);
     }
     writeKoth(t);
-    // assists only come with the demo
-    const assists = new Map();
-    if (R.ev) for (const k of R.ev.kills) { if (k.t > t) break; for (const a of k.assists) assists.set(a, (assists.get(a) || 0) + 1); }
-    for (const r of marks.rows) writeRow(r, t, R.ev ? assists.get(r.pl.slot) || 0 : null);
+    for (const r of marks.rows) writeRow(r, t);
     writeFeed(t);
   }
 
@@ -2436,7 +1489,7 @@
   function writeKoth(t) {
     const K = UI.koth;
     if (!K || !ok(K.root)) return;
-    const st = riftAt(t);
+    const st = R.data.riftAt(t);
     const pct = st ? st.pct.map((p) => Math.round(p)) : [0, 0];
     const state = !st ? "" : st.phase === "warn" ? `RIFT OPENS IN ${clock(st.r.open - t)}`
       : st.phase === "won" ? `RIFT SECURED BY ${(st.r.win ? "the Archmother" : "the Hidden King").toUpperCase()}`
@@ -2544,7 +1597,7 @@
     const data = R.data;
     if (e.kind === "kill") {
       if (e.killer) {
-        feedChip(row, e.killer, teamOf(data, e.killer));
+        feedChip(row, e.killer, data.teamOf(e.killer));
         for (const a of e.assists || []) feedHead(row, a);
       }
       const rec = e.ability !== "0" ? TABLES.abilities[e.ability] || TABLES.items[e.ability] : null;
@@ -2552,7 +1605,7 @@
         const img = mk("Image", row, "", "RPFeedAbility", { scaling: "stretch-to-fit-preserve-aspect" });
         img.SetImage(`file://{images}/${rec[0]}`);
       } else feedIcon(row, e.killer ? "RPFeedArrow" : "RPFeedSkull");
-      feedChip(row, e.victim, teamOf(data, e.victim));
+      feedChip(row, e.victim, data.teamOf(e.victim));
       feedGold(row, e.gold);
       if (e.fb) feedText(row, "FIRST BLOOD", "RPFeedTag");
     } else if (e.kind === "obj") {
@@ -2569,18 +1622,18 @@
       feedIcon(row, "RPFeedMidBoss");
       feedText(row, "MID-BOSS", "");
     } else if (e.kind === "rejuv") {
-      feedChip(row, e.slot, teamOf(data, e.slot));
+      feedChip(row, e.slot, data.teamOf(e.slot));
       feedIcon(row, "RPFeedRejuv");
       feedText(row, "REJUVENATOR", "");
       if (e.stolen) feedText(row, "STOLEN", "RPFeedTag RPFeedWarn");
     } else if (e.kind === "bag") {
-      feedChip(row, e.picker, teamOf(data, e.picker));
+      feedChip(row, e.picker, data.teamOf(e.picker));
       feedGold(row, e.gold);
       feedText(row, "SOUL BAG", "");
       feedHead(row, e.owner);
       if (e.stolen) feedText(row, "STOLEN", "RPFeedTag RPFeedWarn");
     } else if (e.kind === "urnTake") {
-      feedChip(row, e.slot, teamOf(data, e.slot));
+      feedChip(row, e.slot, data.teamOf(e.slot));
       feedIcon(row, "RPFeedUrn");
       feedText(row, "PICKED UP THE URN", "");
     } else if (e.kind === "urnReturn") {
@@ -2589,7 +1642,7 @@
       feedText(row, "RETURNED THE URN", "");
       feedGold(row, e.gold);
     } else if (e.kind === "urnDrop") {
-      feedChip(row, e.slot, teamOf(data, e.slot));
+      feedChip(row, e.slot, data.teamOf(e.slot));
       feedIcon(row, "RPFeedUrn");
       feedText(row, "DROPPED THE URN", "");
     }
@@ -2627,14 +1680,14 @@
         used.add(p.slot);
         // the path's points (whole seconds from t0, then now, where his button stood; a gap breaks it), each at the
         // height of his button
-        const at = (s) => { const z = heroZ(p.slot, s); return (z === null ? 0 : z - Z_REF) + HERO_H; };
+        const at = (s) => { const z = R.data.heroZ(p.slot, s); return (z === null ? 0 : z - Z_REF) + HERO_H; };
         const pts = [];
         for (let s = Math.ceil(t0 / step) * step; s < t; s += step) {
           if (Math.floor(s / iv) >= p.n) break;
-          const q = sampleAt(p, s);
+          const q = R.data.sampleAt(p, s);
           pts.push(q ? [q.u, q.v, s, at(s)] : null);
         }
-        const now = sampleAt(p, t);
+        const now = R.data.sampleAt(p, t);
         pts.push(now ? [now.u, now.v, t, at(t)] : null);
         for (let j = 1; j < pts.length; j++) {
           const a = pts[j - 1], b = pts[j];
@@ -2786,70 +1839,24 @@
   }
 
   // ---------- troopers: the game's minimap dots (relay op ev version 6), a circle each, eased between samples ----------
-  function decodeTroopers(text) {
-    try {
-      const items = String(text).split(",");
-      const head = items[0].split(".");
-      if (head.length !== 2) return null;
-      const times = [parseInt(head[0], 36) / 10];
-      let at = parseInt(head[0], 36);
-      for (let i = 0; i < head[1].length;) {
-        let d;
-        if (head[1][i] === "_") { const j = head[1].indexOf("_", i + 1); d = parseInt(head[1].slice(i + 1, j), 36); i = j + 1; }
-        else { d = parseInt(head[1][i], 36); i++; }
-        at += d;
-        times.push(at / 10);
-      }
-      const tracks = [];
-      for (let q = 1; q < items.length; q++) {
-        const f = items[q].split(".");
-        if (f.length !== 5) continue;
-        const k0 = parseInt(f[0], 36), team = Number(f[1]), m = f[4];
-        const xs = [parseInt(f[2], 36)], ys = [parseInt(f[3], 36)];
-        for (let i = 0; i < m.length;) {
-          let x = xs[xs.length - 1], y = ys[ys.length - 1];
-          if (m[i] === "_") { x += B64V[m.charCodeAt(i + 1)] - 32; y += B64V[m.charCodeAt(i + 2)] - 32; i += 3; }
-          else { const v = B64V[m.charCodeAt(i)]; x += Math.floor(v / 7) - 3; y += (v % 7) - 3; i++; }
-          xs.push(x);
-          ys.push(y);
-        }
-        if (k0 >= 0 && k0 + xs.length <= times.length) tracks.push({ k0, n: xs.length, team, xs, ys });
-      }
-      return { times, tracks };
-    } catch (e) {
-      log(`troopers decode: ${e}`);
-      return null;
-    }
-  }
   function writeTroopers() {
     if (!ok(UI.troopers)) return;
-    const d = troops.data, t = R.t;
+    const t = R.t, d = R.data && R.data.troopersAt(t);
     const key = d ? `${t.toFixed(2)}|${camKey()}` : "none";
     if (key === troops.key) return;
     troops.key = key;
     let n = 0;
-    if (d && d.times.length && t >= d.times[0]) {
-      let lo = 0, hi = d.times.length - 1;
-      while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (d.times[mid] <= t) lo = mid; else hi = mid - 1; }
-      const k = lo, span = k + 1 < d.times.length ? d.times[k + 1] - d.times[k] : 0;
-      const f = span > 0 ? clamp((t - d.times[k]) / span, 0, 1) : 0;
-      for (const tr of d.tracks) {
-        const i = k - tr.k0;
-        if (i < 0 || i >= tr.n) continue;
-        let x = tr.xs[i], y = tr.ys[i];
-        if (i + 1 < tr.n) { x += (tr.xs[i + 1] - x) * f; y += (tr.ys[i + 1] - y) * f; }
-        // byte -> the minimap square: world = (byte + 0.5 - 128) x 84 (the page's trBuild)
-        const p = project((x + 0.5) / 256, 1 - (y + 0.5) / 256, TRAIL_H);
-        if (!p) continue;
-        if (n >= TROOPER_MAX) break;
-        if (n >= troops.dots.length) troops.dots.push({ panel: mk("Panel", UI.troopers, "", "RPTrooper", {}), x: "", y: "", team: -1, shown: null });
-        const dot = troops.dots[n++];
-        const px = `${(view.W / 2 + p[0] - 5).toFixed(1)}px`, py = `${(view.H / 2 + p[1] - 5).toFixed(1)}px`;
-        if (dot.shown !== true) { dot.panel.style.visibility = "visible"; dot.shown = true; }
-        if (px !== dot.x) { dot.panel.style.x = px; dot.x = px; }
-        if (py !== dot.y) { dot.panel.style.y = py; dot.y = py; }
-        if (tr.team !== dot.team) { dot.panel.SetHasClass("RPTeam0", tr.team === 0); dot.panel.SetHasClass("RPTeam1", tr.team === 1); dot.team = tr.team; }
-      }
+    for (const tr of d || []) {
+      const p = project(tr.u, tr.v, TRAIL_H);
+      if (!p) continue;
+      if (n >= TROOPER_MAX) break;
+      if (n >= troops.dots.length) troops.dots.push({ panel: mk("Panel", UI.troopers, "", "RPTrooper", {}), x: "", y: "", team: -1, shown: null });
+      const dot = troops.dots[n++];
+      const px = `${(view.W / 2 + p[0] - 5).toFixed(1)}px`, py = `${(view.H / 2 + p[1] - 5).toFixed(1)}px`;
+      if (dot.shown !== true) { dot.panel.style.visibility = "visible"; dot.shown = true; }
+      if (px !== dot.x) { dot.panel.style.x = px; dot.x = px; }
+      if (py !== dot.y) { dot.panel.style.y = py; dot.y = py; }
+      if (tr.team !== dot.team) { dot.panel.SetHasClass("RPTeam0", tr.team === 0); dot.panel.SetHasClass("RPTeam1", tr.team === 1); dot.team = tr.team; }
     }
     for (let j = n; j < troops.dots.length; j++) {
       if (troops.dots[j].shown !== false) { troops.dots[j].panel.style.visibility = "collapse"; troops.dots[j].shown = false; }
@@ -2876,7 +1883,7 @@
     for (const r of data.feed || []) {
       if (r.kind === "kill") {
         const victim = data.bySlot.get(r.victim);
-        const p = add(r.t, `RPTickKill RPVictim${victim ? victim.team : 0}`, 1 - teamOf(data, r.victim));
+        const p = add(r.t, `RPTickKill RPVictim${victim ? victim.team : 0}`, 1 - data.teamOf(r.victim));
         if (!p) continue;
         n.kill++;
         const img = $.CreatePanel("CitadelHeroImage", p, "", { heroimagestyle: "minimap_icon", hittest: "false" });
@@ -2886,7 +1893,7 @@
         const p = add(r.t, `RPTickObj ${OBJ_CLASS[r.obj] || "RPT1"} RPOwner${r.team === 1 ? 1 : 0}`, 1 - r.team);
         if (!p) continue;
         n.obj++;
-      } else if (r.kind === "rejuv") { if (add(r.t, "RPTickRejuv", teamOf(data, r.slot))) n.rejuv++; }
+      } else if (r.kind === "rejuv") { if (add(r.t, "RPTickRejuv", data.teamOf(r.slot))) n.rejuv++; }
       else if (r.kind === "urnReturn") { if (add(r.t, "RPTickUrn", r.team)) n.urn++; }
     }
     const key = `${n.kill}.${n.obj}.${n.rejuv}.${n.urn}`;
@@ -3202,7 +2209,7 @@
   function stepCamera(dt) {
     if (view.follow >= 0 && R.data) {
       const p = R.data.bySlot.get(view.follow);
-      const s = p ? sampleAt(p, R.t) : null;
+      const s = p ? R.data.sampleAt(p, R.t) : null;
       if (s) { goal.x = s.u; goal.y = s.v; }
     }
     const a = 1 - Math.exp(-dt / SMOOTH_S);
@@ -3250,17 +2257,6 @@
     lastFrame = Date.now();
     $.Schedule(0, frame);
   }
-  function onData() {
-    derive(R.data);
-    clearTrails();
-    buildMarks();
-    buildRows();
-    buildTicks();
-    R.t = 0;
-    writeHud(true);
-    if (R.autoplay && active() && !R.gate) setPlaying(true);
-    wakeLoop();
-  }
   function reset(id) {
     R.gen++;
     R.id = id;
@@ -3272,12 +2268,8 @@
     R.t = 0;
     setPlaying(false);
     feed.reset();
-    R.ev = null;
-    R.cd = null;
-    R.estN = 0;
-    R.st = null;
+    R.parts = {};
     if (ok(UI.root)) UI.root.SetHasClass("RPStRows", false);
-    troops.data = null;
     troops.key = "";
     clearDrawing(); // the coach's drawing and buttons belong to the match they were made on
     coachClear();

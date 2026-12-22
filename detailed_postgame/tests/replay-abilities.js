@@ -202,18 +202,15 @@ check("replay: hero statuses of SP2 (relay op st version 2): the tier decides th
   assert.match(cssBody(css, ".RPHero.RPStEst .RPHeroStRing"), /opacity: 0\.55;/, "a fainter ring");
 });
 
-check("replay: the status tiers are in the generated tables (ultimates 1, game-changing 2) and the priority is the documented one", () => {
-  // How it could fail: the generator drops the tiers (every span is tier 3 and a stun always wins), the cube is not tier 0
-  // in the mod, or an ultimate's id is missing.
+check("replay: the status tiers are in the generated tables (ultimates 1, game-changing 2)", () => {
+  // How it could fail: the generator drops the tiers (every span is tier 3 and a stun always wins), or an ultimate's id is
+  // missing. (The order the mod makes of them: replay-model.js.)
   const tables = vm.runInNewContext(`${read("panorama/scripts/detailed_postgame/pg_replay_tables.js")}; RP_TABLES`);
   assert.ok(tables.tiers && Object.keys(tables.tiers).length > 60, "the tiers table");
   const tier = (id) => tables.tiers[id];
   for (const id of [ST2_IDS.night, 1917840730, 3762861984, 3427093887, 494112189, 3190606822]) assert.equal(tier(id), 1, `ultimate ${id}`);
   for (const id of [ST2_IDS.sleep, ST2_IDS.hands, ST2_IDS.hex, ST2_IDS.cart, 1074714947, 664285540]) assert.equal(tier(id), 2, `game-changing ${id}`);
   for (const id of [ST2_IDS.ground, ST2_IDS.barrel, ST2_IDS.sand, ST2_IDS.crow, ST2_IDS.tail, ST2_IDS.knives, 3788152387]) assert.equal(tier(id), undefined, `ordinary ${id}`);
-  const js = read("panorama/scripts/detailed_postgame/pg_replay.js");
-  assert.match(js, /const stTier = \(s, ab\) => \(s === 3 \? 0 : /, "the cube is tier 0 whatever its ability");
-  assert.match(js, /const stOrder = \(a, b\) => a\.tier - b\.tier \|\| ST_SEV\[a\.s\] - ST_SEV\[b\.s\] \|\| b\.from - a\.from;/, "tier, severity, later start");
 });
 
 check("replay: SP1 still decodes (a page that answers version 1, or a hello without st2), and the version asked follows the hello", () => {

@@ -7,6 +7,7 @@
 	<scripts>
 		<include src="s2r://panorama/scripts/detailed_postgame/pg_replay_tables.vjs_c" />
 		<include src="s2r://panorama/scripts/detailed_postgame/pg_replay_feed.vjs_c" />
+		<include src="s2r://panorama/scripts/detailed_postgame/pg_replay_model.vjs_c" />
 		<include src="s2r://panorama/scripts/detailed_postgame/pg_replay.vjs_c" />
 	</scripts>
 	<!-- MATCH REPLAY (pg_replay.js): loaded into the page's own #ReplayScreen by pg_loader.js. -->

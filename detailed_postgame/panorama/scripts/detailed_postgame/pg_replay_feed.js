@@ -168,8 +168,11 @@ var RPFeed = function (host) {
     const job = jobs[name], spec = SPEC[name];
     if (chain && !hasOp(spec.has)) {
       relayDone();
-      if (spec.optional) { job.state = "none"; host.log(`no ${spec.label}: the replay page has no op ${spec.has}`); }
-      else fail(name, spec.absent, "old");
+      if (spec.optional) {
+        job.state = "none";
+        host.log(`no ${spec.label}: the replay page has no op ${spec.has}`);
+        host.changed(name);
+      } else fail(name, spec.absent, "old");
       return;
     }
     Object.assign(job, { state: "wait", prog: null, n: 0, chunks: [], askedAt: Date.now() });

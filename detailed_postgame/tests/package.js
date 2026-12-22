@@ -138,7 +138,7 @@ check("standalone: only its own detailed_postgame files, every include resolves,
   const expected = ["layout/post_game/citadel_db_page_post_game_new.xml", "layout/detailed_postgame/pg_board.xml", "layout/detailed_postgame/pg_column.xml",
     "layout/detailed_postgame/pg_replay.xml",
     "scripts/detailed_postgame/pg_board.js", "scripts/detailed_postgame/pg_damage_icons.js", "scripts/detailed_postgame/pg_item_icons.js",
-    "scripts/detailed_postgame/pg_loader.js", "scripts/detailed_postgame/pg_replay.js", "scripts/detailed_postgame/pg_replay_feed.js", "scripts/detailed_postgame/pg_replay_tables.js", "styles/detailed_postgame/pg_board.css",
+    "scripts/detailed_postgame/pg_loader.js", "scripts/detailed_postgame/pg_replay.js", "scripts/detailed_postgame/pg_replay_feed.js", "scripts/detailed_postgame/pg_replay_model.js", "scripts/detailed_postgame/pg_replay_tables.js", "styles/detailed_postgame/pg_board.css",
     "styles/detailed_postgame/pg_replay.css", "styles/detailed_postgame/pg_snow.css", "styles/detailed_postgame/pg_tokens.css"].concat(REPLAY_IMAGES.flatMap((name) =>
     [`images/detailed_postgame/replay/${name}.png`, `images/detailed_postgame/replay/${name}.vtex`]));
   deq(SHIPPED, expected.sort(), "the source tree is exactly the board and the replay page");
