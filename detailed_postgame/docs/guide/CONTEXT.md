@@ -129,31 +129,33 @@ _Avoid_: the server, the store, hosted store page (Observer HUD's card store), b
 **MATCH REPLAY**: The page of our own `#ReplayScreen`, the last carousel screen, which replays the whole match on a map.
 _Avoid_: replay mod, minimap, the stock REPLAY button (that one watches the match in game)
 
-**Map**: The dl_midtown blockout. A **level** is one height band of the LAYERS blockout, with a wall mask and a roof image.
+**Map**: The dl_midtown blockout, drawn from its collision mesh.
 _Avoid_: minimap
 
-**BUILDINGS / SHADER / LAYERS**: The setting for how the buildings are drawn: **SHADER** (default) by the building shader, **LAYERS** by level images, for Vulkan.
-_Avoid_: shader toggle, quality
-
-**Building shader**: The Panorama pixel shader replaced in pak11 to draw the SHADER map's layers; DirectX 11 only.
+**Building shader**: The Panorama pixel shader replaced in pak11 to draw the map's layers; DirectX 11 only.
 _Avoid_: custom shader, pak79 shader (pak79 is retired)
 
-**`rp_vol_0..46`**: The 47 textures that hold the SHADER map's volume, one layer each.
+**`rp_vol_0..46`**: The 47 textures that hold the map's volume, one layer each.
 
 **Coverage**: The red channel of an `rp_vol_L`: a texel's distance inside or outside its layer's solid.
 _Avoid_: alpha, mask, edge channel
 
 **Layer (volume layer)**: One world-height band of the collision mesh, 115 units tall; there are 47.
-_Avoid_: floor, level (that is the LAYERS image)
+_Avoid_: floor, level
 
 **Highlight**: The light line on a roof along the foot of the wall standing on it.
 
-**HEIGHT (cut)**: The world height above which the SHADER map is not drawn, set in the settings menu or by following a hero.
+**HEIGHT (cut)**: The world height above which the map is not drawn, set in the settings menu or by following a hero.
 
-**Indoors / opened rooms**: Rooms whose roofs the LAYERS map leaves off so the jungle shows.
-_Avoid_: interiors, holes
+**Hole**: A see-through cone in the buildings round the followed hero, a dummy or (HOLES, ALL HEROES) every living hero.
+_Avoid_: cut (that is HEIGHT)
 
-**Leaf (panel)**: One map-sized panel under `#RPView` with its own 3D transform chain; in SHADER mode, one per layer.
+**Dummy**: A hero button the player puts on the map from the DUMMIES panel, in either team's colour, on a floor; apart from the players' own buttons.
+_Avoid_: coach button
+
+**Holes' map (strip)**: The whole view squeezed into the top left corner (`HOLE_MAP`), painted before the city and read back by the building shader; the header's shade hides it.
+
+**Leaf (panel)**: One map-sized panel under `#RPView` with its own 3D transform chain; one per layer.
 _Avoid_: tile, texture, layer (a layer is the volume's world-height band)
 
 **View (`#RPView`)**: The perspective panel holding the leaves. **Marks (`#RPMarks`)** or **markers** are the upright panels for heroes, objectives, deaths and map times.

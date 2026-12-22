@@ -63,8 +63,10 @@ Click the replay icon after Graphs in the page's bottom navigation.
 The menu button at the right end of the play bar opens these settings:
 
 - **TRAILS.** How long a path stays: 5 seconds to 5 minutes, or the whole match.
-- **BUILDINGS.** SHADER is the default and needs DirectX 11. Use LAYERS on Vulkan.
-- **HEIGHT.** Cuts the map at a chosen height (SHADER only).
+- **HEIGHT.** Cuts the map at a chosen height.
+- **HOLES.** See-through holes in the buildings round the followed hero and the dummies, or round every hero.
+
+DUMMIES in the play bar opens every hero, to put on the map in either team's colour. The buildings need DirectX 11.
 - **DRAW.** Sketch on the map.
 - **SNOW.** Turns the winter snow on or off until you close the game.
 

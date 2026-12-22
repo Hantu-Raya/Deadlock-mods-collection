@@ -41,10 +41,9 @@ Each image is a `.png` and a `.vtex` that passes it through. The board itself sh
 
 | Files | Generator | What they are |
 |---|---|---|
-| `rp_vol_0..46` | `gen-replay-volume.py` | The SHADER map: one world-height layer per texture, 1608 x 1608 (1536 texels plus 36 empty ones on each side). The channel format is below. |
-| `rp_wall_01..11`, `rp_roof_01..11` | `gen-replay-map.py` | The LAYERS map: walls and roofs per level. |
-| `rp_ground`, `rp_lanes` | `gen-replay-map.py` | The ground and the lanes. |
-| `rp_nav` | `gen-replay-map.py` | The navigation icon. |
+| `rp_vol_0..46` | `gen-replay-volume.py` | The map: one world-height layer per texture, 1608 x 1608 (1536 texels plus 36 empty ones on each side). The channel format is below. |
+| `rp_nav` | `gen-replay-nav.py` | The navigation icon. |
+| `rp_hole` | no generator in the repo | A see-through hole's soft disc (white, its alpha falls at the rim). |
 
 Channels of `rp_vol_N`:
 
@@ -66,7 +65,7 @@ The 47 PNGs take 11.7 MB.
 |---|---|
 | `validate-detailed-postgame.js` | The validator. Writes `.tmp/detailed-postgame-validate.json`. Mixes CRLF and LF lines. |
 | `verify-timeline-live.js` | Checks a live stat timeline against deadlock-api metadata, end to end. |
-| `gen-replay-map.py` | Writes the LAYERS images, `rp_ground`, `rp_lanes`, `rp_nav`, and the `REPLAY-ART` block. |
+| `gen-replay-nav.py` | Writes `rp_nav`. |
 | `gen-replay-volume.py` | Turns `dl_midtown`'s collision mesh into `rp_vol_0..46` and the `REPLAY-VOL` block (`VOL`, `ZIPS`, `GROUND`). `--from-textures` rebuilds only the block from the existing textures, so the layers come back approximate, with a grown facade a texel wider. Needs numpy, scipy, pillow, moderngl, and Source2Viewer-CLI. |
 | `gen-replay-tables.py` | Writes `pg_replay_tables.js` from GameTracking vdata. |
 | `gen-replay-shader.py` | Builds the raw shader file from the stock shader and `shader/buildings.hlsl`. Its layer constants (`VOL_TEX`, `VOL_PAD`, `LAYERS`, `PT`, `COV_S`, `V_BASE`, `V_SPAN`) must equal those in `gen-replay-volume.py`. Needs the game, `d3dcompiler_47.dll`, and the python `vpk` module. |
@@ -80,9 +79,6 @@ The 47 PNGs take 11.7 MB.
 
 | Path | What it is |
 |---|---|
-| `art/replay_levels.png` | 8-bit level per pixel (0 is the street), 1024 x 1024 over the minimap square. Made once with `--from-heights`. |
-| `art/replay_indoors.png` | The rooms that `--open-indoors` turned from roofed building into street. Drawn lighter on `rp_ground`. |
-| `art/replay_lanes.json` | Zipline polylines (world x, y) and colours, from deadlock-api's map asset. |
 | `live/` | Console and probe logs from live runs, cited by [LIVE-VERIFIED.md](LIVE-VERIFIED.md). |
 | `shots/` | Screenshots from live runs. LIVE-VERIFIED cites the tracked ones. |
 | `promo/` | Store texts, changelogs, and the sources and renders of the promo images. The trailer, raw recordings, and rendered PNGs are ignored by git. |

@@ -44,7 +44,7 @@ Live probe 2026-12-20, build 6913, post-game page; `.tmp`-only probe paks, never
 - `writeLeaves`, `project`: Panorama applies a transform list left to right, the reverse of CSS. `project()` is the same maths (checked live against in-plane markers). A leaf's `translate3d` z is world height and stays 3D, unlike z under a transformed parent.
 - `#RPMarks`: markers live in this sibling after the view. Untransformed panels inside the perspective panel drew behind the leaves.
 - `PERSP_K` 2.2: perspective distance = `PERSP_K` x map side x zoom, so zooming only magnifies and the near edge never reaches the eye.
-- Leaf count: 150 full-map leaves with every transform rewritten each frame ran at 60 fps, and 239 did too (GPU 3 to 10 %). Now SHADER mode has 47 leaves and LAYERS mode 109.
+- Leaf count: 150 full-map leaves with every transform rewritten each frame ran at 60 fps, and 239 did too (GPU 3 to 10 %). Now the city has 47 leaves.
 - `volPanel`: a bare transformed `Image` is drawn straight to the screen per pixel, with CPU-projected clip x, y, w and perspective-correct interpolation. Evidence: `.tmp/re/panorama/FINDINGS.md`.
 - `volPanel`: a transformed Panel with children is instead rasterised into its own render target (`panorama_rt_panel`) at layout size and then stretched, which blurred the zoomed map. A 3x layout on 239 such panels gave DXGI_ERROR_DEVICE_REMOVED.
 - `texK`: Panorama keeps an Image's texture at the panel's own pixel size. A debug shader read `GetDimensions` back live (2026-12-20) as about 800 px for the 2048 px `rp_vol_t` in a 929 px layout at 1600 x 900; `texturewidth` / `textureheight` did not change it.
@@ -60,7 +60,7 @@ The live test loop is in [BUILD.md](../BUILD.md#live-checks).
 
 ## Opening and lifetime
 
-- `buildMap`, `dropMap`: the map is built on first show and dropped when the page closes, to free its textures: about 70 MB of BGRA for the level images; the SHADER volume textures are far larger (486 MB if they stay uncompressed RGBA, not measured).
+- `buildMap`, `dropMap`: the map is built on first show and dropped when the page closes, to free its textures: the volume textures are large (486 MB if they stay uncompressed RGBA, not measured).
 - `reset`: the decoded match is kept until another match opens ([SPEC](SPEC.md#lifetime)).
 - `gateUpdate`, `openGate`: the start gate exists by user request (2026-12-21): "before starting the replay it should have a progress bar to wait for all to be completed first but at some point there will be a button Begin now! to start it without waiting". `SPEED_START` then plays at 8x.
 - `R.gate`: held from `load()` until the demo events are settled (done, no demo, failed or waiting to ask again) and, after them, the cooldowns' job (done, none or failed). A settled failure must not hold the screen.
@@ -132,18 +132,15 @@ User request 2026-12-21: heroes should not teleport from one node to the next; m
 
 ## Map, volume layers and shader
 
-SHADER mode (default) is 47 world-height layers of the collision mesh, one bare `Image` each, drawn by `scripts/shader/buildings.hlsl`. [ARCHITECTURE.md](../ARCHITECTURE.md#data-flow-the-maps-volume-shader) describes the data flow and [DESIGN.md](DESIGN.md#buildings-look-shader) holds the look. Rejected approaches for this whole topic are in [one table](#rejected-and-superseded-approaches).
+The map is 47 world-height layers of the collision mesh, one bare `Image` each, drawn by `scripts/shader/buildings.hlsl`. [ARCHITECTURE.md](../ARCHITECTURE.md#data-flow-the-maps-volume-shader) describes the data flow and [DESIGN.md](DESIGN.md#buildings-look-shader) holds the look. Rejected approaches for this whole topic are in [one table](#rejected-and-superseded-approaches).
 
-### Shipping the shader and the two modes
+### Shipping the shader
 
 - pak11: user 2026-12-20: "pak79 is deprecated and it's a POC so it needs to be in pak11", and "realistically only the pg is there no pak79". The shader ships in pak11 with the post-game page.
 - pak79 is retired (out of the addons folder) and the in-match 3D minimap tilt went with it. Its built POC stays at `test/minimap3d_tilt/pak79_dir.vpk` (`test/` is untracked).
 - `gen-replay-shader.py` makes `raw/shaders/vfx/panorama_pc_50_ps.vcs` from the stock file (md5 `9f68f36bcb6cfe792c50a3de8a9cb59c`, builds 6913 and 6915). It replaces the `hue` blend mode's textured variants (17, 26, 35) with the buildings code; blend mode 0, every stock panel, stays byte-identical.
-- `GameUI.CustomUIConfig().pgReplayLayers`: BUILDINGS is SHADER or LAYERS because the shader is DirectX 11 only (Vulkan does not read the `.vcs`) and a script cannot tell which renderer runs, so the player chooses. Switching rebuilds the map.
-- LAYERS mode: 11 height levels, each a wall mask and a roof image, with the ground and the lane (zipline) level image: 96 wall copies (`WALL_LAYERS`) and 11 roofs, 109 panels. It ran at 60 FPS live. The zipline cables are drawn on their canvas in both modes.
-- `volWash`: the wash of a layer panel tells the shader which layer it draws: red = (layer + 1) / layers, sRGB-encoded. 8 bits hold the 47 steps apart.
-- `--open-indoors`: `gen-replay-map.py --open-indoors` takes the roofs off the rooms (every level pixel on the stock minimap's walkable floor becomes street): 126,517 roofed texels opened, 155,257 building texels left.
-- `--open-indoors`, why: 47.5 % of the jungle floor and 34 of 52 camps were under a roof (`docs/2026-12-19-panorama-custom-shader-research.md`, "Why the jungle does not stand out").
+- LAYERS (11 height levels as wall and roof images, `gen-replay-map.py`, for Vulkan) and the BUILDINGS switch were removed 2026-12-22 (user: "the shader for layers will be deprecated so no need have holes or pictures or option to pick on buildings"). The shader is DirectX 11 only, so Vulkan has no map.
+- `volWash`: red = (layer + 1) / layers, sRGB-encoded (8 bits hold the 47 steps apart); green = `hole.up` / 8, the rows the holes' map is moved up.
 - `OBJ_PX`, `PIT_PX`, `sizeTo`: building marks use the stock minimap's `.map_button` sizes and the stock shrine button ([DESIGN](DESIGN.md#buildings-look-shader)).
 
 ### Volume layers from the collision mesh
@@ -253,10 +250,27 @@ SHADER mode (default) is 47 world-height layers of the collision mesh, one bare 
 
 Earlier code sizes, for reading old notes: 2,168, 2,244, 2,240 (md5 `7efa2b287eba93f079b06c23343a1337`, compressed frame 4,826 of 6,546 B), 2,212 B.
 
+### See-through holes
+
+- User 2026-12-22: a hero or button behind a wall is hidden, "so that why I have the dithering hole idea"; holes for the followed hero and the dummies, with a setting for all. The FOLLOW cut stays.
+- How: `writeHoles` paints the whole view squeezed into `HOLE_MAP` (0.35 x 0.043 of it) at the top left, before the city; each layer reads its pixel there from t5 (what is painted so far) and drops it, dithered. Red is 0 inside a hole and 1 outside, green the lowest layer opened (`HOLE_UP` over the feet; higher at the rim, so a hole is a cone). `HOLE_MAX` 24.
+- Holes that stayed, speckled walls, half a city (user: "sometimes the hole will remain there for some reason"; live 2026-12-22). Two causes:
+  - The game refreshes t5 only under the panel it is about to blend. Zoomed out, no layer reaches the strip, so they read an old copy. Fix: an Image in the city's blend exactly over the strip, made before the layers; it paints nothing.
+  - The strip kept the city out by a painted guard, read from t5 too: one wrong read let the city in, and every later layer read that. Fix: the map is moved up `hole.up` rows, so the strip's own pixels read a row under 0, which is always 0: a hole.
+- The shader's budget is full (2,260 of 2,260 bytes, or exactly 2,272): the roof highlight (EDGE) went for the holes.
+- v0.zw is up to 80 px off across a tilted panel: the pixel comes from SV_Position.
+- In one parent plain panels paint first, then blended ones in creation order; `MoveChildAfter` and z-index do not change it. A sibling container's paint is not in t5.
+- Rejected: a tag between the layers, last frame's strip, a strip in the footer, a full-width strip (the title and ziplines leak in).
+
+### Dummies
+
+- User 2026-12-22: "a new button called dummies where you can add hero buttons dummies with color per team ... does not disturb the already assign player map buttons" and "will show all the buttons heroes that you can choose". They replaced copies dragged from the side rows.
+- The heroes are `RP_TABLES.picks` (`gen-replay-tables.py`: neither disabled nor in development in heroes.vdata, 42 in build 6915).
+
 ## HEIGHT cut and zipline cables
 
 - `CUT_ABOVE` 230: following a hero cuts the map this far above his feet, two layers, so his floor shows.
-- `CUT_ALL` 0.95: past this share of the HEIGHT track nothing is cut (`cutHeight`, `applyCut`). SHADER mode only.
+- `CUT_ALL` 0.95: past this share of the HEIGHT track nothing is cut (`cutHeight`, `applyCut`).
 - `writeZips`: cables are never cut; the cut only hides map layers (user: "lanes should not get cut on the height follow").
 - `ZIPS`, `RPZipCanvas`: cables sit at real 3D height from the map's entity lump, on one view-sized UICanvas, the first child of `#RPMarks`, so they draw over the map at screen resolution (user: "the lane should also render on top of the 3d map").
 - Cable strokes, outermost first: a wide faint lane-colour glow, a narrower lane glow, a dark edge, a core in the controlling team's colour, a light centre.
@@ -265,7 +279,6 @@ Earlier code sizes, for reading old notes: 2,168, 2,244, 2,240 (md5 `7efa2b287eb
 - `zipOwners`, `zipDemo`, `ZN` (op `ev` version 4): ownership follows the troopers' push from the demo: every `CCitadelZipLineNode`'s lane, position and owner timeline (`m_iTeamNum` 2 Amber, 3 Sapphire, else nobody). Each stretch takes the owner of the node nearest its middle.
 - `ZN` scale: 334 nodes and about 1,450 owner changes a lane in 151652821.
 - `zipControl`, `guardDown`: without the demo, control comes from Guardian and Walker deaths (each cable's zones and guards).
-- `LANES_H` 100: LAYERS mode also draws its level-image lanes this far above the street.
 
 **Tried and rejected**
 

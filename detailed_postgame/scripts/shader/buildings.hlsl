@@ -46,10 +46,23 @@
 // Budget: the stock hue variant is 2,272 bytes and every replaced variant keeps its size (a PRIV pad needs 12 more
 // bytes, so up to 2,260 or exactly 2,272).
 Texture2D t0 : register(t0); SamplerState s0 : register(s0);
+Texture2D t5 : register(t5);   // what is painted behind the panel (at v0.zw)
 
-float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1) : SV_Target0
+float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float4 pos : SV_Position) : SV_Target0
 {
     float2 uv = v0.xy;
+    // see-through holes: a small map of them (pg_replay.js writeHoles), the whole view squeezed into the top left
+    // corner, is painted before the city and read back here (t5 is what is painted so far): red 0 inside a hole, 1
+    // outside (dithered against a screen pattern), green the lowest layer it opens. The map is v1.g * 8 rows higher than
+    // the view, so the strip's own pixels read a row under 0: out of range is 0, a hole through every layer, whatever t5
+    // holds. (A painted guard did that before: one wrong read let the city into the strip, every later layer read the
+    // city there, and speckles and old holes stayed, live 2026-12-22.)
+    // The pixel comes from SV_Position: v0.zw drifts by up to 80 px across a tilted panel (live 2026-12-22)
+    float h = frac(dot(pos.xy, float2(0.7548, 0.5698)));
+    float3 c = pos.xyy * float3(HMX, HMY, 0) + h;
+    c.y -= v1.g * 8;
+    float2 hm = t5.Load(int3(c)).rg;
+    if (hm.x < h && v1.r > hm.y) discard;
     // down the slab the ray goes away from the eye: along -ddy(uv) (the screen's up, on the map; the camera has no
     // roll), tan(incidence) from the foreshortening |ddy| / |ddx| = 1 / cos. In perspective the ratio is cos(off-axis
     // angle) / cos(incidence): below the screen's centre with the camera nearly top-down it falls under 1, and the root
@@ -72,17 +85,11 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1) : SV_Target0
         i = min(i + max((0.5 - s.r) * SD2, HS), n);
         s = t0.SampleLevel(s0, uv + st * i, 0).rgb;
     }
-    // a miss: the layers below show (the colour written is never used). A real branch: a miss, most layers under most
-    // pixels, takes no sample after the march
-    float4 o = v1;
-    [branch] if (s.r < 0.5 || s.g < VBASE) discard;
-    else {
+    // a miss: the layers below show
+    if (any(s.rg < float2(0.5, VBASE))) discard;
         float j = t0.SampleLevel(s0, uv + st * (i + 0.5), 0).g - q.g;
-        // 1 a roof, 0 a wall, a face or a cut solid; all 1 top-down
-        float w = saturate(max(s.g < VCOV && q.r >= 0.5 ? JB - j * JA : 0, 1 - n * WK));
-        float3 col = (s.g * (U * SB) + SC + round(dot(v1.rgb, LAYERS)) * SA) * (uv.y * TINTM + TINTM0) * lerp(0.5 * W0, s.b, w);
-        col += EDGE * (s.g > VTOP ? w * saturate(min(j * EJ, n * rb * (EK / (TEX * SPP)))) : 0);
-        o = float4(col, 1);
-    }
-    return o;
+        // 0 a roof, 1 a wall, a face or a cut solid; all 0 top-down
+        float w = saturate(min(s.g < VCOV && q.r >= 0.5 ? 1 - JB + j * JA : 1, n * WK));
+        float3 col = (s.g * (U * SB) + SC + v1.r * (LAYERS * SA)) * (uv.y * TINTM + TINTM0) * lerp(s.b, 0.5 * W0, w);
+    return float4(col, 1);
 }

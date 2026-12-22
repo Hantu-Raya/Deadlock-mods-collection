@@ -4,7 +4,7 @@ This file describes what the current source does (`MOD_VERSION` 5). [MAP.md](../
 
 ## Purpose
 
-A standalone post-game stats board on the stock post-game page, for any player: exact stats per player, souls by source, final items, MVP / Key Player slips and the soul lead graph; and a MATCH REPLAY page that replays the whole match on a 3D map. It ships no VData. It overrides two stock files: `post_game/citadel_db_page_post_game_new.xml` and, for the SHADER map, the Panorama pixel shader `shaders/vfx/panorama_pc_50_ps.vcs`. Everything the board shows is read from the stock page, except what the [relay](#the-relay) fetches.
+A standalone post-game stats board on the stock post-game page, for any player: exact stats per player, souls by source, final items, MVP / Key Player slips and the soul lead graph; and a MATCH REPLAY page that replays the whole match on a 3D map. It ships no VData. It overrides two stock files: `post_game/citadel_db_page_post_game_new.xml` and, for the map, the Panorama pixel shader `shaders/vfx/panorama_pc_50_ps.vcs`. Everything the board shows is read from the stock page, except what the [relay](#the-relay) fetches.
 
 ## When the board shows
 
@@ -94,8 +94,9 @@ A carousel screen of our own, `#ReplayScreen`, after Graphs, with its own nav it
 - Also on the map: Guardians, Walkers, Base Guardians, Shrines and Patrons, greyed out once destroyed; the ziplines (over the map at their real height), showing which team holds each stretch; the mid-boss pit with rejuvenator crystals and the time until the boss is back; both bridge buffs with the time to the next one (waiting exactly while the demo has the powerup active; without a demo, a guess from the paths); and the rift, from its 20 s warning, with its capture ring and each team's progress.
 - Troopers are circles in their team's colour where the game's minimap has them, moving smoothly between samples (from the second demo job; none without it).
 - Building marks are the size of the stock minimap's buttons and keep their size when zooming.
-- BUILDINGS (in the settings menu) picks SHADER (default, DirectX 11: the collision mesh as 47 layers, with interiors, no outlines, roofs lighter with height) or LAYERS (for Vulkan: level images, with the rooms open so the jungle shows).
-- HEIGHT cuts the map at a world height (ALL, at the right end, sets no cut). While HEIGHT is at ALL, following a hero cuts it 230 units above his feet. SHADER mode only. The ziplines are never cut.
+- HEIGHT cuts the map at a world height (ALL, at the right end, sets no cut). While HEIGHT is at ALL, following a hero cuts it 230 units above his feet. The ziplines are never cut.
+- See-through holes open the buildings in front of the followed hero and of every dummy (HOLES: FOLLOWED), or of every living hero too (ALL HEROES). A hole starts above the hero's head, fades at its rim and is gone with him. 3D only.
+- The buildings need DirectX 11.
 
 ### Camera
 
@@ -139,6 +140,11 @@ A carousel screen of our own, `#ReplayScreen`, after Graphs, with its own nav it
 ### Trails
 
 - A click on a player's colour bar draws his path (twelve team-shaded colours) through his marker, at his height; the followed player's path is drawn too. TRAILS - / + sets how long it stays: 5 s to 5 min, or the whole match; 20 s by default.
+
+### Dummies
+
+- DUMMIES (play bar) opens a panel of every released hero and a team switch. A click puts the hero at the middle of the view, a drag anywhere, in the team's colour. The players' own buttons are never touched: the side rows only follow.
+- A dummy stands on the floor under the mouse and stays while the replay plays or seeks. Drag it to move; T / G or its arrows step it through the floors; x, or a drop off the map, removes it; CLEAR removes all; another match clears them.
 
 ### Drawing
 

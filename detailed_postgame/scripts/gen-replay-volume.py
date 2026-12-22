@@ -1,6 +1,6 @@
-"""The MATCH REPLAY's 3D map with interiors (SHADER mode): dl_midtown's collision mesh as LAYERS world-height layers.
+"""The MATCH REPLAY's 3D map with interiors: dl_midtown's collision mesh as LAYERS world-height layers.
 
-The first replay map (gen-replay-map.py --from-heights) kept one height per point, the top of each column, so the
+The first replay map (removed 2026-12-22) kept one height per point, the top of each column, so the
 floors under a roof, rooms, tunnels and the decks under a bridge were gone (user 2026-12-20: "I want to have the
 players to have the vertical or the elevation of the player so that's why we need the buildings to have interior and
 detailed"). This keeps them: the solid world collision groups are depth-peeled bottom-up in plan view (up to PEELS
@@ -692,8 +692,8 @@ VTEX = None
 def write_texture(name, rgba):
     global VTEX
     if VTEX is None:
-        tpl = open(os.path.join(IMG, "rp_ground.vtex"), encoding="utf-8").read()
-        VTEX = tpl.replace("rp_ground", "@NAME@")
+        tpl = open(os.path.join(IMG, "rp_nav.vtex"), encoding="utf-8").read()
+        VTEX = tpl.replace("rp_nav", "@NAME@")
     Image.fromarray(rgba, "RGBA").save(os.path.join(IMG, f"{name}.png"), optimize=True)
     with open(os.path.join(IMG, f"{name}.vtex"), "w", encoding="utf-8", newline="\r\n") as fh:
         fh.write(VTEX.replace("@NAME@", name).replace("\r\n", "\n"))
@@ -746,10 +746,9 @@ def main():
              f"  const GROUND = {json.dumps(ground_grid(vol), separators=(',', ':'))};\r\n"
              "  // REPLAY-VOL:END")
     src = open(JS, "rb").read().decode("utf-8")
-    if "// REPLAY-VOL:START" in src:
-        src, n = re.subn(r"  // REPLAY-VOL:START.*?// REPLAY-VOL:END", lambda m: block, src, flags=re.S)
-    else:
-        src = src.replace("  // REPLAY-ART:END", "  // REPLAY-ART:END\r\n" + block, 1)
+    src, n = re.subn(r"  // REPLAY-VOL:START.*?// REPLAY-VOL:END", lambda m: block, src, flags=re.S)
+    if n != 1:
+        raise SystemExit("REPLAY-VOL markers not found in pg_replay.js")
     open(JS, "wb").write(src.encode("utf-8"))
     for zc in (-600, 300, 800, 1300, 1800, 2600):
         cut_preview(vol, zc, os.path.join(PREVIEW, f"cut_{zc}.png"))

@@ -83,32 +83,25 @@ A patch can also rename things the board reads from the stock page. Check these 
    node detailed_postgame/scripts/gen-item-names.js --page D:/hpv2-store-rift-koth/dps/v1/index.html
    ```
 
-4. If the map's ziplines changed, regenerate the LAYERS map:
-
-   ```powershell
-   py detailed_postgame/scripts/gen-replay-map.py --fetch-lanes
-   ```
-
-5. If the geometry of `dl_midtown` or its lane cables changed, delete the old exports `.tmp/dlm/phys` and `.tmp/dlm/ents2` (the generator reuses them), then regenerate the SHADER map:
+4. If the geometry of `dl_midtown` or its lane cables changed, delete the old exports `.tmp/dlm/phys` and `.tmp/dlm/ents2` (the generator reuses them), then regenerate the map:
 
    ```powershell
    py detailed_postgame/scripts/gen-replay-volume.py
    ```
 
-6. After step 5, regenerate the shader:
+5. After step 4, regenerate the shader:
 
    ```powershell
    py detailed_postgame/scripts/gen-replay-shader.py
    ```
 
-7. If buildings moved, edit `BUILDINGS` in `pg_replay.js` by hand. Its positions came from one demo (match 151652821).
-8. If the map art's height levels changed, update `art/replay_levels.png` ([BUILD.md](../BUILD.md#generators)).
-9. If the patch notes mention the mid-boss, rejuvenator or bridge buffs, re-check their timing constants in `pg_replay.js` against `misc.vdata` (`neutral_camp_midboss`, `citadel_item_powerup_spawner`).
+6. If buildings moved, edit `BUILDINGS` in `pg_replay.js` by hand. Its positions came from one demo (match 151652821).
+7. If the patch notes mention the mid-boss, rejuvenator or bridge buffs, re-check their timing constants in `pg_replay.js` against `misc.vdata` (`neutral_camp_midboss`, `citadel_item_powerup_spawner`).
 10. If the game's winter snow sheet changed, copy it again into `pg_snow.css`.
 
 ## 2b. The stock Panorama shader
 
-pak11 ships `raw/shaders/vfx/panorama_pc_50_ps.vcs`, built from the game's own file. It replaces the stock shader for every Panorama draw while pak11 is installed. A shipped file built for an old game build replaces a newer stock shader, and the replay's LAYERS switch does not help, because the engine loads the file in either mode. Do steps 1 and 2 as soon as the update arrives.
+pak11 ships `raw/shaders/vfx/panorama_pc_50_ps.vcs`, built from the game's own file. It replaces the stock shader for every Panorama draw while pak11 is installed. A shipped file built for an old game build replaces a newer stock shader. Do steps 1 and 2 as soon as the update arrives.
 
 1. Read the md5 of the game's stock shader:
 
@@ -136,7 +129,7 @@ pak11 ships `raw/shaders/vfx/panorama_pc_50_ps.vcs`, built from the game's own f
    py detailed_postgame/scripts/gen-replay-shader.py
    ```
 
-The rebuilt pak is checked on a Panorama screen and in the replay (SHADER and LAYERS) in section 5.
+The rebuilt pak is checked on a Panorama screen and in the replay in section 5.
 
 ## 3. Icon tables
 
@@ -207,7 +200,7 @@ Skip this section if the page did not change.
 7. Check the footer toaster.
 8. Open the damage breakdown.
 9. Open MATCH REPLAY and wait for its demo events.
-10. Switch BUILDINGS between SHADER and LAYERS.
+10. Follow a hero behind a building: the hole shows him. Unfollow: it closes.
 11. Run the [timeline check](../BUILD.md#timeline-end-to-end) on one match.
 12. Record the result in [LIVE-VERIFIED.md](../reference/LIVE-VERIFIED.md).
 13. Update the status and changelog in [MAP.md](../reference/MAP.md).

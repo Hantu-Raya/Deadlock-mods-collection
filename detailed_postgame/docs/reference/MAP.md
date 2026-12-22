@@ -46,7 +46,7 @@ The validator covers these cases, but no live run has shown them:
 - The metadata has no bridge pickup times. Without the demo's, a buff counts as taken when a path passes within 260 units.
 - deadlock-api's `objective_positions` are about 0.05 map sides off, so building positions come from the demo's entities.
 - The map's textures take memory while it is open. The old figure of 70 MB predates the 47-texture volume. Uncompressed BGRA would now be about 486 MB, which is computed, not measured.
-- The BUILDINGS shader is DirectX 11 only. Vulkan does not read the `.vcs`, and a script cannot tell which renderer runs, so a Vulkan player switches BUILDINGS to LAYERS.
+- The building shader is DirectX 11 only: Vulkan does not read the `.vcs`, and there is no other version of the map.
 - pak11 replaces the game's Panorama pixel shader file for every draw. Blend mode 0 is byte-identical. After a game update the shipped file may belong to the old build ([UPDATING.md](../guide/UPDATING.md)).
 - One-pixel hairs under roof rims are not fixed.
 

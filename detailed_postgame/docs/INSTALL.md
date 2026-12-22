@@ -25,11 +25,7 @@ To open a match by id, enter `citadel_match_details <id>` in VConsole.
 
 ## DirectX 11 and the building shader
 
-The MATCH REPLAY buildings are drawn by a shader inside the pak that only the DirectX 11 renderer reads. On Vulkan the buildings do not draw as designed. To switch to the version without a shader:
-
-1. Open MATCH REPLAY.
-2. Click the settings (burger) button at the right end of the control bar.
-3. Select LAYERS under BUILDINGS. The choice is kept for the game session.
+The MATCH REPLAY buildings are drawn by a shader inside the pak that only the DirectX 11 renderer reads. On Vulkan the buildings do not draw as designed; start the game with DirectX 11 (`-dx11`) for the replay.
 
 The shader file replaces the game's Panorama pixel shader for every draw while pak11 is installed (stock draws are byte-identical). After a game update the shipped file may be for an older build. Remove the pak until an updated one is out ([why](guide/UPDATING.md#2b-the-stock-panorama-shader)). The old 3D minimap test pak, pak79, is retired and not needed.
 

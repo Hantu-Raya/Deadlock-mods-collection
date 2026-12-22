@@ -44,7 +44,7 @@ flowchart LR
 | `styles/detailed_postgame/pg_snow.css` | A verbatim copy of the game's winter snow sheet, included by the replay page. |
 | `scripts/detailed_postgame/pg_replay.js` | The replay: relay client, decoders (RP, EV, CD, SP), the 3D map as leaves, lane cables, markers, camera and input, playback, side panels, trails, drawing, the feed. |
 | `scripts/detailed_postgame/pg_replay_tables.js` | Generated `RP_TABLES`: hero abilities, ability and item records and status tiers from GameTracking vdata (`gen-replay-tables.py`). |
-| `images/detailed_postgame/replay/` | 72 generated map textures (`.png` + `.vtex` pairs): `rp_ground`, `rp_lanes`, `rp_nav`, `rp_roof_01..11` and `rp_wall_01..11` (`gen-replay-map.py`), and `rp_vol_0..46` (`gen-replay-volume.py`). |
+| `images/detailed_postgame/replay/` | 49 textures (`.png` + `.vtex` pairs): `rp_nav` (`gen-replay-nav.py`), `rp_hole` (the soft disc of a hole) and `rp_vol_0..46` (`gen-replay-volume.py`). |
 | `raw/shaders/vfx/panorama_pc_50_ps.vcs` | The building shader: the game's Panorama pixel shader with the textured variants of the `hue` blend mode replaced (`gen-replay-shader.py`, `scripts/shader/buildings.hlsl`). The build copies it into the pak as it is. |
 
 ## Data flow: the board
@@ -58,9 +58,8 @@ flowchart LR
 ## Data flow: MATCH REPLAY
 
 1. The first show of `#ReplayScreen` builds the map under `#RPView` and the markers layer `#RPMarks`.
-   - SHADER mode (default) has 47 leaves (one Image per layer). LAYERS mode has 109.
+   - The city has 47 leaves (one Image per layer). The holes' map is made before them.
    - The lane cables are one `UICanvas`, the first child of `#RPMarks`, so they draw on top of the map and under every marker.
-   - Both BUILDINGS modes use the same 3D stack and camera. Only the walls and roofs differ.
    - The camera is a free orbit: pitch 0 to `PITCH_MAX` 76 degrees, zoom `ZOOM_MIN` 0.6 to `ZOOM_MAX` 10. The wheel also works while paused.
 2. `hello` on the relay must list `mp`.
 3. Op `mp` returns the match metadata as text in 3,500-character chunks in the page title (live 0.4 to 0.9 s for 32 chunks). A page whose `hello` lists `pt` sends RP3 (each path cut to its samples on the 1 s grid). An older page sends RP2.
@@ -84,25 +83,23 @@ flowchart LR
    - `decodeSt` makes per-slot spans with a tier from `RP_TABLES.tiers`. `statusAt` picks a hero's active spans at the replay time, main first (tier, disable severity, newer start).
    - A page without `st`, a failed job or a match without a demo leaves the map and the rows as they are.
 7. `pg_replay_tables.js` turns ids into hero abilities, cooldowns per level, charges per level, cast timing and item modifiers. Building positions come from the demo-derived `BUILDINGS` table in `pg_replay.js`.
-8. Closing the page drops the map. The decoded match stays until another match opens, and the coach's drawing is cleared then.
+8. Closing the page drops the map. The decoded match stays until another match opens, and the drawing and the dummies are cleared then.
    - Texture memory of the volume is 486 MB if the textures stay uncompressed RGBA (not measured; [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#textures-and-packing-final-build-8)).
 
 Details and evidence for each choice: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md).
 
 ## How the buildings are drawn
 
-- **SHADER** (default): the map is dl_midtown's collision mesh as 47 world-height layers, 115 units each, from `Z0` = -1066, so the street at about 256 sits in the middle of layer 11.
+- The map is dl_midtown's collision mesh as 47 world-height layers, 115 units each, from `Z0` = -1066, so the street at about 256 sits in the middle of layer 11.
   - The layers are 47 leaves painted bottom to top, one per `Image` (`volPanel`).
   - Every layer is a bare `Image` of its own `rp_vol_L.vtex` with `-s2-mix-blend-mode: hue` (`.RPCityImg`), which makes Panorama use the building shader in `raw/`.
   - The Image must stay bare. A bare transformed Image is drawn straight to the screen per pixel. A transformed Panel with children is rasterised into its own render target at layout size and then stretched: blurred when zoomed, and 3x layout on 239 panels also lost the device. Evidence: `.tmp/re/panorama/FINDINGS.md`.
-- **LAYERS**: the level images (`rp_wall_NN` washed by height, `rp_roof_NN`), no shader, over `rp_ground` and `rp_lanes` (at `LANES_H` 100).
-  - Use it on Vulkan. Only DirectX 11 reads the shader file, and a script cannot tell which renderer runs.
-  - The switch rebuilds the map.
-- **Lane cables**: `ZIPS`, the three zipline paths from the map's entity lump, drawn in both modes at their real height (user 2026-12-20: "make the ziplines also have elevation").
+- Only DirectX 11 reads the shader file. There is no version for Vulkan (LAYERS, the level images, was removed 2026-12-22).
+- **Lane cables**: `ZIPS`, the three zipline paths from the map's entity lump, drawn at their real height (user 2026-12-20: "make the ziplines also have elevation").
   - They draw on top of the map (user: "the lane should also render on top of the 3d map"). Drawn between the layers, stretches behind taller blocks went missing.
   - The HEIGHT cut and FOLLOW never cut them (user: "lanes should not get cut on the height follow").
-- **Indoors**: rooms are opened in the level data itself (`gen-replay-map.py --open-indoors`), so both modes show them. `rp_ground` draws them in a lighter floor colour.
-- **Controls**: BUILDINGS (SHADER or LAYERS), HEIGHT, TRAILS and DRAW are in the settings menu (`#RPMenu`), opened by the burger button at the right end of the control bar. The bar holds play, speed, time, track, 2D, 3D and RESET VIEW.
+- **Holes**: `writeHoles` paints a small map of the see-through holes at the top left, under the header's shade, before the city; every layer reads it back in the shader ([REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#see-through-holes)).
+- **Controls**: TRAILS, HEIGHT, DRAW, HOLES and SNOW are in the settings menu (`#RPMenu`), opened by the burger button at the right end of the control bar. The bar holds play, speed, time, track, 2D, 3D, RESET VIEW and DUMMIES (`#RPDummies`: every hero of `RP_TABLES.picks`, put on the map in either team's colour by `coachAdd`).
 - **Shipping**: the shader file replaces the stock Panorama pixel shader for every draw while pak11 is installed.
   - Blend mode 0 (every stock panel) is byte-identical to stock.
   - The other variants of modes 1 to 8 are a plain alpha-over stub. Stock CSS uses none of them.
@@ -110,7 +107,7 @@ Details and evidence for each choice: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIO
   - The buildings code is 2,260 B. The pad chunk needs 12 B, so the code may be up to 2,260 B or exactly 2,272. The shader must therefore stay small.
   - Evidence and rules: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#shipping-the-shader-and-the-two-modes) and the repository's `docs/2026-12-19-panorama-custom-shader-research.md`.
 
-### Data flow: the map's volume (SHADER)
+### Data flow: the map's volume (shader)
 
 ```mermaid
 flowchart LR

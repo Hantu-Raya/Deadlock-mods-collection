@@ -121,6 +121,8 @@
 		<Panel id="RPMarks" class="RPMarks" hittest="false" />
 		<!-- The coach's drawing, over the markers, kept on the map (pg_replay.js writeDrawing). -->
 		<Panel id="RPDraw" class="RPMarks" hittest="false" />
+		<!-- Hides the see-through holes' map (pg_replay.js buildHoles) and every marker over it. -->
+		<Panel id="RPHoleCover" class="RPHoleCover" hittest="false" />
 		<!-- Mouse input: the wheel scrolls this panel (read as zoom); the pad inside takes drags, clicks and keys. -->
 		<Panel id="RPInput" class="RPInput" hittest="true">
 			<Panel id="RPTall" class="RPTall" hittest="false">
@@ -128,6 +130,8 @@
 				<Panel id="RPMid" class="RPMid" hittest="false" />
 			</Panel>
 		</Panel>
+		<!-- The coach's buttons, over the input pad so each takes its own drag (pg_replay.js coachAdd). -->
+		<Panel id="RPCoach" class="RPMarks" hittest="false" />
 		<Panel class="RPTop" hittest="false">
 			<Panel class="RPScore RPScore1" hittest="false">
 				<Panel id="RPNet1" class="RPNet RPEmpty" hittest="false">
@@ -235,7 +239,7 @@
 			</Panel>
 		</Panel>
 		<Label id="RPHint" class="RPHint" text="" hittest="false" />
-		<Panel class="RPBar" hittest="false">
+		<Panel id="RPBar" class="RPBar" hittest="false">
 			<Panel class="RPSnowCaps" hittest="false" hittestchildren="false">
 				<Panel class="XmasSnowCap XmasSnowPileL RPCapA">
 					<Panel class="XmasSnowLump S1" />
@@ -283,6 +287,8 @@
 				<Label id="RPMode3D" class="RPBtn RPSegBtn" text="3D" hittest="true" />
 			</Panel>
 			<Label id="RPReset" class="RPBtn" text="RESET VIEW" hittest="true" />
+			<!-- DUMMIES: opens the panel of every hero (RPDummies), to put on the map in either team's colour. -->
+			<Label id="RPDummyBtn" class="RPBtn" text="DUMMIES" hittest="true" />
 			<!-- SETTINGS: the burger button opens the menu above it (RPMenu). -->
 			<Button id="RPMenuBtn" class="RPIconBtn RPMenuBtn" hittest="true">
 				<Panel class="RPBurger" hittest="false">
@@ -295,6 +301,21 @@
 		<!-- The settings menu, over the bar's right end while open (pg_replay.js setMenu; RPMenuOpen on the root); the wrap
 		     has the bar's width and place, so the menu lines up with the bar's right edge at any window width. -->
 		<Panel class="RPMenuWrap" hittest="false">
+		<!-- DUMMIES: the team, then every hero (pg_replay.js buildDummies): a click puts one at the middle of the map, a drag
+		     anywhere. They are apart from the players' own buttons. RPDummiesOpen on the root. -->
+		<Panel id="RPDummies" class="RPMenu RPDummies" hittest="true">
+			<Panel class="RPToolRow RPDummyHead" hittest="false">
+				<Panel class="RPSeg" hittest="false">
+					<Label id="RPDummyTeam1" class="RPBtn RPSegBtn" text="" hittest="true" />
+					<Label id="RPDummyTeam2" class="RPBtn RPSegBtn" text="" hittest="true" />
+				</Panel>
+			</Panel>
+			<Panel id="RPDummyGrid" class="RPDummyGrid" hittest="false" />
+			<Panel class="RPToolRow RPDummyHead" hittest="false">
+				<Label class="RPDummyHint" text="CLICK OR DRAG A HERO ONTO THE MAP" hittest="false" />
+				<Label id="RPCoachClear" class="RPBtn" text="CLEAR" hittest="true" />
+			</Panel>
+		</Panel>
 		<Panel id="RPMenu" class="RPMenu" hittest="true">
 			<Panel class="RPSnowCaps" hittest="false" hittestchildren="false">
 				<Panel class="XmasSnowCap XmasSnowPileM RPCapB">
@@ -317,16 +338,7 @@
 				<Label id="RPTrailLife" class="RPTrailLife" text="" hittest="false" />
 				<Label id="RPTrailPlus" class="RPBtn RPTrailStep" text="+" hittest="true" />
 			</Panel>
-			<!-- BUILDINGS: SHADER (pak11's pixel shader, DirectX 11: the map with interiors) or LAYERS (stacked images, any
-			     renderer). -->
-			<Panel class="RPTrailSet RPToolRow" hittest="false">
-				<Label class="RPTrailTitle RPMenuLabel" text="BUILDINGS" hittest="false" />
-				<Panel class="RPSeg" hittest="false">
-					<Label id="RPShaderOn" class="RPBtn RPSegBtn" text="SHADER" hittest="true" />
-					<Label id="RPShaderOff" class="RPBtn RPSegBtn" text="LAYERS" hittest="true" />
-				</Panel>
-			</Panel>
-			<!-- HEIGHT (SHADER mode): the map cut at a height; ALL at the right end (following a hero cuts above him). -->
+			<!-- HEIGHT: the map cut at a height; ALL at the right end (following a hero cuts above him). -->
 			<Panel id="RPCutSet" class="RPTrailSet RPToolRow" hittest="false">
 				<Label class="RPTrailTitle RPMenuLabel" text="HEIGHT" hittest="false" />
 				<Panel id="RPCut" class="RPCutTrack" hittest="true">
@@ -345,6 +357,14 @@
 						<Panel id="RPDrawSwatch" class="RPDrawSwatch" hittest="false" />
 					</Panel>
 					<Label id="RPDrawClear" class="RPBtn RPSegBtn" text="CLEAR" hittest="true" />
+				</Panel>
+			</Panel>
+			<!-- HOLES: see-through holes round the followed hero and the dummies, or round every hero too. -->
+			<Panel class="RPTrailSet RPToolRow" hittest="false">
+				<Label class="RPTrailTitle RPMenuLabel" text="HOLES" hittest="false" />
+				<Panel class="RPSeg" hittest="false">
+					<Label id="RPHolesMine" class="RPBtn RPSegBtn" text="FOLLOWED" hittest="true" />
+					<Label id="RPHolesAll" class="RPBtn RPSegBtn" text="ALL HEROES" hittest="true" />
 				</Panel>
 			</Panel>
 			<!-- SNOW: the stock snow behind the map and over the overlay, and the piles on the panels (pg_replay.js setSnow); hidden when the stock

@@ -2261,12 +2261,12 @@ function replayWorld({ api = { [REPLAY_ID]: replayMeta() }, apiDown = false, dem
   lastLogs = harness.logs;
   const advance = (ms) => harness.scheduler.runFor(ms, 100000);
   const show = () => { screen.AddClass("Focused"); advance(6000); }; // (past the start gate when there is no demo: its answer comes on the second poll)
-  const leaves = () => f("RPView").children;
-  // the camera, read back from the ground leaf's transform (Panorama applies the list left to right)
+  const leaves = () => f("RPView").children.filter((l) => l.classes.has("RPLeaf"));
+  // the camera, read back from the bottom layer's transform (Panorama applies the list left to right)
   const camera = () => {
     const m = /^translate3d\( (-?[\d.]+)px, (-?[\d.]+)px, (-?[\d.]+)px \) scale3d\( ([\d.]+), [\d.]+, [\d.]+ \) rotateZ\( (-?[\d.]+)deg \) rotateX\( ([\d.]+)deg \)$/
       .exec(String(leaves()[0].style.transform));
-    assert.ok(m, `ground transform: ${leaves()[0].style.transform}`);
+    assert.ok(m, `bottom layer transform: ${leaves()[0].style.transform}`);
     // a leaf laid out k times the map (texel for pixel) moves k times as far and is scaled by zoom / k
     const k = Math.max(1, (parseFloat(leaves()[0].style.width) || RP_M * RP_VOL_SPAN) / (RP_M * RP_VOL_SPAN));
     return { tx: +(m[1] / k).toFixed(2), ty: +(m[2] / k).toFixed(2), z: +(m[4] * k).toFixed(4), yaw: +m[5], pitch: +m[6] };
@@ -2278,7 +2278,7 @@ function replayWorld({ api = { [REPLAY_ID]: replayMeta() }, apiDown = false, dem
 const RP_M = 1080 * 0.86;
 const rpMarker = (panel) => ({ x: parseFloat(panel.style.x), y: parseFloat(panel.style.y), shown: panel.style.visibility !== "collapse" });
 
-// SHADER map leaves (pg_replay.js volPanel): one bare Image per layer (47, bottom to top)
+// the map's leaves (pg_replay.js volPanel): one bare Image per layer (47, bottom to top)
 const RP_VOL_PANELS = 47;
 const RP_VOL_SPAN = 1608 / 1536;
 
@@ -2300,13 +2300,17 @@ check("replay: the page sends the match in chunks, the map is built and the play
   assert.equal(info.deaths, 1);
   deq(info.objs, [[1, 0, 150]], "the destroyed objective");
   assert.equal(w.web.apiCalls.length, 1, `one deadlock-api request for all chunks: ${w.web.apiCalls.join(" ")}`);
-  // the map (SHADER, the default): dl_midtown's 47 world-height layers, one bare Image each (no wrapping Panel: a
+  // the map: dl_midtown's 47 world-height layers, one bare Image each (no wrapping Panel: a
   // transformed Panel with children is rasterised at its layout size and stretched, blurry when zoomed), bottom to
   // top, every leaf with the same chain. The lane cables at their real height (user 2026-12-20: "make the ziplines
   // also have elevation"), on top of the map ("the lane should also render on top of the 3d map": between the layers,
   // stretches behind taller blocks went missing): one canvas, the first child of RPMarks, under every marker.
-  let leaves = w.leaves();
-  assert.equal(leaves.length, RP_VOL_PANELS, "47 layer panels, nothing else in the 3D map");
+  const leaves = w.leaves();
+  assert.equal(leaves.length, RP_VOL_PANELS, "47 layer panels");
+  // before them the see-through holes' map, and last of it the panel that makes the game read it back every frame
+  const under = w.f("RPView").children.slice(0, -RP_VOL_PANELS);
+  assert.ok(under.length > 2 && under.every((l) => !l.classes.has("RPLeaf")), "the holes' map is made before the city");
+  assert.ok(under[0].classes.has("RPHoleNone") && under[under.length - 1].classes.has("RPCityImg"), "no hole first, the refresh panel last");
   const vols = leaves.filter((l) => l.paneltype === "Image");
   assert.equal(vols.length, RP_VOL_PANELS);
   const zipCanvas = w.f("RPMarks").children[0];
@@ -2340,35 +2344,19 @@ check("replay: the page sends the match in chunks, the map is built and the play
   const zoomOf = (l, k) => parseFloat(String(l.style.transform).match(/scale3d\( ([\d.]+)/)[1]) * k;
   assert.ok(vols.every((l) => Math.abs(zoomOf(l, kVol) - zoomOf(vols[0], kVol)) < 1e-3), "scaled back by k: one zoom for all");
   const imgs = vols;
-  // wash-color: one channel (red) at (layer + 1) / layers (linear, as sRGB), the other two 0: the shader reads the
-  // layer's number from their sum (a layer has its own texture: nothing to pick)
-  assert.equal(imgs[0].style.washColor, "#280000", "layer 0: 1 / 47");
-  assert.equal(imgs[11].style.washColor, "#8a0000", "layer 11 (the street): 12 / 47");
-  assert.equal(imgs[12].style.washColor, "#8f0000", "layer 12: 13 / 47");
-  assert.equal(imgs[imgs.length - 1].style.washColor, "#ff0000", "layer 46: 47 / 47");
+  // wash-color (linear, as sRGB): red (layer + 1) / layers, green the rows the holes' map is moved up / 8, blue 0
+  assert.equal(imgs[0].style.washColor, "#28bb00", "layer 0: 1 / 47");
+  assert.equal(imgs[11].style.washColor, "#8abb00", "layer 11 (the street): 12 / 47");
+  assert.equal(imgs[12].style.washColor, "#8fbb00", "layer 12: 13 / 47");
+  assert.equal(imgs[imgs.length - 1].style.washColor, "#ffbb00", "layer 46: 47 / 47");
   // the shader rounds the wash back to the layer's number: the 8 bits of sRGB must land within half a layer of it
   const washLin = (hex) => { const s = parseInt(hex, 16) / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
   imgs.forEach((l, G) => {
     const ch = String(l.style.washColor).slice(1).match(/../g);
-    deq(ch.map((h) => h !== "00"), [true, false, false], `layer ${G}: only red is set`);
+    assert.equal(ch[2], "00", `layer ${G}: no blue`);
     assert.ok(Math.abs(washLin(ch[0]) * imgs.length - (G + 1)) < 0.25, `layer ${G}: the wash reads back as ${G + 1}`);
   });
-  assert.ok(w.f("RPShaderOn").classes.has("RPOn") && !w.f("RPShaderOff").classes.has("RPOn"));
   for (const leaf of vols) assert.match(String(leaf.style.transform), /^translate3d\(.*\) scale3d\(.*\) rotateZ\(.*\) rotateX\(.*\)$/);
-  // LAYERS (Vulkan): each level's wall and roof images instead, remembered for the game session
-  w.f("RPShaderOff").events.onactivate();
-  leaves = w.leaves();
-  assert.equal(leaves.length, 2 + 96 + 11, "ground, lanes, 96 wall copies, 11 roofs");
-  assert.ok(leaves.every((l) => !findAll(l, "Image").length), "no shader panels");
-  assert.match(leaves[0].style.backgroundImage, /replay\/rp_ground\.vtex/);
-  assert.match(leaves[leaves.length - 1].style.backgroundImage, /replay\/rp_roof_11\.vtex/);
-  for (const leaf of leaves) assert.match(String(leaf.style.transform), /^translate3d\(.*\) scale3d\(.*\) rotateZ\(.*\) rotateX\(.*\)$/);
-  assert.equal(w.harness.shared.pgReplayLayers, true, "the choice outlives the page");
-  assert.ok(w.f("RPCutSet").classes.has("RPHidden"), "no HEIGHT for the layered map");
-  w.f("RPShaderOn").events.onactivate();
-  assert.equal(findAll(w.leaves()[0], "Image").length, 1, "back to the shader");
-  assert.ok(!w.f("RPCutSet").classes.has("RPHidden"));
-  w.f("RPShaderOff").events.onactivate();
   // 2D, paused at 30 s: each hero marker sits on its deadlock-api position (top-down, no height)
   w.f("RPMode2D").events.onactivate();
   // the start gate waits for the demo job's answer (here: no demo, on the second poll)
@@ -3447,7 +3435,7 @@ check("replay: Z draws with the mouse while a middle drag turns and W A S D move
   assert.ok(noBoardErrors(w));
 });
 
-check("replay: Z keeps the camera's tilt; the burger button opens TRAILS, BUILDINGS, HEIGHT, DRAW and the markers' key, a press on the map closes it", () => {
+check("replay: Z keeps the camera's tilt; the burger button opens TRAILS, HEIGHT, DRAW and the markers' key, a press on the map closes it", () => {
   // How it could fail: Z puts the tilt back to 50 degrees (user 2026-12-21: "I dislike the camera change ... when on or
   // off the drawing"); the settings are not in the menu ("the settings button should open a burger menu and it will
   // have the trails building type and the drawing setting there"); the menu does not open or close.
@@ -3473,7 +3461,7 @@ check("replay: Z keeps the camera's tilt; the burger button opens TRAILS, BUILDI
   // the menu
   const menu = w.f("RPMenu");
   assert.ok(!root.classes.has("RPMenuOpen"), "closed at first");
-  for (const id of ["RPTrailMinus", "RPTrailLife", "RPTrailPlus", "RPShaderOn", "RPShaderOff", "RPCut", "RPDrawBtn", "RPDrawColor", "RPDrawClear"]) {
+  for (const id of ["RPTrailMinus", "RPTrailLife", "RPTrailPlus", "RPCut", "RPDrawBtn", "RPDrawColor", "RPDrawClear"]) {
     assert.ok(menu.FindChildTraverse(id), `${id} is in the menu`);
   }
   assert.ok(!w.f("RPView").GetParent().FindChildTraverse("RPMapTools"), "no tools panel over the right team any more");
@@ -3612,7 +3600,7 @@ check("replay: the play bar marks buildings destroyed and rejuvenators taken wit
   assert.ok(root.classes.has("RPBarHover"), "over the track: grown");
   w.f("RPTrack").events.onmouseout();
   assert.ok(!root.classes.has("RPBarHover"), "off the track: back");
-  assert.match(read("panorama/layout/detailed_postgame/pg_replay.xml"), /<Panel class="RPBar" hittest="false">/, "the rest of the bar does not");
+  assert.match(read("panorama/layout/detailed_postgame/pg_replay.xml"), /<Panel id="RPBar" class="RPBar" hittest="false">/, "the rest of the bar does not");
   const rejuv = marks("RPTickRejuv");
   assert.equal(rejuv.length, 2, "two rejuvenators");
   assert.ok(rejuv.some((p) => p.classes.has("RPTeam0") && Math.abs(at(p) - 130 / 2.4) < 0.3), "Amber's at 130 s");
@@ -3866,9 +3854,8 @@ check("replay: the map shows every building where the game has it, the mid-boss 
 
 // ---------------------------------------------------------------- standalone pak (pak11)
 
-// The MATCH REPLAY page's images (gen-replay-map.py) and its carousel screen in the page override (the last screen).
-const REPLAY_IMAGES = ["rp_ground", "rp_lanes", "rp_nav"].concat(Array.from({ length: 47 }, (_, t) => `rp_vol_${t}`)).concat(...Array.from({ length: 11 }, (_, i) =>
-  [`rp_roof_${String(i + 1).padStart(2, "0")}`, `rp_wall_${String(i + 1).padStart(2, "0")}`]));
+// The MATCH REPLAY page's images (gen-replay-volume.py, gen-replay-nav.py) and its carousel screen in the page override (the last screen).
+const REPLAY_IMAGES = ["rp_nav", "rp_hole"].concat(Array.from({ length: 47 }, (_, t) => `rp_vol_${t}`));
 const REPLAY_SCREEN = '\t\t\t\t\t<Panel id="ReplayScreen" class="PostGameScreen Replay" acceptsfocus="true" navclass="MatchReplay" navtooltip="Match Replay">\n' +
   '\t\t\t\t\t\t<Panel class="ScoreboardBackground" />\n\t\t\t\t\t</Panel>\n';
 
@@ -5044,7 +5031,7 @@ check("replay shader: pak11 ships the patched Panorama pixel shader, and the scr
   assert.ok(fs.statSync(path.join(MODULE, "raw", files[0])).size > 10000, "a whole shader file");
   const build = fs.readFileSync(path.join(REPO, "build_detailed_postgame.ps1"), "utf8");
   assert.match(build, /\$raw = @\('shaders\/vfx\/panorama_pc_50_ps\.vcs'\)/, "the build ships it");
-  assert.match(build, /\$images = @\('rp_ground', 'rp_lanes', 'rp_nav'\) \+ @\(0\.\.46 \| ForEach-Object \{ "rp_vol_\$_" \}\)/, "the build compiles the layers");
+  assert.match(build, /\$images = @\('rp_nav', 'rp_hole'\) \+ @\(0\.\.46 \| ForEach-Object \{ "rp_vol_\$_" \}\)/, "the build compiles the layers");
   const gen = readRaw("scripts/gen-replay-shader.py");
   const [, tex, layers, pt] = gen.match(/^VOL_TEX, LAYERS, PT, GS = (\d+), (\d+), (\d+), \d+$/m) || [];
   assert.ok(tex, "gen-replay-shader.py: VOL_TEX, LAYERS, PT, GS");
@@ -5057,19 +5044,18 @@ check("replay shader: pak11 ships the patched Panorama pixel shader, and the scr
   assert.ok(vol.perTex === 1 && vol.textures === vol.layers, "every layer has its own texture: coverage, value, light");
   assert.equal(vol.roof, Math.floor((256 - vol.z0) / vol.dz) + 1, "roof colours start above the street's layer");
   const hlsl = readRaw("scripts/shader/buildings.hlsl");
-  assert.match(hlsl, /round\(dot\(v1\.rgb, LAYERS\)\) \* SA/, "the layer's number rides in the wash, (layer + 1) / LAYERS in one channel, and is rounded (8 bits of sRGB)");
+  assert.match(hlsl, /v1\.r \* \(LAYERS \* SA\)/, "the layer's number rides in the wash's red, (layer + 1) / LAYERS");
   assert.match(gen, new RegExp(`"LAYERS": f"\\{LAYERS\\}\\.0", "U": "\\(1\\.0 / LAYERS\\)"`), "the colour ramp's unit");
   // the outline is a distance (red), apart from the height (green): both sampled bilinearly, a sample solid when it
   // is inside the outline and under the surface (to build 7 one value was both: the comb under diagonal roof rims)
   assert.match(hlsl, /float3 s = t0\.SampleLevel\(s0, uv, 0\)\.rgb;\s+float2 q = s\.rg;/, "coverage, value and light in one bilinear sample; the previous sample is kept");
   assert.match(hlsl, /\[loop\] while \(i < n && \(s\.r < 0\.5 \|\| s\.g < VTOP - k \* i\)\) \{/, "the slab is ray-marched (walls solid from any tilt): solid = inside the outline and under the surface");
   assert.match(hlsl, /q = s\.rg;\s+i = min\(i \+ max\(\(0\.5 - s\.r\) \* SD2, HS\), n\);/, "outside the outline the step is the distance to it, inside HS; the last sample on the slab's bottom");
-  assert.match(hlsl, /\[branch\] if \(s\.r < 0\.5 \|\| s\.g < VBASE\) discard;\s+else \{/, "a miss shows the layers below and takes no sample after the march");
+  assert.match(hlsl, /if \(any\(s\.rg < float2\(0\.5, VBASE\)\)\) discard;/, "a miss shows the layers below");
   assert.match(hlsl, /float j = t0\.SampleLevel\(s0, uv \+ st \* \(i \+ 0\.5\), 0\)\.g - q\.g;/, "the value's rise from the previous sample to half a texel ahead");
-  assert.match(hlsl, /float w = saturate\(max\(s\.g < VCOV && q\.r >= 0\.5 \? JB - j \* JA : 0, 1 - n \* WK\)\);/,
+  assert.match(hlsl, /float w = saturate\(min\(s\.g < VCOV && q\.r >= 0\.5 \? 1 - JB \+ j \* JA : 1, n \* WK\)\);/,
     "a wall came in through the outline's side (the previous sample outside), a face inside an outline climbs, a cut solid is over VCOV; else a roof. The walls' tone fades in with the tilt (no dark slivers round the buildings in 2D)");
-  assert.match(hlsl, /lerp\(0\.5 \* W0, s\.b, w\)/, "a roof x the map's hillshade (the texture's blue, 0.5 flat); a wall, a face and a cut solid the walls' tone");
-  assert.match(hlsl, /EDGE \* \(s\.g > VTOP \? w \* saturate\(min\(j \* EJ, n \* rb \* \(EK \/ \(TEX \* SPP\)\)\)\) : 0\)/, "the highlight: a roof's band before a wall's foot, where the wall is ahead (not edge-on), by the tilt and the zoom");
+  assert.match(hlsl, /lerp\(s\.b, 0\.5 \* W0, w\)/, "a roof x the map's hillshade (the texture's blue, 0.5 flat); a wall, a face and a cut solid the walls' tone");
   assert.match(gen, /tuple\(2 \* f\(a, /, "the colours are doubled for the light's 0.5 on flat ground");
   // the light channel of the street's texture (layer 11): flat ground, 0.5 (sRGB byte 188), or the walls' tone under
   // the layer above, over most of the map, and no texel over SH_MAX or under the walls' tone
@@ -5099,7 +5085,7 @@ check("replay shader: pak11 ships the patched Panorama pixel shader, and the scr
     assert.match(readRaw("scripts/gen-replay-volume.py"), /o = vec4\(wz, nz\.z, nz\.x, nz\.y\);/, "the light comes from the mesh's face normals (the peel records each top's)");
     assert.equal(out, 0, "the light stays between the walls' tone and SH_MAX");
   }
-  assert.match(hlsl, /float3 col = \(s\.g \* \(U \* SB\) \+ SC \+ round\(dot\(v1\.rgb, LAYERS\)\) \* SA\) \* \(uv\.y \* TINTM \+ TINTM0\)/, "the colour by true height through every layer, x the teams' tint");
+  assert.match(hlsl, /float3 col = \(s\.g \* \(U \* SB\) \+ SC \+ v1\.r \* \(LAYERS \* SA\)\) \* \(uv\.y \* TINTM \+ TINTM0\)/, "the colour by true height through every layer, x the teams' tint");
   const volVals = volGen.match(/^V_VIRTUAL, V_BASE, V_SPAN, V_COVER = ([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)$/m).slice(1).map(Number);
   const look = (k) => +gen.match(new RegExp(`"${k}": "([\\d.]+)"`))[1];
   assert.ok(look("HS") > 0 && look("HS") <= 0.5, "the fine step stays inside a texel");

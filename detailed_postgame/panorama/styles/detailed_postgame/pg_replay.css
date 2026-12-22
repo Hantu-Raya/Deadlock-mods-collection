@@ -28,11 +28,145 @@
 	background-repeat: no-repeat;
 }
 
-/* A layer panel in SHADER mode: a bare Image (with .RPLeaf, sized by pg_replay.js volPanel; no wrapping Panel, which
+/* A layer panel of the city: a bare Image (with .RPLeaf, sized by pg_replay.js volPanel; no wrapping Panel, which
    would be rasterised at its layout size and stretched), whose `hue` blend runs pak11's building shader
    (scripts/shader/buildings.hlsl) over rp_vol_t; wash-color carries the layer's colour and bit. */
 .RPCityImg {
 	-s2-mix-blend-mode: hue;
+}
+
+/* Coach buttons (pg_replay.js coachAdd): a hero's button with the stock dashed ring round it. The selected one shows its
+   floor tools under it; one about to be dropped off the map fades. */
+.RPHero.RPCoach {
+	width: 104px;
+	height: 80px;
+	margin-left: -32px;
+	margin-top: -11px;
+}
+
+.RPCoach .RPHeroRing {
+	margin: 11px 0px 0px 32px;
+}
+
+.RPCoachRing {
+	width: 62px;
+	height: 62px;
+	margin: 0px 0px 0px 21px;
+	border-radius: 50%;
+	background-color: #10130Dcc;
+	background-image: url("s2r://panorama/images/hud/core/ability_static_frame_border.vsvg");
+	background-size: 100% 100%;
+	background-repeat: no-repeat;
+	wash-color: ohOffWhite;
+}
+
+.RPCoachGrip {
+	width: 46px;
+	height: 46px;
+	margin: 8px 0px 0px 29px;
+	border-radius: 50%;
+}
+
+.RPCoachTools {
+	width: 104px;
+	height: 18px;
+	margin-top: 62px;
+	flow-children: right;
+	background-color: #10130Dee;
+	visibility: collapse;
+}
+
+.RPCoachSel .RPCoachTools {
+	visibility: visible;
+}
+
+.RPCoachSel .RPCoachRing {
+	wash-color: #FFD23F;
+}
+
+.RPCoachTool,
+.RPCoachZ {
+	width: 24px;
+	height: 18px;
+	font-size: 13px;
+	line-height: 18px;
+	text-align: center;
+	color: ohOffWhite;
+}
+
+.RPCoachZ {
+	width: 32px;
+	font-size: 12px;
+}
+
+.RPCoachTool:hover {
+	background-color: #ffffff30;
+}
+
+.RPCoachOff {
+	opacity: 0.35;
+}
+
+/* The DUMMIES panel: every hero in the picked team's colour (pg_replay.js buildDummies). */
+.RPDummyHead {
+	flow-children: right;
+	margin-bottom: 4px;
+}
+
+#RPDummyBtn.RPOn {
+	color: ohOffBlack;
+	background-color: #EC9719;
+}
+
+.RPDummies1 #RPDummyTeam2.RPOn {
+	background-color: ohBoardSapphire;
+}
+
+.RPDummyGrid {
+	width: 100%;
+	flow-children: right-wrap;
+}
+
+.RPDummy {
+	width: 42px;
+	height: 42px;
+	margin: 3px;
+	border-radius: 50%;
+	border: 2px solid ohBoardAmber;
+	background-color: ohBoardAmber;
+}
+
+.RPDummies1 .RPDummy {
+	border: 2px solid ohBoardSapphire;
+	background-color: ohBoardSapphire;
+}
+
+.RPDummy:hover {
+	border: 2px solid ohOffWhite;
+}
+
+.RPDummyHint {
+	width: fill-parent-flow(1.0);
+	vertical-align: center;
+	margin: 0px 0px 0px 4px;
+	font-size: 12px;
+	letter-spacing: 1px;
+	color: ohOffWhiteA67;
+}
+
+/* The see-through holes' map (pg_replay.js writeHoles), HOLE_MAP of the view at its top left: yellow is no hole;
+   the cover hides it. */
+.RPHoleNone {
+	background-color: #ffff00;
+}
+
+/* the header's shade across the whole top: solid over the strip and the rows the city leaves to it (the top 6.6% of
+   the view), then fading into the map */
+.RPHoleCover {
+	width: 100%;
+	height: 14%;
+	vertical-align: top;
+	background-color: gradient( linear, 0% 0%, 0% 100%, from( #000806ff ), color-stop( 0.47, #000806ff ), color-stop( 0.7, #00080680 ), to( #00080600 ) );
 }
 
 .RPMarks {
@@ -1646,7 +1780,7 @@
 	world-blur: gaussian(2,2,2);
 	visibility: collapse;
 }
-.RPRoot.RPMenuOpen .RPMenu { visibility: visible; }
+.RPRoot.RPMenuOpen #RPMenu, .RPDummiesOpen #RPDummies { visibility: visible; }
 .RPRoot.RPMenuOpen .RPHint { opacity: 0; } /* the menu sits where the hint is */
 .RPMenuTitle {
 	horizontal-align: left;

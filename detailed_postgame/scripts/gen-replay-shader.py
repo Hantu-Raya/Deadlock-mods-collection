@@ -59,6 +59,7 @@ def ramp(f):
     return "float3(%.6f,%.6f,%.6f)" % tuple(2 * f(a, (b - a) / (LAYERS - GS)) for a, b in zip(lo, hi))
 
 
+HOLE_MAP = (0.35, 0.043)  # the holes' map: the shares of the screen it takes at the top left (pg_replay.js HOLE_MAP)
 LOOK = {
     # grey-brown, not blue (user 2026-12-20: "change the base world to grey brownish dark")
     # the street lifted from (0.135, 0.125, 0.112) and the walls darkened from 0.45 (user 2026-12-21: "the floor is too
@@ -107,6 +108,7 @@ LOOK = {
     # v1 carries (layer + 1) / LAYERS in one channel (pg_replay.js volWash); U scales a value to SB's unit
     "LAYERS": f"{LAYERS}.0", "U": "(1.0 / LAYERS)",
     "TEX": f"{VOL_TEX:.1f}",
+    "HMX": "%.4f" % HOLE_MAP[0], "HMY": "%.4f" % HOLE_MAP[1],
 }
 HEAD = """
 Texture2D t0 : register(t0); SamplerState s0 : register(s0);

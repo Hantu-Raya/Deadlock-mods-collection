@@ -11,7 +11,8 @@ New in v5: <b>MATCH REPLAY</b>, a page that plays the whole match back on a map 
 <li>Both teams' players sit at the sides with kills / deaths / assists, health and respawn time. Click one to follow them. Each shows the four abilities as the game's HUD draws them, with the upgrade rings and the cooldown. Cooldowns are exact from the match's demo, and nothing shows while they load. If the demo was read but lacks the data, an estimate marked ~ shows and a line on the page says why. The row also has the items owned at that moment, with the cooldown of active items.</li>
 <li>Trails: click a player's colour bar to draw his path. TRAILS - / + in the settings menu sets how long it stays, from 5 seconds to 5 minutes or the whole match. The player you follow gets a path too. DRAW (Z) lets you sketch on the map: X changes the colour, C undoes the last stroke.</li>
 <li>A kill feed like the game's: kills with assists, the killing ability and souls, first blood, buildings, the mid-boss, rejuvenators (stolen ones marked), soul bags (stolen ones marked), and the urn picked up, dropped and returned.</li>
-<li>The settings menu (the burger button at the right end of the play bar) holds TRAILS, BUILDINGS, HEIGHT (cuts the map at a height, only with BUILDINGS on SHADER), DRAW and SNOW.</li>
+<li>The settings menu (the burger button at the right end of the play bar) holds TRAILS, HEIGHT (cuts the map at a height), DRAW, HOLES (see-through holes round the followed hero and the dummies, or round every hero) and SNOW.</li>
+<li>DUMMIES in the play bar opens every hero: click one or drag it onto the map, in either team's colour, to show a position or a plan.</li>
 </ul>
 
 <b>Hero statuses (new in v5)</b>
@@ -103,7 +104,7 @@ If you already have a <code>pak11_dir.vpk</code> from another mod, rename this o
 <b>Works with other mods</b>
 <ul>
 <li>Only one mod can own the post-game page. Observer HUD and DLF ship their own version of this board, so with either installed, theirs shows instead of this one.</li>
-<li>The replay's buildings use a shader that needs the game's DirectX 11 renderer. On Vulkan, switch BUILDINGS to LAYERS in the settings menu.</li>
+<li>The replay's buildings use a shader that needs the game's DirectX 11 renderer. They do not draw on Vulkan.</li>
 <li>While installed, the mod also replaces the game's Panorama pixel shader file. Stock draws look the same.</li>
 <li>Works alongside ShowRank.</li>
 </ul>

@@ -11,8 +11,10 @@
 //   (OnlyIfImbued: magic_tempo, imbued_ability, arcane_extension; OnlyIfHasCharges: rapid_recharge, omnicharge_pendant cdr),
 //   properties named Imbued* (shivas_bracelet, imbued_ability), arcane_surge duration, non_player_bonus_sacrifice charges.
 // tiers[id] = 1 an ultimate, 2 a game-changing non-ultimate (hero statuses' priority; GAME_CHANGING in the generator); any other id is 3.
+// picks = the released heroes (neither disabled nor in development): the replay's DUMMIES panel.
 var RP_TABLES = {
   build: 6915,
+  picks: [1,2,3,4,6,7,8,10,11,12,13,14,15,16,17,18,19,20,25,27,31,35,50,52,58,60,63,64,65,66,67,69,72,76,77,78,79,80,81,84,85,87],
   heroes: {
     "1": ["491391007","3516947824","1593133799","1142270357"],
     "2": ["1065103387","1074714947","539192269","2061574352"],

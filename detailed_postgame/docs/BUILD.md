@@ -49,7 +49,7 @@ The default page path, `D:/hpv2-store/dps/v1/index.html`, is a stale clone, so t
 - The scripts ship unminified (no Closure step), so it tests the exact shipped source.
 - The `replay:` checks run `pg_replay.js` against the real relay page. They need a page whose ops include `cdd` (hpv2-store f6887a3 or later); the version 9 check asserts it.
 - They mock deadlock-api's demo jobs (`web.demo` is the rows of the page's `EV_QUERIES` served as zstd ndjson, `replayDemo()` is the synthetic match's demo).
-- They cover both BUILDINGS modes: SHADER (47 bare layer Images, each of its own `rp_vol_L`, wash values `#280000` for layer 0, `#8a0000` for layer 11 and `#ff0000` for layer 46, panels `VOL.pad` texels wider than the map on every side) and LAYERS (the level images, the choice kept). They also check the stock button sizes.
+- They cover the map (47 bare layer Images, each of its own `rp_vol_L`, wash values `#28bb00` for layer 0, `#8abb00` for layer 11 and `#ffbb00` for layer 46 (green: the holes' map's shift), panels `VOL.pad` texels wider than the map on every side). They also check the stock button sizes.
 - The check `replay shader: pak11 ships the patched Panorama pixel shader, and the script, the layer textures and the shader agree on their layout` proves:
   - `raw/` holds the shader only, and the build ships it and compiles `rp_vol_0..46`.
   - Texture size, padding, layer count and packing agree between `gen-replay-shader.py` (`VOL_TEX`, `VOL_PAD`, `LAYERS`, `PT`, `GS`, `COV_S`), `gen-replay-volume.py` (`PER_TEX`, `OUT`, `PAD`, `COV_S`, the `V_*` values) and `VOL` in `pg_replay.js`.
@@ -89,7 +89,7 @@ powershell -ExecutionPolicy Bypass -File build_detailed_postgame.ps1 -Install
 ### Pak inventory
 
 - The pak holds 87 assets: 4 layouts, 6 scripts, 4 styles, 72 images and the raw shader. Its size and md5 are in [LIVE-VERIFIED.md](reference/LIVE-VERIFIED.md).
-- The 72 images (`$images`, each from a `.png` + `.vtex`) are `rp_ground`, `rp_lanes`, `rp_nav`, `rp_vol_0..46`, `rp_roof_01..11` and `rp_wall_01..11`.
+- The 49 images (`$images`, each from a `.png` + `.vtex`) are `rp_nav`, `rp_hole` and `rp_vol_0..46`.
 - The script's list, the validator's and CATALOG.md's must be equal. Change all three together.
 
 ### What `-Install` does
@@ -122,21 +122,17 @@ All generated files are checked in. Rerun a generator only for the reason given.
 
 | Command | Writes | Run when |
 |---|---|---|
-| `py detailed_postgame/scripts/gen-replay-map.py [--from-heights] [--open-indoors] [--fetch-lanes]` | `rp_ground`, `rp_lanes`, `rp_nav` and the LAYERS level images (`.png` + `.vtex`), and the `REPLAY-ART` block in `pg_replay.js` | The map art changes |
-| `py detailed_postgame/scripts/gen-replay-volume.py [--deadlock <Deadlock dir>] [--from-textures]` | `rp_vol_0..46` (1608 x 1608, 11.7 MB of PNG), the `REPLAY-VOL` block (with `ZIPS`, the lane cables) in `pg_replay.js`, previews `.tmp/replay_volume/cut_<z>.png`. About 6 minutes | The SHADER map's geometry changes (a game update that moves `dl_midtown`, `Z0`, the layer height or the cleaning) |
+| `py detailed_postgame/scripts/gen-replay-nav.py` | `rp_nav` (`.png` + `.vtex`) | The icon changes |
+| `py detailed_postgame/scripts/gen-replay-volume.py [--deadlock <Deadlock dir>] [--from-textures]` | `rp_vol_0..46` (1608 x 1608, 11.7 MB of PNG), the `REPLAY-VOL` block (with `ZIPS`, the lane cables) in `pg_replay.js`, previews `.tmp/replay_volume/cut_<z>.png`. About 6 minutes | The map's geometry changes (a game update that moves `dl_midtown`, `Z0`, the layer height or the cleaning) |
 | `py detailed_postgame/scripts/gen-replay-shader.py` | `raw/shaders/vfx/panorama_pc_50_ps.vcs` (md5 `2dc9c9620ea5a065c9b75c8ce89b1211`, 12,640 B) | The shader changes, or the game's stock file changes ([UPDATING.md](guide/UPDATING.md#2b-the-stock-panorama-shader)) |
 | `py detailed_postgame/scripts/gen-replay-tables.py [--fetch] [--gt <dir>] [--out <file>]` | `pg_replay_tables.js` (`RP_TABLES`: hero abilities, ability and item records, `tiers`) | After a game update, with `--fetch` |
 | `node detailed_postgame/scripts/gen-item-names.js [--game <citadel dir>] [--page <index.html>] [--check <metadata.json>]` (repeat `--check` for each file) | The item class names between the `ITEM-NAMES` markers of the relay page | A patch adds items. Pass `--page`: the default is the stale clone |
 
 The icon tables `pg_damage_icons.js` and `pg_item_icons.js` are not generated here ([UPDATING.md](guide/UPDATING.md#3-icon-tables)).
 
-### gen-replay-map.py
+### gen-replay-nav.py
 
-- Sources: `art/replay_levels.png` (8-bit level per pixel, made once with `--from-heights`) and `art/replay_lanes.json` (zipline polylines, refreshed from deadlock-api's map asset with `--fetch-lanes`).
-- Python modules: `numpy`, `scipy`, `pillow`.
-- `--from-heights` reads `test/minimap3d_massing/preview/height_final_2048.npy`.
-- `--open-indoors` takes the roofs off the rooms. Every level pixel on the stock minimap's walkable floor (`minimap_midtown_mid_psd.png` alpha > 0.5, eroded 3 px of 1024) becomes street, and pieces under `MIN_PX` are dropped.
-- It rewrites `art/replay_levels.png`, writes `art/replay_indoors.png`, and needs `.tmp/stockmm/panorama/images/minimap/base/minimap_midtown_mid_psd.png`.
+- Draws the nav button's icon. Python modules: `numpy`, `pillow`.
 
 ### gen-replay-volume.py
 
@@ -145,7 +141,6 @@ The icon tables `pg_damage_icons.js` and `pg_item_icons.js` are not generated he
 - The stock minimap image above is the playable outline (its alpha).
 - Python modules: `numpy`, `scipy`, `pillow`, `moderngl`.
 - Run it before `gen-replay-shader.py`: the shader's constants (`VOL_TEX`, `VOL_PAD`, `LAYERS`, `PT`, `COV_S`) must equal the new `VOL` block.
-- `gen-replay-map.py` is independent of it.
 
 ### gen-replay-shader.py
 
