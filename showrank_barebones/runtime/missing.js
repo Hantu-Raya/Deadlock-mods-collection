@@ -71,21 +71,36 @@ function installMissing(topbar) {
 
     function announce(prominent) {
         if (!isValid(toast)) {
-            toast = $.CreatePanel("Panel", findChild(topbar, "ShowRankBarebonesNotificationRoot"), "ShowRankBarebonesMissingToast");
-            toast.AddClass("GenericAnnouncement");
-            toast.hittest = false;
-            var title = $.CreatePanel("Label", toast, "");
-            title.AddClass("AnnouncementTitle");
-            title.text = "ENEMY MISSING";
-            $.CreatePanel("Panel", toast, "").AddClass("ShowRankBarebonesMissingToastIcons");
+            try {
+                toast = $.CreatePanel("Panel", findChild(topbar, "ShowRankBarebonesNotificationRoot"), "ShowRankBarebonesMissingToast");
+                toast.AddClass("GenericAnnouncement");
+                toast.hittest = false;
+                var title = $.CreatePanel("Label", toast, "");
+                title.AddClass("AnnouncementTitle");
+                title.text = "ENEMY MISSING";
+                $.CreatePanel("Panel", toast, "").AddClass("ShowRankBarebonesMissingToastIcons");
+            } catch (ignore) {
+                // DeleteAsync leaves the panel valid until the next frame, so drop the reference too.
+                if (isValid(toast)) {
+                    toast.DeleteAsync(0);
+                }
+                toast = null;
+                return;
+            }
+            // A new toast is transparent until it is revealed.
+            prominent = true;
         }
         var row = toast.GetChild(1);
         row.Children().forEach(function (icon) { icon.DeleteAsync(0); });
         listed.forEach(function (hero) {
-            var icon = $.CreatePanelWithProperties("CitadelHeroImage", row, "", { "heroimagestyle": "small" });
-            icon.AddClass("ShowRankBarebonesMissingToastIcon");
-            icon.hittest = false;
-            icon.SetHeroID(hero);
+            try {
+                var icon = $.CreatePanelWithProperties("CitadelHeroImage", row, "", { "heroimagestyle": "small" });
+                icon.AddClass("ShowRankBarebonesMissingToastIcon");
+                icon.hittest = false;
+                icon.SetHeroID(hero);
+            } catch (ignore) {
+                // One icon must not cost the others.
+            }
         });
         setClass(toast, MISSING_TOAST_EXPIRED, false);
         if (prominent) {
@@ -113,7 +128,7 @@ function installMissing(topbar) {
         setClass(toast, MISSING_TOAST_AGED, false);
         setClass(toast, MISSING_TOAST_EXPIRED, true);
         after(0.4, function () {
-            if (current === announcement) {
+            if (current === announcement && toast) {
                 toast.DeleteAsync(0);
                 toast = null;
             }

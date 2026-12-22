@@ -304,6 +304,21 @@ try {
     Invoke-ProfileStatsClosureMinification -ReadableSourcePath $readableContextRuntime -StagedSourcePath $stagedContextRuntime -TemporaryRoot (Join-Path $buildRoot 'minify-context-menu')
     Assert-ProfileStatsAssetSet -Actual (Get-ProfileStatsAssetPaths -RootPath $stageSource) -ExpectedAssets $requiredSourceAssets -Label 'Minified Profile Stats source'
 
+    # A data key Closure renamed shows nowhere but in the minified scripts.
+    $testEnvironment = @{
+        PROFILE_STATS_COMMUNITY_RUNTIME = $stagedRuntime
+        PROFILE_STATS_COMMUNITY_CONTEXT_RUNTIME = $stagedContextRuntime
+    }
+    $previousEnvironment = @{}
+    foreach ($name in $testEnvironment.Keys) { $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name) }
+    try {
+        foreach ($name in $testEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $testEnvironment[$name]) }
+        & npm --prefix $moduleRoot test
+        if ($LASTEXITCODE -ne 0) { throw "Minified Profile Stats tests failed with exit code $LASTEXITCODE" }
+    } finally {
+        foreach ($name in $previousEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name]) }
+    }
+
     if (-not (Test-Path -LiteralPath $compiler)) {
         throw "Source2 compiler not found: $compiler"
     }

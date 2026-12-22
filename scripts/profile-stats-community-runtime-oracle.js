@@ -705,6 +705,25 @@ function registerProfileStatsCommunityRuntimeTests(runtimeAdapter) {
     assertReady(harness.map);
   });
 
+  // Codes are data keys: a minifier that renames one leaves its message blank in the shipped script only.
+  test("every error code of the service shows its own sentence", function () {
+    [
+      ["invalid_query", "request was rejected"],
+      ["network_error", "could not be reached"],
+      ["upstream_error", "service is unavailable"],
+      ["rate_limit", "rate-limited"],
+      ["empty_sample", "No community sample"],
+      ["invalid_payload", "response was invalid"],
+      ["payload_too_large", "response was too large"],
+      ["internal_error", "returned an internal error"]
+    ].forEach(function (expected) {
+      var harness = makeHarness(42);
+      open(harness);
+      deliver(harness, errorFor(lastRequest(harness).nonce, expected[0]));
+      assert.match(harness.map.ProfileStatsCommunityStatus.text, new RegExp(expected[1]), expected[0]);
+    });
+  });
+
   test("a finished comparison is rendered from the memory cache when the page reopens", function () {
     var harness = makeHarness("42");
     var payload;

@@ -42,6 +42,8 @@ function checkBlocks(h, rows) {
   h.blocks.forEach((block, index) => {
     if (!rows) {
       assert.deepEqual([block.visible, block.classes.has(PENDING), block.classes.has(LOCKED), h.click(block)], [true, true, false, []]);
+      // B25: the win or loss stripe of an earlier match must not show on a loading tile.
+      assert.deepEqual(RESULTS.filter((name) => block.classes.has(`ShowRankBarebonesMatch${name}`)), []);
       return;
     }
     const row = rows[index];

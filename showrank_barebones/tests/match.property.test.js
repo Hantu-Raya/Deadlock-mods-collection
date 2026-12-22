@@ -479,4 +479,54 @@ property('the missing lane hears of every card and of the end of a match', 50, (
   assert.deepEqual(heard, ['reset']);
 });
 
+property('B03: a proof asked for one hero is refused once a player of another name has that hero', 100, (random) => {
+  const world = createWorld(random);
+  const [first, second, third, fourth] = random.shuffle(world.roster);
+  second.name = first.name;
+  fourth.name = third.name;
+  world.start();
+  world.game.advance(1);
+  const [one, other] = [first, third].map((person) => world.seats.find((seat) => seat.person === person));
+  const asked = one.card.badge.heroid;
+  const taken = other.card.badge.heroid;
+  one.card.badge.heroid = taken;
+  other.card.badge.heroid = asked;
+  one.card.heroImage.loaded();
+  other.card.heroImage.loaded();
+  world.game.advance(1);
+  assert.equal(world.api().prove(asked, first.account), false);
+  world.check('swap');
+  assert.equal(world.api().prove(taken, first.account), true);
+  assert.equal(world.shown(one.card), first.account);
+});
+
+property('a card whose hero image is missing or refuses the handler loses only the reuse signal', 200, (random) => {
+  const world = createWorld(random);
+  const api = world.game.scope(world.topbar);
+  const heard = [];
+  api.missing = () => ({ cardAdded: (card) => heard.push(card.id), reset: () => {} });
+  api.installMatch(world.topbar);
+  const $ = api.$;
+  const register = $.RegisterEventHandler;
+  const absent = random.bool();
+  $.RegisterEventHandler = (name, target, handler) => {
+    if (target && target.refuses) throw new Error('RegisterEventHandler failed');
+    register(name, target, handler);
+  };
+  const broken = random.shuffle(world.roster).slice(0, 1 + random.int(world.roster.length))
+    .map((person) => `TopBarPlayer${world.roster.indexOf(person)}`);
+  const added = world.topbar.ShowRankBarebonesCardAdded;
+  world.topbar.ShowRankBarebonesCardAdded = (card) => {
+    if (broken.includes(card.id)) {
+      if (absent) card.heroImage.remove();
+      else card.heroImage.refuses = true;
+    }
+    added(card);
+  };
+  world.start();
+  world.game.advance(1);
+  world.assertRanked(absent ? 'no hero image' : 'refused handler');
+  assert.deepEqual(heard.sort(), world.seats.map((seat) => seat.card.id).sort());
+});
+
 console.log('ok match properties');

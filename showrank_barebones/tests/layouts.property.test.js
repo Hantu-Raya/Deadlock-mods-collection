@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { createGame, parseLayout, buildPanel } = require('./harness');
+const { STOCK_KILLS, cssRules } = require('./stock-layouts');
 
 const REPOSITORY_ROOT = path.resolve(__dirname, '..', '..');
 const { composeBarebonesRuntime } = require(path.join(REPOSITORY_ROOT, 'scripts', 'profile-stats-community-composition'));
@@ -217,6 +218,57 @@ function checkCredit(edition, layouts) {
   assert.deepEqual(calls, [['ExternalBrowserGoToURL', 'https://x.com/hanturaya']], `${edition}: the author's link`);
 }
 
+// Account labels are there for the script to read. Panorama ignored visible="false", so only the inline style hides them.
+function checkAccountHidden(edition, files, layouts) {
+  const ids = [];
+  for (const { file, root } of layouts) {
+    walk(root, (node) => {
+      if (!Object.values(node.attributes).some((value) => /\{[^}]*account_id\}/.test(value))) return;
+      const where = `${edition} ${file} ${node.tag}#${node.attributes.id || ''}`;
+      assert.match(node.attributes.style || '', /(^|;)\s*visibility:\s*collapse\s*(;|$)/, `${where}: the account ID is painted`);
+      ids.push(node.attributes.id);
+    });
+  }
+  assert.ok(ids.length >= 4, `${edition}: found only ${ids.length} account labels`);
+  for (const [file, source] of files) {
+    if (!file.endsWith('.css')) continue;
+    for (const [selector, body] of cssRules(source)) {
+      const shown = ids.some((id) => selector.includes(`#${id}`)) && /visible/.test(body.visibility || '');
+      assert.ok(!shown, `${edition} ${file} ${selector}: shows the account ID again`);
+    }
+  }
+}
+
+// The team averages sit under the stock team kill counts while the scoreboard shows both.
+function checkAveragesBelowKills(edition, files, layouts) {
+  const bar = layouts.find(({ file }) => file === 'layout/citadel_hud_top_bar.xml').root
+    .children.find((node) => node.tag === 'CitadelHudTopBar');
+  const layer = bar.children.find((node) => node.attributes.id === 'ShowRankBarebonesTeamAverageLayer');
+  assert.ok(layer, `${edition}: the average layer is placed from the top of the top bar`);
+  const rules = [...files].filter(([file]) => file.endsWith('.css')).flatMap(([, source]) => cssRules(source));
+  // Every value any of our rules gives these panels, so a state rule that moves them counts too.
+  const values = (name, property) => rules.filter(([selector, body]) => property in body
+    && selector.split(',').some((part) => new RegExp(`[.#]${name}(\\.\\w+)*$`).test(part.trim())))
+    .map(([, body]) => body[property]);
+  const pixels = (name, property) => values(name, property).map((value) => {
+    assert.match(value, /^-?\d+px$/, `${edition}: .${name} ${property}`);
+    return parseInt(value, 10);
+  });
+  const layerTops = pixels('ShowRankBarebonesTeamAverageLayer', 'margin-top');
+  assert.ok(layerTops.length, `${edition}: the average layer has no top margin`);
+  const images = ['RankImage', 'FriendlyImage', 'EnemyImage'].map((part) => `ShowRankBarebonesTeamAverage${part}`);
+  const offsets = images.flatMap((name) => pixels(name, 'margin-top'));
+  for (const name of ['ShowRankBarebonesTeamAverageLayer', ...images]) {
+    for (const property of ['margin', 'transform', 'position', 'pre-transform-scale2d']) {
+      assert.deepEqual(values(name, property), [], `${edition}: .${name} ${property} moves the averages; teach this test`);
+    }
+  }
+  const top = Math.min(...layerTops) + Math.min(0, ...offsets);
+  const killsBottom = STOCK_KILLS.containerTop + STOCK_KILLS.rowMargin + STOCK_KILLS.rowHeight;
+  // They are placed one pixel into the row's box; the 20px count labels sit at its bottom with their text at the top.
+  assert.ok(top >= killsBottom - 1, `${edition}: the team averages start at ${top}px, over the kill counts that end at ${killsBottom}px`);
+}
+
 for (const [edition, files] of Object.entries(EDITIONS)) {
   const layouts = layoutsOf(files);
   assert.equal(layouts.length, layoutsOf(EDITIONS.normal).length, `${edition}: a layout is missing`);
@@ -224,6 +276,8 @@ for (const [edition, files] of Object.entries(EDITIONS)) {
   checkExports(edition, layouts);
   checkIds(edition, files, layouts);
   checkCredit(edition, layouts);
+  checkAccountHidden(edition, files, layouts);
+  checkAveragesBelowKills(edition, files, layouts);
 }
 
 console.log('ok layout properties');

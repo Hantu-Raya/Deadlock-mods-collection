@@ -8,7 +8,9 @@ const composition = require('../../scripts/profile-stats-community-composition')
 
 const repositoryDir = path.resolve(__dirname, '..', '..');
 const sourcePath = path.resolve(__dirname, '..', 'panorama', 'scripts', 'profile_stats_community_context_menu.js');
-const source = composition.composeProfileStatsCommunitySources(repositoryDir).contextRuntime;
+// The build points this at the script Closure has just made.
+const builtPath = process.env.PROFILE_STATS_COMMUNITY_CONTEXT_RUNTIME;
+const source = builtPath ? require('node:fs').readFileSync(builtPath, 'utf8') : composition.composeProfileStatsCommunitySources(repositoryDir).contextRuntime;
 const STEAM_ID_BASE = 76561197960265728n;
 
 function makeHarness(options = {}) {

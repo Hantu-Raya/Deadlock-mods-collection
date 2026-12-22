@@ -34,7 +34,7 @@ function setup() {
     ? toast().GetChild(1).Children().map((icon) => icon.heroid)
     : []);
 
-  return { game, hud, topbar, toasts, clock, missing, card, toast, shown };
+  return { game, $, hud, topbar, toasts, clock, missing, card, toast, shown };
 }
 
 function reference(world) {
@@ -319,4 +319,101 @@ property('each sensed state changes the style of the missing tag whatever the ot
       assert.notDeepStrictEqual(style(flipped), style(classes), `${name} with ${[...classes]}`);
     }
   }
+});
+
+// One engine call of the toast fails. The game deletes a panel only at the next frame, so deletion is delayed here too.
+function failToast(world, type, member) {
+  const create = world.$.CreatePanel;
+  const state = { armed: true, fired: false };
+  const fail = () => {
+    state.armed = false;
+    state.fired = true;
+    throw new Error(`${type} ${member} failed`);
+  };
+  world.$.CreatePanel = (...args) => {
+    const hit = state.armed && args[0] === type && (type !== 'Panel' || args[2] === state.id);
+    if (hit && member === 'create') fail();
+    const panel = create(...args);
+    panel.DeleteAsync = () => world.game.engineTimer(0.001, () => panel.remove());
+    if (!hit) return panel;
+    if (member === 'text' || member === 'hittest') Object.defineProperty(panel, member, { set: fail, get: () => '' });
+    else panel[member] = fail;
+    return panel;
+  };
+  return state;
+}
+
+const TOAST_STEPS = [
+  ...['create', 'AddClass', 'hittest'].map((member) => ['Panel', member, 'ShowRankBarebonesMissingToast']),
+  ...['create', 'AddClass', 'text'].map((member) => ['Label', member]),
+  ...['create', 'AddClass'].map((member) => ['Panel', member, '']),
+];
+
+property('B07: a toast that fails while it is built leaves nothing that a later alert reuses', 300, (random) => {
+  const world = setup();
+  world.clock.text = '1:00';
+  const cards = [1, 2, 3].map((hero) => world.card(hero, ['HealthVisible']));
+  const [type, member, id] = random.pick(TOAST_STEPS);
+  failToast(world, type, member).id = id;
+  cards[0].RemoveClass('HealthVisible');
+  const next = random.pick(['same frame', 'later', 'all back']);
+  if (next !== 'same frame') {
+    world.game.advance(1);
+    assert.equal(world.toasts.GetChildCount(), 0, `${type} ${member}: a half built toast stayed`);
+  }
+  if (next === 'all back') {
+    cards[0].AddClass('HealthVisible');
+    world.game.advance(1);
+  }
+  cards[1].RemoveClass('HealthVisible');
+  world.game.advance(1);
+  const toasts = world.toasts.Children();
+  assert.equal(toasts.length, 1);
+  assert.equal(toasts[0].GetChild(0).text, 'ENEMY MISSING');
+  assert.deepEqual(toasts[0].GetChild(1).Children().map((icon) => icon.heroid), next === 'all back' ? [2] : [1, 2]);
+  assert.ok(toasts[0].BHasClass('ShowRankBarebonesToastVisible'));
+});
+
+property('B07: a toast built without a new hero is revealed too', 50, (random) => {
+  const world = setup();
+  world.clock.text = '1:00';
+  const cards = [1, 2].map((hero) => world.card(hero, ['HealthVisible']));
+  const failure = failToast(world, 'Label', random.pick(['create', 'text']));
+  cards.forEach((card) => {
+    failure.armed = true;
+    card.RemoveClass('HealthVisible');
+  });
+  world.game.advance(1);
+  assert.equal(world.toasts.GetChildCount(), 0);
+  failure.armed = false;
+  cards[random.int(2)].AddClass('HealthVisible');
+  world.game.advance(1);
+  assert.ok(world.toast().BHasClass('ShowRankBarebonesToastVisible'));
+});
+
+property('B08: a hero icon that fails costs neither the other icons nor the alert', 300, (random) => {
+  const world = setup();
+  world.clock.text = '1:00';
+  const heroes = random.shuffle(HEROES).slice(0, 2 + random.int(5));
+  const cards = heroes.map((hero) => world.card(hero, ['HealthVisible']));
+  const bad = random.pick(heroes);
+  const member = random.pick(['create', 'AddClass', 'SetHeroID']);
+  const create = world.$.CreatePanelWithProperties;
+  let icons = 0;
+  world.$.CreatePanelWithProperties = (...args) => {
+    const failing = heroes[icons] === bad;
+    icons += 1;
+    if (failing && member === 'create') throw new Error('icon create failed');
+    const icon = create(...args);
+    if (failing) icon[member] = () => { throw new Error(`icon ${member} failed`); };
+    return icon;
+  };
+  // The last card to go missing rebuilds the icons of all of them.
+  cards.forEach((card) => {
+    icons = 0;
+    card.RemoveClass('HealthVisible');
+  });
+  world.game.advance(1);
+  assert.deepEqual(world.shown().filter(Boolean), heroes.filter((hero) => hero !== bad));
+  assert.ok(world.toast().BHasClass('ShowRankBarebonesToastVisible'));
 });

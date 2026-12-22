@@ -256,11 +256,15 @@ function installMatch(root) {
         if (cards.indexOf(card) < 0) {
             cards.push(card);
             // A card that stays gets no announcement. Its hero image loads again for a new hero, with the new name already set.
-            $.RegisterEventHandler("ImageLoaded", findChild(card, "HeroImage"), function () {
-                if (barKey(readSeat(card)) !== card.__showrankBar) {
-                    restart();
-                }
-            });
+            try {
+                $.RegisterEventHandler("ImageLoaded", findChild(card, "HeroImage"), function () {
+                    if (barKey(readSeat(card)) !== card.__showrankBar) {
+                        restart();
+                    }
+                });
+            } catch (ignore) {
+                // Without its hero image a card only misses the signal that it was reused.
+            }
         }
         if (lane) {
             lane.cardAdded(card);

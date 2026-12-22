@@ -4,6 +4,6 @@
   "version": "1.1.0",
   "scripts": {
     "test": "node --test tests/*.property.test.js tests/profile-stats-community-runtime.test.js && node ../scripts/showrank-barebones-editions.js --check",
-    "validate": "npm test && node --check panorama/scripts/showrank_barebones.js"
+    "validate": "npm test && node --check panorama/scripts/showrank_barebones.js && node tests/stock-layouts.js"
   }
 }

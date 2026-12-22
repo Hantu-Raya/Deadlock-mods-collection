@@ -34,7 +34,7 @@ function shown(image) {
   return match ? match[1] : '';
 }
 
-function world(random, { delay, sharedCard = random.bool(), bots = true } = {}) {
+function world(random, { delay, sharedCard = random.bool(), bots = true, size } = {}) {
   const game = createGame({ modules: ['core', 'rank', 'bridge', 'escape', 'party'] });
   const hud = game.window();
   const menu = hud.add(new Panel('CitadelHudEscapeMenu'));
@@ -49,8 +49,8 @@ function world(random, { delay, sharedCard = random.bool(), bots = true } = {}) 
     const names = ['anna', 'bert', 'cleo', 'dora'];
     state.summary = {};
     state.bars = [];
-    const size = 2 + random.int(6);
-    for (let index = 0; index < size; index += 1) {
+    const count = size || 2 + random.int(6);
+    for (let index = 0; index < count; index += 1) {
       state.heroes += 1;
       state.serial += 1;
       const bot = bots && random.bool(0.08);
@@ -106,7 +106,7 @@ function world(random, { delay, sharedCard = random.bool(), bots = true } = {}) 
   const $ = game.run(menu);
   const touch = (panel) => panel.SetHasClass('Touched', !panel.BHasClass('Touched'));
   return {
-    game, hud, state, tab, list, stockCard,
+    game, $, menu, hud, state, tab, list, stockCard,
     open() {
       hud.AddClass('ShowEscapeMenu');
       $.ShowRankBarebonesEscapeOpen();
@@ -308,4 +308,46 @@ property('I26: an open menu goes quiet once every pass has ended', 300, (random)
   assert.equal(test.game.pending(), 0);
   assert.equal(test.contextMenus(), 0);
   test.check();
+});
+
+// DispatchEvent and SetURL are the calls of this path that can throw. An escaping error fails these tests.
+property('B04: a DispatchEvent that throws costs one pass, and the next opening ranks every row', 500, (random) => {
+  const test = world(random, { delay: () => 0, bots: false });
+  const dispatch = test.$.DispatchEvent;
+  // A full pass makes the Players tab call and three or four calls per row.
+  let left = random.int(4 * test.state.bars.length);
+  test.$.DispatchEvent = (...args) => {
+    if (left === 0) {
+      left = -1;
+      throw new Error(`DispatchEvent ${args[0]} failed`);
+    }
+    left -= 1;
+    dispatch(...args);
+  };
+  test.open();
+  test.game.advance(30);
+  test.check();
+  test.close();
+  test.game.advance(30);
+  test.open();
+  test.game.advance(30);
+  test.check();
+  assert.ok(test.state.bars.every((bar) => bar.account === bar.truth), 'a row stayed without its rank');
+  assert.equal(test.game.pending(), 0);
+});
+
+property('B04: a party page that cannot load costs no rank', 100, (random) => {
+  const test = world(random, { delay: () => 0, bots: false, size: 12 });
+  const panel = test.menu.add(new Panel('CitadelHTMLPanel', { id: 'ShowRankBarebonesPartyBridge' }));
+  let loads = 0;
+  panel.SetURL = () => {
+    loads += 1;
+    throw new Error('SetURL failed');
+  };
+  test.state.bars.forEach((bar) => { bar.account = bar.truth; });
+  test.open();
+  test.game.advance(30);
+  assert.ok(loads > 0);
+  for (const row of test.state.rows) assert.equal(shown(row.image), test.state.bars.find((bar) => bar.heroId === row.badge.heroid).truth);
+  assert.equal(test.game.dispatched.filter((event) => event.name === 'Activated').length, 1, 'the Players tab was not shown');
 });

@@ -383,6 +383,9 @@ try {
         foreach ($name in $testEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $testEnvironment[$name]) }
         & node (Join-Path $barebonesRoot 'tests\integration.property.test.js')
         if ($LASTEXITCODE -ne 0) { throw "Minified barebones integration properties failed with exit code $LASTEXITCODE" }
+        # A data key Closure renamed shows nowhere but in the minified script.
+        & node (Join-Path $barebonesRoot 'tests\profile-stats-community-runtime.test.js')
+        if ($LASTEXITCODE -ne 0) { throw "Minified barebones community tests failed with exit code $LASTEXITCODE" }
     } finally {
         foreach ($name in $previousEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name]) }
     }

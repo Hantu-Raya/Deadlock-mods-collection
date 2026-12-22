@@ -17,7 +17,7 @@ No switch builds the missing edition; `-NoMissing` the other; `-Both` both.
 
 `-Both` does not combine with `-Install`, `-NoMissing` or `-KeepStaging`.
 
-The build validates, joins `runtime\*.js`, minifies (Closure ADVANCED), reruns integration tests on that output, packs and checks the files. `scripts\showrank-barebones-editions.js` derives the no-missing edition ([ADR 0001](adr/0001-one-source-tree-for-both-editions.md)) and rejects surviving missing-lane names.
+The build validates, joins `runtime\*.js`, minifies (Closure ADVANCED), reruns the integration and community tests on that output (`SHOWRANK_BAREBONES_RUNTIME`; a renamed data key shows only there), packs and checks the files. `scripts\showrank-barebones-editions.js` derives the no-missing edition ([ADR 0001](adr/0001-one-source-tree-for-both-editions.md)) and rejects surviving missing-lane names.
 
 ## Tests
 

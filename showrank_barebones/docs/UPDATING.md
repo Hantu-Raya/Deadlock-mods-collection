@@ -8,6 +8,15 @@ The eight layouts in `panorama/layout/` are stock files plus the additions below
 2. Start from new stock and reapply only what the table lists. Keep existing `.vcss_c` includes: a dump's `.vcss` is not a game change.
 3. Update the baseline, run `npm --prefix ./showrank_barebones run validate`, build, and do the [live smoke](BUILD.md#live-smoke), including the engine facts below.
 
+## Stock layout check
+
+`validate` runs `tests/stock-layouts.js`: it decompiles the installed game's layouts and requires each of our copies, without our additions, to be exactly stock (elements, order, attributes). It names every difference.
+
+- It needs Source2Viewer-CLI 21.2 or newer at `.tmp/source2viewer-cli/`, or in `SOURCE2VIEWER_CLI`. 19.2 cannot read the current files. The dumps it compares with are also the new stock for step 2 (`-d -e vxml_c -f panorama/layout/<file>.vxml_c` on `game/citadel/pak01_dir.vpk`).
+- It finds the game through Steam, or `DEADLOCK_VPK`. Without the game it prints `SKIPPED`, so a pass on such a machine says nothing about stock.
+- An addition under an `SR` or `PSC` name needs nothing. Any other difference goes into `DELTAS` in the check, with its reason.
+- It also pins where stock draws the team kill counts (`STOCK_KILLS`), which the team averages must stay below. If it reports them moved, update the numbers, then the CSS until the layout test passes.
+
 ## Layout table
 
 `SR` stands for `ShowRankBarebones`, `PSC` for `ProfileStatsCommunity`. "Script" and "CSS" are the module's includes. Missing lane items must stay inside cut regions.
