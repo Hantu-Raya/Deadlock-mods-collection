@@ -3366,6 +3366,7 @@
             url: url,
             prefix: prefix,
             label: label,
+            titleLimit: 1024,
             accept: null,
             loaded: "",
             nonce: "",
@@ -3436,7 +3437,7 @@
     }
     function acceptChartTitle(chart, title) {
         var payload;
-        if (!chart.loaded || chart.ready || typeof title !== "string" || title.length > 1024 ||
+        if (!chart.loaded || chart.ready || typeof title !== "string" || title.length > chart.titleLimit ||
             title.indexOf(chart.prefix) !== 0) {
             return;
         }
@@ -3540,7 +3541,12 @@
         if (!snapshot.stats || snapshot.stats === "loading") {
             return false;
         }
-        if (snapshot.stats === "empty") {
+        // Our totals fill the empty stock stats, so the comparison opens only when there are none.
+        if (snapshot.stats === "empty" && charts.totals && charts.totals.state !== "none") {
+            if (charts.totals.state !== "ready" && charts.totals.state !== "stock") {
+                return true;
+            }
+        } else if (snapshot.stats === "empty") {
             try {
                 opened = typeof charts.page.ProfileStatsCommunityOpen === "function" &&
                     charts.page.ProfileStatsCommunityOpen() === true;
@@ -3763,6 +3769,11 @@
         setPanelClass(charts.page, HISTORY_PENDING_CLASS, charts.pending);
         setPanelClass(charts.page, MATCHES_ON_CLASS, matches);
         setPanelClass(charts.page, RANK_HISTORY_ON_CLASS, !!charts.mode && !matches);
+        // The page draws its own hover card, so the visible chart takes the mouse. The unseen one must not.
+        try {
+            charts.rank.panel.hittest = !!charts.mode && !matches;
+        } catch (ignore) {
+        }
     }
     // The part of a snapshot the close watch follows. Stock stats are left out: our own VS COMMUNITY decision changes them.
     function historySignal(snapshot) {
@@ -3794,6 +3805,353 @@
             charts.failed = true;
             charts.failureAccount = account;
         }
+    }
+    // Hero list bars and All Time Stats for profiles whose stock stats are empty. The numbers arrive in the title of a
+    // page that draws nothing. Stock numbers are never replaced: Deadlock counts matches the public records miss.
+    var TOTAL_COLUMNS = 9;
+    var TOTAL_STATS = [
+        {id: "GamesPlayedContainer", column: 0},
+        {id: "GamesWonContainer", column: 1},
+        {id: "LastHitsContainer", column: 4},
+        {id: "DeniesContainer", column: 5},
+        {block: "Kills", column: 2},
+        {block: "Assists", column: 3},
+        {block: "Networth", column: 6},
+        {block: "PlayerDmg", column: 7},
+        {block: "ObjectiveDmg", column: 8},
+        {block: "Healing", column: -1}
+    ];
+    // Not in the public records, so its stock 0 says nothing here.
+    var UNKNOWN_TOTAL = "CommendsContainer";
+    var TOTALS_UNKNOWN_CLASS = "ShowRankBarebonesTotalUnknown";
+    var TOTALS_FILLED_CLASS = "ShowRankBarebonesTotalFilled";
+    var HERO_GAMES_CLASS = "ShowRankBarebonesHeroCounted";
+    var ALL_HEROES = "all";
+    var HERO_ROW_TRIES = 20;
+    // Stock sizes: .heroRow is 48px high, and "All Heroes" above them has a 4px margin.
+    var HERO_ROW_HEIGHT = 48;
+    var HERO_ROWS_TOP = 52;
+    var HEROES_SORTED_CLASS = "ShowRankBarebonesHeroesSorted";
+    var HERO_WATCH_DELAY = 0.1;
+    var HERO_WATCH_AFTER = 5;
+    function createHeroTotals(charts) {
+        var page = charts.page;
+        var chart = createProfileChart(page, "DLHEROT1:", "ShowRankBarebonesTotals", "hero-totals.html", "ALL TIME STATS");
+        var totals;
+        if (!chart) {
+            return null;
+        }
+        chart.titleLimit = 2048;
+        totals = {
+            chart: chart,
+            list: findChild(page, "HeroList"),
+            title: findChild(page, "StatsTitle"),
+            left: findChild(page, "StatsLeft"),
+            right: findChild(page, "StatsRight"),
+            note: findChild(page, "ShowRankBarebonesTotalsNote", "Label"),
+            section: null,
+            account: "",
+            state: "",
+            heroes: null,
+            healing: {},
+            asking: "",
+            rows: [],
+            rowTries: 0,
+            sorted: [],
+            shown: "",
+            filled: [],
+            watching: false,
+            watchLeft: 0
+        };
+        chart.accept = function (payload) {
+            acceptHeroTotals(charts, payload);
+        };
+        root.ShowRankBarebonesHeroListHover = function (over) {
+            totals.watchLeft = over ? Infinity : HERO_WATCH_AFTER;
+            if (over && totals.state === "ready") {
+                watchHeroChoice(charts);
+            }
+        };
+        return totals;
+    }
+    // "atlas.a.6.24": a hero class and nine base 36 numbers. One malformed row rejects the whole list.
+    function parseHeroTotals(text) {
+        var heroes = {};
+        var sum = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+        var rows = typeof text === "string" && text ? text.split(",") : [];
+        var parts;
+        var row;
+        var column;
+        for (row = 0; row < rows.length; row += 1) {
+            parts = rows[row].split(".");
+            if (parts.length !== TOTAL_COLUMNS + 1 || !/^[a-z][a-z0-9_]*$/.test(parts[0]) || parts[0] === ALL_HEROES) {
+                return null;
+            }
+            for (column = 0; column < TOTAL_COLUMNS; column += 1) {
+                if (!/^[0-9a-z]{1,9}$/.test(parts[column + 1])) {
+                    return null;
+                }
+                parts[column] = parseInt(parts[column + 1], 36);
+                sum[column] += parts[column];
+            }
+            heroes[rows[row].split(".")[0]] = parts.slice(0, TOTAL_COLUMNS);
+        }
+        heroes[ALL_HEROES] = sum;
+        return rows.length ? heroes : null;
+    }
+    function acceptHeroTotals(charts, payload) {
+        var totals = charts.totals;
+        if (totals.asking) {
+            settleHealing(totals, payload.kind === "ready" && payload.hero === totals.asking &&
+                typeof payload.healing === "number" && isFinite(payload.healing) && payload.healing >= 0 ? payload.healing : null);
+        } else if (totals.state === "loading") {
+            totals.heroes = payload.kind === "ready" ? parseHeroTotals(payload.heroes) : null;
+            totals.state = totals.heroes ? "ready" : "none";
+        }
+        reconcileProfileCharts(charts, readProfileSnapshot(charts));
+        armProfileCharts(charts);
+    }
+    // A null total shows a dash: the healing of this hero could not be loaded.
+    function settleHealing(totals, value) {
+        totals.healing[totals.asking] = value;
+        totals.asking = "";
+        totals.shown = "";
+    }
+    // 5,276,458, as Deadlock writes it.
+    function formatTotal(value) {
+        return String(Math.round(value)).replace(/\B(?=(\d{3})+$)/g, ",");
+    }
+    function clearTotalStats(totals) {
+        while (totals.filled.length) {
+            setPanelClass(totals.filled.pop(), TOTALS_FILLED_CLASS, false);
+        }
+        setPanelClass(findChild(totals.left, UNKNOWN_TOTAL), TOTALS_UNKNOWN_CLASS, false);
+        setPanelText(totals.note, "");
+        totals.shown = "";
+    }
+    function clearHeroTotals(totals) {
+        var index;
+        clearTotalStats(totals);
+        for (index = 0; index < totals.rows.length; index += 1) {
+            setPanelClass(totals.rows[index].panel, HERO_GAMES_CLASS, false);
+        }
+        unsortHeroRows(totals);
+        totals.rows = [];
+        totals.rowTries = 0;
+        totals.heroes = null;
+        totals.healing = {};
+        totals.asking = "";
+        totals.state = "";
+    }
+    function heroRowClass(hero) {
+        return hero === ALL_HEROES ? "AllHeroesRow" : "hero_" + hero;
+    }
+    // Finds each hero's list row by Deadlock's own hero class, and the "All Heroes" row by its class.
+    function findHeroRows(totals) {
+        var rows = [];
+        var hero;
+        var panels;
+        var label;
+        for (hero in totals.heroes) {
+            if (Object.prototype.hasOwnProperty.call(totals.heroes, hero)) {
+                panels = findByClass(totals.list, heroRowClass(hero));
+                label = panels && panels.length ? findByClass(panels[0], "heroRowName") : null;
+                if (label && label.length) {
+                    rows.push({hero: hero, panel: panels[0], label: label[0]});
+                }
+            }
+        }
+        return rows;
+    }
+    // Deadlock lists the most played heroes first when it has stats, and by name when it has none. It rewrites the rows
+    // by position when a hero is chosen, so the panels must keep their order. The list stops stacking them instead, and
+    // each one gets its sorted place as its position. A transform is not enough: a click then scrolls to the old place.
+    // A margin is not either: the place a row had in the stack stays and adds up (both measured in game).
+    function sortHeroRows(totals) {
+        var places = [];
+        var sorted;
+        var child;
+        var index;
+        var games;
+        try {
+            for (index = 0; index < totals.list.GetChildCount(); index += 1) {
+                child = totals.list.GetChild(index);
+                if (panelHasClass(child, "heroRow") && !panelHasClass(child, "AllHeroesRow")) {
+                    places.push({panel: child, place: places.length, games: 0});
+                }
+            }
+        } catch (ignore) {
+            return;
+        }
+        for (index = 0; index < totals.rows.length; index += 1) {
+            games = totals.heroes[totals.rows[index].hero][0];
+            for (child = 0; child < places.length; child += 1) {
+                if (places[child].panel === totals.rows[index].panel) {
+                    places[child].games = games;
+                }
+            }
+        }
+        sorted = places.slice().sort(function (a, b) {
+            return b.games - a.games || a.place - b.place;
+        });
+        for (index = 0; index < sorted.length; index += 1) {
+            sorted[index].panel.style.position = "0px " + (HERO_ROWS_TOP + index * HERO_ROW_HEIGHT) + "px 0px";
+        }
+        totals.list.style.height = HERO_ROWS_TOP + sorted.length * HERO_ROW_HEIGHT + "px";
+        setPanelClass(totals.list, HEROES_SORTED_CLASS, true);
+        totals.sorted = sorted;
+    }
+    function unsortHeroRows(totals) {
+        setPanelClass(totals.list, HEROES_SORTED_CLASS, false);
+        if (totals.sorted.length && isValid(totals.list)) {
+            totals.list.style.height = "fit-children";
+        }
+        // Stacking again gives the rows their old positions back.
+        totals.sorted = [];
+    }
+    function showHeroGames(totals) {
+        var most = 0;
+        var hero;
+        var index;
+        var row;
+        var bar;
+        for (hero in totals.heroes) {
+            if (hero !== ALL_HEROES && totals.heroes[hero][0] > most) {
+                most = totals.heroes[hero][0];
+            }
+        }
+        for (index = 0; index < totals.rows.length; index += 1) {
+            row = totals.rows[index];
+            bar = row.hero === ALL_HEROES ? null : findChild(row.panel, "ShowRankBarebonesHeroBar", "Panel");
+            if (isValid(bar)) {
+                bar.style.width = Math.max(1, Math.round(totals.heroes[row.hero][0] / most * 100)) + "%";
+                setPanelClass(row.panel, HERO_GAMES_CLASS, true);
+            }
+        }
+    }
+    // The stats title names the chosen hero with the same text as its list row.
+    function chosenHero(totals) {
+        var labels;
+        var index;
+        var row;
+        if (!isValid(totals.section)) {
+            labels = findByClass(totals.title, "statSectionName");
+            totals.section = labels && labels.length ? labels[0] : null;
+        }
+        for (index = 0; isValid(totals.section) && index < totals.rows.length; index += 1) {
+            row = totals.rows[index];
+            if (isValid(row.label) && row.label.text === totals.section.text) {
+                // Deadlock can give a row to another hero. Then nothing is shown rather than the wrong numbers.
+                return panelHasClass(row.panel, heroRowClass(row.hero)) ? row.hero : "";
+            }
+        }
+        return "";
+    }
+    function showTotalStats(charts) {
+        var totals = charts.totals;
+        var hero = chosenHero(totals);
+        var stats = profileStatsState(charts);
+        var key = hero + "|" + stats;
+        var index;
+        var stat;
+        var panel;
+        var panels;
+        var value;
+        if (key === totals.shown) {
+            return;
+        }
+        clearTotalStats(totals);
+        totals.shown = key;
+        if (!hero || stats !== "empty") {
+            return;
+        }
+        for (index = 0; index < TOTAL_STATS.length; index += 1) {
+            stat = TOTAL_STATS[index];
+            panels = stat.block ? findByClass(totals.right, stat.block) : null;
+            panel = stat.id ? findChild(totals.left, stat.id) : panels && panels.length ? panels[0] : null;
+            value = stat.column < 0 ? totals.healing[hero] : totals.heroes[hero][stat.column];
+            if (isValid(panel)) {
+                setPanelText(findChild(panel, "ShowRankBarebonesTotal", "Label"), typeof value === "number" ? formatTotal(value) : value === null ? "-" : "...");
+                setPanelClass(panel, TOTALS_FILLED_CLASS, true);
+                totals.filled.push(panel);
+            }
+        }
+        setPanelClass(findChild(totals.left, UNKNOWN_TOTAL), TOTALS_UNKNOWN_CLASS, true);
+        setPanelText(totals.note, "From public match records. Some older matches are missing.");
+        if (totals.healing[hero] === undefined && totals.asking !== hero) {
+            totals.asking = hero;
+            loadChart(totals.chart, totals.account + "|" + hero, "&account_id=" + totals.account + "&hero=" + hero);
+        }
+    }
+    // Deadlock gives no signal for a chosen hero. One label is compared while the mouse is over the list; the
+    // 2 s sentinel finds a choice made without it.
+    function watchHeroChoice(charts) {
+        var totals = charts.totals;
+        function look() {
+            totals.watchLeft -= 1;
+            if (!isValid(charts.page) || totals.state !== "ready" || !(totals.watchLeft > 0) ||
+                !panelHasClass(charts.page, "PageVisible")) {
+                totals.watching = false;
+                totals.watchLeft = 0;
+                return;
+            }
+            showTotalStats(charts);
+            schedule(HERO_WATCH_DELAY, look);
+        }
+        if (!totals.watching) {
+            totals.watching = true;
+            schedule(HERO_WATCH_DELAY, look);
+        }
+    }
+    // Returns true while fast ticks are needed.
+    function updateHeroTotals(charts, snapshot) {
+        var totals = charts.totals;
+        var waiting = false;
+        var stats;
+        if (!totals) {
+            return false;
+        }
+        if (snapshot.account !== totals.account) {
+            clearHeroTotals(totals);
+            unloadChart(totals.chart);
+            totals.account = snapshot.account;
+        }
+        if (!snapshot.account) {
+            return false;
+        }
+        // Decided once per visit: a profile with stock stats needs nothing. The match history loads first, because
+        // it is what the visitor waits for.
+        if (!totals.state && !charts.pending && snapshot.asyncState !== "loading") {
+            stats = profileStatsState(charts);
+            if (stats === "empty") {
+                totals.state = "loading";
+                loadChart(totals.chart, totals.account, "&account_id=" + totals.account);
+            } else if (stats === "filled") {
+                totals.state = "stock";
+            }
+        }
+        waiting = chartWaiting(totals.chart);
+        if (totals.state === "loading" && !waiting && !totals.chart.ready) {
+            totals.state = "none";
+        }
+        if (totals.state !== "ready") {
+            return waiting;
+        }
+        if (totals.asking && !waiting && !totals.chart.ready) {
+            settleHealing(totals, null);
+        }
+        if (totals.watchLeft > 0) {
+            watchHeroChoice(charts);
+        }
+        if (!totals.rows.length || !isValid(totals.rows[0].panel)) {
+            totals.rows = findHeroRows(totals);
+            showHeroGames(totals);
+            sortHeroRows(totals);
+            totals.rowTries += 1;
+            waiting = waiting || !totals.rows.length && totals.rowTries < HERO_ROW_TRIES;
+        }
+        showTotalStats(charts);
+        return waiting || !!totals.asking;
     }
     // Applies visibility, identity and match-history state to both charts. Returns true while fast ticks are needed.
     function reconcileProfileCharts(charts, snapshot) {
@@ -3843,6 +4201,7 @@
         }
         applyHistoryView(charts);
         waiting = chartWaiting(charts.play) || waiting;
+        waiting = updateHeroTotals(charts, snapshot) || waiting;
         waiting = autoOpenCommunity(charts, snapshot) || waiting;
         if (!active) {
             return false;
@@ -3964,6 +4323,7 @@
             rank: createProfileChart(page, "DLRANKH1:", "ShowRankBarebonesRankHistory", "rank-history.html", "RANK HISTORY"),
             play: createProfileChart(page, "DLPLAY1:", "ShowRankBarebonesPlaystyle", "playstyle.html", "PLAYSTYLE"),
             matches: null,
+            totals: null,
             asyncPanel: null,
             statsPanel: null,
             gamesPlayed: null,
@@ -4034,6 +4394,7 @@
                 }
             };
         }
+        charts.totals = createHeroTotals(charts);
         armProfileCharts(charts);
         if (charts.rank) {
             listenForProfile(charts);

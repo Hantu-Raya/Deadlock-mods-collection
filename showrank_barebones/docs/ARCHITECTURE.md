@@ -88,6 +88,7 @@ Ranks appear at match start without Escape. The decision and its alternatives ar
   - The card is transparent: the page draws on pure black under `-s2-mix-blend-mode: screen`, so black drops out (the user rejected a dark shade behind the plot).
   - Screen blending can only brighten, so contrast comes from the line and text colours, not a dark backing.
   - Its right-gutter callout shows the latest raw match rank, not the group average.
+  - The page draws its own hover card: rank, result, hero or win count, K / D / A and date. The chart therefore has `hittest` on while it is the visible view, and off while the match blocks cover it (`applyHistoryView`).
   - `ShowRankBarebonesRankHistoryOn` on the page root is the user's tab choice; `ShowRankBarebonesRankHistoryFallback` follows stock `AsyncMatchHistory.AsyncFailureState`.
   - A loaded history never auto-opens the chart.
 - **Playstyle radar** (`playstyle.html`, `DLPLAY1:`): shown whenever the page is visible with a verified account, in `#ShowRankBarebonesPlaystyle`, bottom-aligned in the stock `.LeftPanel` (which has no flow) with no card background: the page draws on pure black and the chart panel uses `-s2-mix-blend-mode: screen`, so black drops out over the hero scene.
@@ -95,10 +96,21 @@ Ranks appear at match start without Escape. The decision and its alternatives ar
   - Axes are the account's 30-day ranked+standard average placed in the community quantiles for the same day-bucketed window: damage/min, net worth/min, damage taken/min, healing/min, objective (boss) damage/min.
   - EARLY IMPACT is net worth and kills+assists at 10:00, interpolated between the 9:00 and 12:00 curve samples and scored with a normal CDF against the community mean and spread (an approximation).
   - Never pass `max_matches` with `account_ids`: the API then returns all nulls.
-  - Missing axes show N/A and no filled polygon.
+  - Missing axes show N/A and no filled polygon. The axes carry no numbers (maintainer's choice, 2026-12-22).
+- **Hero totals** (`hero-totals.html`, `DLHEROT1:`, titles up to 2048 characters): draws nothing. It fills the hero list bars and All Time Stats on profiles whose stock stats are empty. Other profiles do not load it.
+  - `/v1/analytics/hero-stats?min_unix_timestamp=0` gives every hero in one request of about 20 KB. It misses matches from before about September 2024 and a few later ones, so a note says so. Match history is complete but is up to 1.8 MB and has no damage.
+  - Healing is not in it. For the chosen hero the page takes `player_healing.avg` from `/v1/analytics/player-stats/metrics` times the match count, which gives the exact total (checked with player damage). One request per hero, stored for ten minutes. A failure shows a dash.
+  - Commends are not in the API, so that stat is hidden while the tiles are filled.
+  - Stock numbers are never replaced: tiles are filled only when the stats loaded and `#GamesPlayedContainer` has `isZeroValue`. Each stock value has its own `ShowRankBarebonesTotal` label beside it, so Deadlock's bindings stay untouched.
+  - Deadlock's hero list already has a bar: `#HeroRowBackground` in the hero colour, wider for more matches and empty without stock stats. `ShowRankBarebonesHeroBar` holds a second one with the same id, so the stock colours apply. Do not add another bar or a count: the maintainer rejected both (2026-12-22).
+  - Deadlock sorts the list by matches when it has stats and by name when it has none. It rewrites the rows by child position when a hero is chosen, so moving the panels gave rows the wrong hero (seen in game). `sortHeroRows` therefore keeps their order, takes the rows out of the stack and sets each one's `position`. Measured in game: with a `transform` a click scrolls to the old place, and a margin adds to the place the row had. Stacking again restores the old positions when the profile changes.
+  - `#ProfileStatsCommunityHeroScroll` holds the VS COMMUNITY button and `#HeroList` and does the scrolling, so the button moves with the heroes. The list itself keeps only Deadlock's rows.
+  - A row is found by Deadlock's hero class (`hero_atlas`). The chosen hero is the row whose name equals `.statSectionName`. Deadlock gives no signal for that, so one label is compared every 0.1 s while the mouse is over the list, and by the 2 s sentinel otherwise.
+  - New heroes need a line in the bridge's `src/heroes.js`. Until then they get no bar.
 - A profile change, conflicting identity or leaving the page (`PageVisible` removed) drops the Rank History choice and unloads both charts to `about:blank`.
 - One watcher per page ticks every 0.5 seconds while match history is loading or a chart waits for its status. Otherwise a 2-second sentinel compares `PageVisible`, the stock async state and the viewed account, and does a full check only when one changes, because no page-entry event is verified: returning by keyboard or back, or switching profile on a visible page, must be caught without pointer activity. Only a destroyed page stops it. An unresolved account gets fast ticks for at most ten seconds.
 - VS COMMUNITY auto-open: while a visible page's viewed account is undecided, the chart snapshot also reads the stats `AsyncDataPanel.AsyncContents` and `#GamesPlayedContainer`.
+  - It opens only when the hero totals are empty or failed. With totals, All Time Stats has something to show and stays.
   - Once stats succeed with an `isZeroValue` games-played count, it calls the comparison runtime's `ProfileStatsCommunityOpen()` export, which exists only after that runtime binds (0.01 s after this host's synchronous first tick).
   - The account counts as decided only when the export reports custom mode, or after `COMMUNITY_OPEN_TRIES` fast-tick attempts; it then stays decided until the page hides or the account changes, so the user can return to stock stats.
   - Loading stats never count as empty.

@@ -939,3 +939,65 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 	animation-timing-function: linear;
 	animation-iteration-count: infinite;
 }
+
+/* Hero list: Deadlock's own bar is #HeroRowBackground, wider for more matches and empty without stock stats. This holds
+   a second one, so its hero colours apply, and the runtime sets the width. */
+.ShowRankBarebonesHeroBar,
+.ShowRankBarebonesTotal,
+.ShowRankBarebonesTotalUnknown,
+.ShowRankBarebonesTotalFilled .ShowRankBarebonesStockValue
+{
+	visibility: collapse;
+}
+
+.ShowRankBarebonesHeroCounted .ShowRankBarebonesHeroBar,
+.ShowRankBarebonesTotalFilled .ShowRankBarebonesTotal
+{
+	visibility: visible;
+}
+
+.ShowRankBarebonesHeroBar
+{
+	width: 0%;
+	height: 100%;
+}
+
+/* Rows sorted by matches: each leaves the stack and gets its place from the runtime. The runtime sets the list's height, because
+   such rows do not count for fit-children. Stock centres "All Heroes", which only shows once it left the stack. */
+#HeroList.ShowRankBarebonesHeroesSorted .heroRow
+{
+	ignore-parent-flow: true;
+	vertical-align: top;
+}
+
+/* All Time Stats from public match records, only where Deadlock's own numbers are zero. */
+.TextStat.ShowRankBarebonesTotalFilled,
+.BlockStat.ShowRankBarebonesTotalFilled
+{
+	wash-color: #ffffff00;
+	saturation: 1;
+}
+
+/* One line along the bottom of the stats. It is wider than #StatsLeft, which holds it so that VS COMMUNITY hides both.
+   #StatsLeft is full height with a 150px top margin, so its end is 150px below the visible area. */
+#StatsLeft
+{
+	overflow: noclip;
+}
+
+.ShowRankBarebonesTotalsNote
+{
+	ignore-parent-flow: true;
+	vertical-align: bottom;
+	width: 700px;
+	margin-bottom: 136px;
+	white-space: nowrap;
+	font-size: 14px;
+	color: #ffefd799;
+}
+
+.ShowRankBarebonesTotalsChart
+{
+	width: 1px;
+	height: 1px;
+}

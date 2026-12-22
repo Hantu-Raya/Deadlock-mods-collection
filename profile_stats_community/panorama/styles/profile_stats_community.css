@@ -1,9 +1,6 @@
 #ProfileStatsCommunityButton
 {
-	ignore-parent-flow: true;
 	horizontal-align: left;
-	vertical-align: top;
-	z-index: 2;
 	width: 264px;
 	height: 52px;
 	margin-bottom: 4px;
@@ -19,9 +16,23 @@
 	transition-timing-function: ease-in-out;
 }
 
+/* VS COMMUNITY scrolls with the heroes. #HeroList keeps only Deadlock's own rows, because Deadlock fills it by position;
+   this panel around both takes over its stock size, colour and scrolling. */
+#ProfileStatsCommunityHeroScroll
+{
+	width: 275px;
+	height: 100%;
+	flow-children: down;
+	overflow: squish scroll;
+	background-color: #000805;
+}
+
 CitadelProfilePage #HeroList
 {
-	padding-top: 56px;
+	width: 100%;
+	height: fit-children;
+	overflow: noclip;
+	background-color: none;
 }
 
 CitadelProfilePage #ProfileInfo

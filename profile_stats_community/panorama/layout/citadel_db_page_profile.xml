@@ -208,11 +208,13 @@
 						</AsyncDataPanel>
 						<Panel id="GamesPlayed">
 							<Panel id="StatsContent">
-								<Panel id="HeroList" />
-								<Button id="ProfileStatsCommunityButton" class="ProfileStatsCommunityHeroButton">
-									<Panel class="ProfileStatsCommunityButtonIcon" />
-									<Label text="VS COMMUNITY" />
-								</Button>
+								<Panel id="ProfileStatsCommunityHeroScroll">
+									<Button id="ProfileStatsCommunityButton" class="ProfileStatsCommunityHeroButton">
+										<Panel class="ProfileStatsCommunityButtonIcon" />
+										<Label text="VS COMMUNITY" />
+									</Button>
+									<Panel id="HeroList" />
+								</Panel>
 								<Panel id="StatsBlock">
 									<Panel id="StatsTitle">
 										<Label class="statSectionLabel" text="#Citadel_Profile_Stats_TitleSection" />

@@ -48,8 +48,11 @@
 			</Panel>
 		</snippet>
 		<snippet name="HeroRow">
-			<Panel class="heroRow">
+			<Panel class="heroRow" onmouseover="if ($.GetContextPanel().ShowRankBarebonesHeroListHover) $.GetContextPanel().ShowRankBarebonesHeroListHover(true);" onmouseout="if ($.GetContextPanel().ShowRankBarebonesHeroListHover) $.GetContextPanel().ShowRankBarebonesHeroListHover(false);">
 				<Panel id="HeroRowBackground" />
+				<Panel id="ShowRankBarebonesHeroBar" class="ShowRankBarebonesHeroBar" hittest="false">
+					<Panel id="HeroRowBackground" />
+				</Panel>
 				<CitadelHeroImage id="HeroRowImage" heroimagestyle="small" />
 				<Label class="heroRowName" text="{s:hero_row_name}" />
 			</Panel>
@@ -58,7 +61,8 @@
 			<Panel class="BlockStat">
 				<Panel class="blockBacker" />
 				<Panel class="StatIcon" />
-				<Label class="statValue" text="{i:stat_value}" />
+				<Label class="statValue ShowRankBarebonesStockValue" text="{i:stat_value}" />
+				<Label id="ShowRankBarebonesTotal" class="statValue ShowRankBarebonesTotal" text="" />
 				<Panel class="labelContainer">
 					<Label class="statLabel" text="{s:stat_name}" />
 				</Panel>
@@ -364,11 +368,13 @@
 						</Panel>
 						<Panel id="GamesPlayed">
 							<Panel id="StatsContent">
-								<Panel id="HeroList" />
-								<Button id="ProfileStatsCommunityButton" class="ProfileStatsCommunityHeroButton">
-									<Panel class="ProfileStatsCommunityButtonIcon" />
-									<Label text="VS COMMUNITY" />
-								</Button>
+								<Panel id="ProfileStatsCommunityHeroScroll">
+									<Button id="ProfileStatsCommunityButton" class="ProfileStatsCommunityHeroButton">
+										<Panel class="ProfileStatsCommunityButtonIcon" />
+										<Label text="VS COMMUNITY" />
+									</Button>
+									<Panel id="HeroList" />
+								</Panel>
 								<Panel id="StatsBlock">
 									<Panel id="StatsTitle">
 										<Label class="statSectionLabel" text="#Citadel_Profile_Stats_TitleSection" />
@@ -377,21 +383,25 @@
 									<Panel id="StatsLeft">
 										<Panel class="StatRow">
 											<Panel id="GamesPlayedContainer" class="TextStat largeStat">
-												<Label class="statValue" text="{i:games_played}" />
+												<Label class="statValue ShowRankBarebonesStockValue" text="{i:games_played}" />
+												<Label id="ShowRankBarebonesTotal" class="statValue ShowRankBarebonesTotal" text="" />
 												<Label class="statLabel" text="#Citadel_Profile_Stats_GamesPlayed:f" />
 											</Panel>
 											<Panel id="GamesWonContainer" class="TextStat largeStat">
-												<Label class="statValue" text="{i:games_won}" />
+												<Label class="statValue ShowRankBarebonesStockValue" text="{i:games_won}" />
+												<Label id="ShowRankBarebonesTotal" class="statValue ShowRankBarebonesTotal" text="" />
 												<Label class="statLabel" text="#Citadel_Profile_Stats_GamesWon:f" />
 											</Panel>
 										</Panel>
 										<Panel class="StatRow">
 											<Panel id="LastHitsContainer" class="TextStat">
-												<Label class="statValue" text="{i:last_hits}" />
+												<Label class="statValue ShowRankBarebonesStockValue" text="{i:last_hits}" />
+												<Label id="ShowRankBarebonesTotal" class="statValue ShowRankBarebonesTotal" text="" />
 												<Label class="statLabel" text="#Citadel_Profile_Stats_LastHits:f" />
 											</Panel>
 											<Panel id="DeniesContainer" class="TextStat">
-												<Label class="statValue" text="{i:denies}" />
+												<Label class="statValue ShowRankBarebonesStockValue" text="{i:denies}" />
+												<Label id="ShowRankBarebonesTotal" class="statValue ShowRankBarebonesTotal" text="" />
 												<Label class="statLabel" text="#Citadel_Profile_Stats_Denies:f" />
 											</Panel>
 										</Panel>
@@ -401,6 +411,8 @@
 												<Label class="statLabel" text="#Citadel_Profile_Stats_Commends:f" />
 											</Panel>
 										</Panel>
+										<Label id="ShowRankBarebonesTotalsNote" class="ShowRankBarebonesTotalsNote" text="" hittest="false" />
+										<CitadelHTMLPanel id="ShowRankBarebonesTotalsChart" class="ShowRankBarebonesTotalsChart" visible="false" hittest="false" acceptsfocus="false" />
 									</Panel>
 									<Panel id="StatsRight" />
 									<Panel id="ProfileStatsCommunityPanel" class="ProfileStatsCommunityPanel" visibility="collapse">

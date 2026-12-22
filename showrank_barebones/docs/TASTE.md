@@ -52,7 +52,7 @@ Avoid these StatLocker habits:
 
 Dotabuff's player page was behind a bot check, so it was not measured.
 
-**Rank Mod, a competing mod.** The maintainer shared it as an example to learn from while we keep the base game's look. Take the coloured feedback, the small bars and a number on each radar axis. Leave the redesigned page with its own tabs, the mixed button styles and the cheat probability.
+**Rank Mod, a competing mod.** The maintainer shared it as an example to learn from while we keep the base game's look. Take the coloured feedback and the small bars. A number on each radar axis was tried and removed: the shape already says it. Leave the redesigned page with its own tabs, the mixed button styles and the cheat probability.
 
 ## Base principles
 

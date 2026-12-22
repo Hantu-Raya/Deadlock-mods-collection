@@ -1676,6 +1676,7 @@ const RANK_HISTORY_URL = 'https://hantu-raya.github.io/deadlock-stats-bridge/ran
 function rankHistoryPage(options = {}) {
   const h = harness({ noSignals: options.noSignals }); const page = profilePage(options.account || '487348881', { rankHistory: true, ...options });
   if (options.hidden) page.root.classes.delete('PageVisible');
+  if (options.wrap) options.wrap(page);
   const dollar = h.evaluate(page.root);
   const state = (name) => page.root.classes.has(`ShowRankBarebonesRankHistory${name}`);
   return {
@@ -2268,6 +2269,76 @@ for (const [label, matches, status] of [
   assert.strictEqual(r.h.pending(), 1, 'bounded retries leave only the idle sentinel');
   r.h.resetWork(); r.h.advance(4);
   assert.strictEqual(r.h.snapshotWork().queries.filter((query) => query.id === 'StatsAsyncMock' || query.id === 'GamesPlayedContainer').length, 0, 'a given-up visit reads no stats');
+}
+// Totals per hero. How this could break: stock numbers replaced; another player's totals left behind; another hero's
+// numbers; a tile that says "..." for ever; the comparison opening over the totals; a watcher that never stops.
+const TOTALS_URL = 'https://hantu-raya.github.io/deadlock-stats-bridge/hero-totals.html';
+{
+  const totalsPage = (options = {}) => {
+    const r = rankHistoryPage({ asyncState: 'AsyncFailureState', stats: 'empty', community: true, wrap: (page) => {
+      const find = (id) => page.root.FindChildTraverse(id), own = (panel) => panel.add(new Panel('Label', { id: 'ShowRankBarebonesTotal' }));
+      const row = (name, ...classes) => { const panel = find('HeroList').add(new Panel('Panel', { classes: ['heroRow', ...classes] }));
+        panel.add(new Panel('Label', { classes: ['heroRowName'], text: name })); panel.add(new Panel('Panel', { id: 'ShowRankBarebonesHeroBar' })); return panel; };
+      page.rows = { all: row('All Heroes', 'AllHeroesRow'), ghost: row('Lady Geist', 'hero_ghost'), bebop: row('Bebop', 'hero_bebop'), atlas: row('Abrams', 'hero_atlas') };
+      page.stats = { games: page.gamesPlayed };
+      const moved = page.gamesPlayed; moved.parent.children.splice(moved.parent.children.indexOf(moved), 1); find('StatsLeft').add(moved);
+      page.commends = find('StatsLeft').add(new Panel('Panel', { id: 'CommendsContainer' }));
+      ['GamesWon', 'LastHits', 'Denies'].forEach((id) => { page.stats[id] = find('StatsLeft').add(new Panel('Panel', { id: `${id}Container` })); });
+      ['Kills', 'Assists', 'Networth', 'PlayerDmg', 'ObjectiveDmg', 'Healing'].forEach((name) => { page.stats[name] = find('StatsRight').add(new Panel('Panel', { classes: ['BlockStat', name] })); });
+      Object.values(page.stats).forEach(own);
+      page.note = find('StatsLeft').add(new Panel('Label', { id: 'ShowRankBarebonesTotalsNote' }));
+      page.totals = find('StatsLeft').add(new Panel('CitadelHTMLPanel', { id: 'ShowRankBarebonesTotalsChart' }));
+    }, ...options });
+    const last = () => new URL(r.page.totals.urls.at(-1));
+    r.asked = () => r.page.totals.urls.filter((url) => url.startsWith(TOTALS_URL)).map((url) => new URL(url).searchParams).map((query) => `${query.get('account_id')}|${query.get('hero') || ''}`);
+    r.answer = (body) => r.page.totals.htmlEvents.HTMLTitle(r.page.totals, `DLHEROT1:${JSON.stringify({ v: 1, request: last().searchParams.get('request'), kind: 'ready', ...body })}`);
+    r.choose = (name) => { r.page.root.FindChildTraverse('StatsTitle').children[0].text = name; };
+    r.stat = (name) => (r.page.stats[name].classes.has('ShowRankBarebonesTotalFilled') ? r.page.stats[name].FindChildTraverse('ShowRankBarebonesTotal').text : 'stock');
+    r.games = () => Object.values(r.page.rows).map((panel) => (panel.classes.has('ShowRankBarebonesHeroCounted') ? panel.FindChildTraverse('ShowRankBarebonesHeroBar').style.width : ''));
+    r.order = () => r.page.root.FindChildTraverse('HeroList').children.map((panel, place, all) => [place && all[0].parent.classes.has('ShowRankBarebonesHeroesSorted') ? 1 + (Number(/^0px (\d+)px 0px$/.exec(panel.style.position)[1]) - 52) / 48 : place, panel.children[0].text]).sort((a, b) => a[0] - b[0]).map((entry) => entry.join(' ')).join(', ');
+    r.compared = () => r.page.communityPanel.style.visibility === 'visible';
+    return r;
+  };
+  const numbers = (...values) => values.map((value) => value.toString(36)).join('.');
+  const heroes = `atlas.${numbers(120, 61, 900, 1500, 12345, 700, 5276458, 2840157, 353514)},ghost.${numbers(30, 9, 100, 200, 3000, 40, 900000, 800000, 70000)}`;
+  const r = totalsPage(); r.h.advance(1.5);
+  assert.deepStrictEqual([r.asked(), r.compared()], [['487348881|'], false], 'totals are asked once, and the comparison waits for them');
+  r.answer({ heroes }); r.h.advance(1);
+  assert.deepStrictEqual(r.games(), ['', '25%', '', '100%'], 'bars compare with the most played hero; a hero without matches gets none');
+  assert.deepStrictEqual(['games', 'GamesWon', 'Kills', 'Healing'].map(r.stat), ['150', '70', '1,000', '...'], 'All Heroes adds the heroes up');
+  assert.strictEqual(r.order(), '0 All Heroes, 1 Abrams, 2 Lady Geist, 3 Bebop', 'the most played hero comes first, unplayed ones last');
+  assert.ok(r.page.commends.classes.has('ShowRankBarebonesTotalUnknown'), 'commends are not in the records, so their 0 is hidden');
+  assert.strictEqual(r.compared(), false, 'filled stats keep the stock view');
+  assert.strictEqual(r.asked().at(-1), '487348881|all');
+  r.answer({ hero: 'all', healing: 12669640 }); assert.strictEqual(r.stat('Healing'), '12,669,640');
+  r.page.root.ShowRankBarebonesHeroListHover(true); r.choose('Abrams'); r.h.advance(0.15);
+  assert.deepStrictEqual(['games', 'GamesWon', 'LastHits', 'Denies', 'Kills', 'Assists', 'Networth', 'PlayerDmg', 'ObjectiveDmg', 'Healing'].map(r.stat),
+    ['120', '61', '12,345', '700', '900', '1,500', '5,276,458', '2,840,157', '353,514', '...'], 'a chosen hero shows at once');
+  r.choose('Lady Geist'); r.h.advance(0.15); r.answer({ hero: 'atlas', healing: 5 });
+  assert.strictEqual(r.stat('Healing'), '-', "another hero's healing is not shown");
+  r.choose('Bebop'); r.h.advance(0.15);
+  assert.deepStrictEqual([r.stat('games'), r.stat('Kills'), r.page.note.text, r.page.commends.classes.has('ShowRankBarebonesTotalUnknown')], ['stock', 'stock', '', false], 'a hero without records keeps the stock numbers');
+  r.choose('Abrams'); r.h.advance(0.15); r.h.advance(30);
+  assert.strictEqual(r.stat('Healing'), '-', 'an unanswered request ends in a dash');
+  const { atlas, ghost } = r.page.rows; r.choose('All Heroes'); r.h.advance(0.15);
+  ghost.children[0].text = 'Abrams'; atlas.children[0].text = 'Lady Geist'; ['hero_ghost', 'hero_atlas'].forEach((name, index) => { ghost.classes[index ? 'add' : 'delete'](name); atlas.classes[index ? 'delete' : 'add'](name); });
+  r.choose('Abrams'); r.h.advance(0.15); assert.notStrictEqual(r.stat('games'), '30', "a row Deadlock gave to another hero never shows the first one's numbers");
+  ghost.children[0].text = 'Lady Geist'; atlas.children[0].text = 'Abrams'; ['hero_ghost', 'hero_atlas'].forEach((name, index) => { ghost.classes[index ? 'delete' : 'add'](name); atlas.classes[index ? 'add' : 'delete'](name); });
+  r.page.root.ShowRankBarebonesHeroListHover(false); r.h.advance(5);
+  assert.strictEqual(r.h.pending(), 1, 'the hero watch ends after the mouse leaves');
+  setProfilePageAccount(r.page, '1424351890'); r.h.advance(2.5);
+  assert.deepStrictEqual([r.games(), r.order(), r.stat('games'), r.asked().at(-1)], [['', '', '', ''], '0 All Heroes, 1 Lady Geist, 2 Bebop, 3 Abrams', 'stock', '1424351890|'], "another player starts without the last one's totals");
+  r.answer({ heroes: 'atlas.1.2' }); r.h.advance(2);
+  assert.deepStrictEqual([r.games()[3], r.compared()], ['', true], 'broken totals show nothing, and the comparison opens as before');
+
+  const own = totalsPage({ asyncState: 'AsyncSuccessState', stats: 'filled' }); own.h.advance(3);
+  own.choose('Bebop'); own.page.gamesPlayed.classes.add('isZeroValue'); own.page.root.ShowRankBarebonesRankHistoryOn(); own.page.root.ShowRankBarebonesRankHistoryOff(); own.h.advance(3);
+  assert.deepStrictEqual([own.asked(), own.games(), own.stat('games'), own.compared()], [[], ['', '', '', ''], 'stock', false], "a profile with Deadlock's own numbers asks for nothing, also on a hero without matches");
+  const none = totalsPage(); none.h.advance(1); none.answer({ kind: 'empty', heroes: '' }); none.h.advance(2);
+  assert.strictEqual(none.compared(), true, 'no totals: the comparison opens');
+  const chart = own.page.chart; assert.ok(!chart.hittest, 'the unseen chart takes no mouse');
+  own.page.root.ShowRankBarebonesRankHistoryOn(); assert.strictEqual(chart.hittest, true, 'the visible chart takes the mouse for its hover card');
+  own.page.root.ShowRankBarebonesRankHistoryOff(); assert.strictEqual(chart.hittest, false);
 }
 // hidden-page-community: a profile page that lost PageVisible but stays valid, with VS COMMUNITY open. The comparison runtime treats the hide
 // like any other leave: it restores the stock view, cancels its watcher and unloads both community HTML panels. Only the host's page sentinel keeps running.
