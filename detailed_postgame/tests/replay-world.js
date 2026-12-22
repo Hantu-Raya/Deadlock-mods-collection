@@ -336,9 +336,10 @@ function replayWorld({ api = { [REPLAY_ID]: replayMeta() }, apiDown = false, dem
   harness.$.MousePosition = () => ({ x: mouse.x, y: mouse.y });
   harness.$.RegisterKeyBind = (panel, key, fn) => { (keys[key] = keys[key] || []).push({ panel, fn }); };
   harness.$.Localize = (token) => ({ "#Citadel_Team1_Name": "The Hidden King", "#Citadel_Team2_Name": "The Archmother" })[token] || token;
-  // pg_replay.xml includes the generated tables first, in the same context
+  // pg_replay.xml includes the generated tables and the data feed first, in the same context
   const vmContext = createVmContext(harness);
   runInVm(script("pg_replay_tables.js"), vmContext, "pg_replay_tables.js");
+  runInVm(script("pg_replay_feed.js"), vmContext, "pg_replay_feed.js");
   runInVm(script("pg_replay.js"), vmContext, "pg_replay.js");
   lastRun.logs = harness.logs;
   const advance = (ms) => harness.scheduler.runFor(ms, 100000);

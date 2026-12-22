@@ -65,7 +65,7 @@ The live test loop is in [BUILD.md](../BUILD.md#live-checks).
 - `gateUpdate`, `openGate`: the start gate exists by user request (2026-12-21): "before starting the replay it should have a progress bar to wait for all to be completed first but at some point there will be a button Begin now! to start it without waiting". `SPEED_START` then plays at 8x.
 - `R.gate`: held from `load()` until the demo events are settled (done, no demo, failed or waiting to ask again) and, after them, the cooldowns' job (done, none or failed). A settled failure must not hold the screen.
 - `#RPStatus`, one bar: positions 0-15 % by chunk (`GATE_POS`), the events' job to 70 % (`GATE_EV` 0.55 more), the cooldowns' job the rest. Within a job: asking 5 %, queued 12 %, reading the demo from 15 % toward 80 %, downloading 85-100 % by chunk.
-- `GATE_CREEP_MS` 15 s: the "reading the demo" step creeps on this time constant (a 0.25 s tick keeps it moving), because deadlock-api's wait estimate is too rough.
+- `CREEP_MS` (`pg_replay_feed.js`) 15 s: the "reading the demo" step creeps on this time constant (a 0.25 s tick keeps it moving), because deadlock-api's wait estimate is too rough.
 - `#RPBegin`, `RPCanBegin`: BEGIN NOW! needs only the positions. The log names what opened the gate: `begin (begin now | play | all loaded)`. While gated the line under the feed stays empty, because the bar says it.
 - `loadFailed`: the three errors are in [SPEC](SPEC.md#opening-and-loading). "THE REPLAY PAGE IS OUT OF DATE" means `hello` lists no `mp`; "no positions yet" is the reply x 0.
 - `rp_nav`, `RPNavIconImg`: `pg_replay.js` writes the nav icon (`rp_nav`) inline on its own panel inside the stock icon. It never writes the stock icon's background.
@@ -84,14 +84,16 @@ User request 2026-12-20: abilities with levels and cooldowns and the items on th
 - `mp`: with `v: 2` it answers RP2 = RP1 + every `items[]` row (`slot.t.id.upgradeId.sold.info`) + the mid-boss kills. RP3 cuts the paths to the 1 s grid ([Positions](#positions-and-paths)).
 - `ev`: runs one deadlock-api demo query job: kills with assists, soul bags, rejuvenator rows, bosses, urn, the cast dictionary and casts, ultimate cooldowns and later parts; times in match deciseconds. The first contract (versions 1 and 2) is the text of `.tmp/replay_v2/CONTRACT.md`, kept in the page's comments.
 - `ev` after `mp`: it runs on the same loaded page, so there is no second metadata download. The replay plays while it works.
-- `relayOp`, versions asked: `mp` `v` 3 with op `pt`, else 2. Events `ev` `v` 7 with `pt`, else 4. Cooldown job `ev` `v` 9 with `cdd`, else 8 with `pt`, else 6 with `tr`, else 5. `st` `v` 2 with `st2`, else 1.
+- `RPFeed` (`pg_replay_feed.js`) owns the relay and the jobs `mp`, `ev`, `cd` and `st`. `SPEC` holds what differs between them: the op, the version, the next job and the retry waits. `pg_replay.js` only decodes a text, applies it and reads `feed.jobs`.
+- The board keeps its own relay client: `pg_board.js` is a fork of observer_hud's ([SCRIPT-DECISIONS.md](SCRIPT-DECISIONS.md#fork-of-observer-huds-board)), so sharing one would split the forks.
+- `SPEC[...].v`, versions asked: `mp` `v` 3 with op `pt`, else 2. Events `ev` `v` 7 with `pt`, else 4. Cooldown job `ev` `v` 9 with `cdd`, else 8 with `pt`, else 6 with `tr`, else 5. `st` `v` 2 with `st2`, else 1.
 - `ev` versions: 1 events (EV1; EV2 adds heights); 3 `RF`, `RP`, `NW`; 4 `ZN`; 5 cooldowns (CD1); 6 CD2 (troopers); 7 paths (EV5 PT); 8 CD2 on the version 7 job; 9 version 8 plus table discovery. A request newer than the page makes gets the newest it makes, not EV1.
 - `PAGE_URL`: the URL carries the page version the script needs, now `dps/v1/?ev=11`, because GitHub Pages lets CEF keep the page 10 minutes and a cached older page answered a new request with deadlock-api's 400. Raise it with every page change the script depends on.
 - Page URL so far: `?ev=5` before troopers, `?ev=6` troopers, then 7 paths, 8 urn carrier and bridge powerups in query 5, 9 op `st`, 10 `st` version 2, 11 `ev` version 9.
 - Query cap: deadlock-api takes at most 16 queries a demo job (17 were a 400, "At most 16 queries per job"). The events' job is at the cap, so later data joins an existing query with `UNION ALL` or goes into another job.
 - `UNION ALL`: version 4 posts EV3's spawner and announcement queries as one, with a column `k`, split back on the page (hpv2-store a71c355).
-- `EV_RETRY_S` 32, 60, 120 s: a failure on the way (network, deadlock-api busy or slow, page not answering) is retried; the page holds a failure 30 s. The status line counts down ("DEMO EVENTS NOT REACHED · ASKING AGAIN IN 0:24 (1 / 3)"), then offers RETRY.
-- `EV_RETRY_S`, why: after one "post network" failure a replay stayed without its demo events (user: "you need a refresher"). A page without demo events and "no demo" are final. The cooldown job has its own `CD_RETRY_S` ([Exact cooldowns](#exact-cooldowns)).
+- `SPEC.ev.retry` 32, 60, 120 s: a failure on the way (network, deadlock-api busy or slow, page not answering) is retried; the page holds a failure 30 s. The status line counts down ("DEMO EVENTS NOT REACHED · ASKING AGAIN IN 0:24 (1 / 3)"), then offers RETRY.
+- `SPEC.ev.retry`, why: after one "post network" failure a replay stayed without its demo events (user: "you need a refresher"). A page without demo events and "no demo" are final. The cooldown job has its own `SPEC.cd.retry` ([Exact cooldowns](#exact-cooldowns)).
 
 **Tried and rejected**
 
@@ -386,7 +388,7 @@ User, 2026-12-22: "eliminate `~` estimates wherever the demo has the real data".
 - Estimate start: after the cast delay and, for the 11 abilities whose cooldown waits for the channel, after the channel (x duration items when it scales; a 9999 "until released" channel counts as unknown). The icon is lit with no sweep meanwhile (user: "the cooldown does not start [at the cast], only when casting is done").
 - `estimateCount`, `R.estN`: the estimate is the last resort and says so once; the status line names which of three causes applies (no table in the demo, job failed, old page).
 - `cdPending()`: while the exact data is still coming (events in; job unasked, asked or waiting to ask), `cooldownAt`, `chargeCountAt` and `itemCooldownAt` return nothing for anything without exact data: no sweep, seconds, counter or `~`. Exact data keeps showing.
-- `cdFailed(why, final)`, `CD_RETRY_S` 32, 60 s: the page holds a failure 30 s; nothing is estimated meanwhile; `nodemo`, a page without op cd and undecodable text are final. `cdSettled` counts a retry as settled, so the start gate does not wait for retries.
+- `SPEC.cd.retry` 32, 60 s: the page holds a failure 30 s; nothing is estimated meanwhile; `nodemo`, a page without op cd and undecodable text are final. `cdSettled` counts a retry as settled, so the start gate does not wait for retries.
 - `CD_IDS` / `CD_CLASSES` (id → entity class) are generated offline, so an ability added by a later build has no table until regenerated: Artist's Homing Projectile 836615329 (`CCitadel_Ability_Artist_HomingProjectile`), Siphon Bullets 1282141666 (`CCitadel_WeaponUpgrade_SiphonBullets`).
 - `CD_IDS` coverage: 96 of the 183 ids in 158324973's demo are not in it, mostly melee, weapons and movement the players never own. The 561 cooldown tables are complete for the current build (schema of 5 matches: 1001 tables, the same 561 with `m_flCooldownStart`).
 - Residual `~`: a demo with no rows for an ability's table (151652821: cooldown tables for only 3 of 561 classes); no demo (404); a page without op cd or cdd; a job failing 3 times (about 2 minutes). An entity that never changed its cooldown has no rows and shows nothing, which is exact.
@@ -444,7 +446,7 @@ Behaviour, the states, priority and drawing are in [SPEC](SPEC.md#hero-statuses)
 - SP2 drop: a stun, silence or curse still without an ability that ends within 3 ticks of the victim's death is dropped. A new state's span under 3 ticks is a flicker; SP1's states keep every span, as shipped.
 - Estimated states: blind, slow and disarm are not in the mask (bits 8, 67, 14 never set in 7 matches), so blind (Sand Blast 2.5 s), crow (Crow Familiar 5 s), disarm (Tail Whack 2 s) and bleed (Serrated Knives 5 s) come from a notify row with `status_impact` bit 16 from another unit.
 - Estimated timing: start is the row's tick (one row per application, latency at most 0.2 s); duration is the base (observed p50 within 10 % of base in 14 mask-verified abilities; levels add up to 1.5 to 2 s, early ends undetected), cut at death. Flag 16 is overloaded (hex, Tail Whack, Satchel, Revive), hence the whitelist. Rat Swarm is left out.
-- `stFailed`: a failed job, a 404 (no demo) or a page without op `st` logs `no hero statuses: <why>`, sets nothing and never blocks the start gate (the gate waits for events and cooldowns only).
+- `SPEC.st` has no retry: a failed job, a 404 (no demo) or a page without op `st` logs `no hero statuses: <why>`, sets nothing and never blocks the start gate (the gate waits for events and cooldowns only).
 
 ### Priority and drawing
 

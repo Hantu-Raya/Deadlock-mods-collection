@@ -14,10 +14,11 @@ flowchart LR
     BJ --> IC[pg_damage_icons.js, pg_item_icons.js]
     RX --> RJ[pg_replay.js]
     RJ --> RT[pg_replay_tables.js]
+    RJ --> RF[pg_replay_feed.js]
   end
   S[stock post-game page and its graphs] --> P
   BJ <-- "DPS1 fragment / title" --> R[relay: hpv2-store dps/v1]
-  RJ <-- "DPS1 fragment / title" --> R
+  RF <-- "DPS1 fragment / title" --> R
   R --> API[deadlock-api.com]
 ```
 
@@ -42,7 +43,8 @@ flowchart LR
 | `pg_damage_icons.js`, `pg_item_icons.js` | Generated ability and item English name to icon tables, copied from Observer HUD ([UPDATING.md](guide/UPDATING.md#3-icon-tables)). |
 | `layout/detailed_postgame/pg_replay.xml`, `styles/detailed_postgame/pg_replay.css` | The MATCH REPLAY page. |
 | `styles/detailed_postgame/pg_snow.css` | A verbatim copy of the game's winter snow sheet, included by the replay page. |
-| `scripts/detailed_postgame/pg_replay.js` | The replay: relay client, decoders (RP, EV, CD, SP), the 3D map as leaves, lane cables, markers, camera and input, playback, side panels, trails, drawing, the feed. |
+| `scripts/detailed_postgame/pg_replay_feed.js` | The replay's data feed (`RPFeed`): the relay client and the four jobs over it (`mp`, `ev`, `cd`, `st`), with their polling, chunks, failures and retries. |
+| `scripts/detailed_postgame/pg_replay.js` | The replay: decoders (RP, EV, CD, SP), the 3D map as leaves, lane cables, markers, camera and input, playback, side panels, trails, drawing, the feed. |
 | `scripts/detailed_postgame/pg_replay_tables.js` | Generated `RP_TABLES`: hero abilities, ability and item records and status tiers from GameTracking vdata (`gen-replay-tables.py`). |
 | `images/detailed_postgame/replay/` | 49 textures (`.png` + `.vtex` pairs): `rp_nav` (`gen-replay-nav.py`), `rp_hole` (the soft disc of a hole) and `rp_vol_0..46` (`gen-replay-volume.py`). |
 | `raw/shaders/vfx/panorama_pc_50_ps.vcs` | The building shader: the game's Panorama pixel shader with the textured variants of the `hue` blend mode replaced (`gen-replay-shader.py`, `scripts/shader/buildings.hlsl`). The build copies it into the pak as it is. |
@@ -212,7 +214,7 @@ The relay is the hpv2-store page `dps/v1` (<https://hantu-raya.github.io/hpv2-st
 - Op history on hpv2-store: `mp` v2 and `ev` in commit 5738333, `cd` (version 5) in 88a14db, `tr` (version 6) in 98928f2, `pt` (`mp` v3, `ev` v7) in 7d25259, `st` in 1498b84, `st2` in 49ac2a4, `cdd` (version 9) in 2cba4b0 and f6887a3.
 - A request for an older version must give the same text byte for byte. The relay tests check that ([BUILD.md](BUILD.md#relay-tests)).
 
-**Page URL.** `pg_replay.js` loads `dps/v1/?ev=11` (`PAGE_URL`). Bump that number whenever the page's ops change: CEF keeps a GitHub Pages page about 10 minutes, and an older cached page answers a new request badly. The board loads the same page without a query string (`PREFS_URL`).
+**Page URL.** `pg_replay_feed.js` loads `dps/v1/?ev=11` (`PAGE_URL`). Bump that number whenever the page's ops change: CEF keeps a GitHub Pages page about 10 minutes, and an older cached page answers a new request badly. The board loads the same page without a query string (`PREFS_URL`).
 
 **Observer HUD.** Board builds of Observer HUD that use `dps/v1` (the local `observer_hud/` copy in this repository does) share the page, so keep `r`, `w` and `it` compatible. Current Observer HUD source (repository `deadlock-night-shift-hackathon`) points its board at `observer-hud-store/board/`.
 
