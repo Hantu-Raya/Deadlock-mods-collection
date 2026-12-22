@@ -14,7 +14,7 @@ The build finds these tools through `scripts/source2_package_pipeline.ps1` and i
 
 ## Source boundaries
 
-- Edit `detailed_postgame/panorama/`, `detailed_postgame/scripts/` and `build_detailed_postgame.ps1`.
+- Edit `detailed_postgame/panorama/`, `detailed_postgame/scripts/`, `detailed_postgame/tests/` and `build_detailed_postgame.ps1`.
 - Never edit `_detailed_postgame_build/`, `dist/detailed_postgame/`, VPKs or archives.
 - Of `observer_hud/`, edit only the board's own `pg_*` files and its validator, to keep the two boards in sync.
 
@@ -39,6 +39,14 @@ The build finds these tools through `scripts/source2_package_pipeline.ps1` and i
    ```
 
 A pass ends with `78 checks passed; artifact .tmp\detailed-postgame-validate.json` (about 27 s, 2026-12-22).
+
+While you work, run one part by name. `board`, `replay` and `package` run a whole surface; a file name from [`tests/`](reference/CATALOG.md#checks-tests), such as `board-items`, runs that file:
+
+   ```powershell
+   node detailed_postgame/scripts/validate-detailed-postgame.js board-items
+   ```
+
+Run everything before a build or a commit.
 
 The default page path, `D:/hpv2-store/dps/v1/index.html`, is a stale clone, so the replay checks fail without `DPS_PREFS_PAGE`. The validator stops with "the save page is missing" when the file does not exist (clone `Hantu-Raya/hpv2-store`).
 
