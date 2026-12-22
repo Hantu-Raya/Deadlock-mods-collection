@@ -1707,9 +1707,10 @@
 .RPLaneGreen { background-image: url("s2r://panorama/images/hud/icon_lane_green.vsvg"); }
 
 /* what the feed is missing and why (quiet: a small dark-backed label) */
+/* starts right of the match number, so a long line grows away from it (it covered the number, live 2026-12-22) */
 .RPEvLine {
-	horizontal-align: right;
-	margin-right: 436px;
+	horizontal-align: left;
+	margin-left: 54%;
 	margin-top: 86px;
 	flow-children: right;
 }
