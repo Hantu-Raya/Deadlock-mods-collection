@@ -17,7 +17,6 @@ $source = Join-Path $stage 'old_main_menu'
 $compiled = Join-Path $stage 'old_main_menu_compiled'
 $out = Join-Path $root 'pak04_dir.vpk'
 $addons = Get-DeadlockAddonsPath
-$destination = if ($addons) { Join-Path $addons 'pak04_dir.vpk' } else { $null }
 $packer = Get-RepoToolPath -ToolName 'vpkeditcli.exe' -Candidates @(
     (Join-Path $root 'vpk cli\vpkeditcli.exe'),
     (Join-Path $root 'passive_items_mod\compiler\vpkeditcli.exe')
@@ -160,21 +159,4 @@ try {
 $hash = (Get-FileHash -LiteralPath $out -Algorithm MD5).Hash.ToLowerInvariant()
 Write-Host "Built $out ($([math]::Round((Get-Item $out).Length / 1MB, 2)) MB, md5 $hash)$(if ($Strict) { ' [strict]' })"
 
-if (-not $SkipDeploy) {
-    if (Get-Process -Name deadlock -ErrorAction SilentlyContinue) { throw 'Deadlock is running; close it before deploying pak04.' }
-    if (-not $addons) { throw 'Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder' }
-    if (-not (Test-Path -LiteralPath $addons)) { throw 'Deadlock addons folder missing' }
-    if (Test-Path -LiteralPath $destination) {
-        $old = (Get-FileHash -LiteralPath $destination -Algorithm MD5).Hash.ToLowerInvariant()
-        if ($old -ne $hash) {
-            $disabled = Join-Path (Split-Path $addons -Parent) 'addons_disabled'
-            New-Item -ItemType Directory -Path $disabled -Force | Out-Null
-            $backup = Join-Path $disabled "pak04.before-old-main-menu-$($old.Substring(0, 8))_dir.vpk"
-            if (-not (Test-Path -LiteralPath $backup)) { Copy-Item -LiteralPath $destination -Destination $backup }
-            Write-Host "Backed up the installed pak04 -> $backup"
-        }
-    }
-    Copy-Item -LiteralPath $out -Destination $destination -Force
-    if ((Get-FileHash -LiteralPath $destination -Algorithm MD5).Hash.ToLowerInvariant() -ne $hash) { throw 'Deployed pak04 hash mismatch' }
-    Write-Host "Deployed -> $destination"
-}
+if (-not $SkipDeploy) { Install-Pak -Path $out -Folder $addons }

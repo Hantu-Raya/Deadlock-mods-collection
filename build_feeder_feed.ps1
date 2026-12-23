@@ -11,7 +11,6 @@ $source = Join-Path $stage 'feeder_feed'
 $compiled = Join-Path $stage 'feeder_feed_compiled'
 $out = Join-Path $root 'pak08_dir.vpk'
 $addonsDir = Get-DeadlockAddonsPath
-$destination = if ($addonsDir) { Join-Path $addonsDir 'pak08_dir.vpk' } else { $null }
 $packer = Get-RepoToolPath -ToolName 'vpkeditcli.exe' -Candidates @(
     (Join-Path $root 'vpk cli\vpkeditcli.exe'),
     (Join-Path $root 'passive_items_mod\compiler\vpkeditcli.exe')
@@ -68,16 +67,5 @@ try {
     Remove-TreeUnderRoot -Path $stage -RootPath $root -ExpectedLeaf '_feeder_feed_build'
 }
 
-if (-not $SkipDeploy) {
-    if (-not $destination) { throw 'Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder' }
-    if (-not (Test-Path -LiteralPath (Split-Path $destination -Parent))) { throw 'Deadlock addons folder missing' }
-    if (Test-Path -LiteralPath $destination) {
-        Copy-Item -LiteralPath $destination -Destination "$destination.backup_$(Get-Date -Format 'yyyyMMdd_HHmmssfff')"
-    }
-    Copy-Item -LiteralPath $out -Destination $destination -Force
-    if ((Get-FileHash -LiteralPath $out).Hash -ne (Get-FileHash -LiteralPath $destination).Hash) {
-        throw 'Deployed pak08 hash mismatch'
-    }
-    Get-Item -LiteralPath $destination | Select-Object FullName, Length
-}
+if (-not $SkipDeploy) { Install-Pak -Path $out -Folder $addonsDir }
 Write-Host 'Built pak08 Feeder Feed. Restart Deadlock; open the damage report (scoreboard/dead) and pick the FEEDER FEED tab. Logs: [FF] lines in citadel\console.log.'

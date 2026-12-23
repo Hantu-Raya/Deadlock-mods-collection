@@ -42,8 +42,8 @@ mercurial_magnum_notifier/panorama
   -> validate-notifier.js re-run against the minified runtime
   -> sr2compiler -> ../<Variant>_mercurial_magnum_notifier_compiled/
   -> ../pak99_dir.vpk (exact 12-asset inventory checked with Source2Viewer-CLI)
-  -> addons/mercurial_magnum_notifier_<Variant>_MM_DD.7z (pak99_dir.vpk at the root; written even with -SkipDeploy)
-  -> backup existing addons/pak99_dir.vpk as .backup_<timestamp>, copy, SHA256-verify
+  -> addons/mercurial_magnum_notifier_<Variant>_MM_DD.7z (pak99_dir.vpk at the root; with -SkipDeploy in dist/)
+  -> Install-Pak: refuses while Deadlock runs, backs up a different addons/pak99_dir.vpk, SHA-256-checks the copy
 ```
 
 The wrapper validates the source first, never minifies the source in place, and removes the temporary stage even when a step fails. `-PakName`, `-AddonsPath`, and `-SkipDeploy` override the defaults. Both variants default to `pak99_dir.vpk`, so deploying one replaces the other.
@@ -125,7 +125,7 @@ There is no module-local package manifest, install command, linter, development 
 - Target: Deadlock's Source 2 Panorama runtime on Windows.
 - Validation: Node using built-in `assert`, `fs`, `path`, and `vm`; no npm dependencies or package manager.
 - Build: Windows PowerShell, Closure ADVANCED (`tools/closure.js`), `../sr2compiler/New folder.exe`, repository-local `vpkeditcli.exe`, and `.tmp` Source2Viewer-CLI.
-- Default addons path: the installed game's `citadel\addons`, found by `Get-DeadlockAddonsPath` (`$env:DEADLOCK_DIR` overrides). With `-SkipDeploy` and no installed game, the `.7z` goes to `dist\`.
+- Default addons path: the installed game's `citadel\addons`, found by `Get-DeadlockAddonsPath` (`$env:DEADLOCK_DIR` overrides). With `-SkipDeploy` the `.7z` goes to `dist\`.
 - Source extensions compile as `.css -> .vcss_c`, `.xml -> .vxml_c`, `.js -> .vjs_c`, and `.vtex -> .vtex_c`.
 - The compiler may be stopped after expected outputs appear and may exit nonzero afterward; treat complete expected output plus the `0 failed` summary as success.
 - Both variants deploy to `pak99` by default and may conflict with other mods on that slot; the passive-items `standalone`/`standalone_redesign` paks (`pak06`/`pak07`) restyle the same passive icons. Do not assume simultaneous compatibility.

@@ -51,14 +51,4 @@ function checkContents(actual, { outputs, forbidden = [], label = 'VPK' }) {
   }
 }
 
-// `7z a -t7z`, then (with expectedLeaf) `7z l` must name the packed file.
-function archive7z(deps, sevenZip, inputPath, archivePath, expectedLeaf = '') {
-  const add = deps.spawnSync(sevenZip, ['a', '-t7z', archivePath, inputPath], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-  if (add.error || add.status !== 0 || !deps.fs.existsSync(archivePath)) throw new Error(`7z failed for ${archivePath}`);
-  if (!expectedLeaf) return;
-  const list = deps.spawnSync(sevenZip, ['l', archivePath], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-  if (list.error || list.status !== 0) throw new Error(`7z failed to list ${archivePath}`);
-  if (!String(list.stdout || '').toLowerCase().includes(expectedLeaf.toLowerCase())) throw new Error(`7z archive missing expected file: ${expectedLeaf}`);
-}
-
-module.exports = { pack, list, listFiles, checkContents, archive7z };
+module.exports = { pack, list, listFiles, checkContents };

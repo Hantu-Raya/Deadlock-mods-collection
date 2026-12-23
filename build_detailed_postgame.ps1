@@ -25,12 +25,7 @@ if (-not $versionMatch.Success) { throw 'MOD_VERSION not found in pg_board.js' }
 $archiveOut = Join-Path $root ('dist\Detailed_Postgame_v{0}_{1}.7z' -f $versionMatch.Groups[1].Value, (Get-Date -Format 'yy.MM.dd'))
 # -Install copies pak11 into the installed Deadlock.
 $addonsPath = Get-DeadlockAddonsPath
-$destination = if ($addonsPath) { Join-Path $addonsPath 'pak11_dir.vpk' } else { $null }
 $compiler = Join-Path $root 'sr2compiler\New folder.exe'
-$sevenZip = Get-RepoToolPath -ToolName '7z.exe' -Candidates @(
-    'C:\Program Files\7-Zip\7z.exe',
-    'C:\Program Files (x86)\7-Zip\7z.exe'
-)
 $packer = Get-RepoToolPath -ToolName 'vpkeditcli.exe' -Candidates @(
     (Join-Path $root 'vpk cli\vpkeditcli.exe'),
     (Join-Path $root 'passive_items_mod\compiler\vpkeditcli.exe')
@@ -105,38 +100,16 @@ try {
 
 Write-Host "`n[4/4] Writing release 7z..." -ForegroundColor Cyan
 # The archive holds only pak11_dir.vpk at its root; users put it in citadel\addons.
-$releaseEntries = @(Split-Path -Leaf $vpkOut)
-if (Test-Path -LiteralPath $archiveOut) { Remove-Item -LiteralPath $archiveOut -Force }
-Push-Location -LiteralPath (Split-Path -Parent $vpkOut)
-try {
-    & $sevenZip a -t7z -mx=9 $archiveOut @releaseEntries | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "7z failed for $archiveOut" }
-} finally {
-    Pop-Location
-}
-$files = @(& $sevenZip l -slt $archiveOut | Where-Object { $_ -like 'Path = *' } | ForEach-Object { $_.Substring(7) } | Where-Object { $_ -ne $archiveOut } | Sort-Object)
-if ($LASTEXITCODE -ne 0 -or (Compare-Object $files @($releaseEntries | Sort-Object))) {
-    throw "Release 7z holds $($files -join ', ') instead of $($releaseEntries -join ', ')"
-}
-Write-Host "  Release -> $archiveOut (put pak11_dir.vpk in game\citadel\addons)" -ForegroundColor Green
+Write-ReleaseArchive -Archive $archiveOut -Root (Split-Path -Parent $vpkOut) -Entries (Split-Path -Leaf $vpkOut)
 
 if ($Install) {
-    if (-not $destination) { throw 'Deadlock not found in a Steam library on this PC' }
-    $addons = Split-Path $destination -Parent
-    if (-not (Test-Path -LiteralPath $addons)) { throw 'Deadlock addons folder missing' }
+    if (-not $addonsPath) { throw 'Deadlock not found in any Steam library; set DEADLOCK_DIR to its folder' }
     # Lower-numbered paks win the page (pak01 DLF, pak10 Observer HUD); say which one hides this board.
     $page = 'panorama/layout/post_game/citadel_db_page_post_game_new.vxml_c'
-    foreach ($pak in @(Get-ChildItem -LiteralPath $addons -Filter 'pak*_dir.vpk' | Where-Object { $_.Name -match '^pak(\d+)_dir\.vpk$' -and [int]$Matches[1] -lt 11 })) {
+    foreach ($pak in @(Get-ChildItem -LiteralPath $addonsPath -Filter 'pak*_dir.vpk' | Where-Object { $_.Name -match '^pak(\d+)_dir\.vpk$' -and [int]$Matches[1] -lt 11 })) {
         $owned = $false
         try { $owned = [bool](Get-PackedVpkTree -VpkEditCli $packer -VpkPath $pak.FullName -Source2ViewerPath $viewer | Select-String -SimpleMatch $page -Quiet) } catch { }
         if ($owned) { Write-Warning "$($pak.Name) also overrides the post-game page and wins: its board shows instead of this one." }
     }
-    if (Test-Path -LiteralPath $destination) {
-        Copy-Item -LiteralPath $destination -Destination "$destination.backup_$(Get-Date -Format 'yyyyMMdd_HHmmssfff')"
-    }
-    Copy-Item -LiteralPath $vpkOut -Destination $destination -Force
-    if ((Get-FileHash -LiteralPath $vpkOut).Hash -ne (Get-FileHash -LiteralPath $destination).Hash) {
-        throw 'Installed pak11 hash mismatch'
-    }
-    Write-Host "  Installed -> $destination (restart Deadlock)" -ForegroundColor Green
+    Install-Pak -Path $vpkOut -Folder $addonsPath
 }

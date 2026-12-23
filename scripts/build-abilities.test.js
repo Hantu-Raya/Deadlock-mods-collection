@@ -109,7 +109,6 @@ function world(t, faults = {}) {
   const events = [];
   const logs = [];
   const scriptFails = { ...(faults.scriptFails || {}) };
-  let lastArchived = null;
   const spawnSync = (file, args, options = {}) => {
     if (file === 'dotnet') return { status: 0, stdout: 'Microsoft.NETCore.App 10.0.14 [C:\\x]\n' };
     if (file === 'tasklist') return { status: 0, stdout: faults.deadlockRunning ? '"deadlock.exe","4242","Console","1","900,000 K"\r\n' : 'INFO: No tasks are running which match the specified criteria.\r\n' };
@@ -150,12 +149,15 @@ function world(t, faults = {}) {
       return { status: 0 };
     }
     if (file === sevenZip && args[0] === 'a') {
-      events.push(`7z ${path.basename(args[2])}`);
-      fs.writeFileSync(args[2], fs.readFileSync(args[3]));
-      lastArchived = path.basename(args[3]);
+      const [archive, entry] = args.slice(3);
+      events.push(`7z ${path.basename(archive, '.new')}`);
+      fs.writeFileSync(archive, `${entry}\n` + fs.readFileSync(path.join(options.cwd, entry), 'latin1'), 'latin1');
       return { status: 0 };
     }
-    if (file === sevenZip && args[0] === 'l') return { status: 0, stdout: `   Date      Time    Attr         Size   Compressed  Name\n${faults.archiveListingWrong ? 'other.vpk' : lastArchived}\n` };
+    if (file === sevenZip && args[0] === 'l') {
+      const [entry, body] = fs.readFileSync(args[2], 'latin1').split(/\n([^]*)/);
+      return { status: 0, stdout: `Path = ${args[2]}\n\n----------\nPath = ${faults.archiveListingWrong ? 'other.vpk' : entry}\nCRC = ${body === undefined ? '' : body.length}\n\n` };
+    }
     throw new Error(`unexpected spawnSync ${file} ${args.join(' ')}`);
   };
   const compiled = path.join(root, 'abilities_compiled', 'scripts');
@@ -315,8 +317,9 @@ test('full build: steps in the wrapper order, outputs, cleanup and final table',
   assert.equal(w.deps.env.DOTNET_ROLL_FORWARD, undefined);
   // Each pak holds the compile of its own transform.
   const addons = path.join(w.citadel, 'addons');
+  const archived = file => { const bytes = fs.readFileSync(file); return bytes.subarray(bytes.indexOf(10) + 1); }; // the fake 7z puts the name first
   const member = name => {
-    const vpk = require('../hp_colors_rewrite_v3/tools/vpk-check').parseVpk(fs.readFileSync(path.join(addons, name)));
+    const vpk = require('../hp_colors_rewrite_v3/tools/vpk-check').parseVpk(archived(path.join(addons, name)));
     assert.deepEqual(vpk.entries.map(e => e.path), ['scripts/abilities.vdata_c']);
     return vpk.bytes.subarray(vpk.dataStart).toString('utf8');
   };
@@ -352,7 +355,7 @@ test('--only pak04 --deploy: one input, one pak, deploy before archiving, legacy
     'py apply_healthbar_status_overrides.py abilities2.vdata',
     'py passive.py abilities2.vdata',
     'pack pak04_dir.vpk',
-    `log [deploy] ${path.join(addons, 'pak04_dir.vpk')}`,
+    'log [deploy] pak04_dir.vpk',
     'log [archive] remove legacy filter_for_passive_and_active_items_noBehaviour_11_13.7z',
     'log [archive] filter_for_passive_items_11_13.7z',
     '7z filter_for_passive_items_11_13.7z'
@@ -426,7 +429,7 @@ test('verifyPackedVpk: a pak without the VData is missing its required asset', t
 
 test('archive listing must name the pak', async t => {
   const w = world(t, { archiveListingWrong: true });
-  await assert.rejects(runBuild(w, ['--only', 'pak02']), /^Error: 7z archive missing expected file: pak02_dir\.vpk$/);
+  await assert.rejects(runBuild(w, ['--only', 'pak02']), /templete_11_13\.7z holds other\.vpk instead of pak02_dir\.vpk$/);
 });
 
 test('removeRootIncludeBlock: one block removed, none left alone, two refused', t => {
