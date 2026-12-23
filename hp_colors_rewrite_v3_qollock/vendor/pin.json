@@ -1,20 +1,20 @@
 {
-  "release": "QOLLOCK 4.1.1 10 December hotfix (zip ships pak03_dir.vpk)",
+  "release": "QOLLOCK 4.1.1 22 December hotfix (zip ships pak03_dir.vpk)",
   "zip": {
-    "name": "QoLLock_411_10DecemberHOTFIX.zip",
-    "source": ".tmp/qollock-411-10dec/QoLLock_411_10DecemberHOTFIX.zip",
-    "sha256": "915178e0974f6824a5e3d275c3cbab12a9a0f473d2f96caa7eb3b40182a72bc6"
+    "name": "QoLLock_411_22DecemberHOTFIX.zip",
+    "source": ".tmp/qollock-411-22dec/QoLLock_411_22DecemberHOTFIX.zip",
+    "sha256": "2f20f9b834f4b35fa4992af96a6fba53950d3b3734ebc7606b06d5aa184945e2"
   },
   "pak03": {
-    "path": ".tmp/qollock-411-10dec/pak03_dir.vpk",
-    "sha256": "55b3ec400a18a1f52d3c755f60f2ee6dca200dab1b296aa3c37f7bf5934d833b"
+    "path": ".tmp/qollock-411-22dec/pak03_dir.vpk",
+    "sha256": "8c32bf26a597dec6af91a323b3fee31579c1dd1fc411272049a8837eabd10437"
   },
   "decompiler": "Source2Viewer-CLI 19.2.0.0 (-d), LF-normalized",
   "files": [
     {
       "path": "vendor/hud_escape_menu.xml",
       "entry": "panorama/layout/hud_escape_menu.vxml_c",
-      "sha256": "1c6b4e6d3fb10db61bdd4ec9efa9d14a65eaf7de59d2ce0ba9f96a6818dfb8b3"
+      "sha256": "db2c5d01ea893211754c0ebdbf4ee7037be1e0e8488c848369cd496087eb3357"
     },
     {
       "path": "vendor/citadel_hud_top_bar.xml",
@@ -25,7 +25,7 @@
   "observed": [
     {
       "entry": "panorama/layout/hud.vxml_c",
-      "sha256": "b838faf7d27df49d1a5c7e6f9dbfd52e7f5a07db1072fd8d9cd894b5865dc475",
+      "sha256": "4111ad160dfa0612f775be8ad1cfd73e724284349ded2631978e05efd3ff1474",
       "why": "QOLLOCK-owned HUD; never shipped in pak02"
     },
     {
@@ -50,8 +50,8 @@
     },
     {
       "entry": "panorama/styles/base/unit_status_icons.vcss_c",
-      "sha256": "60cb52950c81a195340a2cb4c5441f290ec5981c0495f05a5f310572f064822c",
-      "why": "body identical to 6871 stock unit_status_icons.css"
+      "sha256": "d0cc4f3f04b2b937531be63c3524a36885707487f27ec01838703866feed6177",
+      "why": "body identical to 6942 stock unit_status_icons.css"
     },
     {
       "entry": "panorama/styles/ql_settings.vcss_c",
@@ -70,8 +70,8 @@
     },
     {
       "entry": "panorama/scripts/manifests/ql_color_warnings/manifest.vjs_c",
-      "sha256": "63c958b63f2f1cdf6cd046c0c382f99e86ffdafbc299a4afad7a065acae8b363",
-      "why": "washes local hud_health_bars/health_bar_Left (washColor + neutral backgroundColor) and topbar HealthBar_Fill (4.1.1; was ProgressBarLeft)"
+      "sha256": "24cad3fb2b150ff122450fc57b6394aa80fc458d9138e5918cb31361559f4e6e",
+      "why": "washes local hud_health_bars/health_bar_Left (washColor + neutral backgroundColor) and topbar HealthBar_Fill (4.1.1; was ProgressBarLeft), which it finds through core/ql_topbar_health since 22 December"
     },
     {
       "entry": "panorama/scripts/manifests/ql_ult_cooldowns/manifest.vjs_c",
