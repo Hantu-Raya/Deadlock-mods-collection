@@ -388,6 +388,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+  defaultDeps,
   parseArgs, dateTagOf, resolveGamePak, repoPaths, resolveTools, selectSpecs, removeRootIncludeBlock, refreshFromSteamTracking,
   runAbilityScript, verifyBehaviorState, compileAbilities, verifyPackedVpk, stageAndPack, archiveTable, formatDateTime, build, main,
   USAGE

@@ -109,7 +109,7 @@ pak11 ships `raw/shaders/vfx/panorama_pc_50_ps.vcs`, built from the game's own f
    py -c "import hashlib,vpk; print(hashlib.md5(vpk.open(r'F:\SteamLibrary\steamapps\common\Deadlock\game\core\shaders_pc_dir.vpk')['shaders/vfx/panorama_pc_50_ps.vcs'].read()).hexdigest())"
    ```
 
-2. If it is not `9f68f36bcb6cfe792c50a3de8a9cb59c` (builds 6913 to 6916), tell users to take pak11 out of `addons` until the update is out. Then do steps 3 to 6.
+2. If it is not `9f68f36bcb6cfe792c50a3de8a9cb59c` (builds 6913 to 6942), tell users to take pak11 out of `addons` until the update is out. Then do steps 3 to 6.
 3. Put the new md5 in `STOCK_MD5` in `scripts/gen-replay-shader.py`.
 4. Extract the new stock file:
 

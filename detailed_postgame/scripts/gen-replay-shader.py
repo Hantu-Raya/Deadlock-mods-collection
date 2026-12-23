@@ -12,7 +12,7 @@ Rules (docs/2026-12-19-panorama-custom-shader-research.md, found live on build 6
 The stock game CSS never uses blend modes 1-8, so their other variants become a plain alpha-over stub (frees
 compressed space); blend mode 0 (every stock panel) stays byte-identical.
 
-The patch is tied to one stock file: STOCK_MD5 (core/shaders_pc_dir.vpk, unchanged from build 6913 to 6915). After a
+The patch is tied to one stock file: STOCK_MD5 (core/shaders_pc_dir.vpk, unchanged from build 6913 to 6942). After a
 game update that changes it, this script refuses to run; update STOCK_MD5 and stock_combos.txt (Source2Viewer-CLI
 --shader_list_combos of the new file) and rebuild, or the shipped file would replace a newer stock shader.
 Needs the game installed (the stock file and the zstd dictionary in materialsystem2.dll) and d3dcompiler_47.dll.
@@ -31,7 +31,7 @@ OUT = os.path.join(MODULE, "raw", "shaders", "vfx", "panorama_pc_50_ps.vcs")
 GAME = vt.GAME
 SHADERS_VPK = os.path.join(GAME, "core", "shaders_pc_dir.vpk")
 STOCK_PATH = "shaders/vfx/panorama_pc_50_ps.vcs"
-STOCK_MD5 = "9f68f36bcb6cfe792c50a3de8a9cb59c"   # builds 6913 and 6915
+STOCK_MD5 = "9f68f36bcb6cfe792c50a3de8a9cb59c"   # builds 6913 to 6942
 
 # The layer textures (gen-replay-volume.py rp_vol_0..46, pg_replay.js VOL): VOL_TEX px, VOL_PAD of them past the map
 # square (21,504 world units) on every side, LAYERS layers of DZ world units, PT = 1 layer a texture (red its coverage,

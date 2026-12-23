@@ -14,10 +14,12 @@ patch `recent_purchase/` instead.
 
 ## Stock Base
 
-Stock files come from SteamTracking/GameTracking-Deadlock, client **6905** (Dec 10 2026), commit
-`37c2518b18fb51058f81f08dbe153e1a8cfa2e63`, under `game/citadel/pak01_dir/`. 6905 changed only
-`styles/hud_quickbuy.css` (`.gShopOpen .gShopOpen .QuickbuyQueueOuter,.gShopOpen .HudQuickbuyElement`
-`margin-left` 540px -> 90px); the layouts and hero shop CSS are unchanged since the previous base, client
+Stock files come from SteamTracking/GameTracking-Deadlock, client **6942** (Dec 22 2026), commit
+`e4e5789b1e477ef35f3105e1756b0706704763d3`, under `game/citadel/pak01_dir/`. 6942 changed the hero shop
+CSS (Christmas broker) and moved the quick-buy bar in `styles/hud_quickbuy.css` (390px -> 500px, with the
+shop open 90px -> 290px); the layouts are unchanged. Client **6905** (Dec 10 2026,
+`37c2518b18fb51058f81f08dbe153e1a8cfa2e63`) changed only `styles/hud_quickbuy.css` (with the shop open
+540px -> 90px); the layouts and hero shop CSS had not changed since client
 **6871** (Nov 26 2026, `77b862290ad3050cafd2e9c3f47e0532e9d6dcfd`). Before that the base was the Sep 29-30
 2026 files (6711 layouts and quickbuy CSS, `cc57a5a4117382375d0c1189873474ce4b901260` for the hero shop
 CSS). Verified at 6871: the built VPK decompiled with Source2Viewer-CLI 21.2 differs from the 6871 stock

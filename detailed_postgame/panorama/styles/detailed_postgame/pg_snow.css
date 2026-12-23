@@ -1,5 +1,5 @@
 /* Detailed Postgame (pak11) MATCH REPLAY snow: a copy of the game's own winter snow sheet, panorama/styles/xmas_2026_snow.vcss
-   (game build 6916, the ESC menu's falling snow and snow piles; decompiled with Source2Viewer-CLI 21.2), unchanged. Shipped as
+   (game build 6942, the ESC menu's falling snow and snow piles; decompiled with Source2Viewer-CLI 21.2), unchanged. Shipped as
    our own file because the replay layout does not get the hosting post-game page's sheet (live 2026-12-22: the probe flake
    had no size), and so the snow outlives the winter event. Same class names as the stock sheet: where both apply they agree. */
 
@@ -437,6 +437,21 @@ CitadelXmas2026Page.Naughty .XmasSnowSceneArt
 CitadelHeroVOTestPage .RosterColumn,CitadelHeroVOTestPage .LinesColumn
 {
 	background-color: gradient( linear, 0% 0%, 0% 100%, from( #131814 ), to( #0a0c09 ) );
+}
+
+CitadelItemDraftPanel .XmasSnow
+{
+	visibility: collapse;
+}
+
+CitadelItemDraftPanel.christmas .XmasSnow
+{
+	visibility: visible;
+}
+
+CitadelItemDraftPanel.christmas.Waiting .XmasSnow,CitadelItemDraftPanel.christmas.Finish .XmasSnow
+{
+	visibility: collapse;
 }
 
 .PopupPanel.Hidden .XmasSnow,.gRosterScreenshotMode .XmasSnow
