@@ -47,38 +47,17 @@ function Remove-TreeUnderRoot {
 }
 
 
-# The installed Deadlock's citadel\addons folder, or $null. Order: $env:DEADLOCK_ADDONS, the Steam
-# libraries in Steam's libraryfolders.vdf, then <drive>:\SteamLibrary and <drive>:\Program Files (x86)\Steam
-# on every drive. A library only counts when game\citadel\steam.inf exists (a leftover Deadlock folder
-# with only addons\ in it is skipped), so wrappers never default to a stale hard-coded drive.
-function Get-DeadlockAddonsPath {
-    if ($env:DEADLOCK_ADDONS) { return $env:DEADLOCK_ADDONS }
-    $libraries = [System.Collections.Generic.List[string]]::new()
-    $steamRoots = @()
-    foreach ($key in 'HKCU:\Software\Valve\Steam', 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam') {
-        $item = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
-        if ($item.SteamPath) { $steamRoots += $item.SteamPath }
-        if ($item.InstallPath) { $steamRoots += $item.InstallPath }
-    }
-    foreach ($steamRoot in $steamRoots) {
-        $libraries.Add($steamRoot)
-        $vdf = Join-Path $steamRoot 'steamapps\libraryfolders.vdf'
-        if (Test-Path -LiteralPath $vdf) {
-            foreach ($match in [regex]::Matches((Get-Content -LiteralPath $vdf -Raw), '"path"\s+"([^"]+)"')) {
-                $libraries.Add($match.Groups[1].Value.Replace('\\', '\'))
-            }
-        }
-    }
-    foreach ($drive in (Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | Where-Object { $_.Root -match '^[A-Z]:\\$' })) {
-        $libraries.Add((Join-Path $drive.Root 'SteamLibrary'))
-        $libraries.Add((Join-Path $drive.Root 'Program Files (x86)\Steam'))
-    }
-    foreach ($library in $libraries) {
-        $citadel = Join-Path $library 'steamapps\common\Deadlock\game\citadel'
-        if (Test-Path -LiteralPath (Join-Path $citadel 'steam.inf')) { return (Join-Path $citadel 'addons') }
-    }
+# A path of the installed Deadlock, or $null when there is none: dir, game, citadel, addons, gamePak (pak01_dir.vpk),
+# steamInf or consoleLog. tools\source2 looks it up, as for the Node builds; $env:DEADLOCK_DIR overrides.
+function Get-DeadlockPath {
+    param([Parameter(Mandatory=$true)][string]$What)
+
+    $found = & node (Join-Path $PSScriptRoot '..\tools\source2\where.js') $What
+    if ($LASTEXITCODE -eq 0) { return $found }
     return $null
 }
+
+function Get-DeadlockAddonsPath { return Get-DeadlockPath addons }
 
 # Compiles the folder SourceDir into <SourceDir>_compiled; throws unless every file of RequiredOutputs came out of it.
 # The run itself, its success rules and the lock (one compile at a time on this PC) are in tools\source2, shared with

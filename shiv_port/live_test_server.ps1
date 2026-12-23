@@ -8,7 +8,7 @@
 # server starts and renamed back as soon as the server has mounted its files, so start the client AFTER this returns.
 param([string]$Map = 'hero_testing', [int]$Port = 27015, [int]$TimeoutSec = 180)
 $ErrorActionPreference = 'Stop'
-$Game   = 'F:\SteamLibrary\steamapps\common\Deadlock\game'
+$Game   = (& node (Join-Path $PSScriptRoot '..\tools\source2\where.js') game)
 $Addons = "$Game\citadel\addons"; $Off = "$Game\citadel\addons__off_for_stock_server"
 $Log    = "$Game\citadel\console.log"
 if (Get-Process deadlock -ErrorAction SilentlyContinue) { throw 'Deadlock is running. Close it first (the client must start after the server).' }

@@ -31,7 +31,7 @@ round's `variants/` with `cmp`) before any launch.
 - Gameinfo arms must not set `gameinfo_cannot_override` ConVars: the run refuses them (flags read
   from `--flags`, default `.scratch/rift_vdata/convars_latest.txt`). Put such settings in a cfg instead.
 - Demo `citadel/addons/110239551.dem`. Each run plays from tick 138245 to the demo end (~483 s).
-- Paths to the game are constants at the top of `harness3.py` (G:\SteamLibrary\…).
+- `harness3.py` finds the game with `tools/source2/where.js` (`DEADLOCK_DIR` overrides).
 
 ## Typical round
 

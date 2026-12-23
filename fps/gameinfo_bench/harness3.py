@@ -24,7 +24,7 @@ from datetime import datetime
 # Run folders are large and machine-specific: keep them out of git.
 BENCH = Path(os.environ.get("GAMEINFO_BENCH_RUNS")
              or Path(__file__).resolve().parents[2] / ".scratch" / "gameinfo_opt" / "runs")
-GAME = Path("G:/SteamLibrary/steamapps/common/Deadlock/game/citadel")
+GAME = Path(subprocess.run(['node', str(Path(__file__).resolve().parents[2]) + '/tools/source2/where.js', 'citadel'], capture_output=True, text=True, check=True).stdout.strip())
 GI = GAME / "gameinfo.gi"
 LOG = GAME / "console.log"
 CFG = GAME / "cfg"

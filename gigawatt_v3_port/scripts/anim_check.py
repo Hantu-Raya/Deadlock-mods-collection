@@ -3,7 +3,7 @@
 #   python anim_check.py [vpk]        (exit 1 on failure; ~4 min)
 import subprocess, sys, json, os
 W = 'D:/gigawatt_port'; S2V = f'{W}/cli/Source2Viewer-CLI.exe'; BL = 'E:/blender-5.3.0-beta/blender.exe'
-GAME = 'F:/SteamLibrary/steamapps/common/Deadlock/game/citadel'
+GAME = subprocess.run(['node', os.path.dirname(os.path.abspath(__file__)) + '/../..' + '/tools/source2/where.js', 'citadel'], capture_output=True, text=True, check=True).stdout.strip()
 VPK = sys.argv[1] if len(sys.argv) > 1 else f'{W}/out/pak01_dir.vpk'
 M = 'models/heroes_staging/gigawatt_prisoner/gigawatt_prisoner.vmdl_c'
 SCAN = os.path.join(os.path.dirname(__file__), 'stretch_scan.py')

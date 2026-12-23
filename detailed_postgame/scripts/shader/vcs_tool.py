@@ -6,10 +6,10 @@ then int32 -3, uint32 uncompressed size, uint32 compressed size and one zstd fra
 dynamic combos. This module finds the dictionary, unpacks the payload, lists the blobs, compiles HLSL with
 d3dcompiler_47 (ctypes), strips it, pads it with a PRIV chunk to a target size, fixes the DXBC checksum and repacks.
 """
-import ctypes, os, struct, hashlib
+import ctypes, os, struct, subprocess, hashlib
 import zstandard
 
-GAME = r"F:\SteamLibrary\steamapps\common\Deadlock\game"
+GAME = subprocess.run(["node", os.path.dirname(os.path.abspath(__file__)) + "/../../.." + "/tools/source2/where.js", "game"], capture_output=True, text=True, check=True).stdout.strip()
 DLL = os.path.join(GAME, "bin", "win64", "materialsystem2.dll")
 DICT_ID = 0x2BC2FA87
 

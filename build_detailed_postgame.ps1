@@ -23,14 +23,9 @@ $vpkOut = Join-Path $dist 'game\citadel\addons\pak11_dir.vpk'
 $versionMatch = [regex]::Match((Get-Content -Raw (Join-Path $module 'panorama\scripts\detailed_postgame\pg_board.js')), 'MOD_VERSION\s*=\s*"([^"]+)"')
 if (-not $versionMatch.Success) { throw 'MOD_VERSION not found in pg_board.js' }
 $archiveOut = Join-Path $root ('dist\Detailed_Postgame_v{0}_{1}.7z' -f $versionMatch.Groups[1].Value, (Get-Date -Format 'yy.MM.dd'))
-# -Install copies pak11 into the first Deadlock found in a usual Steam library folder (as build_observer_hud.ps1).
-$tail = 'steamapps\common\Deadlock\game\citadel\pak01_dir.vpk'
-$gamePak = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Root -match '^[A-Z]:\\$' } | ForEach-Object {
-    foreach ($library in @('SteamLibrary', 'Steam', 'Program Files (x86)\Steam', 'Program Files\Steam', 'Games\Steam')) {
-        Join-Path (Join-Path $_.Root $library) $tail
-    }
-} | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-$destination = if ($gamePak) { Join-Path (Split-Path $gamePak -Parent) 'addons\pak11_dir.vpk' } else { $null }
+# -Install copies pak11 into the installed Deadlock.
+$addonsPath = Get-DeadlockAddonsPath
+$destination = if ($addonsPath) { Join-Path $addonsPath 'pak11_dir.vpk' } else { $null }
 $compiler = Join-Path $root 'sr2compiler\New folder.exe'
 $sevenZip = Get-RepoToolPath -ToolName '7z.exe' -Candidates @(
     'C:\Program Files\7-Zip\7z.exe',

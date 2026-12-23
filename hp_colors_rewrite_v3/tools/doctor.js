@@ -92,7 +92,7 @@ const checks = {
     const where = install.steamInf ? `${install.steamInf} (${install.source})` : null;
     const pin = readPin(ctx.paths.pin, ctx.fs); // null is reported below
     const pinText = pin ? `pin ClientVersion=${pin.clientVersion} (${String(pin.commit || '').slice(0, 12)})` : 'pin unreadable (game-data-pin.json)';
-    const hint = 'Pass --installed-steam-inf <steam.inf> or set HPV3_STEAM_INF / HPV3_DEADLOCK_DIR (build.js uses the same discovery).';
+    const hint = 'Pass --installed-steam-inf <steam.inf> or set DEADLOCK_DIR to the install folder (every build uses the same discovery).';
     if (!install.steamInf) {
       return [result('steam', 'Deadlock install', 'WARN', `not found (checked ${install.tried.length} path(s)); the offline pin is used`, hint),
         result('steam', 'Installed vs pin', 'INFO', `installed ClientVersion unknown; ${pinText}`)];

@@ -14,9 +14,10 @@
 const fs = require("fs");
 const path = require("path");
 
+const source2 = require("../../tools/source2");
 const [metaPath, logArg, label = ""] = process.argv.slice(2);
 if (!metaPath) { console.error("usage: verify-timeline-live.js <metadata.json> [console.log|-] [label]"); process.exit(2); }
-const logPath = logArg && logArg !== "-" ? logArg : "F:/SteamLibrary/steamapps/common/Deadlock/game/citadel/console.log";
+const logPath = logArg && logArg !== "-" ? logArg : source2.findDeadlock(source2.nodeDeps()).consoleLog;
 const metaRaw = JSON.parse(fs.readFileSync(metaPath, "utf8"));
 const meta = metaRaw.match_info || metaRaw;
 const lines = fs.readFileSync(logPath, "latin1").split(/\r?\n/);

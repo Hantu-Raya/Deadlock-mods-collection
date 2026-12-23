@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
-const { spawn } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const source2 = require('./index');
 const { acquireCompilerLock } = require('./lock');
 
@@ -268,6 +268,16 @@ test('archive7z: the archive must name the packed file', t => {
   assert.throws(() => run('... other.vpk'), /7z archive missing expected file: pak99_dir\.vpk/);
 });
 
+test('Get-DeadlockPath and where.js: the same answer for PowerShell and Python', windowsOnly, () => {
+  const env = { ...process.env, DEADLOCK_DIR: 'Z:\\My Games\\Deadlock' };
+  const where = what => spawnSync(process.execPath, [path.join(__dirname, 'where.js'), what], { env, encoding: 'utf8' });
+  assert.equal(where('gamePak').stdout.trim(), 'Z:\\My Games\\Deadlock\\game\\citadel\\pak01_dir.vpk');
+  assert.equal(where('nonsense').status, 2);
+  const pipeline = path.join(__dirname, '..', '..', 'scripts', 'source2_package_pipeline.ps1').replace(/'/g, "''");
+  const ps = spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `. '${pipeline}'; "[$(Get-DeadlockAddonsPath)] [$(Get-DeadlockPath nonsense)]"`], { env, encoding: 'utf8' });
+  assert.equal(ps.stdout.trim(), '[Z:\\My Games\\Deadlock\\game\\citadel\\addons] []');
+});
+
 test('findDeadlock: flag, env, Steam registry + libraryfolders.vdf + appmanifest, drive scan, none', () => {
   const W = path.win32;
   const memFs = files => ({
@@ -289,13 +299,23 @@ test('findDeadlock: flag, env, Steam registry + libraryfolders.vdf + appmanifest
   assert.equal(source2.findDeadlock({ ...base, env: { HPV3_STEAM_INF: 'Y' } }, 'X:\\steam.inf').source, '--installed-steam-inf');
   assert.equal(source2.findDeadlock({ ...base, env: { HPV3_STEAM_INF: 'Y:\\s.inf', HPV3_DEADLOCK_DIR: 'Z:\\D' } }).steamInf, 'Y:\\s.inf');
   assert.equal(source2.findDeadlock({ ...base, env: { HPV3_DEADLOCK_DIR: 'Z:\\D' } }).steamInf, W.join('Z:\\D', 'game', 'citadel', 'steam.inf'));
+  // Every name leads to the same set of paths; DEADLOCK_DIR wins over the older ones.
+  const citadel = 'Z:\\D\\game\\citadel';
+  for (const env of [{ DEADLOCK_DIR: 'Z:\\D' }, { HPV3_DEADLOCK_DIR: 'Z:\\D' }, { HPV3_STEAM_INF: citadel + '\\steam.inf' }, { DEADLOCK_ADDONS: citadel + '\\addons' }, { DEADLOCK_GAME: 'Z:\\D\\game' }, { OMM_GAME_DIR: 'Z:\\D\\game' }]) {
+    const { source, tried, ...paths } = source2.findDeadlock({ ...base, env });
+    assert.deepEqual([source, tried], [Object.keys(env)[0], []]);
+    assert.deepEqual(paths, { steamInf: citadel + '\\steam.inf', citadel, game: 'Z:\\D\\game', dir: 'Z:\\D', addons: citadel + '\\addons', gamePak: citadel + '\\pak01_dir.vpk', consoleLog: citadel + '\\console.log' });
+  }
+  assert.equal(source2.findDeadlock({ ...base, env: { DEADLOCK_ADDONS: 'Y:\\my paks', DEADLOCK_DIR: 'Z:\\D' } }).source, 'DEADLOCK_DIR');
+  assert.equal(source2.findDeadlock({ ...base, env: { DEADLOCK_ADDONS: 'Y:\\my paks' } }).addons, 'Y:\\my paks', 'that folder, whatever its name');
   const viaSteam = source2.findDeadlock(base);
+  assert.equal(viaSteam.gamePak, W.join(W.dirname(inf), 'pak01_dir.vpk'));
   assert.deepEqual([viaSteam.steamInf, viaSteam.source], [inf, 'Steam library F:\\SteamLibrary']);
   const viaHklm = source2.findDeadlock({ ...base, spawnSync: reg({ 'HKLM\\SOFTWARE\\WOW6432Node\\Valve\\Steam|InstallPath': 'D:\\steam' }) });
   assert.equal(viaHklm.steamInf, inf);
   const scanned = source2.findDeadlock({ ...base, spawnSync: reg({}) });
   assert.deepEqual([scanned.steamInf, scanned.source], [inf, 'drive scan']);
   const none = source2.findDeadlock({ fs: memFs({ 'C:\\x': '' }), spawnSync: reg({}), platform: 'win32' });
-  assert.equal(none.steamInf, null);
+  assert.deepEqual([none.steamInf, none.addons, none.dir], [null, null, null]);
   assert.deepEqual(none.tried, ['C:\\SteamLibrary\\steamapps\\common\\Deadlock\\game\\citadel\\steam.inf', 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Deadlock\\game\\citadel\\steam.inf']);
 });
