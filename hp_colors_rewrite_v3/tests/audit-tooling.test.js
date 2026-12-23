@@ -131,6 +131,7 @@ test('wrapper test discovery includes a newly added suite and excludes non-test 
         if (cmd === 'dotnet') return { status: 1, stdout: '' };
         return { status: 1, error: new Error('unexpected ' + cmd) };
       },
+      compilerLock: async () => async () => {},
       spawn: () => { steps.push('compile'); throw new Error('stop at compile'); }
     };
     await assert.rejects(build.buildProject(project, { skipDeploy: true, installedSteamInf: path.join(repoDir, 'citadel', 'steam.inf') }, deps, repoDir), /stop at compile/);

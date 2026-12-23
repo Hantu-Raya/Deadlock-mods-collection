@@ -99,6 +99,7 @@ test('build steps run in the wrapper order (v3, stubbed tools)', async t => {
       if (cmd === 'dotnet') return { status: 1, stdout: '' };
       return { status: 1, error: new Error('stop here: ' + cmd) };
     },
+    compilerLock: async () => async () => {},
     spawn: () => { steps.push('compile'); throw new Error('stop at compile'); }
   };
   await assert.rejects(build.buildProject('v3', { skipDeploy: true, checkUpstream: true, debug: false }, deps, root), /stop at compile/);

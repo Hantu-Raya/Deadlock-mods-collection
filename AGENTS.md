@@ -56,10 +56,10 @@ panorama/{layout,scripts,styles,images} -> sr2compiler -> <staging>_compiled -> 
 - Run PowerShell builds from the root with `powershell -NoProfile -ExecutionPolicy Bypass -File <script>`.
 - **Installing.** Some builds install unless you pass `-SkipDeploy`; others need `-Install`, `-Deploy` or `--deploy`. The user has standing approval for installing HP Colors v3 and ShowRank Barebones after a successful build. Check that the game is closed, back up the installed pak, and compare hashes afterwards. For other mods, ask. Installing does not include launching the game. The abilities, notifier and standalone builds also write dated `.7z` archives into `addons`, even without deploying; remove the ones your test builds make.
 - `sr2compiler/New folder.exe` can exit nonzero after a good compile. Success means the required outputs exist and it reports `0 failed`.
-- The game is at `F:\SteamLibrary`; `G:` is stale. PowerShell builds find it with `Get-DeadlockAddonsPath` (`$env:DEADLOCK_ADDONS` overrides), Node tools with `discoverDeadlock`.
+- The game is at `F:\SteamLibrary`; `G:` is stale. PowerShell builds find it with `Get-DeadlockAddonsPath` (`$env:DEADLOCK_ADDONS` overrides), Node tools with `findDeadlock`.
 - Repeat HP Colors v3 builds are quick because a passing test suite is cached. If the suite fails, every build runs all of it again (about two minutes), so fix the failing test first.
 - Only one compile may run at a time. The PowerShell pipeline takes a lock; Node builds do not.
-- Node builds compile and pack through `tools/source2/` (`buildVpk` does it all; its header shows the call). Its tests: `node --test tools/source2/source2.test.js`.
+- Node builds compile and pack through `tools/source2/` (`buildVpk` does it all; its header shows the call). PowerShell builds compile through it too (`Invoke-Source2Compiler`). Only one compile runs at a time on the PC; the next build waits. Its tests: `node --test tools/source2/source2.test.js`.
 - Porting a `.ps1` build to Node: reuse `tools/source2/`, prove the paks are byte-identical with `vpk-check.js diff`, then delete the script.
 - Abilities: `--refresh-from-steam-tracking` only when you mean to update the baselines. The Python transforms edit text spans in huge files; do not add a full parser.
 - Edit the HP preset web builder only in `D:\web\hp-colors-preset-builder`.

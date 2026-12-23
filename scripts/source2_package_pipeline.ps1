@@ -1,20 +1,3 @@
-# sr2compiler\New folder.exe ends with Console.ReadKey, which throws under redirected stdin AFTER compiling.
-# With the default Windows error mode that unhandled .NET exception (0xe0434352) opens a modal
-# "New folder.exe - Application Error" box that blocks the build until OK is clicked. Child processes
-# inherit the error mode, so turn off the fault box once for every wrapper that loads this file.
-# Success is still judged by each wrapper's "0 failed" summary and required outputs.
-# Wrappers with a -Debug switch set $DebugPreference, which makes Windows PowerShell 5.1 Add-Type throw
-# NullReferenceException; force it off here. The box suppression is a convenience, never a build failure.
-try {
-    if (-not ('Source2Pipeline.ErrorMode' -as [type])) {
-        Add-Type -Debug:$false -Namespace Source2Pipeline -Name ErrorMode -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetErrorMode(uint mode);'
-    }
-    $null = [Source2Pipeline.ErrorMode]::SetErrorMode(([Source2Pipeline.ErrorMode]::SetErrorMode(0)) -bor 0x0003)
-}
-catch {
-    Write-Warning "Could not disable the compiler crash box: $($_.Exception.Message)"
-}
-
 function Get-RepoToolPath {
     param(
         [Parameter(Mandatory=$true)][string[]]$Candidates,
@@ -97,6 +80,9 @@ function Get-DeadlockAddonsPath {
     return $null
 }
 
+# Compiles the folder SourceDir into <SourceDir>_compiled; throws unless every file of RequiredOutputs came out of it.
+# The run itself, its success rules and the lock (one compile at a time on this PC) are in tools\source2, shared with
+# the Node builds. -HiddenWindow does nothing any more: the compiler never opens a window.
 function Invoke-Source2Compiler {
     param(
         [Parameter(Mandatory=$true)][string]$CompilerPath,
@@ -106,86 +92,22 @@ function Invoke-Source2Compiler {
         [switch]$HiddenWindow
     )
 
-    # The compiler ends with Console.ReadKey. With stdin redirected to an empty file that call throws as soon as
-    # the compile is done, so the process exits by itself instead of having to be polled for and killed.
-    # Its console output is captured to read the "N failed" summary.
-    $stdinPath = [System.IO.Path]::GetTempFileName()
-    $stdoutPath = [System.IO.Path]::GetTempFileName()
-    $stderrPath = [System.IO.Path]::GetTempFileName()
-    $startProcessArgs = @{
-        FilePath = $CompilerPath
-        ArgumentList = "`"$SourceDir`""
-        PassThru = $true
-        RedirectStandardInput = $stdinPath
-        RedirectStandardOutput = $stdoutPath
-        RedirectStandardError = $stderrPath
+    $fullPath = { param($path) $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path) }
+    $job = @{
+        compiler = & $fullPath $CompilerPath
+        source = & $fullPath $SourceDir
+        outputs = @($RequiredOutputs | ForEach-Object { & $fullPath $_ })
+        timeoutSeconds = $TimeoutSeconds
     }
-    # Its output is redirected, so a visible window would only be blank; -HiddenWindow is kept for callers.
-    $startProcessArgs.WindowStyle = 'Hidden'
-    # One compile at a time: the compiler moves SourceDir to <game>\content\dota_addons\<folder name>, and
-    # parallel builds reuse folder names (both ShowRank editions stage into "src").
-    $mutex = New-Object System.Threading.Mutex($false, 'Local\Source2Pipeline.Compiler')
-    try { $null = $mutex.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
+    $jobPath = [System.IO.Path]::GetTempFileName()
     try {
-    # The compiler targets .NET 9. With only a newer runtime installed it exits at once and writes nothing;
-    # DOTNET_ROLL_FORWARD=Major lets it run on the newer major and still uses .NET 9 when that is installed.
-    # Set it for the compiler process only (Start-Process inherits this process's environment) unless the
-    # caller already chose a policy.
-    $rollForwardSet = $false
-    if (-not $env:DOTNET_ROLL_FORWARD) { $env:DOTNET_ROLL_FORWARD = 'Major'; $rollForwardSet = $true }
-    try { $proc = Start-Process @startProcessArgs }
-    finally { if ($rollForwardSet) { Remove-Item Env:DOTNET_ROLL_FORWARD -ErrorAction SilentlyContinue } }
-    $null = $proc.Handle   # Windows PowerShell only reports ExitCode if the handle was opened while running.
-    $compileDeadline = (Get-Date).AddSeconds($TimeoutSeconds)
-
-    while (-not $proc.HasExited -and (Get-Date) -lt $compileDeadline) {
-        if ($proc.WaitForExit(100)) { break }
-        $allRequiredOutputsExist = $true
-        foreach ($requiredOutput in $RequiredOutputs) {
-            if (-not (Test-Path -LiteralPath $requiredOutput)) {
-                $allRequiredOutputsExist = $false
-                break
-            }
-        }
-        if ($allRequiredOutputsExist) {
-            if (-not $proc.WaitForExit(2000)) {
-                Write-Host "[WARN] Compiler produced output but did not exit; stopping wrapper." -ForegroundColor Yellow
-                Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-                $proc.WaitForExit()
-            }
-            break
-        }
-    }
-
-    if (-not $proc.HasExited) {
-        Write-Host "[WARN] Compiler timed out; stopping wrapper." -ForegroundColor Yellow
-        Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-        $proc.WaitForExit()
-    }
-
-    $compilerOutput = @(Get-Content -LiteralPath $stdoutPath -ErrorAction SilentlyContinue)
-    $compilerOutput | ForEach-Object { Write-Host $_ }
-    $compilerErrors = @(Get-Content -LiteralPath $stderrPath -ErrorAction SilentlyContinue)
-
-    $missingOutputs = @($RequiredOutputs | Where-Object { -not (Test-Path -LiteralPath $_) })
-    $failedAssets = @($compilerOutput | Where-Object { $_ -match '\d+ compiled, [1-9]\d* failed' })
-    if ($missingOutputs.Count -gt 0 -or $failedAssets.Count -gt 0) {
-        $compilerErrors | ForEach-Object { Write-Host $_ }
-    }
-    if ($missingOutputs.Count -gt 0) {
-        throw "Compiler did not create required output: $($missingOutputs -join ', ') (if the compiler wrote nothing at all, check 'dotnet --list-runtimes' for Microsoft.NETCore.App 9 or newer)"
-    }
-    if ($failedAssets.Count -gt 0) {
-        throw "Compiler reported failed assets: $($failedAssets -join '; ')"
-    }
-    if ($proc.ExitCode -ne 0) {
-        Write-Host "[WARN] Compiler exited $($proc.ExitCode) but output exists; continuing." -ForegroundColor Yellow
-    }
+        # A file, because hundreds of outputs do not fit on a command line. WriteAllText writes UTF-8 without a BOM.
+        [System.IO.File]::WriteAllText($jobPath, ($job | ConvertTo-Json))
+        & node (Join-Path $PSScriptRoot '..\tools\source2\compile.js') $jobPath | ForEach-Object { Write-Host $_ }
+        if ($LASTEXITCODE -ne 0) { throw "Source 2 compile failed for ${SourceDir}; the reason is printed above." }
     }
     finally {
-        $mutex.ReleaseMutex()
-        $mutex.Dispose()
-        Remove-Item -LiteralPath $stdinPath, $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $jobPath -Force -ErrorAction SilentlyContinue
     }
 }
 

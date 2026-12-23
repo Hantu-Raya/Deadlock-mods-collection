@@ -8,7 +8,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
+const { spawn } = require('node:child_process');
 const source2 = require('./index');
+const { acquireCompilerLock } = require('./lock');
 
 const DOTNET_MISSING = [
   'You must install or update .NET to run this application.', '',
@@ -29,22 +31,26 @@ function machine(t, { runtimes = NET10, compiler = {}, packed = files => files, 
   const job = { source: path.join(root, 'src'), logs: path.join(root, 'logs'), vpk: path.join(root, 'pak99_dir.vpk'), outputs: OUTPUTS, label: 'pak99' };
   fs.mkdirSync(job.source);
   fs.mkdirSync(job.logs);
-  const compiled = job.source + '_compiled', logs = [], spawned = [], paks = {};
+  const compiled = job.source + '_compiled', logs = [], spawned = [], order = [], paks = {};
   const act = { stdout: '2 compiled, 0 failed\r\n', stderr: '', exitCode: 0, hang: false, writes: OUTPUTS, ...compiler };
   const walk = (dir, base = dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(dir, e.name), base) : [path.relative(base, path.join(dir, e.name)).replace(/\\/g, '/')]));
   const deps = source2.nodeDeps({
     env: { PATH: 'p' }, platform: 'win32', log: m => logs.push(String(m)), sleep: () => new Promise(resolve => setImmediate(resolve)),
+    compilerLock: async () => { order.push('lock'); return async () => { order.push('unlock'); }; },
     spawn: (file, args, options) => {
       spawned.push({ file, args, options });
+      order.push('compiler');
       fs.writeSync(options.stdio[1], act.stdout);
       fs.writeSync(options.stdio[2], act.stderr);
       for (const file of act.writes) { fs.mkdirSync(path.dirname(path.join(compiled, file)), { recursive: true }); fs.writeFileSync(path.join(compiled, file), 'x'); }
       const child = new EventEmitter();
+      child.pid = 42;
       child.kill = () => { child.killed = true; setImmediate(() => child.emit('exit', null, 'SIGTERM')); return true; };
       if (!act.hang) setImmediate(() => child.emit('exit', act.exitCode, null));
       return child;
     },
     spawnSync: (file, args) => {
+      if (file === 'taskkill') { order.push(`taskkill ${args.join(' ')}`); return { status: 0 }; }
       if (file === 'dotnet') return runtimes === null ? { status: 1, stdout: '' } : { status: 0, stdout: runtimes };
       if (file === at.vpkTools[0]) {
         if (packStatus === 0) { fs.writeFileSync(args[2], 'vpk'); paks[args[2]] = walk(args[0]); }
@@ -56,7 +62,7 @@ function machine(t, { runtimes = NET10, compiler = {}, packed = files => files, 
   });
   const build = extra => source2.buildVpk(deps, { ...job, tools: source2.findTools(deps, root), ...extra });
   const compile = extra => source2.compile(deps, { compiler: at.compiler, source: job.source, logs: job.logs, outputs: OUTPUTS, ...extra });
-  return { root, at, job, compiled, logs, spawned, act, deps, build, compile };
+  return { root, at, job, compiled, logs, spawned, order, act, deps, build, compile };
 }
 
 test('buildVpk: compiles, packs and checks; the log folder holds the listings; the steps are marked', async t => {
@@ -108,29 +114,42 @@ test('checkContents: paths compare without case; a forbidden piece also counts b
 });
 
 test('compile: the .NET roll-forward reaches the compiler only; the ReadKey crash is accepted after 0 failed', async t => {
-  const m = machine(t, { compiler: { stderr: READKEY_STDERR, exitCode: 3762504530, stdout: 'a\r\n1 compiled, 1 failed\r\n2 compiled, 0 failed\r\nPress any key to exit...' } });
+  const m = machine(t, { compiler: { stderr: READKEY_STDERR, exitCode: 3762504530, stdout: 'a\r\n2 compiled, 0 failed\r\nPress any key to exit...' } });
   assert.equal(await m.compile(), m.compiled);
   assert.equal(m.spawned[0].options.env.DOTNET_ROLL_FORWARD, 'Major');
   assert.equal(m.deps.env.DOTNET_ROLL_FORWARD, undefined, "the build's own environment is untouched");
+  assert.equal(m.spawned[0].options.stdio[0], 'ignore', 'no stdin, so it never waits at its prompt');
   assert.equal(m.logs.filter(l => /DOTNET_ROLL_FORWARD=Major/.test(l)).length, 1);
   assert.ok(m.logs.includes('Compiler exit=-532462766; summary=2 compiled, 0 failed'));
   assert.ok(m.logs.some(l => /Accepted known redirected Console\.ReadKey exit/.test(l)));
   assert.match(fs.readFileSync(path.join(m.job.logs, 'compile.stdout.log'), 'utf8'), /2 compiled, 0 failed/);
 });
 
-test('compile: a compiler waiting at its prompt is stopped', async t => {
-  const m = machine(t, { runtimes: 'Microsoft.NETCore.App 9.0.4 [C:\\x]\n', compiler: { stdout: '2 compiled, 0 failed\r\nPress any key to exit...', hang: true } });
+test('compile: an installed .NET major needs no roll-forward', async t => {
+  const m = machine(t, { runtimes: 'Microsoft.NETCore.App 9.0.4 [C:\\x]\n' });
   await m.compile();
-  assert.equal(m.spawned[0].options.env.DOTNET_ROLL_FORWARD, undefined, 'its .NET major is installed');
-  assert.ok(m.logs.some(l => /Stopped compiler left at its exit prompt/.test(l)));
+  assert.equal(m.spawned[0].options.env.DOTNET_ROLL_FORWARD, undefined);
 });
 
-test('compile: failures, a missing summary and an unknown exit are errors', async t => {
-  await assert.rejects(machine(t, { compiler: { stdout: '19 compiled, 1 failed' } }).compile(), /Missing success summary or compiler failures/);
-  await assert.rejects(machine(t, { compiler: { stdout: '' } }).compile(), /Missing success summary/);
+test('compile: any reported failure, a missing summary and an unknown exit are errors', async t => {
+  await assert.rejects(machine(t, { compiler: { stdout: '19 compiled, 1 failed\r\n2 compiled, 0 failed' } }).compile(), /reported failures: 19 compiled, 1 failed$/);
+  await assert.rejects(machine(t, { compiler: { stdout: '3 compiled, 10 failed' } }).compile(), /reported failures/);
+  await assert.rejects(machine(t, { compiler: { stdout: '' } }).compile(), /printed no "N compiled, N failed" summary/);
   await assert.rejects(machine(t, { compiler: { exitCode: 3 } }).compile(), /Unexpected compiler exit 3/);
-  const slow = machine(t, { compiler: { stdout: '', hang: true, writes: [] } });
-  await assert.rejects(slow.compile({ timeoutMs: -1 }), /Source 2 compiler timed out/);
+});
+
+test('compile: the lock is held around the compiler, and given back when it fails, cannot start or times out', async t => {
+  const good = machine(t);
+  await good.compile();
+  assert.deepEqual(good.order, ['lock', 'compiler', 'unlock']);
+  const broken = machine(t);
+  broken.deps.spawn = () => { const child = new EventEmitter(); setImmediate(() => child.emit('error', new Error('ENOENT'))); return child; };
+  await assert.rejects(broken.compile(), /could not start .*ENOENT/);
+  assert.deepEqual(broken.order, ['lock', 'unlock']);
+  // All outputs are there, but a compiler that never ends is no success. It is stopped with its children before the unlock.
+  const slow = machine(t, { compiler: { hang: true } });
+  await assert.rejects(slow.compile({ timeoutMs: 20 }), /Source 2 compiler timed out/);
+  assert.deepEqual(slow.order, ['lock', 'compiler', 'taskkill /PID 42 /T /F', 'unlock']);
 });
 
 test('compile: missing outputs carry the cause and the last 20 lines of both logs', async t => {
@@ -148,16 +167,76 @@ test('compile: missing outputs carry the cause and the last 20 lines of both log
     err => !err.message.includes('Cause:') && err.message.includes('out 49') && !err.message.includes('out 29\n'));
 });
 
-test('compile without a required summary: the outputs decide, exits and a running compiler are warnings', async t => {
-  const loose = { requireSummary: false };
-  const hanging = machine(t, { compiler: { stdout: 'compiling', hang: true } });
-  await hanging.compile(loose);
-  assert.deepEqual(hanging.logs.slice(-2), ['[WARN] Compiler produced output but did not exit; stopping wrapper.', '[WARN] Compiler exited -1 but output exists; continuing.']);
-  const odd = machine(t, { compiler: { stdout: 'Press', exitCode: 5 } });
-  odd.deps.sleep = () => new Promise(resolve => setTimeout(resolve, 5));
-  await odd.compile(loose);
-  assert.equal(odd.logs.at(-1), '[WARN] Compiler exited 5 but output exists; continuing.');
-  await assert.rejects(machine(t, { compiler: { writes: [] } }).compile(loose), /^Error: Missing compiled outputs/);
+// ---- the real lock (a Windows named pipe) ----
+
+const windowsOnly = { skip: process.platform !== 'win32' && 'named pipes are a Windows thing' };
+const waitFor = async (what, ready) => {
+  for (const end = Date.now() + 20000; !ready();) {
+    if (Date.now() > end) assert.fail(`${what} did not happen`);
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+};
+
+test('lock: one owner at a time; waiters say so once and all get their turn', windowsOnly, async () => {
+  const pipe = `\\\\.\\pipe\\source2-test-${process.pid}-a`, logs = [];
+  let owners = 0, turns = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    const release = await acquireCompilerLock(m => logs.push(m), pipe);
+    assert.equal(++owners, 1);
+    await new Promise(resolve => setTimeout(resolve, 15));
+    owners--;
+    turns++;
+    await release();
+  }));
+  assert.equal(turns, 6);
+  assert.deepEqual(logs, Array(5).fill('Another Source 2 compile is running; waiting for it to finish.'));
+});
+
+test('lock: a killed build leaves it free', windowsOnly, async t => {
+  const pipe = `\\\\.\\pipe\\source2-test-${process.pid}-b`;
+  const owner = spawn(process.execPath, ['-e', `require(${JSON.stringify(path.join(__dirname, 'lock.js'))}).acquireCompilerLock(() => {}, ${JSON.stringify(pipe)}).then(() => console.log('mine'))`], { stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(() => owner.kill());
+  await new Promise(resolve => owner.stdout.once('data', resolve));
+  let release = null, waiting = false;
+  const mine = acquireCompilerLock(() => { waiting = true; }, pipe).then(r => { release = r; });
+  await waitFor('waiting', () => waiting);
+  assert.equal(release, null);
+  owner.kill();
+  await mine;
+  await release();
+});
+
+// The compiler here is node itself: "node <source folder>" runs the index.js in it.
+test('Invoke-Source2Compiler (PowerShell): waits for the same lock, prints the compiler output, throws on failure', windowsOnly, async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'source2 ps-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const source = path.join(root, 'src'), output = path.join(root, 'src_compiled', 'a.vjs_c');
+  fs.mkdirSync(source);
+  const compilerDoes = failed => fs.writeFileSync(path.join(source, 'index.js'),
+    `const fs = require('fs'); fs.mkdirSync(__dirname + '_compiled'); fs.writeFileSync(__dirname + '_compiled/a.vjs_c', 'x'); console.log('Compiling a.js'); console.log(' OK: 1 compiled, ${failed} failed');`);
+  const quote = text => `'${text.replace(/'/g, "''")}'`;
+  const run = () => {
+    const child = spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
+      `$ErrorActionPreference = 'Stop'; . ${quote(path.join(__dirname, '..', '..', 'scripts', 'source2_package_pipeline.ps1'))}; ` +
+      `try { $r = Invoke-Source2Compiler -CompilerPath ${quote(process.execPath)} -SourceDir ${quote(source)} -RequiredOutputs ${quote(output)} -HiddenWindow; "returned [$r]" } catch { "threw $_" }`],
+    { stdio: ['ignore', 'pipe', 'pipe'] });
+    const run = { text: '' };
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', data => { run.text += data; });
+    run.done = new Promise(resolve => child.on('close', resolve));
+    return run;
+  };
+  compilerDoes(0);
+  const release = await acquireCompilerLock(() => {});
+  const good = run();
+  try { await waitFor('waiting for the lock', () => /waiting for it to finish/.test(good.text)); assert.ok(!fs.existsSync(output)); } finally { await release(); }
+  await good.done;
+  assert.match(good.text, /Compiling a\.js\r?\n OK: 1 compiled, 0 failed/);
+  assert.match(good.text, /returned \[\]/);
+  compilerDoes(1);
+  const bad = run();
+  await bad.done;
+  assert.match(bad.text, /\[ERROR\] The compiler reported failures: OK: 1 compiled, 1 failed/);
+  assert.match(bad.text, /threw Source 2 compile failed for/);
 });
 
 test('probeCompiler: its .NET major present, only a higher one, none, no dotnet, no compiler', t => {

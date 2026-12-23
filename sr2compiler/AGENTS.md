@@ -32,8 +32,11 @@ The compiler operates by "hijacking" the Dota 2 content/game flow to bypass Dead
 The tool contains an unhandled exception when executed in environments where standard input is redirected (e.g., CI/CD pipelines, VS Code Task runner, or wrapper scripts).
 - **Cause**: The code calls `Console.ReadKey()` at the end of execution to keep the window open.
 - **Effect**: If `stdin` is not an interactive terminal, it throws `InvalidOperationException`.
-- **Workaround**: Ensure the tool is run in an interactive shell or use a wrapper that handles the exception. If the wrapper reports `OK: N compiled, 0 failed` or the required `<mod>_compiled` outputs exist, a trailing `ReadKey()` exception/non-zero exit can be non-fatal.
-- **Crash box (fixed 2026-10-17):** with the normal Windows error mode, that unhandled .NET exception (`0xe0434352`) opens a modal "New folder.exe - Application Error" box. The box blocks the compiler until OK is clicked. Agent hosts inherit a suppressed error mode, so they never see it. `scripts/source2_package_pipeline.ps1` now calls `SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX)` when it loads, and child compilers inherit that, so every wrapper that dot-sources it runs without the box. Repro: `.scratch/compiler_dialog/repro.ps1 -UserDefault` shows the box; adding `-NoDialog` does not. Wrappers that start the compiler without loading that file (`build_hp_color_debug.ps1` and seven others) still can show it.
+- **How builds handle it**: they start the compiler through `tools/source2/` (Node builds with `compile`/`buildVpk`, PowerShell builds with `Invoke-Source2Compiler`, which calls `tools/source2/compile.js`). It gets no stdin, so it ends by itself with exit `0xe0434352` (-532462766). That exit counts as success only when the required outputs exist and every summary says `0 failed`.
+- **Crash box**: started directly from a normal desktop session, that exception opens a modal "New folder.exe - Application Error" box, and the compiler hangs until OK is clicked. Node turns the box off for the programs it starts.
+
+### One Compile At A Time
+The compiler works in `<Dota>/content/dota_addons/<name of the source folder>`. Two runs at once with the same folder name mix up or lose each other's files. `tools/source2/lock.js` makes the second run wait, across every build on the PC. A run you start by hand is not covered.
 
 ### Asset Scope
 Currently strictly limited to Panorama UI assets. VData and SoundEvent compilation are handled by separate Python scripts or manual workflows.

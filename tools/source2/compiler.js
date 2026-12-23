@@ -113,98 +113,82 @@ function formatMissingOutputs(missing, { stdoutText = '', stderrText = '', lines
   return parts.join('\n');
 }
 
-// Judges a finished compile: required outputs, then the summary, then the exit (Press-any-key handling).
-// requireSummary=false: the required outputs decide, any other exit
-// (including a wrapper stop, reported as -1) is a warning.
-function judgeCompile({ exitCode, summaryLine, missing, stoppedAtPrompt, stdoutText, stderrText, requireSummary = true }) {
-  if (missing.length) throw new Error(formatMissingOutputs(missing, { stdoutText, stderrText }));
-  if (!requireSummary) {
-    if (exitCode === 0 && !stoppedAtPrompt) return null;
-    return `[WARN] Compiler exited ${exitCode === null || stoppedAtPrompt ? -1 : exitCode | 0} but output exists; continuing.`;
-  }
-  if (!summaryLine || !/\b0 failed\b/.test(summaryLine)) throw new Error('Missing success summary or compiler failures');
-  if (stoppedAtPrompt) return 'Stopped compiler left at its exit prompt after 0 failed and all required outputs.';
-  if (exitCode !== 0) {
-    if ((exitCode | 0) !== READKEY_EXIT || !/System\.InvalidOperationException/.test(stderrText) || !/System\.ConsolePal\.ReadKey/.test(stderrText)) {
-      throw new Error(`Unexpected compiler exit ${exitCode | 0}: ${stderrText}`);
-    }
-    return 'Accepted known redirected Console.ReadKey exit after 0 failed and all required outputs.';
-  }
-  return null;
-}
+const summaries = stdoutText => outputLines(stdoutText).filter(l => /compiled, \d+ failed/.test(l)).map(l => l.trim());
 
-function lastSummary(stdoutText) {
-  const lines = outputLines(stdoutText).filter(l => /compiled, \d+ failed/.test(l));
-  return lines.length ? lines[lines.length - 1] : null;
+// Judges a finished compile: required outputs, then the summary, then the exit. Returns a note to log, or null.
+function judgeCompile({ exitCode, missing, stdoutText, stderrText }) {
+  if (missing.length) throw new Error(formatMissingOutputs(missing, { stdoutText, stderrText }));
+  const found = summaries(stdoutText);
+  if (!found.length) throw new Error('The compiler printed no "N compiled, N failed" summary');
+  const failed = found.filter(l => !/\b0 failed\b/.test(l));
+  if (failed.length) throw new Error(`The compiler reported failures: ${failed.join('; ')}`);
+  if (exitCode === 0) return null;
+  if ((exitCode | 0) !== READKEY_EXIT || !/System\.InvalidOperationException/.test(stderrText) || !/System\.ConsolePal\.ReadKey/.test(stderrText)) {
+    throw new Error(`Unexpected compiler exit ${exitCode | 0}: ${stderrText}`);
+  }
+  return 'Accepted known redirected Console.ReadKey exit after 0 failed and all required outputs.';
 }
 
 // Where the compiler writes: beside the source folder, under this name. The caller has no say in it.
 const compiledDir = source => source + '_compiled';
 
+// Runs the compiler to its end and returns its exit code. It ends with "Press any key to exit..."; without a stdin that
+// is the known ReadKey crash, so it never waits. A run past the timeout is stopped together with the resourcecompiler
+// it started, so nothing still writes when the lock goes to the next build.
+async function run(deps, { compiler, source, env, stdoutPath, stderrPath, timeoutMs }) {
+  const outFd = deps.fs.openSync(stdoutPath, 'w');
+  const errFd = deps.fs.openSync(stderrPath, 'w');
+  let child;
+  try {
+    child = deps.spawn(compiler, [source], { env, stdio: ['ignore', outFd, errFd], windowsHide: true });
+  } finally {
+    deps.fs.closeSync(outFd);
+    deps.fs.closeSync(errFd);
+  }
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    deps.spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true });
+    child.kill();
+  }, timeoutMs);
+  try {
+    const exitCode = await new Promise((resolve, reject) => {
+      child.on('exit', resolve);
+      child.on('error', err => reject(new Error(`Source 2 compiler could not start (${compiler}): ${err.message}`)));
+    });
+    if (timedOut) throw new Error(`Source 2 compiler timed out after ${Math.round(timeoutMs / 1000)} seconds`);
+    return exitCode;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Compiles the folder `source` and returns the folder it wrote (cleared first: an old output cannot count as success).
+// Holds the compiler lock (lock.js) for the whole run; waiting for it does not count toward timeoutMs.
 // outputs: the files that must come out, relative to it. stdout and stderr go to <logs>/compile.{stdout,stderr}.log.
-// DOTNET_ROLL_FORWARD=Major is set for the compiler only, when its .NET major is missing. The compiler ends with
-// "Press any key to exit..."; with a console stdin it waits there (stopped here once the line appears), with redirected
-// stdin it crashes with the known ReadKey exit.
-// requireSummary=true: the "0 failed" summary is required and a timeout throws. false (the abilities VData): the
-// compiler is also stopped 2 s after every output exists, a timeout stops it, and only missing outputs fail.
-async function compile(deps, { compiler, source, logs, outputs, requireSummary = true, timeoutMs = COMPILE_TIMEOUT_MS }) {
+// DOTNET_ROLL_FORWARD=Major is set for the compiler only, when its .NET major is missing.
+async function compile(deps, { compiler, source, logs, outputs, timeoutMs = COMPILE_TIMEOUT_MS }) {
   const fsx = deps.fs;
   const compiled = compiledDir(source);
-  fsx.rmSync(compiled, { recursive: true, force: true });
   const stdoutPath = path.join(logs, 'compile.stdout.log');
   const stderrPath = path.join(logs, 'compile.stderr.log');
   const runtime = probeCompiler(compiler, deps);
   if (runtime.status === 'roll-forward') deps.log(runtime.logLine);
-  const env = { ...deps.env, ...runtime.env };
-  const outFd = fsx.openSync(stdoutPath, 'w');
-  const errFd = fsx.openSync(stderrPath, 'w');
-  let child;
+  const release = await deps.compilerLock(deps.log);
+  let exitCode;
   try {
-    child = deps.spawn(compiler, [source], { env, stdio: ['inherit', outFd, errFd], windowsHide: true });
+    fsx.rmSync(compiled, { recursive: true, force: true });
+    exitCode = await run(deps, { compiler, source, env: { ...deps.env, ...runtime.env }, stdoutPath, stderrPath, timeoutMs });
   } finally {
-    fsx.closeSync(outFd);
-    fsx.closeSync(errFd);
+    await release();
   }
-  let exitCode = null, exited = false, spawnError = null;
-  const exitPromise = new Promise(resolve => {
-    child.on('exit', code => { exitCode = code; exited = true; resolve(); });
-    child.on('error', err => { spawnError = err; exited = true; resolve(); });
-  });
-  const allOutputs = () => outputs.every(asset => fsx.existsSync(path.join(compiled, asset)));
-  const deadline = deps.now() + timeoutMs;
-  let stoppedAtPrompt = false;
-  while (!exited) {
-    if (deps.now() > deadline) {
-      child.kill();
-      if (requireSummary) throw new Error('Source 2 compiler timed out');
-      deps.log('[WARN] Compiler timed out; stopping wrapper.');
-      await exitPromise;
-      stoppedAtPrompt = true;
-      break;
-    }
-    const atPrompt = readText(fsx, stdoutPath).includes('Press any key to exit');
-    if (atPrompt || (!requireSummary && allOutputs())) {
-      await deps.sleep(2000);
-      if (!exited) {
-        if (!requireSummary) deps.log('[WARN] Compiler produced output but did not exit; stopping wrapper.');
-        child.kill();
-        await exitPromise;
-        stoppedAtPrompt = true;
-      }
-      break;
-    }
-    await deps.sleep(500);
-  }
-  if (spawnError) throw new Error(`Source 2 compiler could not start (${compiler}): ${spawnError.message}`);
   const stdoutText = readText(fsx, stdoutPath);
   const stderrText = readText(fsx, stderrPath);
-  const summaryLine = lastSummary(stdoutText);
+  deps.log(`Compiler exit=${exitCode === null ? '' : exitCode | 0}; summary=${summaries(stdoutText).at(-1) || ''}`);
   const missing = outputs.filter(asset => !fsx.existsSync(path.join(compiled, asset)));
-  if (requireSummary) deps.log(`Compiler exit=${exitCode === null ? '' : exitCode | 0}; summary=${summaryLine || ''}`);
-  const note = judgeCompile({ exitCode, summaryLine, missing, stoppedAtPrompt, stdoutText, stderrText, requireSummary });
+  const note = judgeCompile({ exitCode, missing, stdoutText, stderrText });
   if (note) deps.log(note);
   return compiled;
 }
 
-module.exports = { probeCompiler, compile };
+module.exports = { probeCompiler, compiledDir, compile };
