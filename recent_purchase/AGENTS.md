@@ -79,7 +79,7 @@ cp ".\pak81_dir.vpk" "F:\SteamLibrary\steamapps\common\Deadlock\game\citadel\add
 
 ## Architecture
 
-- **Recipe components**: `RECIPES_RAW` maps 65 upgrade items to prerequisite components (e.g. `Colossus` -> `Extra Health`), keyed by in-game English names because the runtime matches `#ModName` text. Canonicalized via lowercase + stripped punctuation. Source of truth: every `m_vecComponentItems` entry in upstream `scripts/abilities.vdata`, named through `resource/localization/citadel_gc_mod_names/citadel_gc_mod_names_english.txt`. Keep the table an exact mirror of that data, including the three items disabled in vdata (`Aerial Supremacy`, `Apex Combat`, `Timeless Emblem`); they never appear in the queue.
+- **Recipe components**: `RECIPES_RAW` maps 64 upgrade items to prerequisite components (e.g. `Colossus` -> `Extra Health`), keyed by in-game English names because the runtime matches `#ModName` text. Canonicalized via lowercase + stripped punctuation. Source of truth: every `m_vecComponentItems` entry in upstream `scripts/abilities.vdata`, named through `resource/localization/citadel_gc_mod_names/citadel_gc_mod_names_english.txt`. Keep the table an exact mirror of that data, including the three items disabled in vdata (`Aerial Supremacy`, `Apex Combat`, `Timeless Emblem`); they never appear in the queue.
 - **Cost math per tick**:
   1. Parse base cost from `#ModCost` text
   2. Deduct prerequisite costs for earlier queued items

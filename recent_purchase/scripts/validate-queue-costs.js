@@ -105,6 +105,11 @@ results.recipe = run({ gold: "0", queue: [["Sprint Boots", "800"], ["Shadow Weav
 assert.strictEqual(results.recipe.total, "4000");
 assert.deepStrictEqual(results.recipe.rows.map((r) => r.remaining), ["-800", "-2,400", "-800"]);
 
+// Healing Booster has no component since client 6828 (Oct 30 2026): a queued Extra Regen does not lower its cost.
+results.noRecipe = run({ gold: "0", queue: [["Extra Regen", "800"], ["Healing Booster", "1,600"]] });
+assert.strictEqual(results.noRecipe.total, "2400");
+assert.deepStrictEqual(results.noRecipe.rows.map((r) => r.remaining), ["-800", "-1,600"]);
+
 // Planned sells lower TOTAL only; their souls are not spendable yet.
 results.sell = run({ gold: "650", queue: [["Sprint Boots", "800"]], sell: [["Extra Health", "800"]] });
 assert.strictEqual(results.sell.total, "400");

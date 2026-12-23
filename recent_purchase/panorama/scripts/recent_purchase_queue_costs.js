@@ -32,7 +32,6 @@
     'Greater Expansion': ['Mystic Expansion'],
     'Guardian Ward': ['Grit'],
     'Headhunter': ['Headshot Booster'],
-    'Healing Booster': ['Extra Regen'],
     'Healing Nova': ['Healing Rite'],
     'Healing Tempo': ['Healing Booster'],
     'Improved Spirit': ['Extra Spirit'],
