@@ -102,7 +102,7 @@ powershell -ExecutionPolicy Bypass -File build_detailed_postgame.ps1 -Install
 
 ### What `-Install` does
 
-- Copies pak11 into the first Deadlock found in a usual Steam library folder on any drive (it does not read `DEADLOCK_ADDONS`).
+- Copies pak11 into the installed Deadlock (`Get-DeadlockAddonsPath`).
 - Keeps a timestamped `.backup_*` of the pak it replaces.
 - Checks the installed hash.
 - Warns when an installed lower-numbered pak also overrides the post-game page.
@@ -119,7 +119,7 @@ powershell -ExecutionPolicy Bypass -File build_detailed_postgame.ps1 -Install
 | `DPS_REAL_PENDING` | validator | `<match>`: the same diagnosis while pending, prints `REALPENDING` lines |
 | `DPS_REAL_CACHE` | validator | Moves the recording cache (default `.tmp/re/cooldowns/cdcheck/cache`) |
 | `DOTNET_ROLL_FORWARD` | build | Set to `Major` if unset (the compiler targets .NET 9) |
-| `DEADLOCK_GAME` | `gen-replay-shader.py` | The game's `game` folder (default `F:\SteamLibrary\steamapps\common\Deadlock\game`) |
+| `DEADLOCK_DIR` | build, generators | The Deadlock install folder, when Steam's library list does not lead to it |
 | `DPS_BUILDINGS_HLSL` | `gen-replay-shader.py` | Another HLSL source in place of `scripts/shader/buildings.hlsl` |
 
 The `DPS_REAL_*` modes are diagnoses, not checks. Record a match into the cache with `node .tmp/re/cooldowns/cdcheck/live.js <match>`, and add `DPS_CHECK=none` to skip the checks. Remove a variable you set with `Remove-Item Env:DPS_CHECK`.
@@ -206,7 +206,7 @@ Launching Deadlock needs the user's consent. Another agent may be testing Observ
 node detailed_postgame/scripts/verify-timeline-live.js <metadata.json> [console.log|-] [label]
 ```
 
-- It reads the newest `[DPS] data timeline` block from `console.log` (default `F:/SteamLibrary/steamapps/common/Deadlock/game/citadel/console.log`).
+- It reads the newest `[DPS] data timeline` block from `console.log` (default: the installed game's).
 - It compares it with deadlock-api's metadata for the same match: deaths and kills exact from `death_details`, and souls, damage and healing as running totals within 3 % (or 30, if that is more) of the nearest column at each metadata snapshot.
 - It writes `detailed_postgame/live/<match>[-<label>]-timeline-verify.json` and exits non-zero on any mismatch.
 

@@ -77,7 +77,7 @@ function parseArgs(argv) {
 
 // ---------------------------------------------------------------------------------------------------
 // Finding console.log: --file, else the Deadlock install from tools/source2 findDeadlock (the same
-// order build.js and doctor.js use: --installed-steam-inf, HPV3_STEAM_INF / HPV3_DEADLOCK_DIR, the Steam
+// order build.js and doctor.js use: --installed-steam-inf, DEADLOCK_DIR, the Steam
 // libraries, a drive scan); the log is game/citadel/console.log beside its steam.inf.
 // ---------------------------------------------------------------------------------------------------
 function defaultDeps() {

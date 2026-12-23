@@ -2,7 +2,7 @@
 import subprocess, sys, re, math, os
 sys.path.insert(0, os.path.dirname(__file__)); from skel_cmp import sk
 W = 'D:/shiv_port'; S2V = 'D:/gigawatt_port/cli/Source2Viewer-CLI.exe'
-GAME = 'F:/SteamLibrary/steamapps/common/Deadlock/game/citadel/pak01_dir.vpk'
+GAME = subprocess.run(['node', os.path.dirname(os.path.abspath(__file__)) + '/../..' + '/tools/source2/where.js', 'gamePak'], capture_output=True, text=True, check=True).stdout.strip()
 VPK = sys.argv[1] if len(sys.argv) > 1 else f'{W}/out/pak01_dir.vpk'
 HERO = 'models/heroes_staging/shiv'; M = f'{HERO}/shiv.vmdl_c'
 GRAPH = 'animgraphs/animgraph2/hero/shiv/shiv_abilitymask.vnmgraph_c'

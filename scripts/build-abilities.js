@@ -19,7 +19,6 @@ const { parseVpk, crc32 } = require('../hp_colors_rewrite_v3/tools/vpk-check');
 
 const REPO = path.resolve(__dirname, '..');
 // The PowerShell wrapper's -GamePak default; used when no Deadlock install is discovered.
-const DEFAULT_GAME_PAK = 'G:\\SteamLibrary\\steamapps\\common\\Deadlock\\game\\citadel\\pak01_dir.vpk';
 const USAGE = 'Usage: node scripts/build-abilities.js [--only pak02,pak03,pak04,pak05] [--deploy] [--game-pak <citadel\\pak01_dir.vpk>] [--refresh-from-steam-tracking]';
 const PACKED_ASSET = 'scripts/abilities.vdata_c';
 const STEAM_TRACKING_REPO = 'SteamTracking/GameTracking-Deadlock';
@@ -68,12 +67,12 @@ function dateTagOf(ms) {
   return `${String(d.getMonth() + 1).padStart(2, '0')}_${String(d.getDate()).padStart(2, '0')}`;
 }
 
-// --game-pak, else the discovered Deadlock install, else the wrapper's literal default.
+// --game-pak, else the installed Deadlock's.
 function resolveGamePak(opts, deps) {
   if (opts.gamePak) return path.resolve(opts.gamePak);
-  let found = null;
-  try { found = source2.findDeadlock(deps).steamInf; } catch { /* fall back */ }
-  return found ? path.join(path.dirname(found), 'pak01_dir.vpk') : DEFAULT_GAME_PAK;
+  const { gamePak } = source2.findDeadlock(deps);
+  if (!gamePak) throw new Error('Deadlock not found in any Steam library; pass --game-pak <pak01_dir.vpk> or set DEADLOCK_DIR');
+  return gamePak;
 }
 
 function repoPaths(root, gamePak, dateTag) {
@@ -402,5 +401,5 @@ if (require.main === module) {
 module.exports = {
   parseArgs, dateTagOf, resolveGamePak, repoPaths, resolveTools, selectSpecs, removeRootIncludeBlock, refreshFromSteamTracking,
   runAbilityScript, verifyBehaviorState, compileAbilities, verifyPackedVpk, stageAndPack, archiveTable, formatDateTime, build, main,
-  DEFAULT_GAME_PAK, USAGE
+  USAGE
 };

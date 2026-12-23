@@ -25,7 +25,7 @@ Input: maps/dl_midtown/world_physics.vmdl_c exported to .glb by Source2Viewer-CL
 test/minimap3d_massing/generate.py does; reused when present), and the stock minimap image for the playable outline.
 Output: panorama/images/detailed_postgame/replay/rp_vol_0..46 (.png + .vtex), the REPLAY-VOL block in
 pg_replay.js, previews in .tmp/replay_volume/ (cut_<z>.png: the layers cut at world height z, from above).
-Usage: py detailed_postgame/scripts/gen-replay-volume.py [--deadlock F:/SteamLibrary/steamapps/common/Deadlock]
+Usage: py detailed_postgame/scripts/gen-replay-volume.py [--deadlock <...>/steamapps/common/Deadlock]
 Square corners (2026-12-22): see square(). Needs about 8 GB of free memory.
 Needs: numpy, scipy, pillow, moderngl, opencv-python; Source2Viewer-CLI at .tmp/source2viewer-cli/ (only for the export).
 """
@@ -196,10 +196,13 @@ CORNER_W = 4.0         # OUT texels round a sharpened corner's tip that change
 SMALL = 14.0           # OUT texels: a compact thing no bigger than this may be squared
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--deadlock", default="F:/SteamLibrary/steamapps/common/Deadlock")
+ap.add_argument("--deadlock", help="the install folder (default: the installed Deadlock, found by tools/source2/where.js)")
 ap.add_argument("--from-textures", action="store_true",
                 help="read the layers back from the rp_vol textures (no export, no peel) and rewrite only the JS block")
 args = ap.parse_args()
+if not args.deadlock:
+    args.deadlock = subprocess.run(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "source2", "where.js"), "dir"],
+                                   capture_output=True, text=True, check=True).stdout.strip()
 
 
 def load_triangles():

@@ -6,13 +6,13 @@ Reads strings_<dll>.tsv written by extract.py from $DLL_RESEARCH_OUT, else hp_co
 Provides: S (strings per DLL), PE (raw data, sections), cstr, dis, xref index (lea reg,[rip+x]),
 function ranges from .pdata, fn_strings(n, func_rva), refs(n, text) -> [(insn_rva, func_rva)].
 """
-import os, re, struct, numpy as np, pefile
+import os, re, struct, subprocess, numpy as np, pefile
 from collections import defaultdict
 from capstone import Cs, CS_ARCH_X86, CS_MODE_64
 
 D = (os.environ.get('DLL_RESEARCH_OUT') or 'hp_colors_rewrite_v3/.tmp/dll-research').replace('\\', '/').rstrip('/') + '/'
 os.makedirs(D, exist_ok=True)
-GAME = os.environ.get('DEADLOCK_GAME', 'F:/SteamLibrary/steamapps/common/Deadlock/game')
+GAME = subprocess.run(['node', os.path.dirname(os.path.abspath(__file__)) + '/../../..' + '/tools/source2/where.js', 'game'], capture_output=True, text=True, check=True).stdout.strip().replace('\\', '/')
 PATHS = {
     'panorama.dll': GAME + '/bin/win64/panorama.dll',
     'panoramauiclient.dll': GAME + '/bin/win64/panoramauiclient.dll',

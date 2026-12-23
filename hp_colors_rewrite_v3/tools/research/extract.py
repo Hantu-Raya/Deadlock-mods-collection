@@ -4,9 +4,9 @@ Usage: python hp_colors_rewrite_v3/tools/research/extract.py [--out <dir>] [--ga
        (no dll names = every DLL this research covers)
 Writes <out>/strings_<dll>.tsv : offset<TAB>rva<TAB>section<TAB>enc<TAB>text
 <out> defaults to $DLL_RESEARCH_OUT, else hp_colors_rewrite_v3/.tmp/dll-research (git-ignored);
-<game> defaults to $DEADLOCK_GAME, else the install path below. Needs Python 3 and pefile.
+<game> defaults to the installed Deadlock (tools/source2/where.js). Needs Python 3 and pefile.
 """
-import os, re, sys, pefile
+import os, re, subprocess, sys, pefile
 
 args = sys.argv[1:]
 
@@ -20,7 +20,7 @@ def option(name, default):
     return default
 
 
-ROOT = option('--game', os.environ.get('DEADLOCK_GAME', 'F:/SteamLibrary/steamapps/common/Deadlock/game'))
+ROOT = option('--game', None) or subprocess.run(['node', os.path.dirname(os.path.abspath(__file__)) + '/../../..' + '/tools/source2/where.js', 'game'], capture_output=True, text=True, check=True).stdout.strip()
 OUT = option('--out', os.environ.get('DLL_RESEARCH_OUT') or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), '..', '..', '.tmp', 'dll-research'))
 DLLS = {

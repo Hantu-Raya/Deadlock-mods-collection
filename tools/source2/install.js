@@ -27,16 +27,41 @@ function manifestInstallDir(text) {
 
 function steamInfOf(gameDir, P = path) { return P.join(gameDir, ...STEAM_INF_TAIL); }
 
-// Finds Deadlock's citadel/steam.inf. Order: explicit flag, HPV3_STEAM_INF, HPV3_DEADLOCK_DIR, Steam libraries
-// (registry SteamPath/InstallPath -> libraryfolders.vdf -> appmanifest_1422450.acf), then a drive scan of
-// <X>:\SteamLibrary and <X>:\Program Files (x86)\Steam. Returns { steamInf, source, tried }; steamInf is null
-// when nothing was found. An explicit flag or env path is returned even if absent (the caller reports it).
-function findDeadlock({ fs, spawnSync, env = {}, platform = process.platform }, flag = null) {
+// The overrides: DEADLOCK_DIR (the install folder, .../common/Deadlock) is the one to use. The others are the names
+// single tools had before and still work; `citadel` leads from each to game/citadel.
+const OVERRIDES = [
+  { name: 'DEADLOCK_DIR', citadel: (P, dir) => P.join(dir, 'game', 'citadel') },
+  { name: 'HPV3_STEAM_INF', citadel: (P, file) => P.dirname(file) },
+  { name: 'HPV3_DEADLOCK_DIR', citadel: (P, dir) => P.join(dir, 'game', 'citadel') },
+  { name: 'DEADLOCK_ADDONS', citadel: (P, dir) => P.dirname(P.resolve(dir)) },
+  { name: 'DEADLOCK_GAME', citadel: (P, dir) => P.join(dir, 'citadel') },
+  { name: 'OMM_GAME_DIR', citadel: (P, dir) => P.join(dir, 'citadel') }
+];
+
+// Finds the Deadlock install. Order: explicit steam.inf, OVERRIDES, Steam libraries (registry SteamPath/InstallPath ->
+// libraryfolders.vdf -> appmanifest_1422450.acf), then a drive scan of <X>:\SteamLibrary and
+// <X>:\Program Files (x86)\Steam. Returns { steamInf, citadel, game, dir, addons, gamePak, consoleLog, source, tried };
+// the paths are null when nothing was found. An explicit file or override is returned even if absent (the caller reports it).
+function findDeadlock(deps, flag = null) {
+  const { steamInf, citadel, source, tried } = search(deps, flag);
+  const P = (deps.platform || process.platform) === 'win32' ? path.win32 : path;
+  const root = citadel || (steamInf ? P.dirname(steamInf) : null);
+  const inCitadel = name => (root ? P.join(root, name) : null);
+  return {
+    steamInf: steamInf || inCitadel('steam.inf'), source, tried,
+    citadel: root, game: root && P.dirname(root), dir: root && P.dirname(P.dirname(root)),
+    addons: source === 'DEADLOCK_ADDONS' ? deps.env.DEADLOCK_ADDONS : inCitadel('addons'),
+    gamePak: inCitadel('pak01_dir.vpk'), consoleLog: inCitadel('console.log')
+  };
+}
+
+function search({ fs, spawnSync, env = {}, platform = process.platform }, flag) {
   const tried = [];
   if (flag) return { steamInf: flag, source: '--installed-steam-inf', tried };
-  if (env.HPV3_STEAM_INF) return { steamInf: env.HPV3_STEAM_INF, source: 'HPV3_STEAM_INF', tried };
-  if (env.HPV3_DEADLOCK_DIR) return { steamInf: steamInfOf(env.HPV3_DEADLOCK_DIR, platform === 'win32' ? path.win32 : path), source: 'HPV3_DEADLOCK_DIR', tried };
-  if (platform !== 'win32') return { steamInf: null, source: 'none', tried: ['(Steam discovery is Windows-only; set HPV3_STEAM_INF)'] };
+  for (const { name, citadel } of OVERRIDES) {
+    if (env[name]) return { steamInf: name === 'HPV3_STEAM_INF' ? env[name] : null, citadel: citadel(platform === 'win32' ? path.win32 : path, env[name]), source: name, tried };
+  }
+  if (platform !== 'win32') return { steamInf: null, source: 'none', tried: ['(Steam discovery is Windows-only; set DEADLOCK_DIR)'] };
   const P = path.win32;
   const seen = new Set();
   const check = (file, source) => {

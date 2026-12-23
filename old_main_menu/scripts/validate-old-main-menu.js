@@ -11,31 +11,9 @@ const path = require("path");
 const assert = require("assert");
 
 const MOD = path.resolve(__dirname, "..");
-// The installed game dir: OMM_GAME_DIR, then DEADLOCK_ADDONS (citadel\addons -> game), then the Steam libraries in
-// libraryfolders.vdf and <drive>:\SteamLibrary / Program Files (x86)\Steam on every drive. A library counts only when
-// game\citadel\steam.inf exists, as Get-DeadlockAddonsPath in scripts/source2_package_pipeline.ps1 does.
-function findGameDir() {
-  if (process.env.OMM_GAME_DIR) return process.env.OMM_GAME_DIR;
-  if (process.env.DEADLOCK_ADDONS) return path.resolve(process.env.DEADLOCK_ADDONS, "..", "..");
-  const libraries = [];
-  for (const steam of ["C:\\Program Files (x86)\\Steam", "C:\\Program Files\\Steam"]) {
-    libraries.push(steam);
-    try {
-      const vdf = fs.readFileSync(path.join(steam, "steamapps", "libraryfolders.vdf"), "utf8");
-      for (const m of vdf.matchAll(/"path"\s+"([^"]+)"/g)) libraries.push(m[1].replace(/\\\\/g, "\\"));
-    } catch {}
-  }
-  for (let c = 67; c <= 90; c++) {
-    const drive = String.fromCharCode(c) + ":\\";
-    libraries.push(path.join(drive, "SteamLibrary"), path.join(drive, "Program Files (x86)", "Steam"));
-  }
-  for (const library of libraries) {
-    const game = path.join(library, "steamapps", "common", "Deadlock", "game");
-    if (fs.existsSync(path.join(game, "citadel", "steam.inf"))) return game;
-  }
-  throw new Error("Deadlock not found in any Steam library; set OMM_GAME_DIR to its game folder");
-}
-const GAME = findGameDir();
+const source2 = require("../../tools/source2");
+const { game: GAME } = source2.findDeadlock(source2.nodeDeps());
+if (!GAME) throw new Error("Deadlock not found in any Steam library; set DEADLOCK_DIR to its folder");
 const CITADEL = path.join(GAME, "citadel");
 const PANORAMA = path.join(MOD, "panorama");
 // Script budget: the dashboard script replaces dashboard_restoremenu.js (4.6 KB) and must stay small; the Heroes page

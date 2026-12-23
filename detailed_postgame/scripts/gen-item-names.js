@@ -11,7 +11,8 @@ const path = require("path");
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : fallback; };
-const game = opt("--game", "F:/SteamLibrary/steamapps/common/Deadlock/game/citadel");
+const source2 = require("../../tools/source2");
+const game = opt("--game", null) || source2.findDeadlock(source2.nodeDeps()).citadel;
 const page = opt("--page", "D:/hpv2-store/dps/v1/index.html");
 const checks = args.filter((a, i) => args[i - 1] === "--check");
 

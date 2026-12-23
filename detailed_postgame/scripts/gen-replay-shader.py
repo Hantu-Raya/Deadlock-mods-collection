@@ -28,7 +28,7 @@ import vcs_tool as vt  # noqa: E402
 
 MODULE = os.path.dirname(HERE)
 OUT = os.path.join(MODULE, "raw", "shaders", "vfx", "panorama_pc_50_ps.vcs")
-GAME = os.environ.get("DEADLOCK_GAME", r"F:\SteamLibrary\steamapps\common\Deadlock\game")
+GAME = vt.GAME
 SHADERS_VPK = os.path.join(GAME, "core", "shaders_pc_dir.vpk")
 STOCK_PATH = "shaders/vfx/panorama_pc_50_ps.vcs"
 STOCK_MD5 = "9f68f36bcb6cfe792c50a3de8a9cb59c"   # builds 6913 and 6915

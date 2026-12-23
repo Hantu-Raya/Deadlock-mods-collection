@@ -13,7 +13,7 @@ import subprocess, sys, os, shutil
 from pathlib import Path
 HERE = Path(__file__).parent; WORK = Path('D:/gigawatt_port')
 BLENDER = 'E:/blender-5.3.0-beta/blender.exe'; S2V = str(WORK / 'cli/Source2Viewer-CLI.exe')
-GAME = 'F:/SteamLibrary/steamapps/common/Deadlock/game/citadel'
+GAME = subprocess.run(['node', str(HERE.resolve().parents[1]) + '/tools/source2/where.js', 'citadel'], capture_output=True, text=True, check=True).stdout.strip()
 MDL = 'models/heroes_staging/gigawatt_prisoner/gigawatt_prisoner.vmdl_c'
 POSES = ['primary_idle:0', 'primary_crouch_idle:0', 'primary_crouch_walk_n:6', 'primary_run_n:6',
          'jump_in_air_loop:0', 'primary_sprint_n:6', 'melee_slide_kick_hit:12', 'ladder_climb_up:6']

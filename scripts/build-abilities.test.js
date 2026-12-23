@@ -243,10 +243,10 @@ test('repoPaths: the wrapper\'s pak table, archive names and output paths', () =
   assert.equal(build.dateTagOf(new Date(2026, 0, 2, 23, 0).getTime()), '01_02');
 });
 
-test('resolveGamePak: flag, discovered install, wrapper default', () => {
+test('resolveGamePak: flag, installed game, none', () => {
   const none = { fs: { existsSync: () => false, readFileSync: () => { throw new Error('x'); } }, env: {}, spawnSync: () => ({ status: 1 }), platform: 'win32' };
   assert.equal(build.resolveGamePak({ gamePak: 'a.vpk' }, none), path.resolve('a.vpk'));
-  assert.equal(build.resolveGamePak({ gamePak: null }, none), build.DEFAULT_GAME_PAK);
+  assert.throws(() => build.resolveGamePak({ gamePak: null }, none), /Deadlock not found .*--game-pak/);
   const found = { ...none, env: { HPV3_DEADLOCK_DIR: 'F:\\SteamLibrary\\steamapps\\common\\Deadlock' } };
   assert.equal(build.resolveGamePak({ gamePak: null }, found), path.join('F:\\SteamLibrary\\steamapps\\common\\Deadlock\\game\\citadel', 'pak01_dir.vpk'));
 });
