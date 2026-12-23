@@ -34,12 +34,42 @@ EVERYONE_RECORDS = {
     "upgrade_tech_overflow",
     # 6828 Halloween candy: the eater's own Sugar Rush buff, same policy as the other self buffs.
     "seasonal_ability_eat_halloween_candy",
+    # 6942 Christmas items: buffs on yourself or your team.
+    "upgrade_christmas_cracker",
+    "upgrade_christmas_morning",
+    "upgrade_eight_maids_a_milking",
+    "upgrade_gift_of_the_magi",
+    "upgrade_gingerbread_man",
+    "upgrade_letter_to_santa",
+    "upgrade_popgun",
+    "upgrade_santas_workshop",
+    "upgrade_shake_the_globe",
+    "upgrade_spiked_eggnog",
+    "upgrade_stocking_stuffer",
+    "upgrade_sugar_cookie",
+    "upgrade_white_elephant",
+    "upgrade_white_elephant_gift",
+    "upgrade_wind_up_toy",
     # Stock set EVERYONE explicitly until 6779 removed the field.
     "upgrade_unstoppable",
     "vanguard_aoe_buff",
 }
 
 CASTER_ONLY_RECORDS = {
+    # 6942 Christmas items: debuffs on enemies.
+    "upgrade_deep_freeze_rounds",
+    "upgrade_icicle_rounds",
+    "upgrade_jack_in_the_box",
+    "upgrade_lump_of_coal",
+    "upgrade_new_years_countdown",
+    "upgrade_rolling_snowball",
+    "upgrade_snow_shovel",
+    "upgrade_star_of_wonder",
+    "upgrade_two_turtle_doves",
+    "upgrade_wish_you_were_here",
+    # 6942: your own buffs, but shown to everyone they would give away your snowman or that you hid a present.
+    "upgrade_no_peeking",
+    "upgrade_not_a_snowman",
     "ability_explosive_barrel",
     "ability_drifter_hunger",
     # 6801 Nurse: lifeforce buildup; the stock proc modifier is CASTER_ONLY.

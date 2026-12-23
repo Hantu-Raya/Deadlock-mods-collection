@@ -1,7 +1,7 @@
 {
   "repository": "SteamTracking/GameTracking-Deadlock",
-  "commit": "37c2518b18fb51058f81f08dbe153e1a8cfa2e63",
-  "clientVersion": 6905,
+  "commit": "e4e5789b1e477ef35f3105e1756b0706704763d3",
+  "clientVersion": 6942,
   "files": [
     {
       "path": "vendor/unit_status_v2.css",
@@ -16,7 +16,7 @@
     {
       "path": "vendor/abilities.vdata",
       "upstream": "game/citadel/pak01_dir/scripts/abilities.vdata",
-      "sha256": "db66b1dd5b11b1a008c2123ade1281c5399348081b45595de82f9e86b8a165dd"
+      "sha256": "eeb6fcb6c8b885251f6b9e6648fbe696addbb7a733d592e961fa7e696f5b6be5"
     },
     {
       "path": "vendor/citadel_gc_hero_names_english.txt",

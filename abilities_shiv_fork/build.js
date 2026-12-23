@@ -8,21 +8,14 @@
 //
 //   node abilities_shiv_fork/build.js [stock|zoom|swoop] [nolag | lag=<seconds>] [keep] [--deploy] [--game-pak <citadel\pak01_dir.vpk>]
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
-const crypto = require('node:crypto');
-const childProcess = require('node:child_process');
 const A = require('../scripts/build-abilities.js');
 
 const FORK = __dirname;
 const REPO = path.resolve(FORK, '..');
 const ORIGINAL_SCRIPTS = path.join(REPO, 'abilities', 'scripts');
 
-const deps = {
-  fs, spawn: childProcess.spawn, spawnSync: childProcess.spawnSync, env: process.env, platform: process.platform,
-  fetch: (...a) => fetch(...a), tmpdir: os.tmpdir, newId: () => crypto.randomUUID().replace(/-/g, ''),
-  log: (...a) => console.log(...a), now: () => Date.now(), sleep: ms => new Promise(r => setTimeout(r, ms))
-};
+const deps = A.defaultDeps();
 
 async function main(argv) {
   const words = argv.filter((a, i) => !a.startsWith('--') && argv[i - 1] !== '--game-pak');

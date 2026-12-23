@@ -40,12 +40,16 @@ function murmur2(str, seed) {
   return h >>> 0;
 }
 
-const file = path.join(game, "resource/localization/citadel_gc_mod_names/citadel_gc_mod_names_english.txt");
-const text = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
-const names = [...new Set([...text.matchAll(/"(upgrade_[a-z0-9_]+)"\s+"([^"]*)"/g)].map((m) => m[1]).filter((k) => !k.endsWith("_search")))].sort();
+// The Christmas broker's items (6938) have a file of their own, which also holds descriptions and
+// status texts; an item there is a key that also has a <key>_search or <key>_desc.
+const read = (name) => { try { return fs.readFileSync(path.join(game, `resource/localization/${name}/${name}_english.txt`), "utf8").replace(/^\uFEFF/, ""); } catch { return ""; } };
+const keys = (text) => [...text.matchAll(/"(upgrade_[a-z0-9_]+)"\s+"([^"]*)"/g)].map((m) => m[1]);
+const seasonal = keys(read("citadel_christmas_items"));
+const names = [...new Set([...keys(read("citadel_gc_mod_names")).filter((k) => !k.endsWith("_search")), ...seasonal.filter((k) => seasonal.includes(`${k}_search`) || seasonal.includes(`${k}_desc`))])].sort();
+if (!names.length) throw new Error(`no item names under ${game}`);
 const ids = new Map(names.map((n) => [murmur2(n, 0x31415926), n]));
 if (ids.size !== names.length) throw new Error("two item names share an id");
-console.log(`${names.length} item names from ${path.basename(file)}`);
+console.log(`${names.length} item names`);
 
 // --check: every purchase of these matches that is still owned at the end must be named (the rest are ability
 // points: their ids are not items).
