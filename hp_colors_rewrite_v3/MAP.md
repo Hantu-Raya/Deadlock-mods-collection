@@ -74,11 +74,14 @@ Versions follow `settings/record.json` `release` (see [SPEC](SPEC.md#implementat
 
 ### Unreleased
 
+### 3.7.4 (2026-12-23; built, not uploaded yet; release pak md5 normal `81949b71`, QOLLOCK `1153e1c8`, ShowRank `0c1d1983`; archives in `dist/hp_colors_v3_7_4/` md5 normal `d623e37c`, QOLLOCK `2e63a620`, ShowRank `d49ea2b7`; against 3.7.3 only `hud_escape_menu.vxml_c` and `hp_colors_v3_settings.vjs_c` changed in each pak, plus `citadel_hud_top_bar.vxml_c` in ShowRank; tests 1616 passed, 1 skipped; hpv2-store `latest.json` not raised; not tested in game)
+
 - **Fixed:** the ShowRank variant builds against ShowRank Barebones 1.1.0 again (release pak md5 `0c5a5e0d`). 1.1.0 dropped the Escape root's `onmouseout` and added a style include and `ShowRankBarebonesEscapeSensor` to the Escape menu, plus its script include, `ShowRankBarebonesSettingsPage` and `ShowRankBarebonesMatchSensor` to the top bar; the composer now carries all of them. Checked in game on 6916 with ShowRank 1.1.0 as pak89: no console errors, the enemy missing alert shows, and the HP COLORS menu opens with saved settings. ShowRank's Escape player rows were not checked (hero testing has only bots). The packed 3.7.3 ShowRank archive (`4ec1398a`) predates this, so do not upload it for ShowRank 1.1.0.
 - **Faster:** staging runs Closure in parallel, and the suite takes about two minutes instead of four.
 - **Changed:** pin rebased to game **6942** (SteamTracking commit `e4e5789b1e47`). Only `abilities.vdata` drifted (69 Christmas items); the shipped scripts differ in the build number alone.
 - **Changed:** QOLLOCK variant pinned to the **QOLLOCK 4.1.1 22 December hotfix** (zip `QoLLock_411_22DecemberHOTFIX.zip` `2f20f9b8`, `pak03_dir.vpk` `8c32bf26`). Its Escape menu loads five more scripts (active item slots, hit and kill sound packs), which the composed menu now has too. Its window API, storage bridge, top bar and settings sheets are byte-identical to 10 December, so the bridge is unchanged. Its new top-bar health helper only reads. It no longer overrides `citadel_status_effect`.
 - **Engine facts:** build fields set to 6942 (panorama.dll `88c486b1`, client.dll `6e6ebc46`). Every recorded name was found again except the panel methods `WriteCompositionLayerJPEG` and `WriteCompositionLayerPNG` (removed; no mod uses them).
+- **Release:** `record.json` `release` 3.7.4; `news.test.js` release pin follows it. ShowRank variant composed against ShowRank Barebones 1.1.0.
 
 ### 3.7.3 (2026-12-11; built, not uploaded yet; release pak md5 normal `68c9f6d3`, QOLLOCK `ee7021b8`, ShowRank `4ec1398a`; archives in `dist/hp_colors_v3_7_3/` md5 normal `ce6eb609`, QOLLOCK `64fd5522`, ShowRank `649b5aea`; against 3.7.2 only `hud_escape_menu.vxml_c` and `hp_colors_v3_settings.vjs_c` changed in each pak; decompiled Escape menus carry the snow include and layer, QOLLOCK also the five announcer includes; tests 840/840; hpv2-store `latest.json` not raised; not tested in game)
 
