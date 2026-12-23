@@ -68,6 +68,7 @@ Matching by name (`matching.js`, [every roster tested](../tests/matching.propert
 - `match` creates its own hidden `CitadelHudRankedPlayerSummary` for accounts, names and ranks ([ADR 0003](adr/0003-accounts-from-hidden-stock-panels.md)). Do not read the stock one: it is not always filled.
 - A name Steam has not loaded shows as `...` and never updates, so `match` makes a new summary: after 0.4 s, doubling to at most 3 s in the first 120 s of retries and 16 s later. Test with players the PC has not seen.
 - The rank is Deadlock's own badge (`RankedBadge.rank`, `.subRank`). Without one, the service image is loaded. A team average needs 12 cards and 6 accounts on that side.
+- `TeamFriendly` is always team 1 and `TeamEnemy` team 2. Deadlock only gives them the class `friend` or `enemy`, and its CSS draws `friend` on the left. So the averages follow that class, not the ID. `ShowRankBarebonesTeamSensor`, made in `TeamScoreFriendly`, wakes them when the player swaps teams.
 - The badge box is collapsed in the layout but reads `visible` as true. Use `setShown`; never test `visible`.
 - An image keeps its old picture until the next one downloads: `setRankUrl` clears it first.
 - Escape opens one player's card at a time and accepts it only if the card's account changed, the hero is on one top bar card, the summary has that account under the card's name, and no other card holds it. An unanswered row ends the pass, or a late card would prove the next row.

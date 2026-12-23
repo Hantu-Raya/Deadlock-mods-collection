@@ -38,10 +38,13 @@ function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
     const averages = ['Friendly', 'Enemy'].map((side) => new Panel('Image', { id: `ShowRankBarebonesAverage${side}Image` }));
     averages.forEach((image) => { image.visible = false; });
     const teams = ['TeamFriendly', 'TeamEnemy'].map((id) => new Panel('CitadelHudTopBarTeam', { id }));
-    world.topbar = hud.add(new Panel('CitadelHudTopBar', { children: [sensor, ...averages, ...teams] }));
+    const score = new Panel('Panel', { id: 'TeamScoreFriendly', classes: ['team1'] });
+    world.topbar = hud.add(new Panel('CitadelHudTopBar', { children: [sensor, score, ...averages, ...teams] }));
+    world.score = score;
     world.averages = averages;
     world.teams = teams;
     const $ = game.run(world.topbar);
+    world.topbar.FindChildTraverse('ShowRankBarebonesTeamSensor').styledBy = [score, 'team2'];
     const create = $.CreatePanel;
     $.CreatePanel = (...args) => {
       const summary = create(...args);
@@ -118,6 +121,18 @@ function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
       hud.RemoveClass(HIDEOUT);
     }
   };
+
+  // Deadlock draws the team with the class "enemy" on the right. The panels keep their teams.
+  world.playFor = (team) => random.shuffle([
+    () => world.teams.forEach((panel, index) => {
+      panel.SetHasClass('friend', index + 1 === team);
+      panel.SetHasClass('enemy', index + 1 !== team);
+    }),
+    () => {
+      world.score.SetHasClass('team1', team === 1);
+      world.score.SetHasClass('team2', team === 2);
+    },
+  ]).forEach((change) => change());
 
   world.shown = (card) => {
     if (card.box.visible) {
@@ -464,6 +479,41 @@ property('I28: team averages show for two full teams of six only', 100, (random)
   });
   world.enterHideout();
   assert.ok(world.averages.every((image) => !image.visible));
+});
+
+property('I28: each team average is on the side where Deadlock draws its team, also after the player swaps teams', 200, (random) => {
+  const world = createWorld(random, { unranked: random.pick([0, 0.1]) });
+  const assertSides = (team, step) => world.averages.forEach((image, side) => {
+    const people = world.roster.filter((person) => (person.team === team) === (side === 0));
+    assert.ok(image.visible, `${step}: no average`);
+    assert.deepEqual(image.images.at(-1).match(/account_ids=([\d,]+)/)[1].split(',').sort(),
+      people.map((person) => person.account).sort(), `${step}: side ${side} has the average of the other team`);
+  });
+  let team = random.pick([1, 2]);
+  const early = random.bool();
+  if (early) world.playFor(team);
+  world.start();
+  if (!early) world.playFor(team);
+  world.game.advance(1);
+  assertSides(team, 'start');
+  for (let swap = 1; swap <= 3; swap += 1) {
+    // The player and one of the other team trade places; Deadlock deletes both cards and makes two new ones.
+    if (random.bool()) {
+      const [one, other] = [1, 2].map((number) => random.pick(world.roster.filter((person) => person.team === number)));
+      const [left, right] = [one, other].map((person) => world.seats.find((seat) => seat.person === person));
+      [one.team, other.team] = [2, 1];
+      [left, right].forEach(world.removeCard);
+      world.addCard(other, left.slot);
+      world.addCard(one, right.slot);
+    }
+    team = 3 - team;
+    world.playFor(team);
+    world.game.advance(1);
+    assertSides(team, `swap ${swap}`);
+    world.check(`swap ${swap}`);
+    world.game.advance(5);
+    assert.equal(world.game.pending(), 0);
+  }
 });
 
 property('the missing lane hears of every card and of the end of a match', 50, (random) => {

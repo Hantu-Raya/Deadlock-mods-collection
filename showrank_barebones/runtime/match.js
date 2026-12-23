@@ -127,6 +127,12 @@ function installMatch(root) {
             }
         });
     }
+    // TeamFriendly is always team 1. Deadlock gives it the class "enemy" and draws it on the right for a player of team 2.
+    function showAverages(list) {
+        var swapped = hasClass(findChild(root, "TeamFriendly"), "enemy");
+        showAverage(root, "ShowRankBarebonesAverageFriendlyImage", list, swapped ? "enemy" : "friendly", ranks);
+        showAverage(root, "ShowRankBarebonesAverageEnemyImage", list, swapped ? "friendly" : "enemy", ranks);
+    }
     function show(list, searching) {
         var key = JSON.stringify(list);
         cards.forEach(function (card, index) {
@@ -137,8 +143,7 @@ function installMatch(root) {
                 setShown(spinner, !seat.account && searching);
             }
         });
-        showAverage(root, "ShowRankBarebonesAverageFriendlyImage", list, "friendly", ranks);
-        showAverage(root, "ShowRankBarebonesAverageEnemyImage", list, "enemy", ranks);
+        showAverages(list);
         if (key !== published) {
             published = key;
             if (listener) {
@@ -249,6 +254,16 @@ function installMatch(root) {
             }
         }
     });
+    // The left score changes its team class when the player swaps teams. A panel made inside a team panel would not get our CSS.
+    if (findChild(root, "TeamScoreFriendly")) {
+        sense($.CreatePanel("Panel", findChild(root, "TeamScoreFriendly"), "ShowRankBarebonesTeamSensor"), function () {
+            after(SETTLE_DELAY, function () {
+                if (isValid(root)) {
+                    showAverages(seats());
+                }
+            });
+        });
+    }
     root.ShowRankBarebonesCardAdded = function (card) {
         if (cards.length && !cards.some(isValid)) {
             forget();
