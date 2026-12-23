@@ -41,6 +41,7 @@ Restart Deadlock; watch VConsole for script errors.
 
 - **Real hideout:** no top bar badge or spinner; Escape clicks nothing.
 - **Match start:** badges and both averages appear; no spinner stays. Missing edition: tags and announcement work and end at 8:00. No-missing: neither appears.
+- **Team swap:** in a custom lobby of 12, swap teams with the same players; each average stays under its own team's cards.
 - **Equal names:** both stay blank until Escape, then each matches its own card.
 - **Escape:** ranks and parties; close it mid-pass and reopen; no menu left behind.
 - **Switch, both editions:** OFF hides badges, not averages; ON restores; survives a restart.

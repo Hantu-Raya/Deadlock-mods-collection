@@ -991,6 +991,7 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 }
 
 #ShowRankBarebonesMatchSensor,
+#ShowRankBarebonesTeamSensor,
 #ShowRankBarebonesEscapeSensor
 {
 	width: 1px;
@@ -1000,6 +1001,7 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 }
 
 .connectedToHideout #ShowRankBarebonesMatchSensor,
+.team2 #ShowRankBarebonesTeamSensor,
 .ShowEscapeMenu #ShowRankBarebonesEscapeSensor
 {
 	opacity: 0.01;

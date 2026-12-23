@@ -73,6 +73,7 @@ function createWorld(random, edition) {
   const world = {
     game, hud, dash, edition, serial: 1000, heroes: 0, names: 0, roster: [], seats: [], rows: [], clock: '1:00',
     menus: [], stored: 'on', barOff: false, change: 0, viewed: '', people: new Map(),
+    localTeam: random.pick([1, 2]),
   };
 
   // ----- script contexts -----
@@ -147,6 +148,8 @@ function createWorld(random, edition) {
     world.topbar = topbar;
     find(topbar, 'GameTime').text = world.clock;
     const $ = run(topbar);
+    find(topbar, 'ShowRankBarebonesTeamSensor').styledBy = [find(topbar, 'TeamScoreFriendly'), 'team2'];
+    playFor(world.localTeam);
     $.CreatePanelWithProperties = (type, parent, id, attributes) => Object.assign($.CreatePanel(type, parent, id), { attributes });
     const create = $.CreatePanel;
     $.CreatePanel = (type, parent, id) => {
@@ -154,6 +157,16 @@ function createWorld(random, edition) {
       if (type === 'CitadelHudRankedPlayerSummary') game.engineTimer(0.1, () => fillSummary(panel));
       return panel;
     };
+  }
+  // Deadlock draws the team with the class "enemy" on the right. The panels keep their teams.
+  function playFor(team) {
+    world.localTeam = team;
+    ['TeamFriendly', 'TeamEnemy'].forEach((id, index) => {
+      find(world.topbar, id).SetHasClass('friend', index + 1 === team);
+      find(world.topbar, id).SetHasClass('enemy', index + 1 !== team);
+    });
+    find(world.topbar, 'TeamScoreFriendly').SetHasClass('team1', team === 1);
+    find(world.topbar, 'TeamScoreFriendly').SetHasClass('team2', team === 2);
   }
   function fillSummary(summary) {
     if (!summary.IsValid()) return;
@@ -493,6 +506,7 @@ function createWorld(random, edition) {
         if (currentUrl(panel) !== 'about:blank') answer(panel, currentUrl(panel));
       });
     },
+    swapSides() { playFor(3 - world.localTeam); },
     reload() {
       random.pick([
         () => {
@@ -555,7 +569,7 @@ function createWorld(random, edition) {
       const account = inHideout() ? '' : seat.person.account;
       assertRankOf(seat.card, 'ShowRankBarebonesTopbarRankImage', account, `${where}: ${seat.card.id}`);
     }
-    for (const [side, team] of [['Friendly', 1], ['Enemy', 2]]) {
+    for (const [side, team] of [['Friendly', world.localTeam], ['Enemy', 3 - world.localTeam]]) {
       const { url, badge } = drawn(world.topbar, `ShowRankBarebonesAverage${side}Image`);
       if (!url && !badge) continue;
       assert.ok(!inHideout(), `${where}: ${side} average in the hideout`);
