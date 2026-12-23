@@ -297,6 +297,7 @@ test('each tool maps to its own suite, never the full suites', () => {
     assert.ok(entry.tests.length <= 4, tool + ' selects only its suites: ' + names(entry.tests).join(', '));
   }
   assert.deepEqual(names(map(V3 + '/tools/lib/showrank-carrier.js').tests).filter(n => n === 'build-tool' || n === 'doctor').sort(), ['build-tool', 'doctor']);
+  assert.ok(names(map('tools/closure.js').tests).includes('stage-scripts'), 'tools/closure.js');
   for (const name of ['build-tool', 'doctor', 'logscan']) assert.ok(names(map('tools/source2/compiler.js').tests).includes(name), 'tools/source2 -> ' + name);
   assert.deepEqual(quick.RULES.find(rule => rule.match.test(V3 + '/tools/engine-facts.js')).tests, ['engine-facts']);
   assert.deepEqual(quick.RULES.find(rule => rule.match.test(V3 + '/tools/lib/engine-facts.json')).tests, ['engine-facts', 'generator']);

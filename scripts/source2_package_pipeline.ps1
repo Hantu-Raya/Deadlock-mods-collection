@@ -78,12 +78,27 @@ function Invoke-Source2Compiler {
         outputs = @($RequiredOutputs | ForEach-Object { & $fullPath $_ })
         timeoutSeconds = $TimeoutSeconds
     }
+    if (-not (Invoke-NodeJob 'tools\source2\compile.js' $job)) { throw "Source 2 compile failed for ${SourceDir}; the reason is printed above." }
+}
+
+# Closure ADVANCED through tools\closure.js (pinned version, output checks); throws unless every job succeeds.
+# A job: @{ source; output; externs = <file>; flags = @(...); required = @(<text the output must keep>); minBytes; noWarnings }
+function Invoke-Closure {
+    param([Parameter(Mandatory=$true)][hashtable[]]$Jobs)
+
+    if (-not (Invoke-NodeJob 'tools\closure.js' @{ jobs = $Jobs })) { throw 'Closure ADVANCED failed; the reason is printed above.' }
+}
+
+# Runs a repo script as `node <script> <job.json>`, prints its output, returns whether it succeeded.
+function Invoke-NodeJob {
+    param([string]$Script, [hashtable]$Job)
+
     $jobPath = [System.IO.Path]::GetTempFileName()
     try {
-        # A file, because hundreds of outputs do not fit on a command line. WriteAllText writes UTF-8 without a BOM.
-        [System.IO.File]::WriteAllText($jobPath, ($job | ConvertTo-Json))
-        & node (Join-Path $PSScriptRoot '..\tools\source2\compile.js') $jobPath | ForEach-Object { Write-Host $_ }
-        if ($LASTEXITCODE -ne 0) { throw "Source 2 compile failed for ${SourceDir}; the reason is printed above." }
+        # A file, because a long list does not fit on a command line. WriteAllText writes UTF-8 without a BOM.
+        [System.IO.File]::WriteAllText($jobPath, ($Job | ConvertTo-Json -Depth 5))
+        & node (Join-Path $PSScriptRoot "..\$Script") $jobPath | ForEach-Object { Write-Host $_ }
+        return $LASTEXITCODE -eq 0
     }
     finally {
         Remove-Item -LiteralPath $jobPath -Force -ErrorAction SilentlyContinue

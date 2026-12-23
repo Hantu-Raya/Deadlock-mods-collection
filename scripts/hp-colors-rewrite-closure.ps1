@@ -140,29 +140,6 @@ function Get-HpColorsRewriteClosureContract {
     }
 }
 
-function Assert-HpColorsRewriteClosureOutput {
-    param(
-        [Parameter(Mandatory = $true)][string]$SourcePath,
-        [Parameter(Mandatory = $true)][string]$OutputPath
-    )
-
-    if (-not (Test-Path -LiteralPath $OutputPath)) {
-        throw "Closure ADVANCED script not created: $OutputPath"
-    }
-    $sourceLength = (Get-Item -LiteralPath $SourcePath).Length
-    $outputLength = (Get-Item -LiteralPath $OutputPath).Length
-    if ($outputLength -lt 256 -or $outputLength -ge $sourceLength) {
-        throw "Closure ADVANCED output size is invalid for $(Split-Path -Leaf $SourcePath): source=$sourceLength output=$outputLength"
-    }
-
-    $output = [System.IO.File]::ReadAllText($OutputPath)
-    foreach ($fragment in (Get-HpColorsRewriteClosureContract -ScriptName (Split-Path -Leaf $SourcePath))) {
-        if (-not $output.Contains($fragment)) {
-            throw "Closure ADVANCED output for $(Split-Path -Leaf $SourcePath) is missing required runtime fragment: $fragment"
-        }
-    }
-}
-
 function Invoke-HpColorsRewriteClosureAdvanced {
     param(
         [Parameter(Mandatory = $true)][string]$StageSourceRoot,
@@ -186,36 +163,21 @@ function Invoke-HpColorsRewriteClosureAdvanced {
 
     New-HpColorsRewriteClosureExterns -ScriptPaths $scriptPaths -Path $externsPath | Out-Null
     try {
-        foreach ($scriptPath in $scriptPaths) {
-            $scriptName = Split-Path -Leaf $scriptPath
-            $closureOutput = Join-Path $WorkRoot ("$scriptName.closure-advanced.js")
-            $closureArgs = @(
-                '--yes'
-                # Pinned (as HP Colors v3): npm's latest 20261020.0.0 depends on an unpublished
-                # google-closure-compiler-java and fails to install (2026-10-23).
-                'google-closure-compiler@20261011.0.0'
-                '--externs'
-                $externsPath
-                '--language_in'
-                'ECMASCRIPT_NEXT'
-                '--language_out'
-                $LanguageOut
-                '--js'
-                $scriptPath
-                '--compilation_level'
-                'ADVANCED'
-                '--js_output_file'
-                $closureOutput
-            )
-
-            & npx @closureArgs
-            if ($LASTEXITCODE -ne 0) {
-                throw "Closure ADVANCED failed for $scriptName with exit code $LASTEXITCODE"
+        Invoke-Closure -Jobs @(
+            foreach ($scriptPath in $scriptPaths) {
+                $scriptName = Split-Path -Leaf $scriptPath
+                @{
+                    source = $scriptPath
+                    output = Join-Path $WorkRoot "$scriptName.closure-advanced.js"
+                    externs = $externsPath
+                    flags = @('--language_in', 'ECMASCRIPT_NEXT', '--language_out', $LanguageOut)
+                    required = @(Get-HpColorsRewriteClosureContract -ScriptName $scriptName)
+                    minBytes = 256
+                }
             }
-            Assert-HpColorsRewriteClosureOutput -SourcePath $scriptPath -OutputPath $closureOutput
-            Move-Item -LiteralPath $closureOutput -Destination $scriptPath -Force
-            $size = (Get-Item -LiteralPath $scriptPath).Length
-            Write-Host "  Closure ADVANCED OK -> $scriptName ($([math]::Round($size / 1KB, 1)) KB)" -ForegroundColor Green
+        )
+        foreach ($scriptPath in $scriptPaths) {
+            Move-Item -LiteralPath (Join-Path $WorkRoot "$(Split-Path -Leaf $scriptPath).closure-advanced.js") -Destination $scriptPath -Force
         }
     }
     finally {

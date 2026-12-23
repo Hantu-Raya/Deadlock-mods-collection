@@ -175,6 +175,9 @@ test('the staged suite runs once per identical inputs and again after any input 
   fs.mkdirSync(path.join(dir, 'tools', 'source2'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'tools', 'source2', 'index.js'), 'one');
   const withModule = key(stage, 'release'); assert.notEqual(withModule, without, 'tools/source2 is keyed');
+  fs.writeFileSync(path.join(dir, 'tools', 'closure.js'), 'one');
+  assert.notEqual(key(stage, 'release'), withModule, 'tools/closure.js is keyed');
+  fs.rmSync(path.join(dir, 'tools', 'closure.js'));
   fs.writeFileSync(path.join(dir, 'tools', 'source2', 'index.js'), 'two');
   assert.notEqual(key(stage, 'release'), withModule, 'a change in it is a new key');
   // Inputs outside the v3 tree that the suite reads: the repo ignore rules (git check-ignore in the

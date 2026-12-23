@@ -119,15 +119,15 @@ try {
     Set-Content -LiteralPath $externsPath -Value $closureExterns -Encoding ASCII
     $minified = Join-Path $stage $scriptRelative
     try {
-        & npx --yes google-closure-compiler --externs $externsPath --js (Join-Path $moduleSrc $scriptRelative) `
-            --compilation_level ADVANCED --language_out ECMASCRIPT_2020 --js_output_file $minified
-        if ($LASTEXITCODE -ne 0) { throw "Closure ADVANCED failed with exit code $LASTEXITCODE" }
+        Invoke-Closure -Jobs @(@{
+            source = Join-Path $moduleSrc $scriptRelative
+            output = $minified
+            externs = $externsPath
+            flags = @('--language_out', 'ECMASCRIPT_2020')
+            required = @('MercurialMagnumNotifier', 'upgrade_ethereal_bullets', 'BLOOD TRIBUTE', 'Schedule')
+        })
     } finally {
         Remove-Item -LiteralPath $externsPath -Force -ErrorAction SilentlyContinue
-    }
-    $minifiedText = Get-Content -LiteralPath $minified -Raw
-    foreach ($fragment in @('MercurialMagnumNotifier', 'upgrade_ethereal_bullets', 'BLOOD TRIBUTE', 'Schedule')) {
-        if (-not $minifiedText.Contains($fragment)) { throw "Closure output missing runtime fragment: $fragment" }
     }
     # The same behavior suite must pass against the shipped (minified) runtime.
     $env:NOTIFIER_RUNTIME_PATH = $minified
