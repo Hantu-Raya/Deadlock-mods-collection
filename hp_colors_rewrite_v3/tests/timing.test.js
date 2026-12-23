@@ -175,6 +175,7 @@ test('build.js writes <stage>/timing.json (steps, suite outcome, failure) and ti
         if (cmd === 'node') return { status: 0, stdout: '' };
         return { status: 1, stdout: '' };
       },
+      compilerLock: async () => async () => {},
       spawn: () => { throw new Error('stop at compile'); },
     };
     await assert.rejects(build.buildProject('v3', { skipDeploy: true, debug: true }, deps, root), /stop at compile/);

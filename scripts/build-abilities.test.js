@@ -184,7 +184,8 @@ function world(t, faults = {}) {
     newId: () => 'fixedid',
     log: m => { logs.push(String(m)); events.push('log ' + String(m)); },
     now: () => new Date(2026, 10, 13, 9, 5, 0).getTime(),
-    sleep: () => new Promise(resolve => setImmediate(resolve))
+    sleep: () => new Promise(resolve => setImmediate(resolve)),
+    compilerLock: async () => async () => {}
   };
   return { root, scripts, gamePak, citadel, tmp, deps, events, logs, spawnCalls, vpkTool, python, sevenZip };
 }
@@ -289,19 +290,19 @@ test('full build: steps in the wrapper order, outputs, cleanup and final table',
     'log [transform] apply_healthbar_status_overrides.py', 'py apply_healthbar_status_overrides.py abilities2.vdata',
     // pak02
     'log [transform] skip for abilities.vdata',
-    'log [compile] abilities', 'compile', 'log [WARN] Compiler exited -532462766 but output exists; continuing.',
+    'log [compile] abilities', 'compile',
     'inject abilities.vdata_c abilities.vdata', 'pack pak02_dir.vpk',
     // pak03
     'log [transform] active.py', 'py active.py abilities.vdata', 'log [verify] behavior enabled for abilities.vdata', 'verify True',
-    'log [compile] abilities', 'compile', 'log [WARN] Compiler exited -532462766 but output exists; continuing.',
+    'log [compile] abilities', 'compile',
     'inject abilities.vdata_c abilities.vdata', 'pack pak03_dir.vpk',
     // pak04
     'log [transform] passive.py', 'py passive.py abilities2.vdata',
-    'log [compile] abilities', 'compile', 'log [WARN] Compiler exited -532462766 but output exists; continuing.',
+    'log [compile] abilities', 'compile',
     'inject abilities2.vdata_c abilities2.vdata', 'pack pak04_dir.vpk',
     // pak05
     'log [transform] active_no_behavior.py', 'py active_no_behavior.py abilities.vdata', 'log [verify] behavior disabled for abilities.vdata', 'verify False',
-    'log [compile] abilities', 'compile', 'log [WARN] Compiler exited -532462766 but output exists; continuing.',
+    'log [compile] abilities', 'compile',
     'inject abilities.vdata_c abilities.vdata', 'pack pak05_dir.vpk',
     'log [archive] templete_11_13.7z', '7z templete_11_13.7z',
     'log [archive] filter_for_passive_and_active_items_yesBehaviour_11_13.7z', '7z filter_for_passive_and_active_items_yesBehaviour_11_13.7z',

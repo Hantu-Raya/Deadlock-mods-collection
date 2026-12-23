@@ -1,6 +1,6 @@
 'use strict';
 // The repo's Source 2 build module: from a source folder to a checked VPK. Every Node build uses it, none runs the
-// compiler, the packer or the viewer itself.
+// compiler, the packer or the viewer itself. PowerShell builds compile through compile.js.
 //
 //   const source2 = require('<repo>/tools/source2');
 //   await source2.buildVpk(source2.nodeDeps(), {
@@ -9,12 +9,14 @@
 //
 // A build with steps of its own in between (scripts/build-abilities.js) uses the parts: compile, pack, list,
 // checkContents, archive7z. findDeadlock finds the game; probeCompiler tells whether the compiler can start.
-// deps carries fs, spawn, spawnSync, env, platform, log, now and sleep, so tests run without the tools or the game.
+// One compile runs at a time on this PC (lock.js).
+// deps carries fs, spawn, spawnSync, env, platform, log, now, sleep and compilerLock, so tests run without the tools or the game.
 const fs = require('node:fs');
 const path = require('node:path');
 const childProcess = require('node:child_process');
 const { checkSpawn, outputLines } = require('./process');
 const { probeCompiler, compile } = require('./compiler');
+const { acquireCompilerLock } = require('./lock');
 const { pack, list, listFiles, checkContents, archive7z } = require('./vpk');
 const { findDeadlock } = require('./install');
 
@@ -32,6 +34,7 @@ function nodeDeps(extra = {}) {
     warn: message => console.warn(`WARNING: ${message}`),
     now: () => Date.now(),
     sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
+    compilerLock: acquireCompilerLock,
     ...extra
   };
 }

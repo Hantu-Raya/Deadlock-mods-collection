@@ -257,8 +257,7 @@ async function compileAbilities(deps, ctx, spec) {
     compiler: paths.compiler,
     source: paths.modSrc,
     logs: ctx.baselineDir,
-    outputs: ['scripts/abilities.vdata_c', 'scripts/abilities2.vdata_c'],
-    requireSummary: false
+    outputs: ['scripts/abilities.vdata_c', 'scripts/abilities2.vdata_c']
   });
   const r = deps.spawnSync(ctx.tools.python, [path.join(paths.modScripts, 'inject_stock_external_refs.py'), spec.compiledSource, path.join(paths.modScripts, spec.inputFile), ctx.stockVData], { stdio: 'inherit' });
   if (source2.checkSpawn(r, 'inject_stock_external_refs.py') !== 0) throw new Error(`External reference injection failed for ${spec.inputFile}`);
