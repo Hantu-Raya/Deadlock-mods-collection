@@ -22,10 +22,10 @@ const composedMenu = () => read(qollock.OUTPUTS.menu);
 const composedTopbar = () => read(qollock.OUTPUTS.topbar);
 const TOGGLE_DEBOUNCE_MS = 220, OPEN_GUARD_MS = 350; // QOLLOCK ui/window.js
 
-test('22b pin: the 4.1.1 (10 Dec hotfix) pak03 and zip hashes are pinned and vendored layouts fail closed on edits', t => {
+test('22b pin: the 4.1.1 (22 Dec hotfix) pak03 and zip hashes are pinned and vendored layouts fail closed on edits', t => {
   const { pin, menu, topbar } = qollock.readPin(root);
-  assert.equal(pin.pak03.sha256, '55b3ec400a18a1f52d3c755f60f2ee6dca200dab1b296aa3c37f7bf5934d833b');
-  assert.equal(pin.zip.sha256, '915178e0974f6824a5e3d275c3cbab12a9a0f473d2f96caa7eb3b40182a72bc6');
+  assert.equal(pin.pak03.sha256, '8c32bf26a597dec6af91a323b3fee31579c1dd1fc411272049a8837eabd10437');
+  assert.equal(pin.zip.sha256, '2f20f9b834f4b35fa4992af96a6fba53950d3b3734ebc7606b06d5aa184945e2');
   assert.match(menu, /id="QOLStorageBridge"/); assert.doesNotMatch(topbar, /<scripts/);
   assert.equal(countOf(menu, '$.HandleCustomizeCancel &amp;&amp; $.HandleCustomizeCancel()'), 2, 'QOLLOCK 4.1.1 root cancel and resume button consult its customize editor');
   assert.ok(pin.absent.includes('panorama/layout/unit_status_overlay_v2.vxml_c'), 'QOLLOCK ships no world unit-status layout');
@@ -40,7 +40,7 @@ test('22b composition: every pinned QOLLOCK include and id survives, every gener
   const { menu: pinnedMenu, topbar: pinnedTopbar } = qollock.readPin(root);
   const menu = composedMenu(), topbar = composedTopbar();
   const have = new Set(refs(menu));
-  // The 10 Dec hotfix menu carries 6905's snow sheet uncompiled; the composition compiles it (as the guard expects).
+  // The 4.1.1 hotfix menus (10 and 22 Dec) carry 6905's snow sheet uncompiled; the composition compiles it (as the guard expects).
   for (const ref of refs(pinnedMenu)) assert.ok(have.has(ref.replace(/\.vcss$/, '.vcss_c')), 'pinned menu ' + ref);
   for (const id of require(path.join(v3Root, 'tools/generate.js')).menuParts(v3Root).ids) assert.ok(have.has(id), 'generated ' + id);
   assert.equal(refs(menu).filter(ref => !ref.startsWith('s2r:')).length, new Set(refs(menu).filter(ref => !ref.startsWith('s2r:'))).size, 'ids unique');
