@@ -57,30 +57,6 @@ Object.prototype.verticalAlign;
     return $Path
 }
 
-function Assert-ClosureOutput {
-    param(
-        [Parameter(Mandatory = $true)][string]$Path,
-        [Parameter(Mandatory = $true)][int64]$MinBytes,
-        [Parameter(Mandatory = $true)][string[]]$RequiredFragments
-    )
-
-    if (-not (Test-Path -LiteralPath $Path)) {
-        throw "Compressed script not found after Closure ADVANCED run: $Path"
-    }
-    $scriptInfo = Get-Item -LiteralPath $Path
-    if ($scriptInfo.Length -lt $MinBytes) {
-        throw "Closure ADVANCED output is suspiciously small: $($scriptInfo.Length) bytes at $Path"
-    }
-    $content = Get-Content -LiteralPath $Path -Raw
-    foreach ($fragment in $RequiredFragments) {
-        if (-not $content.Contains($fragment)) {
-            throw "Closure ADVANCED output is missing required runtime fragment: $fragment"
-        }
-    }
-    return $scriptInfo
-}
-
-
 function Remove-RepoChild {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
@@ -121,36 +97,16 @@ $queueCostCheck = Join-Path $modSrc 'scripts\validate-queue-costs.js'
 if ($LASTEXITCODE -ne 0) { throw "Queue cost check failed on readable source (exit $LASTEXITCODE)" }
 
 $closureExterns = New-RecentPurchaseClosureExterns -Path (Join-Path $stagingSrc 'closure-externs.js')
-$closureArgs = @(
-    '--yes'
-    'google-closure-compiler'
-    '--externs'
-    $closureExterns
-    '--js'
-    $sourceScript
-    '--compilation_level'
-    'ADVANCED'
-    '--js_output_file'
-    $compressedScript
-)
-
-& npx @closureArgs
-if ($LASTEXITCODE -ne 0) {
-    throw "Closure ADVANCED failed with exit code $LASTEXITCODE"
-}
-
-$sourceInfo = Get-Item -LiteralPath $sourceScript
-$scriptInfo = Assert-ClosureOutput -Path $compressedScript -MinBytes 1024 -RequiredFragments @(
-    '$.Schedule',
-    'RecentPurchaseTotalCostLabel',
-    'RecentPurchaseDeficitLabel',
-    'CitadelChatInputSubmitted',
-    'Need '
-)
+Invoke-Closure -Jobs @(@{
+    source = $sourceScript
+    output = $compressedScript
+    externs = $closureExterns
+    minBytes = 1024
+    required = @('$.Schedule', 'RecentPurchaseTotalCostLabel', 'RecentPurchaseDeficitLabel', 'CitadelChatInputSubmitted', 'Need ')
+})
 Remove-Item -LiteralPath $closureExterns -Force
 & node $queueCostCheck $compressedScript
 if ($LASTEXITCODE -ne 0) { throw "Queue cost check failed on Closure output (exit $LASTEXITCODE)" }
-Write-Host "  Closure ADVANCED OK -> $compressedScript ($([math]::Round($sourceInfo.Length / 1KB, 1)) KB -> $([math]::Round($scriptInfo.Length / 1KB, 1)) KB)" -ForegroundColor Green
 
 # -- Step 2: Compile --------------------------------------------------------------
 Write-Host "`n[2/4] Compiling recent_purchase..." -ForegroundColor Cyan

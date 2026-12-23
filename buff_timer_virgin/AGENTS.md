@@ -187,7 +187,7 @@ The wrapper runs these steps:
 
 1. Run all five validators.
 2. Stage `panorama/` in `buff_timer_virgin_closure/` and strip the `// TEST_EXPORTS_BEGIN` … `// TEST_EXPORTS_END` block from both scripts. The markers are required, and the build fails if they are missing.
-3. Run `npx --yes google-closure-compiler` in ADVANCED mode separately for `rejuvnbufftimer.js` and `bt_minimap_settings.js`, each with its own generated externs. Fail on a nonzero exit or any `WARNING - ` line, and assert the handler names, store URL, host ID, layout path and contract classes survive. Then run `validate-closure-layout.js` on the two minified scripts.
+3. Run Closure ADVANCED (`Invoke-Closure`, the repo's pinned `tools/closure.js`) for `rejuvnbufftimer.js` and `bt_minimap_settings.js`, each with its own generated externs. Fail on a nonzero exit or any `WARNING - ` line, and assert the handler names, store URL, host ID, layout path and contract classes survive. Then run `validate-closure-layout.js` on the two minified scripts.
 4. Compile the eleven assets with `sr2compiler/New folder.exe`: two scripts, five layouts (`hud_minimap`, `bt_minimap_settings` and the three timer layouts) and four stylesheets (`hud_timer`, `buff_claim`, `bt_minimap_arrows`, `bt_minimap_settings`).
 5. Pack pak98 with `vpkeditcli.exe`, then assert that the eleven assets are present and that the validator scripts, `hud.vxml_c`, `bt_claim_overlay.vxml_c` and `hud_minimap.vcss_c` are not.
 6. Deploy to `pak98_dir.vpk` in the installed game's `citadel\addons` (found by `Get-DeadlockAddonsPath`; override with `$env:DEADLOCK_DIR`), unless `-SkipDeploy` is passed.

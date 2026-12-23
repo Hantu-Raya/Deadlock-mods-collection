@@ -85,6 +85,7 @@ const RULES = [
   { match: at('tools/lib/showrank-carrier.js'), tests: ['build-tool', 'doctor'] },
   // The repo's build module, outside the lanes (its own suite: node --test tools/source2/source2.test.js).
   { match: /^tools\/source2\//, tests: ['build-tool', 'doctor', 'logscan'] },
+  { match: /^tools\/closure\.js$/, tests: ['stage-scripts', 'logging'] },
   { match: at('tools/dev.js'), tests: ['dev-loop'] },
   { match: at('tools/logscan.js'), tests: ['logscan'] },
   { match: at('tools/timing.js'), tests: ['timing'] },

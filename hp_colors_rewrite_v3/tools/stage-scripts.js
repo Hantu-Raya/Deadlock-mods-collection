@@ -1,13 +1,11 @@
 #!/usr/bin/env node
 'use strict';
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const { exec } = require('node:child_process');
-const { promisify } = require('node:util');
+const { minifyAll } = require('../../tools/closure');
 
-// Release builds run Closure ADVANCED, the same npx compiler as the repo's other Closure lanes.
+// Release builds run Closure ADVANCED through the repo's tools/closure.js (pinned version, output checks).
 // Filter that keeps ADVANCED from breaking the runtime:
 // 1. Every identifier-shaped word in the script is declared as an extern property, so no property is
 //    ever renamed. Engine panel APIs, $.HPColors* entry points called from XML, JSON wire/record keys and
@@ -17,9 +15,8 @@ const { promisify } = require('node:util');
 // 3. Named callback expressions (`, function rendererTick(`) keep their name through
 //    Object.defineProperty, because ADVANCED drops function-expression names. VM tests and console stacks
 //    identify scheduled jobs by that name. Cost: one defineProperty per $.Schedule of those 7 callbacks.
-// 4. Output checks: it parses; every $.Name the source uses and every UPPER_CASE string constant
+// 4. Output checks beside the shared ones: every $.Name the source uses and every UPPER_CASE string constant
 //    (message magics, codes) survive. The build then runs the full VM suite on this output.
-const CLOSURE = 'google-closure-compiler@20261011.0.0';
 const PANORAMA_GLOBALS = ['$', 'GameUI', 'Game', 'GameEvents', 'Players', 'Entities', 'Abilities', 'Items', 'Buffs'];
 
 function closureExterns(text) {
@@ -65,56 +62,31 @@ function keepCallbackNames(text) {
   return out + text.slice(from);
 }
 
-function closureCheck(relative, source, output) {
-  new vm.Script(output, { filename: relative });
+function requiredNames(source) {
   const required = new Set();
   for (const match of source.matchAll(/\$\.([A-Za-z_][A-Za-z0-9_]*)/g)) required.add(match[1]);
   for (const match of source.matchAll(/["']([A-Z][A-Z0-9_]{5,})["']/g)) required.add(match[1]);
-  for (const name of required) if (!output.includes(name)) throw new Error('Closure output for ' + relative + ' dropped required name ' + name);
+  return [...required];
 }
 
-// One Closure run. All its files (externs, the named input, the output) sit beside this script only, so
-// runs for different scripts share nothing.
-async function minify(root, { file, text }) {
-  const relative = path.relative(root, file).replace(/\\/g, '/');
-  const externs = file + '.externs', output = file + '.closure';
-  fs.writeFileSync(externs, closureExterns(text), 'utf8');
-  const named = keepCallbackNames(text);
-  new vm.Script(named, { filename: relative });
-  fs.writeFileSync(file, named, 'utf8');
+// Minifies the staged scripts in place. All files of one script (externs, the named input, the output) sit beside it only.
+async function minifyStage(root, scripts) {
+  const jobs = scripts.map(({ file, text }) => {
+    const relative = path.relative(root, file).replace(/\\/g, '/');
+    const named = keepCallbackNames(text);
+    new vm.Script(named, { filename: relative });
+    fs.writeFileSync(file, named, 'utf8');
+    fs.writeFileSync(file + '.externs', closureExterns(text), 'utf8');
+    return { source: file, output: file + '.closure', externs: file + '.externs', required: requiredNames(text),
+      flags: ['--language_in', 'ECMASCRIPT_NEXT', '--language_out', 'ECMASCRIPT_2020', '--rewrite_polyfills=false', '--warning_level', 'QUIET'] };
+  });
   try {
-    // One shell command: npx is a .cmd shim on Windows. Paths are quoted; they come from our own stage walk.
-    const { stderr } = await promisify(exec)(['npx --yes', CLOSURE, '--compilation_level ADVANCED --language_in ECMASCRIPT_NEXT',
-      '--language_out ECMASCRIPT_2020 --rewrite_polyfills=false --warning_level QUIET',
-      '--externs "' + externs + '"', '--js "' + file + '"', '--js_output_file "' + output + '"'].join(' '),
-    { maxBuffer: 16 * 1024 * 1024 });
-    process.stderr.write(stderr);
-    const minified = fs.readFileSync(output, 'utf8');
-    closureCheck(relative, text, minified);
-    fs.writeFileSync(file, minified, 'utf8');
-    return { before: Buffer.byteLength(text), after: Buffer.byteLength(minified) };
+    const sizes = await minifyAll(jobs);
+    for (const { source, output } of jobs) fs.copyFileSync(output, source);
+    return scripts.map(({ text }, i) => ({ before: Buffer.byteLength(text), after: sizes[i].after }));
   } finally {
-    fs.rmSync(externs, { force: true }); fs.rmSync(output, { force: true });
+    for (const { output, externs } of jobs) { fs.rmSync(externs, { force: true }); fs.rmSync(output, { force: true }); }
   }
-}
-
-// Most of a small script's Closure time is npx/npm startup, so the runs overlap. The first runs alone, so
-// that a cold npx cache is filled once instead of by several npm installs at the same time. Every started
-// run finishes (and removes its temporary files) before the first failure in script order is thrown.
-async function minifyAll(root, scripts) {
-  const results = [];
-  let next = 0;
-  const run = async () => {
-    const index = next++;
-    try { results[index] = { value: await minify(root, scripts[index]) }; }
-    catch (error) { results[index] = { error }; next = scripts.length; }
-  };
-  if (scripts.length) await run();
-  const worker = async () => { while (next < scripts.length) await run(); };
-  await Promise.all(Array.from({ length: Math.min(8, os.availableParallelism()) }, worker));
-  const failed = results.find(result => result && result.error);
-  if (failed) throw failed.error;
-  return results.map(result => result.value);
 }
 
 async function main(args) {
@@ -154,7 +126,7 @@ async function main(args) {
   });
   for (const { file, text } of transformed) fs.writeFileSync(file, text, 'utf8');
   let before = 0, after = 0;
-  if (flag === '--minify') for (const sizes of await minifyAll(root, transformed)) { before += sizes.before; after += sizes.after; }
+  if (flag === '--minify') for (const sizes of await minifyStage(root, transformed)) { before += sizes.before; after += sizes.after; }
   console.log('HPV3 stage scripts: ' + files.length + ' transformed (' + (debug ? 'debug' : 'release') + ')' +
     (flag === '--minify' ? '; Closure ADVANCED ' + before + ' -> ' + after + ' bytes' : ''));
 }

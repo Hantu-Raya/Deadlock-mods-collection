@@ -211,23 +211,13 @@ function Invoke-BarebonesClosureMinification {
         }
         [System.IO.File]::WriteAllLines($externsPath, $externs, [System.Text.UTF8Encoding]::new($false))
 
-        & npx --yes google-closure-compiler --js $SourcePath --js_output_file $minifiedPath --externs $externsPath --compilation_level ADVANCED --language_in ECMASCRIPT5 --language_out ECMASCRIPT5 --warning_level QUIET
-        if ($LASTEXITCODE -ne 0) { throw "Closure Compiler failed with exit code $LASTEXITCODE" }
-
-        if (-not (Test-Path -LiteralPath $minifiedPath)) {
-            throw "Closure Compiler did not produce minified runtime: $minifiedPath"
-        }
-        $readableBytes = (Get-Item -LiteralPath $SourcePath).Length
-        $minifiedBytes = (Get-Item -LiteralPath $minifiedPath).Length
-        if ($minifiedBytes -lt 512) {
-            throw "Closure Compiler output is implausibly small: $minifiedBytes bytes"
-        }
-        if ($minifiedBytes -ge $readableBytes) {
-            throw "Closure Compiler output was not smaller than readable source: $minifiedBytes >= $readableBytes bytes"
-        }
-
-        & node --check $minifiedPath
-        if ($LASTEXITCODE -ne 0) { throw "Closure Compiler output has invalid JavaScript syntax" }
+        Invoke-Closure -Jobs @(@{
+            source = $SourcePath
+            output = $minifiedPath
+            externs = $externsPath
+            flags = @('--language_in', 'ECMASCRIPT5', '--language_out', 'ECMASCRIPT5', '--warning_level', 'QUIET')
+            minBytes = 512
+        })
         $minifiedSource = [System.IO.File]::ReadAllText($minifiedPath)
         foreach ($dynamicLookupKey in $dynamicLookupKeys) {
             $objectKeyPattern = '(?:\{|,)\s*(?:"|'')?' + [regex]::Escape($dynamicLookupKey) + '(?:"|'')?:'

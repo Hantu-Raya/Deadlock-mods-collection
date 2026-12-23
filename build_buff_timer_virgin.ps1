@@ -169,31 +169,6 @@ Object.prototype.hittest;
     return $Path
 }
 
-function Assert-ClosureOutput {
-    param(
-        [Parameter(Mandatory = $true)][string]$Path,
-        [Parameter(Mandatory = $true)][int64]$MinBytes,
-        [Parameter(Mandatory = $true)][string[]]$RequiredFragments
-    )
-
-    if (-not (Test-Path $Path)) {
-        throw "Compressed script not found after Closure ADVANCED run: $Path"
-    }
-    $scriptInfo = Get-Item $Path
-    if ($scriptInfo.Length -lt $MinBytes) {
-        throw "Closure ADVANCED output is suspiciously small: $($scriptInfo.Length) bytes at $Path"
-    }
-    $content = Get-Content -Path $Path -Raw
-    foreach ($fragment in $RequiredFragments) {
-        if (-not $content.Contains($fragment)) {
-            throw "Closure ADVANCED output is missing required runtime fragment: $fragment"
-        }
-    }
-    return $scriptInfo
-}
-
-
-
 # Clean rebuild: remove stale compiled output and previous pack artifacts.
 Remove-TreeUnderRoot -Path $modCompiled -RootPath $root -ExpectedLeaf 'buff_timer_virgin_compiled'
 Remove-TreeUnderRoot -Path $closureSrc -RootPath $root -ExpectedLeaf 'buff_timer_virgin_closure'
@@ -251,99 +226,58 @@ foreach ($script in @($compressedScript, $compressedSettingsScript)) {
 }
 
 $closureOutput = "$compressedScript.closure.js"
-
-
 $closureExterns = New-BuffTimerClosureExterns -Path (Join-Path $closureSrc 'closure-externs.js')
-$closureArgs = @(
-    '--yes'
-    'google-closure-compiler'
-    '--externs'
-    $closureExterns
-    '--js'
-    $compressedScript
-    '--compilation_level'
-    'ADVANCED'
-    '--js_output_file'
-    $closureOutput
-)
-
-$timerClosureArgs = $closureArgs
 $settingsOutput = "$compressedSettingsScript.closure.js"
 $settingsExterns = New-BuffSettingsClosureExterns -Path (Join-Path $closureSrc 'settings-closure-externs.js')
-$settingsClosureArgs = @(
-    '--yes'
-    'google-closure-compiler'
-    '--externs'
-    $settingsExterns
-    '--js'
-    $compressedSettingsScript
-    '--compilation_level'
-    'ADVANCED'
-    '--js_output_file'
-    $settingsOutput
+Invoke-Closure -Jobs @(
+    @{
+        source = $compressedScript
+        output = $closureOutput
+        externs = $closureExterns
+        noWarnings = $true
+        minBytes = 8192
+        required = @(
+            '$.Schedule',
+            'RejuvTime',
+            'BuffTime',
+            'bt_timer_gen',
+            'bt_linger_prev',
+            'TimerOverlayFrame',
+            'MinimapGlowClip',
+            'BTLingerLayer',
+            'BTTimerDock',
+            'minimap_persp',
+            'HudMinimapContainer',
+            'file://{resources}/layout/bt_timer_overlay.xml',
+            'file://{resources}/layout/bt_minimap_glow.xml',
+            'file://{resources}/layout/bt_linger_layer.xml'
+        )
+    }
+    @{
+        source = $compressedSettingsScript
+        output = $settingsOutput
+        externs = $settingsExterns
+        noWarnings = $true
+        minBytes = 4096
+        required = @(
+            'https://hantu-raya.github.io/hpv2-store/bt/',
+            'BTS1:',
+            'onvaluechanged',
+            'BTSpectrum',
+            'BTPreset',
+            'ontextentrysubmit',
+            'DropInputFocus',
+            'BTMinimapSettingsHost',
+            'file://{resources}/layout/bt_minimap_settings.xml',
+            'bt-linger-off',
+            'bt-glow-off',
+            'bt_settings_gen'
+        )
+    }
 )
-# The two scripts compile independently, so both Closure runs go at once.
-$closureResults = @(Invoke-NativeParallel -Commands @(
-    @{ FilePath = 'npx'; Arguments = $timerClosureArgs }
-    @{ FilePath = 'npx'; Arguments = $settingsClosureArgs }
-))
-
-$closureLog = $closureResults[0].Output
-$closureExitCode = $closureResults[0].ExitCode
-$closureLog | ForEach-Object { Write-Host $_ }
-if ($closureExitCode -ne 0) {
-    throw "Timer Closure ADVANCED failed with exit code $closureExitCode"
-}
-if ($closureLog -match 'WARNING - ') {
-    throw "Timer Closure ADVANCED reported warnings (must be 0)"
-}
 Move-Item -LiteralPath $closureOutput -Destination $compressedScript -Force
-
-$scriptInfo = Assert-ClosureOutput -Path $compressedScript -MinBytes 8192 -RequiredFragments @(
-    '$.Schedule',
-    'RejuvTime',
-    'BuffTime',
-    'bt_timer_gen',
-    'bt_linger_prev',
-    'TimerOverlayFrame',
-    'MinimapGlowClip',
-    'BTLingerLayer',
-    'BTTimerDock',
-    'minimap_persp',
-    'HudMinimapContainer',
-    'file://{resources}/layout/bt_timer_overlay.xml',
-    'file://{resources}/layout/bt_minimap_glow.xml',
-    'file://{resources}/layout/bt_linger_layer.xml'
-)
-Remove-Item -LiteralPath $closureExterns -Force
-Write-Host "  Closure ADVANCED OK -> $compressedScript ($([math]::Round($scriptInfo.Length / 1KB, 1)) KB)" -ForegroundColor Green
-
-$closureLog = $closureResults[1].Output
-$closureExitCode = $closureResults[1].ExitCode
-$closureLog | ForEach-Object { Write-Host $_ }
-if ($closureExitCode -ne 0) {
-    throw "Settings Closure ADVANCED failed with exit code $closureExitCode"
-}
-if ($closureLog -match 'WARNING - ') {
-    throw "Settings Closure ADVANCED reported warnings (must be 0)"
-}
 Move-Item -LiteralPath $settingsOutput -Destination $compressedSettingsScript -Force
-$settingsInfo = Assert-ClosureOutput -Path $compressedSettingsScript -MinBytes 4096 -RequiredFragments @(
-    'https://hantu-raya.github.io/hpv2-store/bt/',
-    'BTS1:',
-    'onvaluechanged',
-    'BTSpectrum',
-    'BTPreset',
-    'ontextentrysubmit',
-    'DropInputFocus',
-    'BTMinimapSettingsHost',
-    'file://{resources}/layout/bt_minimap_settings.xml',
-    'bt-linger-off',
-    'bt-glow-off',
-    'bt_settings_gen'
-)
-Remove-Item -LiteralPath $settingsExterns -Force
-Write-Host "  Closure ADVANCED OK -> $compressedSettingsScript ($([math]::Round($settingsInfo.Length / 1KB, 1)) KB)" -ForegroundColor Green
+Remove-Item -LiteralPath $closureExterns, $settingsExterns -Force
 # The shipped (renamed) scripts must still place, edit, save and restore the movable widgets.
 $closureLayoutValidator = Join-Path $root 'buff_timer_virgin\scripts\validate-closure-layout.js'
 & node $closureLayoutValidator (Split-Path -Parent $compressedScript)
