@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $root 'scripts\source2_package_pipeline.ps1')
 if (-not $AddonsDir) { $AddonsDir = Get-DeadlockAddonsPath }
-if (-not $SkipDeploy -and -not $AddonsDir) { throw 'Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder' }
+if (-not $SkipDeploy -and -not $AddonsDir) { throw 'Deadlock not found in any Steam library; set DEADLOCK_DIR to its folder' }
 $modSrc = Join-Path $root 'recent_purchase'
 $modCompiled = Join-Path $root 'recent_purchase_compiled'
 $stagingSrc = Join-Path $root 'recent_purchase_terser'
@@ -131,12 +131,7 @@ if ($SkipDeploy) {
     Write-Host "`n[4/4] Deploy skipped (-SkipDeploy)." -ForegroundColor Yellow
 } else {
     Write-Host "`n[4/4] Deploying to Deadlock addons..." -ForegroundColor Cyan
-    if (-not (Test-Path -LiteralPath $AddonsDir)) {
-        throw "Destination folder not found: $AddonsDir"
-    }
-    $vpkDest = Join-Path $AddonsDir 'pak81_dir.vpk'
-    Copy-Item -LiteralPath $vpkOut -Destination $vpkDest -Force
-    Write-Host "  Deployed OK -> $vpkDest" -ForegroundColor Green
+    Install-Pak -Path $vpkOut -Folder $AddonsDir
 }
 
 Write-Host "`nDone!" -ForegroundColor Yellow

@@ -8,7 +8,7 @@
 //     outputs: ['panorama/scripts/x.vjs_c', ...], forbidden: ['.js'], label: 'pakNN' });
 //
 // A build with steps of its own in between (scripts/build-abilities.js) uses the parts: compile, pack, list,
-// checkContents, archive7z. findDeadlock finds the game; probeCompiler tells whether the compiler can start.
+// checkContents. writeArchive and install (publish.js) make the release .7z and put a pak into the game. findDeadlock finds the game; probeCompiler tells whether the compiler can start.
 // One compile runs at a time on this PC (lock.js).
 // deps carries fs, spawn, spawnSync, env, platform, log, now, sleep and compilerLock, so tests run without the tools or the game.
 const fs = require('node:fs');
@@ -17,7 +17,8 @@ const childProcess = require('node:child_process');
 const { checkSpawn, outputLines } = require('./process');
 const { probeCompiler, compile } = require('./compiler');
 const { acquireCompilerLock } = require('./lock');
-const { pack, list, listFiles, checkContents, archive7z } = require('./vpk');
+const { pack, list, listFiles, checkContents } = require('./vpk');
+const { writeArchive, install, deadlockRunning, findSevenZip } = require('./publish');
 const { findDeadlock } = require('./install');
 
 const REPO = path.resolve(__dirname, '..', '..');
@@ -93,6 +94,7 @@ async function buildVpk(deps, { source, vpk, logs, outputs, forbidden = [], raw 
 
 module.exports = {
   buildVpk, nodeDeps, toolPaths, findTool, findTools,
-  compile, pack, list, checkContents, archive7z,
+  compile, pack, list, checkContents,
+  writeArchive, install, deadlockRunning, findSevenZip,
   findDeadlock, probeCompiler, checkSpawn, outputLines
 };

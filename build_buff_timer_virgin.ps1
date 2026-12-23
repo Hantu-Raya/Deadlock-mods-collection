@@ -15,7 +15,6 @@ $vpkeditcli = Get-RepoToolPath -ToolName 'vpkeditcli.exe' -Candidates @(
 )
 $vpkOut = Join-Path $root 'pak98_dir.vpk'
 $addonsDir = Get-DeadlockAddonsPath
-$vpkDest = if ($addonsDir) { Join-Path $addonsDir 'pak98_dir.vpk' } else { $null }
 $timerScriptRelative = 'panorama\scripts\rejuvnbufftimer.js'
 $settingsScriptRelative = 'panorama\scripts\bt_minimap_settings.js'
 
@@ -346,12 +345,6 @@ if ($SkipDeploy) {
 
 # [4/4] Deploy
 Write-Host "`n[4/4] Deploying to Deadlock addons..." -ForegroundColor Cyan
-if (-not $vpkDest) { throw "Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder" }
-$destDir = Split-Path $vpkDest -Parent
-if (-not (Test-Path $destDir)) {
-    throw "Destination folder not found: $destDir"
-}
-Copy-Item -Path $vpkOut -Destination $vpkDest -Force
-Write-Host "  Deployed OK -> $vpkDest" -ForegroundColor Green
+Install-Pak -Path $vpkOut -Folder $addonsDir
 
 Write-Host "`nDone! Launch Deadlock to test." -ForegroundColor Yellow

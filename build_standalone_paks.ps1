@@ -20,13 +20,10 @@ $vpkeditcli = Join-Path $root "passive_items_mod\compiler\vpkeditcli.exe"
 if (-not (Test-Path -LiteralPath $vpkeditcli)) {
     $vpkeditcli = Join-Path $root "vpk cli\vpkeditcli.exe"
 }
-$sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
-if (-not $sevenZip) {
-    $sevenZip = "C:\Program Files\7-Zip\7z.exe"
-}
 . (Join-Path $root 'scripts\source2_package_pipeline.ps1')
-if (-not $AddonsPath) { $AddonsPath = Get-DeadlockAddonsPath }
-$addons = $AddonsPath
+# The .7z files go beside the installed pak; without a deploy to dist\, not into the game.
+$addons = if ($AddonsPath) { $AddonsPath } elseif ($SkipDeploy) { Join-Path $root 'dist' } else { Get-DeadlockAddonsPath }
+if (-not $addons) { throw 'Deadlock not found in any Steam library; set DEADLOCK_DIR to its folder' }
 $dateTag = Get-Date -Format 'MM_dd'
 
 $pakSpecs = @(
@@ -180,73 +177,8 @@ function Pack-StandaloneVpk {
 }
 
 # Get-FileHash is unavailable in some Windows PowerShell installs.
-function Get-Sha256 {
-    param([Parameter(Mandatory = $true)][string]$Path)
-    $sha256 = [System.Security.Cryptography.SHA256]::Create()
-    $stream = [System.IO.File]::OpenRead($Path)
-    try { ([System.BitConverter]::ToString($sha256.ComputeHash($stream))).Replace('-', '') }
-    finally { $stream.Dispose(); $sha256.Dispose() }
-}
-
-# Replaces addons\<PakName> with the fresh build. The previous copy is kept as
-# a single rolling <PakName>.backup; Deadlock only loads pakNN_dir.vpk names.
-function Deploy-StandaloneVpk {
-    param([Parameter(Mandatory = $true)][hashtable]$Spec)
-
-    $destination = Join-Path $addons $Spec.PakName
-    Write-Host "[deploy] $($Spec.Id) -> $destination" -ForegroundColor Cyan
-    try {
-        if (Test-Path -LiteralPath $destination) {
-            Copy-Item -LiteralPath $destination -Destination "$destination.backup" -Force
-        }
-        Copy-Item -LiteralPath $Spec.VpkOut -Destination $destination -Force
-    } catch {
-        throw "Could not replace $destination (close Deadlock if it is running): $($_.Exception.Message)"
-    }
-
-    if ((Get-Sha256 -Path $Spec.VpkOut) -ne (Get-Sha256 -Path $destination)) {
-        throw "Deployed $($Spec.PakName) does not match the build output"
-    }
-    Write-Host "  Deployed OK ($((Get-Item -LiteralPath $destination).Length) bytes)" -ForegroundColor Green
-}
-
-function Compress-StandaloneVpk {
-    param([Parameter(Mandatory = $true)][hashtable]$Spec)
-
-    $archivePath = Join-Path $addons $Spec.ArchiveName
-    $archiveStage = Join-Path $root ("_standalone_archive_" + $Spec.Id)
-
-    Remove-TreeUnderRoot -Path $archiveStage -RootPath $root
-    New-Item -ItemType Directory -Path $archiveStage -Force | Out-Null
-    Copy-Item -LiteralPath $Spec.VpkOut -Destination (Join-Path $archiveStage $Spec.PakName) -Force
-
-    if (Test-Path -LiteralPath $archivePath) {
-        Remove-Item -LiteralPath $archivePath -Force
-    }
-
-    Write-Host "[archive] $($Spec.ArchiveName)" -ForegroundColor Cyan
-    Push-Location -LiteralPath $archiveStage
-    try {
-        & $sevenZip a -t7z $archivePath ".\*" -mx=9 -bso0 -bsp0
-        if ($LASTEXITCODE -ne 0) {
-            throw "7z failed for $($Spec.Id) with exit code $LASTEXITCODE"
-        }
-    } finally {
-        Pop-Location
-    }
-
-    Require-Path -Path $archivePath -Label $Spec.ArchiveName
-    if (-not $KeepStaging) {
-        Remove-TreeUnderRoot -Path $archiveStage -RootPath $root
-    }
-
-    return $archivePath
-}
-
 Require-Path -Path $compiler -Label "sr2compiler wrapper"
 Require-Path -Path $vpkeditcli -Label "vpkeditcli.exe"
-Require-Path -Path $sevenZip -Label "7z.exe"
-Require-Path -Path $addons -Label "Deadlock addons folder"
 
 $selectedSpecs = if ($Variant -eq "all") {
     $pakSpecs
@@ -261,9 +193,11 @@ foreach ($spec in $selectedSpecs) {
     Stage-CompiledOutput -Spec $spec
     Pack-StandaloneVpk -Spec $spec
     if ($spec.Deploy -and -not $SkipDeploy) {
-        Deploy-StandaloneVpk -Spec $spec
+        Install-Pak -Path $spec.VpkOut -Folder $addons -Name $spec.PakName
     }
-    $archives += Compress-StandaloneVpk -Spec $spec
+    $archive = Join-Path $addons $spec.ArchiveName
+    Write-ReleaseArchive -Archive $archive -Root (Split-Path -Parent $spec.VpkOut) -Entries (Split-Path -Leaf $spec.VpkOut)
+    $archives += $archive
 }
 
 if (-not $KeepStaging) {

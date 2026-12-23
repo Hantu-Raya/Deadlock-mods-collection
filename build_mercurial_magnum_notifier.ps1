@@ -13,13 +13,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 . (Join-Path $root 'scripts\source2_package_pipeline.ps1')
-if (-not $AddonsPath) { $AddonsPath = Get-DeadlockAddonsPath }
-if (-not $AddonsPath) {
-    # Without an installed game a -SkipDeploy build still needs a folder for its .7z archive.
-    if (-not $SkipDeploy) { throw 'Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder' }
-    $AddonsPath = Join-Path $root 'dist'
-    New-Item -ItemType Directory -Force -Path $AddonsPath | Out-Null
-}
+# The .7z goes beside the installed pak; without a deploy to dist\, not into the game.
+$archiveDir = if ($AddonsPath) { $AddonsPath } elseif ($SkipDeploy) { Join-Path $root 'dist' } else { Get-DeadlockAddonsPath }
+if (-not $archiveDir) { throw 'Deadlock not found in any Steam library; set DEADLOCK_DIR to its folder' }
 
 $moduleSrc = Join-Path $root 'mercurial_magnum_notifier'
 $variantStyles = Join-Path $root "$Variant\panorama\styles"
@@ -29,7 +25,6 @@ $stageCompiled = Join-Path $root "${stageLeaf}_compiled"
 $compiledLeaf = "${Variant}_mercurial_magnum_notifier_compiled"
 $compiled = Join-Path $root $compiledLeaf
 $vpkOut = Join-Path $root $PakName
-$destination = Join-Path $AddonsPath $PakName
 $scriptRelative = 'panorama\scripts\mercurial_magnum_notifier.js'
 $compiler = Join-Path $root 'sr2compiler\New folder.exe'
 $packer = Get-RepoToolPath -ToolName 'vpkeditcli.exe' -Candidates @(
@@ -41,10 +36,8 @@ $viewer = Get-RepoToolPath -ToolName 'Source2Viewer-CLI.exe' -Candidates @(
     (Join-Path $root '.tmp\vrf-cli-19.2\Source2Viewer-CLI.exe'),
     (Join-Path $root '.tmp\source2viewer-cli\Source2Viewer-CLI.exe')
 )
-$sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue).Source
-if (-not $sevenZip) { $sevenZip = 'C:\Program Files\7-Zip\7z.exe' }
 # Both variants pack the same pak99_dir.vpk, so each run archives its own copy.
-$archivePath = Join-Path $AddonsPath "mercurial_magnum_notifier_${Variant}_$(Get-Date -Format 'MM_dd').7z"
+$archivePath = Join-Path $archiveDir "mercurial_magnum_notifier_${Variant}_$(Get-Date -Format 'MM_dd').7z"
 $assets = @(
     'panorama/images/blood_tribute/upgrade_blood_tribute.vtex_c',
     'panorama/images/mercurial_magnum/upgrade_ethereal_bullets.vtex_c',
@@ -87,7 +80,7 @@ function Get-Sha256 {
     finally { $stream.Dispose(); $sha256.Dispose() }
 }
 
-foreach ($path in @($moduleSrc, $variantStyles, $compiler, $sevenZip)) {
+foreach ($path in @($moduleSrc, $variantStyles, $compiler)) {
     if (-not (Test-Path -LiteralPath $path)) { throw "Required input missing: $path" }
 }
 
@@ -166,26 +159,10 @@ try {
 }
 
 # -- Archive (pak99_dir.vpk at the archive root, like the other dated releases) --
-if (-not (Test-Path -LiteralPath $AddonsPath)) { throw "Deadlock addons folder missing: $AddonsPath" }
-if (Test-Path -LiteralPath $archivePath) { Remove-Item -LiteralPath $archivePath -Force }
-& $sevenZip a -t7z $archivePath $vpkOut -mx=9 -bso0 -bsp0
-if ($LASTEXITCODE -ne 0) { throw "7z failed with exit code $LASTEXITCODE" }
-Write-Host "  Archive -> $archivePath" -ForegroundColor Green
+Write-ReleaseArchive -Archive $archivePath -Root $root -Entries $PakName
 
-# -- 5. Deploy (backup beside the target, then hash-verify) ----------------------
+# -- 5. Deploy --
 if ($SkipDeploy) { return }
-Write-Host "`n[5/5] Deploying to $destination..." -ForegroundColor Cyan
-if (-not (Test-Path -LiteralPath $AddonsPath)) { throw "Deadlock addons folder missing: $AddonsPath" }
-if (Get-Process -Name 'deadlock', 'project8' -ErrorAction SilentlyContinue) {
-    Write-Host '  [WARN] Deadlock is running; restart it after deploy to load the new VPK.' -ForegroundColor Yellow
-}
-if (Test-Path -LiteralPath $destination) {
-    $backup = "$destination.backup_$(Get-Date -Format 'yyyyMMdd_HHmmssfff')"
-    Copy-Item -LiteralPath $destination -Destination $backup
-    Write-Host "  Backup -> $backup"
-}
-Copy-Item -LiteralPath $vpkOut -Destination $destination -Force
-$hashes = @($vpkOut, $destination) | ForEach-Object { Get-Sha256 -Path $_ }
-if ($hashes[0] -ne $hashes[1]) { throw "Deployed $PakName hash mismatch" }
-Write-Host "  Deployed OK ($((Get-Item -LiteralPath $destination).Length) bytes, SHA256 $($hashes[1]))" -ForegroundColor Green
+Write-Host "`n[5/5] Deploying $PakName..." -ForegroundColor Cyan
+Install-Pak -Path $vpkOut -Folder $archiveDir
 Write-Host "`nRestart Deadlock, then smoke-test all three indicators." -ForegroundColor Yellow

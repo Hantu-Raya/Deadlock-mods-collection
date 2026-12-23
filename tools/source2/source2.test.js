@@ -261,13 +261,6 @@ test('findTools: the preferred place first; a tool that is nowhere names every p
   assert.throws(() => source2.findTools(m.deps, m.root), err => err.message === `vpkeditcli.exe not found. Checked: ${m.at.vpkTools.join(', ')}`);
 });
 
-test('archive7z: the archive must name the packed file', t => {
-  const m = machine(t), archive = path.join(m.root, 'x.7z');
-  const run = listing => source2.archive7z({ ...m.deps, spawnSync: (file, args) => { if (args[0] === 'a') fs.writeFileSync(args[2], '7z'); return { status: 0, stdout: listing }; } }, '7z', m.job.vpk, archive, 'pak99_dir.vpk');
-  run('... PAK99_dir.vpk');
-  assert.throws(() => run('... other.vpk'), /7z archive missing expected file: pak99_dir\.vpk/);
-});
-
 test('Get-DeadlockPath and where.js: the same answer for PowerShell and Python', windowsOnly, () => {
   const env = { ...process.env, DEADLOCK_DIR: 'Z:\\My Games\\Deadlock' };
   const where = what => spawnSync(process.execPath, [path.join(__dirname, 'where.js'), what], { env, encoding: 'utf8' });

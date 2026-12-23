@@ -216,25 +216,31 @@ function Assert-PackedVpkAssets {
     }
 }
 
-function Compress-Vpk7Zip {
+# The release .7z: packs $Entries (paths relative to $Root) and checks that it holds exactly them. An older archive of
+# that name with other files is kept under another name.
+function Write-ReleaseArchive {
     param(
-        [Parameter(Mandatory=$true)][string]$SevenZip,
-        [Parameter(Mandatory=$true)][string]$InputPath,
-        [Parameter(Mandatory=$true)][string]$ArchivePath,
-        [string]$ExpectedLeaf = ""
+        [Parameter(Mandatory=$true)][string]$Archive,
+        [Parameter(Mandatory=$true)][string]$Root,
+        [Parameter(Mandatory=$true)][string[]]$Entries
     )
 
-    & $SevenZip a -t7z $ArchivePath $InputPath | Out-Null
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $ArchivePath)) {
-        throw "7z failed for $ArchivePath"
+    if (-not (Invoke-NodeJob 'tools\source2\publish.js' @{ archive = @{ archive = $Archive; root = $Root; entries = $Entries } })) {
+        throw "Archive not written: $Archive; the reason is printed above."
     }
-    if ($ExpectedLeaf) {
-        $listing = & $SevenZip l $ArchivePath
-        if ($LASTEXITCODE -ne 0) {
-            throw "7z failed to list $ArchivePath"
-        }
-        if (-not ($listing | Select-String -SimpleMatch $ExpectedLeaf -Quiet)) {
-            throw "7z archive missing expected file: $ExpectedLeaf"
-        }
+}
+
+# Puts a built pak (or font) into a game folder: refuses while Deadlock runs, keeps a backup of a different file of that
+# name, checks the hash, and swaps the new file in at once.
+function Install-Pak {
+    param(
+        [Parameter(Mandatory=$true)][string]$Path,
+        [AllowEmptyString()][AllowNull()][string]$Folder,
+        [string]$Name = (Split-Path -Leaf $Path)
+    )
+
+    if (-not $Folder) { throw 'Deadlock not found in any Steam library; set DEADLOCK_DIR to its folder (...\steamapps\common\Deadlock)' }
+    if (-not (Invoke-NodeJob 'tools\source2\publish.js' @{ install = @{ file = $Path; folder = $Folder; name = $Name } })) {
+        throw "$Name not installed; the reason is printed above."
     }
 }

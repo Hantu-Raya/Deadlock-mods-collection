@@ -18,7 +18,6 @@ const source2 = require('../tools/source2');
 const { parseVpk, crc32 } = require('../hp_colors_rewrite_v3/tools/vpk-check');
 
 const REPO = path.resolve(__dirname, '..');
-// The PowerShell wrapper's -GamePak default; used when no Deadlock install is discovered.
 const USAGE = 'Usage: node scripts/build-abilities.js [--only pak02,pak03,pak04,pak05] [--deploy] [--game-pak <citadel\\pak01_dir.vpk>] [--refresh-from-steam-tracking]';
 const PACKED_ASSET = 'scripts/abilities.vdata_c';
 const STEAM_TRACKING_REPO = 'SteamTracking/GameTracking-Deadlock';
@@ -209,13 +208,6 @@ async function refreshFromSteamTracking(deps, paths, inputFiles) {
   }
 }
 
-// Get-Process -Name deadlock.
-function deadlockRunning(deps) {
-  const r = deps.spawnSync('tasklist', ['/FI', 'IMAGENAME eq deadlock.exe', '/NH', '/FO', 'CSV'], { encoding: 'utf8', windowsHide: true });
-  if (r.error || r.status !== 0) throw new Error(`Could not check whether Deadlock is running (tasklist${r.error ? ': ' + r.error.message : ' exited ' + r.status})`);
-  return /^"deadlock\.exe"/im.test(String(r.stdout || ''));
-}
-
 // Invoke-AbilityScript. A freshly written 7 MB VData file can be briefly locked (scanner/indexer) and Python's
 // open-for-write then fails before truncating, so a rerun is safe.
 async function runAbilityScript(deps, ctx, scriptName, inputFile, attempts = 5) {
@@ -286,13 +278,11 @@ function stageAndPack(deps, ctx, spec) {
   verifyPackedVpk(deps, spec, staged);
 }
 
-// Compress-Vpk: replaces addons/<archive>.
+// The archives go into addons even without --deploy: Custom Passive's check reads them there (abilities/AGENTS.md).
 function compressVpk(deps, ctx, spec) {
-  const archivePath = path.join(ctx.paths.addons, spec.archiveName);
-  deps.fs.rmSync(archivePath, { force: true });
   deps.log(`[archive] ${spec.archiveName}`);
-  source2.archive7z(deps, ctx.tools.sevenZip, spec.vpkOut, archivePath, path.basename(spec.vpkOut));
-  return archivePath;
+  const { dir, base } = path.parse(spec.vpkOut);
+  return source2.writeArchive(deps, { archive: path.join(ctx.paths.addons, spec.archiveName), root: dir, entries: [base], sevenZip: ctx.tools.sevenZip });
 }
 
 function removeLegacyArchives(deps, ctx) {
@@ -332,7 +322,7 @@ async function build(opts, deps = defaultDeps(), root = REPO) {
   const inputFiles = [...new Set(specs.map(s => s.inputFile))];
 
   if (opts.refreshFromSteamTracking) await refreshFromSteamTracking(deps, paths, inputFiles);
-  if (opts.deploy && deadlockRunning(deps)) throw new Error('Deadlock is running and locks addons paks; close it before --deploy');
+  if (opts.deploy && source2.deadlockRunning(deps)) throw new Error('Deadlock is running and locks addons paks; close it before --deploy');
 
   ctx.baselineDir = path.join(deps.tmpdir(), 'deadlock_abilities_baseline_' + deps.newId());
   fsx.mkdirSync(ctx.baselineDir, { recursive: true });
@@ -368,9 +358,8 @@ async function build(opts, deps = defaultDeps(), root = REPO) {
 
   if (opts.deploy) {
     for (const spec of specs) {
-      const deployPath = path.join(paths.addons, path.basename(spec.vpkOut));
-      deps.log(`[deploy] ${deployPath}`);
-      await copyWithRetry(deps, spec.vpkOut, deployPath);
+      deps.log(`[deploy] ${path.basename(spec.vpkOut)}`);
+      source2.install(deps, { file: spec.vpkOut, folder: paths.addons });
     }
   }
 

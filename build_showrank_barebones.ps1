@@ -39,7 +39,7 @@ if ($Both) {
 }
 . (Join-Path $root 'scripts\source2_package_pipeline.ps1')
 if (-not $AddonsPath) { $AddonsPath = Get-DeadlockAddonsPath }
-if ($Install -and -not $AddonsPath) { throw 'Deadlock not found in any Steam library; set DEADLOCK_ADDONS to its game\citadel\addons folder' }
+if ($Install -and -not $AddonsPath) { throw 'Deadlock not found in any Steam library; set DEADLOCK_DIR to its folder' }
 
 $barebonesRoot = Join-Path $root 'showrank_barebones'
 $editionsScript = Join-Path $root 'scripts\showrank-barebones-editions.js'
@@ -150,28 +150,6 @@ function Get-BarebonesPackedAssetPaths {
     )
 }
 
-function Assert-DeadlockClosed {
-    $running = @(Get-Process -Name 'deadlock' -ErrorAction SilentlyContinue)
-    if ($running.Count -gt 0) {
-        throw 'Deadlock must be closed before installing ShowRank barebones.'
-    }
-}
-
-function Get-BarebonesSha256 {
-    param([Parameter(Mandatory = $true)][string]$Path)
-
-    $stream = [System.IO.File]::OpenRead($Path)
-    try {
-        $sha256 = [System.Security.Cryptography.SHA256]::Create()
-        try {
-            return ([System.BitConverter]::ToString($sha256.ComputeHash($stream))).Replace('-', '')
-        } finally {
-            $sha256.Dispose()
-        }
-    } finally {
-        $stream.Dispose()
-    }
-}
 function Invoke-BarebonesClosureMinification {
     param(
         [Parameter(Mandatory = $true)][string]$SourcePath,
@@ -284,60 +262,6 @@ function Invoke-BarebonesClosureMinification {
     }
 }
 
-function Remove-BarebonesInstallTemporary {
-    param(
-        [Parameter(Mandatory = $true)][string]$Path,
-        [Parameter(Mandatory = $true)][string]$AddonsRoot
-    )
-
-    if (-not (Test-Path -LiteralPath $Path)) { return }
-    Assert-PathUnderRoot -Path $Path -RootPath $AddonsRoot
-    if ((Split-Path -Leaf $Path) -ne 'pak89_dir.showrank-barebones.tmp.vpk') {
-        throw "Refusing to remove unexpected temporary install file: $Path"
-    }
-    Remove-Item -LiteralPath $Path -Force
-}
-
-function Install-BarebonesVpk {
-    param([Parameter(Mandatory = $true)][string]$SourceVpk)
-
-    $destination = Join-Path $AddonsPath 'pak89_dir.vpk'
-    $temporary = Join-Path $AddonsPath 'pak89_dir.showrank-barebones.tmp.vpk'
-    $replaceBackup = Join-Path $AddonsPath 'pak89_dir.showrank-barebones.replace-backup.tmp.vpk'
-
-    try {
-        Assert-DeadlockClosed
-        if (-not (Test-Path -LiteralPath $AddonsPath)) {
-            throw "Deadlock addons folder not found: $AddonsPath"
-        }
-        if (Test-Path -LiteralPath $replaceBackup) {
-            throw "A preserved barebones replacement backup requires recovery or removal: $replaceBackup"
-        }
-
-        Copy-Item -LiteralPath $SourceVpk -Destination $temporary -Force
-
-        $sourceHash = Get-BarebonesSha256 -Path $SourceVpk
-        $temporaryHash = Get-BarebonesSha256 -Path $temporary
-        if (-not $sourceHash.Equals($temporaryHash, [System.StringComparison]::OrdinalIgnoreCase)) {
-            throw "Installed barebones VPK hash does not match build artifact: $temporary"
-        }
-
-        $temporaryTree = Get-PackedVpkTree -VpkEditCli $vpkEditCli -VpkPath $temporary -Source2ViewerPath $source2Viewer
-        Assert-BarebonesAssetSet -Actual (Get-BarebonesPackedAssetPaths -Tree $temporaryTree) -ExpectedAssets $requiredCompiledAssets -Label 'Temporary barebones VPK'
-        Assert-DeadlockClosed
-
-        if (Test-Path -LiteralPath $destination) {
-            [System.IO.File]::Replace($temporary, $destination, $replaceBackup, $true)
-            Remove-Item -LiteralPath $replaceBackup -Force
-        } else {
-            [System.IO.File]::Move($temporary, $destination)
-        }
-    } catch {
-        Remove-BarebonesInstallTemporary -Path $temporary -AddonsRoot $AddonsPath
-        throw
-    }
-}
-
 if (-not (Test-Path -LiteralPath $barebonesRoot)) {
     throw "ShowRank barebones source folder not found: $barebonesRoot"
 }
@@ -421,20 +345,12 @@ try {
         # Release archive: <edition>_v<version>.7z holding the same <edition>_dir.vpk member as earlier GameBanana files.
         $version = (Get-Content -Raw -LiteralPath (Join-Path $root 'showrank_barebones\package.json') | ConvertFrom-Json).version
         if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "showrank_barebones/package.json has no x.y.z version: $version" }
-        $sevenZip = Get-RepoToolPath -ToolName '7z.exe' -Candidates @(
-            'C:\Program Files\7-Zip\7z.exe',
-            'C:\Program Files (x86)\7-Zip\7z.exe',
-            (Join-Path $root '7z.exe'),
-            (Join-Path $root 'tools\7z.exe')
-        )
         $archivePath = Join-Path $root ('{0}_v{1}.7z' -f ($vpkOutputName -replace '_dir\.vpk$', ''), $version)
-        if (Test-Path -LiteralPath $archivePath) { Remove-Item -LiteralPath $archivePath -Force }
-        Compress-Vpk7Zip -SevenZip $sevenZip -InputPath $vpkOutput -ArchivePath $archivePath -ExpectedLeaf $vpkOutputName
-        Write-Host "Release archive: $archivePath"
+        Write-ReleaseArchive -Archive $archivePath -Root $root -Entries $vpkOutputName
     }
 
     if ($Install) {
-        Install-BarebonesVpk -SourceVpk $vpkOutput
+        Install-Pak -Path $vpkOutput -Folder $AddonsPath -Name 'pak89_dir.vpk'
     }
 } finally {
     if (-not $KeepStaging) {
