@@ -1035,10 +1035,12 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 	flow-children: right;
 	width: 100%;
 	height: 50px;
+	overflow: clip;
 	background-color: #1d1c1bf8;
 	border: 1px solid #111111;
 }
 
+.ShowRankBarebonesCardStatsWaiting .ShowRankBarebonesCardStats,
 .ShowRankBarebonesCardStatsOn .ShowRankBarebonesCardStats
 {
 	visibility: visible;
@@ -1098,4 +1100,65 @@ CitadelHudTopBarPlayer #ShowRankBarebonesTopbarRankSpinner
 #ShowRankBarebonesCardHeroName
 {
 	text-transform: uppercase;
+}
+
+/* While the stats load, blank shapes stand in for the hero and the values: the labels still hold the last player's. */
+.ShowRankBarebonesCardHusk
+{
+	visibility: collapse;
+	width: 40px;
+	height: 12px;
+	margin: 4px 0px;
+	horizontal-align: center;
+	border-radius: 2px;
+	background-color: offWhite&18;
+}
+
+.ShowRankBarebonesCardHuskHero
+{
+	width: 40px;
+	height: 40px;
+	margin: 4px;
+}
+
+.ShowRankBarebonesCardHuskName
+{
+	width: 84px;
+	horizontal-align: left;
+}
+
+/* In px: with percentages the shine never showed in game. The row is about 385 wide. */
+@keyframes 'ShowRankBarebonesCardShining'
+{
+	0% { transform: translateX( -160px ); }
+	100% { transform: translateX( 400px ); }
+}
+
+.ShowRankBarebonesCardShine
+{
+	visibility: collapse;
+	ignore-parent-flow: true;
+	width: 160px;
+	height: 100%;
+	background-color: gradient( linear, 0% 0%, 100% 0%, from( offWhite&00 ), color-stop( 0.5, offWhite&38 ), to( offWhite&00 ) );
+}
+
+.ShowRankBarebonesCardStatsWaiting .ShowRankBarebonesCardHero,
+.ShowRankBarebonesCardStatsWaiting .ShowRankBarebonesCardValue
+{
+	visibility: collapse;
+}
+
+.ShowRankBarebonesCardStatsWaiting .ShowRankBarebonesCardHusk
+{
+	visibility: visible;
+}
+
+.ShowRankBarebonesCardStatsWaiting .ShowRankBarebonesCardShine
+{
+	visibility: visible;
+	animation-name: ShowRankBarebonesCardShining;
+	animation-duration: 1.4s;
+	animation-timing-function: linear;
+	animation-iteration-count: infinite;
 }

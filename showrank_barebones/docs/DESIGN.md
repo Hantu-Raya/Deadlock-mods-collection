@@ -24,6 +24,7 @@ In px.
 | Credit | 16 type, bottom right |
 | Top bar switch | 60 from bottom |
 | Hover stats row | 50 high; gray 48 x 48 hero; titles 12, values 16 |
+| Hover stats husk | hero 40 x 40; values 12 high, 40 wide (hero name 84); shine 160 wide, crosses in 1.4 s |
 | Scoreboard name hover | white, underlined |
 
 ## Colours
@@ -35,6 +36,7 @@ In px.
 | Donate and Retry, then hover | `offWhite&0d`, `offWhite&22` |
 | VS Community grades, best to worst | `#69E799`, `#A8FFC9`, `offWhite`, `#EC9719`, `#EE5945` |
 | Match loading bar | `#69E799` on `offWhite&18` |
+| Hover stats husk, shine | `offWhite&18`, `offWhite&38` |
 | Match win, loss: stripe | `rgb(80,194,80)`, `rgb(96,41,41)` |
 | Match win, loss: text | `rgb(97,231,97)`, `rgb(200,84,84)` |
 | Missing label | `#f0e5cf` on `#11100ff2` |

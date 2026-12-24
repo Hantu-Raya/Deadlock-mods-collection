@@ -49,18 +49,23 @@
 					</Panel>
 					<Panel id="ShowRankBarebonesCardStats" class="ShowRankBarebonesCardStats" hittest="false" hittestchildren="false">
 						<CitadelHeroImage id="ShowRankBarebonesCardHero" class="ShowRankBarebonesCardHero" heroimagestyle="small" />
+						<Panel class="ShowRankBarebonesCardHusk ShowRankBarebonesCardHuskHero" />
 						<Panel class="ShowRankBarebonesCardStat ShowRankBarebonesCardFavorite">
 							<Label class="ShowRankBarebonesCardTitle" text="#Citadel_PlayerCard_FavoriteHero" />
 							<Label id="ShowRankBarebonesCardHeroName" class="ShowRankBarebonesCardValue" text="{g:citadel_hero_name:showrank_hero_id}" />
+							<Panel class="ShowRankBarebonesCardHusk ShowRankBarebonesCardHuskName" />
 						</Panel>
 						<Panel class="ShowRankBarebonesCardStat">
 							<Label class="ShowRankBarebonesCardTitle" text="#Citadel_ProfileCard_StatTitle_GamesPlayed" />
 							<Label id="ShowRankBarebonesCardMatches" class="ShowRankBarebonesCardValue" text="" />
+							<Panel class="ShowRankBarebonesCardHusk" />
 						</Panel>
 						<Panel class="ShowRankBarebonesCardStat">
 							<Label class="ShowRankBarebonesCardTitle" text="#Citadel_ProfileCard_StatTitle_Kills" />
 							<Label id="ShowRankBarebonesCardKills" class="ShowRankBarebonesCardValue" text="" />
+							<Panel class="ShowRankBarebonesCardHusk" />
 						</Panel>
+						<Panel class="ShowRankBarebonesCardShine" />
 					</Panel>
 					<Panel id="PartyInfo">
 						<Panel id="InMatchmakingBanner" class="PartyStateBanner">

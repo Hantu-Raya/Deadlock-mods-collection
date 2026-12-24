@@ -49,6 +49,7 @@ function setup(game, { host = 'CitadelTooltipProfileCard', known = () => false }
         game.advance(Math.min(left, 0.05));
       }
     },
+    waiting: () => card.BHasClass('ShowRankBarebonesCardStatsWaiting'),
     touch() {
       label.SetHasClass('Touched', !label.BHasClass('Touched'));
     },
@@ -125,6 +126,11 @@ check('B33 B34 P05: rank and stats on a visible card belong to the shown name or
       assert.deepEqual(view.stats(), ownStats(account));
       assert.ok(!view.card.BHasClass('StatsActive'));
     }
+    if (view.waiting()) {
+      assert.ok(account && host !== 'Panel', 'the husk waits for nobody');
+      assert.equal(view.stats(), null);
+      assert.ok(!view.card.BHasClass('StatsActive') && !view.card.BHasClass('Loading'));
+    }
   }
   view.card.RemoveClass('StatsActive');
   view.card.RemoveClass('Loading');
@@ -137,8 +143,51 @@ check('B33 B34 P05: rank and stats on a visible card belong to the shown name or
   view.wait(0.2);
   assert.deepEqual(view.rank(), ownRank(account, known));
   assert.deepEqual(view.stats(), host === 'Panel' ? null : ownStats(account));
+  assert.ok(!view.waiting());
   view.wait(100);
   assert.equal(game.pending(), 0);
+});
+
+check('the husk shows at once on a name and stays until its stats, an error or the time limit', 200, (random, game) => {
+  const view = setup(game, { host: random.pick(HOSTS.slice(0, 2)) });
+  const account = random.account();
+  view.visible(true);
+  view.name(account);
+  view.wait(0.1);
+  assert.ok(view.waiting());
+  assert.equal(view.chart(), null);
+  view.wait(1 + random.int(20));
+  assert.ok(view.waiting());
+  const end = random.pick(['ready', 'error', 'empty', 'silent']);
+  if (end === 'silent') view.wait(26);
+  else view.answer(view.requests()[0], end);
+  view.wait(0.1);
+  assert.ok(!view.waiting());
+  assert.deepEqual(view.stats(), end === 'ready' ? ownStats(account) : null);
+  view.name(end === 'ready' || end === 'empty' ? '' : random.account());
+  view.wait(0.1);
+  assert.ok(!view.waiting(), 'no husk without a name or while requests are paused');
+  view.name(account);
+  view.wait(0.1);
+  assert.equal(view.waiting(), end === 'ready', 'a known player without stats gets no husk');
+  view.wait(1);
+  assert.ok(!view.waiting());
+  assert.equal(view.requests().length, 1);
+});
+
+check('the husk gives way to the stock loading and stock stats', 50, (random, game) => {
+  const view = setup(game);
+  view.visible(true);
+  view.card.AddClass('Loading');
+  view.name(random.account());
+  view.wait(1);
+  assert.ok(!view.waiting());
+  view.card.RemoveClass('Loading');
+  view.wait(0.1);
+  assert.ok(view.waiting());
+  view.card.AddClass('StatsActive');
+  view.wait(0.1);
+  assert.ok(!view.waiting());
 });
 
 check('B35: names passed faster than 0.3 s cause no request', 200, (random, game) => {

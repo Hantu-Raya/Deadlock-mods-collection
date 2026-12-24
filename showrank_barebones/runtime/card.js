@@ -3,6 +3,7 @@ var CARD_STATS_SECONDS = 0.45;
 var CARD_ERROR_PAUSE_MS = 60000;
 var CARD_MEMORY = 60;
 var CARD_STATS_CLASS = "ShowRankBarebonesCardStatsOn";
+var CARD_WAITING_CLASS = "ShowRankBarebonesCardStatsWaiting";
 
 function resolveAccount(root) {
     var label = findChild(root, "ShowRankBarebonesAccount") || findChild(root, "ShowRankBarebonesProfilePageAccount");
@@ -71,7 +72,22 @@ function installCard(root) {
             updateStats();
         });
     }
+    function statsMayCome() {
+        var memory = cardMemory(windowRoot(root));
+        var player = memory.players[account];
+        if (!host || !account || hasClass(root, CARD_STATS_CLASS) || hasClass(root, "StatsActive") || hasClass(root, "Loading")) {
+            return false;
+        }
+        if (rested) {
+            return asked === account;
+        }
+        return player ? player.matches > 0 : Date.now() >= memory.pausedUntil;
+    }
     function updateStats() {
+        fillStats();
+        setClass(root, CARD_WAITING_CLASS, statsMayCome());
+    }
+    function fillStats() {
         var memory;
         var player;
         var row;
@@ -127,6 +143,7 @@ function installCard(root) {
         rested = false;
         showRank(image, "", null, null);
         setClass(root, CARD_STATS_CLASS, false);
+        setClass(root, CARD_WAITING_CLASS, false);
     }
     function look() {
         // Deadlock keeps a tooltip card, with its last player, after the mouse has left.

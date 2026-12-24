@@ -72,7 +72,7 @@ Matching by name (`matching.js`, [every roster tested](../tests/matching.propert
 - The badge box is collapsed in the layout but reads `visible` as true. Use `setShown`; never test `visible`.
 - An image keeps its old picture until the next one downloads: `setRankUrl` clears it first.
 - Escape opens one player's card at a time and accepts it only if the card's account changed, the hero is on one top bar card, the summary has that account under the card's name, and no other card holds it. An unanswered row ends the pass, or a late card would prove the next row.
-- Deadlock keeps a hidden hover card with its last player, and reuses it. Without `TooltipVisible` on the tooltip, show nothing and load nothing. Rank loads after 0.3 s on one name, stats after 0.45 s.
+- Deadlock keeps a hidden hover card with its last player, and reuses it. Without `TooltipVisible` on the tooltip, show nothing and load nothing. Rank loads after 0.3 s on one name, stats after 0.45 s. The stats husk shows at once, but only while stats can still come: not during Deadlock's own `Loading` or `StatsActive`, nor in the 60 s pause after an error.
 
 ## Zero idle cost
 
