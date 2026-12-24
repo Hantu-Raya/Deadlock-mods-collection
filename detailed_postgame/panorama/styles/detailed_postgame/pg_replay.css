@@ -1090,11 +1090,11 @@
 .RPStChip.RPStMain .RPStN { font-size: 14px; }
 
 /* an ability: the stock HUD's button (hud_abilities.css): the light frame (.ability_bg, ability_frame_<tier>.vsvg washed
-   keybindBGColor; its notched rim grows with the upgrades), the art washed offBlack at 47 % (.ability_image), the key
-   number under it (no upgrade pips: the rim shows them, as in the game) */
+   keybindBGColor; its notched rim grows with the upgrades), the art washed offBlack at 47 % (.ability_image); no key
+   number and no upgrade pips (the rim shows the upgrades, as in the game) */
 .RPAbil {
-	width: 32px;
-	height: 48px;
+	width: 40px;
+	height: 40px;
 	margin-right: 3px;
 	flow-children: none;
 }
@@ -1102,8 +1102,8 @@
 .RPTeamRight .RPAbil { margin-right: 0px; margin-left: 3px; }
 
 .RPAbilFrame {
-	width: 32px;
-	height: 32px;
+	width: 40px;
+	height: 40px;
 	background-image: url("s2r://panorama/images/hud/core/ability_frame_0.vsvg");
 	background-size: 100% 100%;
 	wash-color: #e8e4ea;
@@ -1116,8 +1116,8 @@
 /* the stock .ability_ring: ability_static_frame_border washed keybindBGColor at 0.8, hidden at Tier0, shown from one upgrade and
    stacked with ability_frame_2's notches and _3's teeth (stock .Tier1 .ability_bg keeps ability_frame_0) */
 .RPAbilRing {
-	width: 32px;
-	height: 32px;
+	width: 40px;
+	height: 40px;
 	background-image: url("s2r://panorama/images/hud/core/ability_static_frame_border.vsvg");
 	background-size: contain;
 	background-repeat: no-repeat;
@@ -1133,9 +1133,9 @@
 .RPAbil.RPLearned .RPAbilFrame { opacity: 1; saturation: 1; }
 
 .RPAbilImg {
-	width: 16px;
-	height: 16px;
-	margin-top: 8px;
+	width: 20px;
+	height: 20px;
+	margin-top: 10px;
 	horizontal-align: center;
 	wash-color: ohOffWhite;
 	opacity: 0.2;
@@ -1145,33 +1145,10 @@
 
 .RPAbil.RPLearned .RPAbilImg { wash-color: #10130D; opacity: 0.95; }
 
-/* the key number (stock .hotkeyReminder: a dark key, light text) */
-.RPAbilKey {
-	width: 14px;
-	height: 12px;
-	margin-top: 29px;
-	horizontal-align: center;
-	border-radius: 2px;
-	background-color: #2b2d31;
-}
-
-.RPAbilKeyN {
-	width: 100%;
-	horizontal-align: center;
-	vertical-align: center;
-	margin-top: 1px;
-	text-align: center;
-	font-family: ohFaceBlock;
-	font-size: 10px;
-	line-height: 11px;
-	font-weight: bold;
-	color: #e8e4ea;
-}
-
 /* the time left, darkest where the stock HUD's own sweep is; an estimate (not the ultimate) is lighter */
 .RPAbilCd {
-	width: 32px;
-	height: 32px;
+	width: 40px;
+	height: 40px;
 	border-radius: 50%;
 	background-color: #000000c8;
 	clip: radial(50% 50%, 0deg, 0deg);
@@ -1182,13 +1159,13 @@
 .RPAbil.RPCooling.RPEst .RPAbilCd { background-color: #00000088; }
 
 .RPAbilCdN {
-	width: 32px;
-	height: 32px;
+	width: 40px;
+	height: 40px;
 	text-align: center;
 	vertical-align: top;
-	padding-top: 8px;
+	padding-top: 10px;
 	font-family: ohFaceBlock;
-	font-size: 13px;
+	font-size: 16px;
 	font-weight: bold;
 	color: ohOffWhite;
 	text-shadow: ohShadow3;
@@ -1197,16 +1174,16 @@
 .RPAbil.RPEst .RPAbilCdN { color: ohOffWhiteA80; }
 /* the charges left (pg_replay.js chargeCountAt), bottom right of the icon like the stock HUD's counter; ~ = estimated */
 .RPAbilChg {
-	min-width: 12px;
-	height: 12px;
+	min-width: 14px;
+	height: 14px;
 	horizontal-align: right;
-	margin-top: 21px;
+	margin-top: 26px;
 	padding: 0px 2px 0px 2px;
 	border-radius: 2px;
 	background-color: #10130Dee;
 	text-align: center;
 	font-family: ohFaceBlock;
-	font-size: 10px;
+	font-size: 12px;
 	font-weight: bold;
 	color: ohOffWhite;
 	visibility: collapse;
@@ -1214,6 +1191,22 @@
 .RPAbil.RPHasChg .RPAbilChg { visibility: visible; }
 .RPAbil.RPChgEmpty .RPAbilChg { color: #FF410D; }
 .RPTeamRight .RPAbilChg { horizontal-align: right; }
+
+/* the stacks of an ability the game counts them for (Sticky Bomb, Assassinate...), over the icon while the mouse is on it */
+.RPAbilStk {
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	background-color: #10130Dee;
+	text-align: center;
+	padding-top: 10px;
+	font-family: ohFaceBlock;
+	font-size: 16px;
+	font-weight: bold;
+	color: #EC9719;
+	visibility: collapse;
+}
+.RPAbil.RPHasStk:hover .RPAbilStk { visibility: visible; }
 
 /* a cast flashes the frame, cast or channelling (pg_replay.js cooldownAt: the cast delay, a channel whose end starts the
    cooldown) holds it lit, the stock .active .ability_bg colour, instead of a sweep */

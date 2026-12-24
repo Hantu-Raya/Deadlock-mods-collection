@@ -55,7 +55,7 @@ The default page path, `D:/hpv2-store/dps/v1/index.html`, is a stale clone, so t
 - It is the whole check. It runs the board in the same synthetic dashboard VM as Observer HUD's (copied, not shared).
 - It proves no rendering or CSS behaviour. Verify every visual change live before reporting it done.
 - The scripts ship unminified (no Closure step), so it tests the exact shipped source.
-- The `replay:` checks run `pg_replay.js` against the real relay page. They need a page whose ops include `cdd` (hpv2-store f6887a3 or later); the version 9 check asserts it.
+- The `replay:` checks run `pg_replay.js` against the real relay page. They need a page whose ops include `cdd` and `sk` (hpv2-store 313c69d or later); the version 9 and stacks checks assert it.
 - They mock deadlock-api's demo jobs (`web.demo` is the rows of the page's `EV_QUERIES` served as zstd ndjson, `replayDemo()` is the synthetic match's demo).
 - They cover the map (47 bare layer Images, each of its own `rp_vol_L`, wash values `#28bb00` for layer 0, `#8abb00` for layer 11 and `#ffbb00` for layer 46 (green: the holes' map's shift), panels `VOL.pad` texels wider than the map on every side). They also check the stock button sizes.
 - The check `replay shader: pak11 ships the patched Panorama pixel shader, and the script, the layer textures and the shader agree on their layout` proves:

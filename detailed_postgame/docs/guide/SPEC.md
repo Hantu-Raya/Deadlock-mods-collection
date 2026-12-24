@@ -115,7 +115,7 @@ A carousel screen of our own, `#ReplayScreen`, after Graphs, with its own nav it
 ### Side panels
 
 - Both teams' players with kills / deaths (and assists once the demo events are in), health, dimmed with the respawn seconds over the face while dead, the four abilities and the items owned at that moment, in buy order.
-- Abilities look as the game's HUD draws them: light round buttons with the dark art and the key number 1-4 under each, dim until learned, no upgrade pips. From one upgrade the rim has the stock dashed ring, and it is notched with two and three upgrades.
+- Abilities look as the game's HUD draws them: light round buttons with the dark art, without the key numbers, dim until learned; the mouse on an ability that stacks shows its stacks at that second, no upgrade pips. From one upgrade the rim has the stock dashed ring, and it is notched with two and three upgrades.
 - The stock low-health flash shows below 30 % health.
 
 ### Cooldowns

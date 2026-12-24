@@ -463,6 +463,34 @@ check("replay: estimated cooldowns apply the items' cooldown reduction and durat
   assert.ok(noBoardErrors(w));
 });
 
+check("replay: an ability the game counts stacks for shows them on hover (Vindicta's Assassinate), through the relay page's op sk", () => {
+  // How it could fail (user 2026-12-24: "abilities that can be stacked ... on hover will show the stacked"): the page does not ask
+  // for the counters, an item's counter lands on an ability, the count is another player's, or an ability without one shows a number.
+  assert.match(PAGE_SCRIPTS[PREFS_URL], /ops: "[^"]*,sk"/, "the relay page must have op sk: pull the clone DPS_PREFS_PAGE names");
+  const meta = replayMeta();
+  const hex = (id) => { const b = Buffer.alloc(4); b.writeUInt32LE(id); return `${b.toString("hex")}00000000`; };
+  const snipe = 775377419, locket = 2059712766;
+  meta.match_info.players.find((p) => p.player_slot === 3).items.push({ game_time_s: 10, item_id: snipe, upgrade_id: 0, sold_time_s: 0,
+    flags: 0, imbued_ability_id: 0, upgrade_info: 1 << 16 });
+  const cdJob = replayCdJob();
+  const at = (t, a, v) => ({ tick: Math.round(t * 64), e: 23, a: a.map(hex), v });
+  cdJob.sk = [at(0, [], []), at(60, [snipe], [4]), at(100, [locket, snipe], [9, 8]), at(150, [locket, snipe], [9, 80])];
+  const w = replayWorld({ api: { [REPLAY_ID]: meta }, demo: replayDemo(), cdJob });
+  w.show();
+  w.advance(12000);
+  w.f("RPPlay").events.onactivate(); // pause
+  assert.equal(w.web.cdPost.queries.filter((q) => /m_vecBonusCounterAbilities/.test(q)).length, 1, "one query on the cooldown job");
+  const box = (slot, i) => rpPanels(rpRow(w, slot), "RPAbil")[i], stk = (slot, i) => rpLabels(box(slot, i), "RPAbilStk")[0].text;
+  const seen = [30, 80, 120, 170].map((t) => { rpSeek(w, t); return stk(3, 3); });
+  deq(seen, ["0", "4", "8", "80"], "her stacks as the match goes");
+  assert.ok(box(3, 3).classes.has("RPHasStk"));
+  // (live 2026-12-24: the count was there but the box took no mouse, so :hover never matched)
+  assert.equal(box(3, 3).attributes.hittest, "true", "the box takes the mouse");
+  assert.ok(!box(3, 3).events.onactivate, "a click on it is still the row's: follow the player");
+  assert.ok(!box(3, 0).classes.has("RPHasStk") && stk(3, 0) === "" && !box(4, 3).classes.has("RPHasStk"), "no number on any other ability");
+  assert.ok(noBoardErrors(w));
+});
+
 check("replay: side panels show learned abilities with their upgrades, the items owned, low health, and the trail colour bar", () => {
   // How it could fail: an ability shows learned before its buy or keeps the wrong level (upgrade_info is a mask, not
   // a count); a sold item stays; the low-health flash misses the map icon or the face; a trail draws for a player who
@@ -484,10 +512,13 @@ check("replay: side panels show learned abilities with their upgrades, the items
   assert.ok(tiles()[0].classes.has("RPCatSpirit"));
   assert.equal(findAll(tiles()[0], "Image")[0].src, "file://{images}/items/spirit/cold_front.psd");
   // the stock HUD's button (user 2026-12-21: "the abilities on the side panel should be like the base game"): the light
-  // frame, the art washed dark on it, the key number 1-4 under it; the frame's notched rim with two upgrades
+  // frame, the art washed dark on it; the frame's notched rim with two upgrades
   deq(abil.map((a) => rpPanels(a, "RPAbilFrame").length), [1, 1, 1, 1], "a frame each");
-  deq(abil.map((a) => findAll(a, "Label").find((l) => l.classes.has("RPAbilKeyN")).text), ["1", "2", "3", "4"], "the key numbers");
+  // no key numbers, and the room they took goes to the icon (user 2026-12-24: "remove the abilities number binds 1-4", "make it bigger")
+  deq(abil.map((a) => rpPanels(a, "RPAbilKey").length + rpLabels(a, "RPAbilKeyN").length), [0, 0, 0, 0], "no key numbers");
   const css = read("panorama/styles/detailed_postgame/pg_replay.css");
+  for (const sel of [".RPAbil", ".RPAbilFrame", ".RPAbilRing", ".RPAbilCd", ".RPAbilCdN"]) assert.match(cssBody(css, sel), /width: 40px;\s+height: 40px;/, `${sel} is 40 px`);
+  assert.ok(!css.includes("RPAbilKey"), "no key number styles left");
   assert.match(cssBody(css, ".RPAbilFrame"), /ability_frame_0\.vsvg[\s\S]*wash-color: #e8e4ea;/, "the stock frame in keybindBGColor");
   assert.match(cssBody(css, ".RPAbil.RPLearned .RPAbilImg"), /wash-color: #10130D;/, "the art in offBlack");
   assert.ok(!abil[0].classes.has("RPTier1") && !abil[0].classes.has("RPTier2") && !abil[0].classes.has("RPTier3"), "plain rim before the upgrades");
@@ -648,7 +679,7 @@ check("replay: op ev version 9 reads the cooldown tables the demo has (the schem
   // How it could fail: a player's item whose class is not in the page's id table gets no windows (the cause behind Artist's Homing
   // Projectile in 158324973); the discovery blocks the job when the schema or the discovery job is down; the job reads tables of
   // ids nobody owns; the third job is asked although every table was read.
-  assert.match(PAGE_SCRIPTS[PREFS_URL], /ops: "[^"]*,cdd"/, "the relay page must have op cdd (hpv2-store f6887a3 or later): pull the clone DPS_PREFS_PAGE names");
+  assert.match(PAGE_SCRIPTS[PREFS_URL], /ops: "[^"]*,cdd[,"]/, "the relay page must have op cdd (hpv2-store f6887a3 or later): pull the clone DPS_PREFS_PAGE names");
   const SIPHON = 1282141666; // Siphon Bullets: its class is not in CD_IDS
   const CLS = "CCitadel_WeaponUpgrade_SiphonBullets";
   const { meta, demo, buy } = estimateMatch();

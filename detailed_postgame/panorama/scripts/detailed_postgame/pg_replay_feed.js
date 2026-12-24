@@ -23,7 +23,7 @@ var RPFeed = function (host) {
   // (the query names the page version this script needs: GitHub Pages lets CEF keep a page 10 minutes, and a cached
   // page from before EV4 answered the new request with a 400 from deadlock-api, live 2026-12-20; a new version, a new
   // URL, fetched fresh)
-  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=11";
+  const PAGE_URL = "https://hantu-raya.github.io/hpv2-store/dps/v1/?ev=12";
   const PAGE_PREFIX = "DPS1:";
   const HELLO_S = 2;
   const HELLO_TRIES = 4;
@@ -48,8 +48,8 @@ var RPFeed = function (host) {
     ev: { op: "ev", has: "ev", v: () => (hasOp("pt") ? 7 : 4), next: "cd", retry: [32, 60, 120],
       label: "demo events", what: "the demo events", absent: "the replay page has no demo events yet" },
     // version 5 is CD1, 6 (op tr) CD2 with the troopers, 8 (op pt) CD2 on the positions' job, 9 (op cdd) reads the
-    // cooldown tables the demo has
-    cd: { op: "ev", has: "cd", v: () => (hasOp("cdd") ? 9 : hasOp("pt") ? 8 : hasOp("tr") ? 6 : 5), next: "st", retry: [32, 60],
+    // cooldown tables the demo has, 10 (op sk) adds the abilities' stacks
+    cd: { op: "ev", has: "cd", v: () => (hasOp("sk") ? 10 : hasOp("cdd") ? 9 : hasOp("pt") ? 8 : hasOp("tr") ? 6 : 5), next: "st", retry: [32, 60],
       label: "exact cooldowns", what: "the cooldowns", absent: "the replay page has no cooldowns", optional: true, goOn: true },
     st: { op: "st", has: "st", v: () => (hasOp("st2") ? 2 : 1), next: "", retry: [],
       label: "hero statuses", what: "the statuses", absent: "the replay page has no status op", optional: true },

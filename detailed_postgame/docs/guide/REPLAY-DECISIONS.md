@@ -87,9 +87,9 @@ User request 2026-12-20: abilities with levels and cooldowns and the items on th
 - `RPFeed` (`pg_replay_feed.js`) owns the relay and the jobs `mp`, `ev`, `cd` and `st`. `SPEC` holds what differs between them: the op, the version, the next job and the retry waits. `pg_replay.js` only decodes a text, applies it and reads `feed.jobs`.
 - The board keeps its own relay client: `pg_board.js` is a fork of observer_hud's ([SCRIPT-DECISIONS.md](SCRIPT-DECISIONS.md#fork-of-observer-huds-board)), so sharing one would split the forks.
 - `RPModel` (`pg_replay_model.js`): `build(parts)` gives a match that never changes. A new part (or the exact cooldowns given up) makes a new match through `remodel` in `pg_replay.js`, the only place that sets `R.data`. The model keeps `players` and `feed` when the new part does not touch them, and `remodel` rebuilds the rows and the feed only when they are new. Before that, each reply picked its own rebuilds.
-- `SPEC[...].v`, versions asked: `mp` `v` 3 with op `pt`, else 2. Events `ev` `v` 7 with `pt`, else 4. Cooldown job `ev` `v` 9 with `cdd`, else 8 with `pt`, else 6 with `tr`, else 5. `st` `v` 2 with `st2`, else 1.
+- `SPEC[...].v`, versions asked: `mp` `v` 3 with op `pt`, else 2. Events `ev` `v` 7 with `pt`, else 4. Cooldown job `ev` `v` 10 with `sk`, else 9 with `cdd`, else 8 with `pt`, else 6 with `tr`, else 5. `st` `v` 2 with `st2`, else 1.
 - `ev` versions: 1 events (EV1; EV2 adds heights); 3 `RF`, `RP`, `NW`; 4 `ZN`; 5 cooldowns (CD1); 6 CD2 (troopers); 7 paths (EV5 PT); 8 CD2 on the version 7 job; 9 version 8 plus table discovery. A request newer than the page makes gets the newest it makes, not EV1.
-- `PAGE_URL`: the URL carries the page version the script needs, now `dps/v1/?ev=11`, because GitHub Pages lets CEF keep the page 10 minutes and a cached older page answered a new request with deadlock-api's 400. Raise it with every page change the script depends on.
+- `PAGE_URL`: the URL carries the page version the script needs, now `dps/v1/?ev=12`, because GitHub Pages lets CEF keep the page 10 minutes and a cached older page answered a new request with deadlock-api's 400. Raise it with every page change the script depends on.
 - Page URL so far: `?ev=5` before troopers, `?ev=6` troopers, then 7 paths, 8 urn carrier and bridge powerups in query 5, 9 op `st`, 10 `st` version 2, 11 `ev` version 9.
 - Query cap: deadlock-api takes at most 16 queries a demo job (17 were a 400, "At most 16 queries per job"). The events' job is at the cap, so later data joins an existing query with `UNION ALL` or goes into another job.
 - `UNION ALL`: version 4 posts EV3's spawner and announcement queries as one, with a column `k`, split back on the page (hpv2-store a71c355).
@@ -354,7 +354,9 @@ Earlier code sizes, for reading old notes: 2,168, 2,244, 2,240 (md5 `7efa2b287eb
 ## Side panels
 
 - `RPAbil`, `RPAbilRing`: abilities copy the stock button of `hud_abilities.css` (user 2026-12-21, a screenshot of the stock HUD: "the abilities on the side panel should be like the base game"): frame `ability_frame_0.vsvg` washed `keybindBGColor` #e8e4ea (`.ability_bg`), art at half the frame washed `offBlack` #10130D (`.ability_image`).
-- Key number: 1-4 on `ability_key_backer_sm.vsvg` under the button (`.hotkeyReminder`).
+- Key number: removed (user 2026-12-24: "remove the abilities number binds 1-4", "make it bigger"). The icon took its room: 32 to 40 px, which leaves two rows of six items.
+- Stacks (user 2026-12-24: "abilities that can be stacked ... on hover will show the stacked"): `.RPAbilStk` covers the icon while the mouse is on it. No rule per hero: the game's counters (`CCitadelPlayerController` `m_vecBonusCounterAbilities` and `m_vecBonusCounterValues`, one row per change), sent by relay op `sk` as records of kind 30 + the ability slot. The same lists count items, which are left out. An ability the game does not count shows nothing.
+- The ability box is the one part of the kit with `hittest: "true"`: `mk` turns it off, and then `:hover` never matches (live 2026-12-24). It has no click of its own, so a click on it still follows the player.
 - `RPTier1`, `RPTier2`, `RPTier3`: from one upgrade the stock dashed ring (`.ability_ring`: `ability_static_frame_border` washed `keybindBGColor` at 0.8), stacked under the notched `ability_frame_2` / `ability_frame_3` at two / three. Ring and rim show upgrades, so there are no pips.
 - Ability states, stock values: not learned = frame at 18 %, art white at 20 % (`.Tier0.not_trained`). A cast or channel washes the frame #dab0ff (`.active .ability_bg`). The ultimate has no purple border because the stock one has none.
 - `.RPItem`: 23 px tiles with a 1 px coloured edge and 21 px art (user 2026-12-21: "too blurry and the edge border too thick, reduce by like 45 %").
@@ -643,7 +645,7 @@ User, 2026-12-22: "overhaul the ui first to fit the theme of the base game style
 - Judge errors are retried, not counted (each a Nace `every judge candidate failed`): 71 of 243 at default fan-out, 3 at concurrency 4 with retries 2, 0 at concurrency 2 (first audit: 143 / 4 / 0). The two rules changed last were judged again: both fit.
 - Kept flags, statuses: 27 hero status marks, rings and badges and 17 chip glyphs (a status's own colour, user-verified data); 3 cube rules (the approved frame; 2 fails on box_hairline and big_radius); 3 chip rings and 5 hero rings (applier's team, carrier's gold, low health, dead grey).
 - Kept flags, the rest: 6 play bar ticks and 4 feed rules (one team-colour border or wash each, which the judge does not see as data); 5 map washes (buildings' and rift's team colours).
-- Kept flags, stock values: 4 ability rules (hotkey `#2b2d31`, its text and frame in `#e8e4ea`, cast wash `#dab0ff`, pinned by the validator); 3 shop tile colours (`courageColor`, `fortitudeColor`, `spiritColor`). No chrome panel is flagged.
+- Kept flags, stock values: 3 ability rules (the frame and ring in `#e8e4ea`, cast wash `#dab0ff`, pinned by the validator); 3 shop tile colours (`courageColor`, `fortitudeColor`, `spiritColor`). No chrome panel is flagged.
 
 **Tried and rejected**
 

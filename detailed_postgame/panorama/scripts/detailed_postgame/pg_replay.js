@@ -1301,17 +1301,16 @@
       const kit = mk("Panel", body, "", "RPRowKit", {});
       const abils = mk("Panel", kit, "", "RPAbils", {});
       const ab = (pl.abil || []).map((a, i) => {
-        const box = mk("Panel", abils, "", `RPAbil${i === 3 ? " RPUlt" : ""}`, {});
+        const box = mk("Panel", abils, "", `RPAbil${i === 3 ? " RPUlt" : ""}`, { hittest: "true" }); // (the mouse on it shows the stacks)
         mk("Panel", box, "", "RPAbilFrame", {});
         mk("Panel", box, "", "RPAbilRing", {}); // the stock dashed ring from the first upgrade on, under the tier's notches
         const img = mk("Image", box, "", "RPAbilImg", { scaling: "stretch-to-fit-preserve-aspect" });
         if (a.img) img.SetImage(`file://{images}/${a.img}`);
         const cd = mk("Panel", box, "", "RPAbilCd", {});
         const n = mk("Label", box, "", "RPAbilCdN", {});
-        const key = mk("Panel", box, "", "RPAbilKey", {});
-        setText(mk("Label", key, "", "RPAbilKeyN", {}), String(i + 1));
         const chg = mk("Label", box, "", "RPAbilChg", {}); // the charges left, bottom right like the stock HUD's
-        return { box, cd, n, chg, lv: -1, clip: "", txt: "", est: null, cast: null, chgTxt: null };
+        const stk = mk("Label", box, "", "RPAbilStk", {}); // the stacks, over the icon while the mouse is on it
+        return { box, cd, n, chg, stk, lv: -1, clip: "", txt: "", est: null, cast: null, chgTxt: null, stacks: -1 };
       });
       const items = mk("Panel", kit, "", "RPItems", {});
       const strip = mk("Panel", body, "", "RPRowSt", {}); // the active statuses (writeRowStatus), under the kit
@@ -1415,7 +1414,7 @@
     if (R.data.hasStatuses || r.stKey) writeRowStatus(r, now.statuses);
     // abilities: learned or not, upgrades as pips, the cooldown sweep
     r.ab.forEach((x, i) => {
-      const { level: lv, cooldown: c, charges: ch, castAt } = now.abilities[i];
+      const { level: lv, cooldown: c, charges: ch, stacks, castAt } = now.abilities[i];
       if (lv !== x.lv) {
         x.box.SetHasClass("RPLearned", lv > 0);
         // as the stock HUD (hud_abilities.css): from one upgrade the dashed ring (.ability_ring, ability_static_frame_border),
@@ -1441,6 +1440,11 @@
         x.box.SetHasClass("RPHasChg", !!ch);
         x.box.SetHasClass("RPChgEmpty", !!ch && ch.n === 0);
         x.chgTxt = chTxt;
+      }
+      if (stacks !== x.stacks) {
+        setText(x.stk, stacks < 0 ? "" : String(stacks));
+        x.box.SetHasClass("RPHasStk", stacks >= 0);
+        x.stacks = stacks;
       }
       const flash = castAt >= 0 && t - castAt < Math.max(0.6, SPEEDS[R.speed] * 0.35);
       if (flash !== x.cast) { x.box.SetHasClass("RPCast", flash); x.cast = flash; }

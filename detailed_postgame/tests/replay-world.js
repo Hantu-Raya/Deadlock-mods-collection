@@ -309,6 +309,13 @@ function replaySt2Job() {
 const REPLAY_ID = "200000001";
 function replayWorld({ api = { [REPLAY_ID]: replayMeta() }, apiDown = false, demo = null, cdJob = null, stJob = null, real = null } = {}) {
   const harness = createPanoramaHarness({ rootWidth: 1920, rootHeight: 1080 });
+  // the shared adapter drops the options a panel is made with; keep them, as board-world.js does (hittest is read by a check)
+  const create = harness.$.CreatePanel;
+  harness.$.CreatePanel = (type, parent, id, props) => {
+    const panel = create(type, parent, id);
+    for (const [key, value] of Object.entries(props || {})) if (key !== "class" && key !== "text") panel.attributes[key] = String(value);
+    return panel;
+  };
   WORLDS.push(harness.root);
   const web = { disk: {}, api, apiDown, harness, apiDelay: 300, demo, cdJob, stJob, real };
   harness.root.__web = web;

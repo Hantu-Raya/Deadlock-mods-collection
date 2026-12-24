@@ -251,6 +251,8 @@ var RPModel = function (options) {
   // recharges, 9 an active item (keyed with its id), 13 an item's recharges. -> Map key -> [{ s, e }] in seconds.
   // Kind 20..23 (ability slot kind - 20, hpv2-store page of 2026-12-21): the charges left, slot.kind.id.d0.n0.d1.n1...
   // (d the time from the change before, n the charges from then on) -> [{ t, n }].
+  // Kind 30..33 (ability slot kind - 30, relay op sk), the same shape: the stacks the game counts for the ability
+  // (m_vecBonusCounterValues: Sticky Bomb, Assassinate...).
   function decodeCd(text) {
     const parts = String(text).split("|");
     if (parts.length !== 2 || parts[0] !== "CD1") return null;
@@ -260,7 +262,7 @@ var RPModel = function (options) {
         const f = rec.split(".");
         const slot = Number(f[0]), kind = Number(f[1]), id = f[2];
         if (!(slot >= 1 && slot <= 12) || !(kind >= 0)) continue;
-        if (kind >= 20 && kind <= 23) {
+        if ((kind >= 20 && kind <= 23) || (kind >= 30 && kind <= 33)) {
           const steps = [];
           let at = 0;
           for (let k = 3; k + 1 < f.length; k += 2) {
@@ -522,6 +524,7 @@ var RPModel = function (options) {
           a.cd = exact.get(`${p.slot}.${i}`) || null;
           a.rc = exact.get(`${p.slot}.${i + 4}`) || null;
           a.chg = exact.get(`${p.slot}.${i + 20}`) || null;
+          a.stk = exact.get(`${p.slot}.${i + 30}`) || null;
         });
         for (const it of p.items) it.cdw = exact.get(`${p.slot}.9.${it.id}`) || null;
       }
@@ -820,6 +823,8 @@ var RPModel = function (options) {
       if (out.length > 1) out.sort(stOrder);
       return out;
     }
+    // the stacks of an ability the game counts them for (0 before the first), -1 for any other
+    const stacksAt = (a, t) => (a.stk ? Math.max(0, stepAt(a.stk, t)) : -1);
     // the charge counter at t: { n, exact } for an ability holding 2+ charges then (CD1 kind 20..23, else estimated), or null
     function chargeCountAt(pl, a, t) {
       const max = chargesMax(pl, a, t);
@@ -893,7 +898,7 @@ var RPModel = function (options) {
       return tc + len > t ? { rem: tc + len - t, frac: (tc + len - t) / len, exact: false } : null;
     }
     // everything the side panel says of a player at t. at: where he is (sampleAt), null while dead; assists: null without
-    // the demo; abilities, by slot: { level, cooldown, charges, castAt }; items, the ones he owns, by category and time:
+    // the demo; abilities, by slot: { level, cooldown, charges, stacks, castAt }; items, the ones he owns, by category and time:
     // { it, cooldown, usedAt }. castAt and usedAt: the last time, -1 for never
     function rowAt(pl, t) {
       const at = sampleAt(pl, t);
@@ -911,6 +916,7 @@ var RPModel = function (options) {
         abilities: pl.abil.map((a, i) => {
           const level = levelAt(a, t);
           return { level, cooldown: level > 0 ? cooldownAt(pl, a, i, t) : null, charges: level > 0 ? chargeCountAt(pl, a, t) : null,
+            stacks: level > 0 ? stacksAt(a, t) : -1,
             castAt: lastAtOrBefore(a.casts, t) };
         }),
         items: ownedAt(pl, t).map((it) => ({ it, cooldown: itemCooldownAt(pl, it, t), usedAt: itemUsedAt(it, t) })),

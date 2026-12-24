@@ -3,7 +3,7 @@
 
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
-const { script, check } = require("./harness.js");
+const { script, check, read } = require("./harness.js");
 
 // Two heroes, one a side. Hero 1's ability "a" cools 20 s, his ultimate "u" 100 s; "c" holds 2 charges of 10 s each.
 // Item "i" cools 30 s; item "r" cuts ability cooldowns by half.
@@ -86,6 +86,20 @@ check("replay model: nothing is estimated while the exact cooldowns are awaited;
   const exact = model.build({ ...p, cd });
   same([cool(exact, 0, 55), cool(exact, 0, 60), cool(exact, 0, 165)], [[3, true], null, null], "the demo's window, and no guess beside it");
   assert.equal(exact.estimated, 2, "a is no estimate now");
+});
+
+check("replay model: an ability's stacks at t, only for the abilities the game counts them for", () => {
+  // How it could fail: the count is a step late or early, one that goes down (Leech Therapy) keeps its peak, a stacking ability has
+  // no count before its first stack, or an ability that never stacks shows a 0.
+  const model = newModel(), p = parts(model);
+  const cd = model.decode.cd(cdText(`1.30.a.${b36(500)}.${b36(4)}.${b36(100)}.${b36(80)}.${b36(50)}.${b36(78)}`));
+  const m = model.build({ ...p, cd });
+  const stacks = (i, t) => m.rowAt(m.bySlot.get(1), t).abilities[i].stacks;
+  same([49, 50, 59.9, 60, 65].map((t) => stacks(0, t)), [0, 4, 4, 80, 78], "from each change on");
+  assert.equal(stacks(1, 65), -1, "no counter, no number");
+  const css = read("panorama/styles/detailed_postgame/pg_replay.css");
+  assert.match(css, /\.RPAbilStk \{[^}]*visibility: collapse;/, "hidden until the mouse is on the ability");
+  assert.match(css, /\.RPAbil\.RPHasStk:hover \.RPAbilStk \{ visibility: visible; \}/);
 });
 
 check("replay model: the mid-boss, the bridge buffs and the urn at t", () => {

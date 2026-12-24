@@ -207,6 +207,8 @@ _Avoid_: paths, tracks (the timeline is the track), ziplines (those are map line
 
 **Charge counter**: The charges left on a charge ability's icon (`.RPAbilChg`).
 
+**Stacks**: The game's own count for an ability that grows through the match (Sticky Bomb, Assassinate), over its icon while the mouse is on it (`.RPAbilStk`).
+
 **Colour bar**: The player's colour strip in a side panel; a click toggles his trail. Twelve colours, team-shaded (Amber warm, Sapphire cool), by a player's place in his team (slot order).
 _Avoid_: player colour (alone: `#PlayerColor` is the stock graph button's colour)
 

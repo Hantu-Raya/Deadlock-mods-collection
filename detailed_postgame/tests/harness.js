@@ -147,9 +147,11 @@ const isStJob = (post) => post.queries.length === 3 && post.queries.some((q) => 
 // the page's cooldown job (op ev version 5): every query reads the ability tables' cooldown end with the f flag;
 // version 6 adds the trooper query (the game's minimap entity), answered from web.cdJob.tr
 const isTrQuery = (q) => /CCitadelTrooperMinimap/.test(q);
+// version 10 adds the stacks query (the controllers' bonus counters), answered from web.cdJob.sk
+const isSkQuery = (q) => /m_vecBonusCounterAbilities/.test(q);
 const isDiscoveryJob = (post) => post.queries.length === 1 && /WHERE "delta_type" = 'create'/.test(post.queries[0]) && !/m_flCooldownEnd/.test(post.queries[0]);
 const isCdJob = (post) => post.queries.some((q) => /m_flCooldownEnd/.test(q)) &&
-  post.queries.every((q) => isTrQuery(q) || (/m_flCooldownEnd/.test(q) && /LEAD\("f"\)/.test(q)));
+  post.queries.every((q) => isTrQuery(q) || isSkQuery(q) || (/m_flCooldownEnd/.test(q) && /LEAD\("f"\)/.test(q)));
 // Real-data mode (DPS_REAL_CD, replayWorld's `real`): the recorded deadlock-api traffic of .tmp/re/cooldowns/cdcheck/live.js
 // (POST by the body's hash, a done job by its id, results by url) answers instead of the synthetic web.demo / cdJob / stJob.
 const realCache = () => process.env.DPS_REAL_CACHE || path.join(REPO, ".tmp", "re", "cooldowns", "cdcheck", "cache");
@@ -189,7 +191,7 @@ function demoDownload(web, url) {
   const j2 = /j2-(\d+)\.ndjson\.zst$/.exec(url);
   if (j2) {
     const q = web.cdPost && web.cdPost.queries[Number(j2[1])];
-    const rows = web.cdJob && (q && isTrQuery(q) ? web.cdJob.tr || [] : web.cdJob[Number(j2[1])]);
+    const rows = web.cdJob && (q && isTrQuery(q) ? web.cdJob.tr || [] : q && isSkQuery(q) ? web.cdJob.sk || [] : web.cdJob[Number(j2[1])]);
     if (!rows) return { ok: false, status: 404 };
     const bytes = zlib.zstdCompressSync(Buffer.from(rows.map((r) => JSON.stringify(r)).join("\n") + "\n"));
     return { ok: true, status: 200, arrayBuffer: () => syncThen(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) };
