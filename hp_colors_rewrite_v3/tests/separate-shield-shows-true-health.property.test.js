@@ -141,6 +141,11 @@ function released(h, where) {
       assert.ok(blank(panel.style[property]) || panel.style[property] === stock, where + ': released ' + panel.id + ' ' + property + '=' + panel.style[property]);
     }
   }
+  // Clearing alone keeps the last written look until the game writes again, so the stock value goes in first.
+  for (const [panel, stock] of [[h.shield, 'collapse'], [h.merged, 'visible'], [h.lines, 'visible'], [h.tech, 'collapse']]) {
+    const last = panel && panel.__styleWrites.filter(write => write.property === 'visibility' && !blank(write.value)).pop();
+    if (last) assert.equal(last.value, stock, where + ': stock visibility before the clear ' + panel.id);
+  }
   for (const bar of [h.health, h.damage, h.heal]) assert.equal(bar.max, 1, where + ': released ' + bar.id);
   for (const panel of [own(h), ownZero(h), ownLines(h), ownBarrier(h), ownBarrierNumber(h)]) assert.equal(shown(panel), false, where + ': owned panel hidden');
 }
