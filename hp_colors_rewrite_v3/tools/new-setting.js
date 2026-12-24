@@ -412,14 +412,6 @@ function checklist(result, root, lanes) {
       else add(perf, index + 1, 'bootChrome validity budget ' + match[2] + (result.newsItem ? ': the NEW item adds about 2 calls' : ': unchanged unless a NEW item is added') + '; re-measure');
     }
   });
-  const migration = named('migration.test.js');
-  if (migration) read(migration).forEach((text, index) => {
-    const body = /\bbody\((\d+)\)/.exec(text), scopes = /v2scopes\.length\s*,\s*(\d+)/.exec(text);
-    if (/largest synthetic/.test(text)) add(migration, index + 1, 'largest-convertible comment: add the v' + version + ' slots (' + slots.join('/') + ') to the history');
-    else if ((body || scopes) && /oversized/.test(text)) add(migration, index + 1, 'oversized v2 save (' + (body || scopes)[1] + ' scopes) must still expand past the 192,000 cap (more slots only grow it)');
-    else if (body || scopes) add(migration, index + 1, 'largest convertible synthetic v2 save: ' + (body || scopes)[1] +
-      ' scopes; ' + controls + ' more slot' + (controls > 1 ? 's' : '') + ' per scope copy may lower it, re-measure under the 192,000 cap');
-  });
   const codec = named('codec.test.js');
   if (codec) {
     const lines = read(codec);

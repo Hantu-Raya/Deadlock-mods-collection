@@ -28,7 +28,7 @@ const styleLine = (name, indent = '\t') => indent + '<include src="s2r://panoram
 const MENU_RESUME = 'if (!$.HPColorsMenuCancel()) $.DispatchEvent(&apos;CitadelResumePlaying&apos;, $.GetContextPanel())';
 const MENU_OWN_STYLES = ['hp_colors_v3_world', 'hp_colors_v3_menu'];
 const MENU_STYLES = ['citadel_ui_color_picker', ...MENU_OWN_STYLES].map(name => styleLine(name)).join('');
-const MENU_SCRIPT_NAMES = ['hp_colors_v3_settings', 'hp_colors_v3_from_v2', 'hp_colors_v3_codec', 'hp_colors_v3_storage', 'hp_colors_v3_renderer', 'hp_colors_v3_preview', 'hp_colors_v3_menu'];
+const MENU_SCRIPT_NAMES = ['hp_colors_v3_settings', 'hp_colors_v3_codec', 'hp_colors_v3_storage', 'hp_colors_v3_renderer', 'hp_colors_v3_preview', 'hp_colors_v3_menu'];
 const MENU_SCRIPTS = MENU_SCRIPT_NAMES.map(includeLine).join('');
 const TOPBAR_SCRIPTS = ['hp_colors_v3_world_settings', 'hp_colors_v3_timers_hud'];
 const OVERLAY_STYLES = ['hp_colors_v3_world'];

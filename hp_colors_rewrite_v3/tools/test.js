@@ -40,7 +40,7 @@ const LANE_DIR = '(?:' + Object.values(PROJECTS).map(project => project.dir).joi
 // changed file are always added.
 // ---------------------------------------------------------------------------------------------------
 const FUZZ = [0, 1, 2, 3, 4, 5].map(n => 'import-fuzz-' + n);
-const SCHEMA = ['codec', 'nav', 'news', 'migration', 'generator'];
+const SCHEMA = ['codec', 'nav', 'news', 'migration', 'generator', 'record-upgrade.property'];
 const MENU = ['menu', 'menu-actions', 'menu-audit', 'nav', 'theme', 'news', 'row-requirements', 'row-requirements-effect',
   'hero-routing', 'ability-conditions', 'colorblind-view', 'own-hud', 'supporter-strip', 'update-notice', 'preview-chrome',
   'memory', 'gameui-regression', 'audit-performance'];
@@ -52,9 +52,8 @@ const RULES = [
   { match: at('panorama/scripts/hp_colors_v3_renderer.js'), tests: ['renderer', 'preview', 'status-effect-sizes', 'audit-performance'], shared: true },
   { match: at('panorama/scripts/hp_colors_v3_preview.js'), tests: ['preview', 'preview-chrome', 'status-effect-sizes', 'audit-performance'], shared: true },
   { match: at('panorama/scripts/hp_colors_v3_menu.js'), tests: [...MENU, 'legacy-shield'], shared: true },
-  { match: at('panorama/scripts/hp_colors_v3_codec.js'), tests: ['codec', 'migration', 'audit-storage', 'storage', 'menu-audit', ...FUZZ], shared: true },
-  { match: at('panorama/scripts/hp_colors_v3_from_v2.js'), tests: ['migration', 'codec', 'audit-storage', 'legacy-shield', 'own-hud', ...FUZZ], shared: true },
-  { match: at('panorama/scripts/hp_colors_v3_storage.js'), tests: ['storage', 'audit-storage', 'migration', 'store-page', 'update-notice', 'profile-hygiene', 'gameui-regression', 'audit-performance'], shared: true },
+  { match: at('panorama/scripts/hp_colors_v3_codec.js'), tests: ['codec', 'migration', 'record-upgrade.property', 'audit-storage', 'storage', 'menu-audit', ...FUZZ], shared: true },
+  { match: at('panorama/scripts/hp_colors_v3_storage.js'), tests: ['storage', 'audit-storage', 'migration', 'record-upgrade.property', 'store-page', 'update-notice', 'profile-hygiene', 'gameui-regression', 'audit-performance'], shared: true },
   { match: at('panorama/scripts/hp_colors_v3_settings.js'), tests: [...SCHEMA, 'menu'], shared: true }, // generated from the schema
   { match: at('panorama/scripts/hp_colors_v3_world_settings.js'), tests: ['renderer', 'timers', 'kill-bounty', 'generator'], shared: true },
   { match: at('panorama/scripts/hp_colors_v3_world_boot.js'), tests: ['renderer', 'timers', 'kill-bounty', 'audit-performance'], shared: true },

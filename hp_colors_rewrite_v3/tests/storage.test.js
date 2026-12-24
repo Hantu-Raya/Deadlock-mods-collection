@@ -241,24 +241,20 @@ test('a settings code pasted into the bundle box applies, saves and undoes; REPL
 });
 
 // Codes copied from chat or web pages arrive with labels, Discord backticks, quotes, trailing punctuation,
-// line breaks or zero-width characters. Every v3 and v2 code family imports from either box; the checksum
-// (HPC3) or JSON (v2) still refuses a code that is actually damaged.
-const HPCR2_CODE = 'HPCR2{"v":[[39,false]],"c":{},"hpv2":{"v":1,"values":[[74,"old"],[75,true]],"conditions":{}}}';
-const HPCRP1_CODE = 'HPCRP1{"records":[{"id":"user_0001","kind":"user","name":"Bar style","mode":"all","heroes":[],"values":[[39,false]],"conditions":null,"hpv2":{"v":1,"values":[[74,"old"],[75,true]],"conditions":{}}}]}';
+// line breaks or zero-width characters. Both HPC3 code kinds import from either box; the checksum still refuses
+// a code that is actually damaged. A v2 code is refused from either box, wrapped or not.
 const PASTE_WRAPS = {
   label: c => 'code: ' + c, backticks: c => '`' + c + '`', codeblock: c => '```\n' + c + '\n```', quotes: c => '"' + c + '"',
   period: c => c + '.', wrapped: c => c.slice(0, 40) + '\n' + c.slice(40), zeroWidth: c => c.slice(0, 40) + '\u200b' + c.slice(40),
 };
-for (const [name, code, damaged] of [
-  ['HPC3 settings', USER_SETTINGS_CODE, USER_SETTINGS_CODE.slice(0, 60) + (USER_SETTINGS_CODE[60] === 'A' ? 'B' : 'A') + USER_SETTINGS_CODE.slice(61)],
-  ['HPCR2 settings', HPCR2_CODE, HPCR2_CODE.slice(0, -1)],
-  ['HPCRP1 bundle', HPCRP1_CODE, HPCRP1_CODE.slice(0, -1)],
-]) test(name + ' code wrapped by chat imports from either box; a damaged one is refused', () => {
+for (const kind of ['settings', 'bundle']) test('HPC3 ' + kind + ' code wrapped by chat imports from either box; a damaged one is refused', () => {
   const p = profile(); const f = launch(p); f.run(2000);
   const panel = id => f.harness.contextPanel.FindChildTraverse(id), store = f.harness.$.HPColorsV3Store;
   const paste = (box, text) => { panel('HPColors' + box + 'CodeEntry').text = text; panel('HPColors' + box + 'ImportButton').events.onactivate(); };
   const look = () => JSON.stringify(f.settings()), count = () => store.getBundle().presets.length;
-  const before = look(), bundle = name.endsWith('bundle');
+  const before = look(), bundle = kind === 'bundle';
+  const code = bundle ? f.harness.$.HPColorsV3Sharing.exportBundleCode({ settings: f.settings(), presets: [{ id: 'user_0001', name: 'Bar style', settings: f.settings() }] }).code : USER_SETTINGS_CODE;
+  const damaged = code.slice(0, 60) + (code[60] === 'A' ? 'B' : 'A') + code.slice(61);
   paste(bundle ? 'Bundle' : 'Settings', code);
   const expected = look(), added = count();
   if (bundle) assert.ok(added > 0); else { assert.notEqual(expected, before); panel('HPColorsUndoButton').events.onactivate(); }
@@ -275,6 +271,23 @@ for (const [name, code, damaged] of [
     assert.ok(panel('HPColorsCodeStatus').BHasClass('ToneError'), 'damaged code in ' + box);
     assert.equal(look(), before); assert.equal(count(), presets);
   }
+});
+
+for (const [name, code] of [
+  ['HPCR2 settings', 'HPCR2{"v":[[39,false]],"c":{},"hpv2":{"v":1,"values":[[74,"old"],[75,true]],"conditions":{}}}'],
+  ['HPCRP1 bundle', 'HPCRP1{"records":[{"id":"user_0001","kind":"user","name":"Bar style","mode":"all","heroes":[],"values":[[39,false]],"conditions":null}]}'],
+]) test(name + ' code is refused from either box, wrapped by chat or not', () => {
+  const p = profile(); const f = launch(p); f.run(2000);
+  const panel = id => f.harness.contextPanel.FindChildTraverse(id), store = f.harness.$.HPColorsV3Store;
+  const before = JSON.stringify([f.settings(), store.getBundle()]);
+  for (const [wrap, fn] of Object.entries({ plain: c => c, ...PASTE_WRAPS })) for (const box of ['Settings', 'Bundle']) {
+    panel('HPColorsCodeStatus').text = '';
+    panel('HPColors' + box + 'CodeEntry').text = fn(code); panel('HPColors' + box + 'ImportButton').events.onactivate();
+    assert.equal(panel('HPColorsCodeStatus').text, 'This is an HP Colors v2 code; v3 cannot read it.', wrap + ' in ' + box);
+    assert.ok(panel('HPColorsCodeStatus').BHasClass('ToneError'), wrap + ' in ' + box);
+    assert.equal(JSON.stringify([f.settings(), store.getBundle()]), before, wrap + ' in ' + box);
+  }
+  f.run(3000); assert.equal(f.page.writes, 0);
 });
 
 test('disposed controllers cancel pending saves', () => {
@@ -891,22 +904,22 @@ for (const laterEdit of ['rename', 'delete']) {
         if (!dropped && title.includes('"d":1')) { dropped = true; return true; }
         return false;
       };
-      const first = store().getBundle(); first.presets[0].name = 'First'; first.v2pending = { first: true };
+      const first = store().getBundle(); first.presets[0].name = 'First'; first.bakedPresetNameOverrides = { baked_default: 'first' };
       store().replaceBundle(first); f.run(600);
       const firstCommit = p.disk.get(CURRENT);
       assert.equal(savedBundle(f, p).presets[0].name, 'First', 'commit landed before its acknowledgement');
       assert.equal(f.status(), 'SAVING');
       const later = store().getBundle();
       if (laterEdit === 'rename') later.presets[0].name = 'Second'; else later.presets = [];
-      later.v2pending = { second: true };
+      later.bakedPresetNameOverrides = { baked_default: 'second' };
       store().replaceBundle(later); f.edit('#445566');
       if (recovery === 'reinclusion') { f.includeScripts(); f.onload(); }
       f.run(15000);
       const expectedNames = laterEdit === 'rename' ? ['Second'] : [];
       assert.deepEqual(savedBundle(f, p).presets.map(p => p.name), expectedNames);
       assert.deepEqual(store().getBundle().presets.map(p => p.name), expectedNames);
-      assert.deepEqual(savedBundle(f, p).v2pending, { second: true });
-      assert.deepEqual(store().getBundle().v2pending, { second: true });
+      assert.deepEqual(savedBundle(f, p).bakedPresetNameOverrides, { baked_default: 'second' });
+      assert.deepEqual(store().getBundle().bakedPresetNameOverrides, { baked_default: 'second' });
       assert.equal(savedBundle(f, p).settings.side.enemy.barColorLow, '#445566');
       assert.equal(f.settings().side.enemy.barColorLow, '#445566', 'later scalar edit is not acknowledged early');
       assert.equal(f.status(), 'Saved', 'own commit is neither a remote change nor a preset conflict');
@@ -987,10 +1000,10 @@ for (const laterEdit of ['rename', 'delete', 'preset settings']) {
     const store = () => f.harness.$.HPColorsV3Store;
     const seed = addPreset(store().getBundle(), 'p0'); seed.presets[0].name = 'Original';
     store().replaceBundle(seed); f.run(3000);
-    const first = store().getBundle(); first.presets[0].name = 'First'; first.v2pending = { first: true };
+    const first = store().getBundle(); first.presets[0].name = 'First'; first.bakedPresetNameOverrides = { baked_default: 'first' };
     store().replaceBundle(first); f.run(600);
     assert.equal(savedBundle(f, p).presets[0].name, 'First');
-    const later = store().getBundle(); later.v2pending = { second: true };
+    const later = store().getBundle(); later.bakedPresetNameOverrides = { baked_default: 'second' };
     if (laterEdit === 'rename') later.presets[0].name = 'Second';
     else if (laterEdit === 'delete') later.presets = [];
     else later.presets[0].settings.side.enemy.barColorLow = '#123456';
@@ -999,7 +1012,7 @@ for (const laterEdit of ['rename', 'delete', 'preset settings']) {
     const remote = addPreset(savedBundle(f, p), 'remote');
     remote.settings.side.ally.barColorLow = '#AABBCC';
     p.disk.set(CURRENT, f.codec.encodeRecord(remote)); f.run(10000);
-    assertDraftConflict(f, p, f.codec.encodeRecord(remote), draft, ['preset p0', 'metadata v2pending']);
+    assertDraftConflict(f, p, f.codec.encodeRecord(remote), draft, ['preset p0', 'metadata bakedPresetNameOverrides']);
   });
 }
 
@@ -1021,10 +1034,10 @@ for (const acknowledgements of ['delivered', 'lost']) {
           if (!dropped && title.includes('"d":1')) { dropped = true; return true; }
           return false;
         };
-        const first = store().getBundle(); first.presets[0].name = 'First'; first.v2pending = { first: true };
+        const first = store().getBundle(); first.presets[0].name = 'First'; first.bakedPresetNameOverrides = { baked_default: 'first' };
         store().replaceBundle(first); f.run(600);
         assert.equal(savedBundle(f, p).presets[0].name, 'First');
-        const later = store().getBundle(); later.presets[0].name = 'Second'; later.v2pending = { second: true };
+        const later = store().getBundle(); later.presets[0].name = 'Second'; later.bakedPresetNameOverrides = { baked_default: 'second' };
         store().replaceBundle(later); f.edit('#445566');
         const draft = store().getBundle();
         const reads = f.page.requests.filter(r => r.o === 'r').length;
@@ -1043,13 +1056,13 @@ for (const acknowledgements of ['delivered', 'lost']) {
         }
         f.run(20000);
         if (acknowledgements === 'lost' || (inclusions > 0 && boundary === 'own reply')) {
-          assertDraftConflict(f, p, f.codec.encodeRecord(remote), draft, ['preset p0', 'metadata v2pending']);
+          assertDraftConflict(f, p, f.codec.encodeRecord(remote), draft, ['preset p0', 'metadata bakedPresetNameOverrides']);
           return;
         }
         assert.deepEqual(savedBundle(f, p).presets.map(p => p.name), ['Second', 'remote']);
         assert.deepEqual(store().getBundle().presets.map(p => p.name), ['Second', 'remote']);
-        assert.deepEqual(savedBundle(f, p).v2pending, { second: true });
-        assert.deepEqual(store().getBundle().v2pending, { second: true });
+        assert.deepEqual(savedBundle(f, p).bakedPresetNameOverrides, { baked_default: 'second' });
+        assert.deepEqual(store().getBundle().bakedPresetNameOverrides, { baked_default: 'second' });
         assert.equal(savedBundle(f, p).settings.side.enemy.barColorLow, '#445566');
         assert.equal(savedBundle(f, p).settings.side.ally.barColorLow, '#AABBCC');
         assert.equal(f.status(), 'Saved; merged a change saved elsewhere');
@@ -1065,17 +1078,17 @@ for (const inclusions of [0, 1, 2]) {
     const p = profile(), f = launch(p, { replyLatencySec: 0.3, echoLatencySec: null }); f.run(3000);
     const store = () => f.harness.$.HPColorsV3Store;
     store().replaceBundle(addPreset(store().getBundle(), 'p0')); f.run(3000);
-    const first = store().getBundle(); first.presets[0].name = 'First'; first.v2pending = { first: true };
+    const first = store().getBundle(); first.presets[0].name = 'First'; first.bakedPresetNameOverrides = { baked_default: 'first' };
     store().replaceBundle(first); f.run(600);
-    const later = store().getBundle(); later.presets[0].name = 'Second'; later.v2pending = { second: true };
+    const later = store().getBundle(); later.presets[0].name = 'Second'; later.bakedPresetNameOverrides = { baked_default: 'second' };
     store().replaceBundle(later);
-    const remote = addPreset(savedBundle(f, p), 'remote'); remote.presets[0].name = 'Third'; remote.v2pending = { third: true };
+    const remote = addPreset(savedBundle(f, p), 'remote'); remote.presets[0].name = 'Third'; remote.bakedPresetNameOverrides = { baked_default: 'third' };
     p.disk.set(CURRENT, f.codec.encodeRecord(remote));
     for (let i = 0; i < inclusions; i++) { if (i) f.run(350); f.includeScripts(); f.onload(); }
     f.run(20000);
     assert.deepEqual(savedBundle(f, p).presets.map(p => p.name), ['Third', 'remote']);
-    assert.deepEqual(savedBundle(f, p).v2pending, { third: true });
-    assertDraftConflict(f, p, f.codec.encodeRecord(remote), later, ['preset p0', 'metadata v2pending']);
+    assert.deepEqual(savedBundle(f, p).bakedPresetNameOverrides, { baked_default: 'third' });
+    assertDraftConflict(f, p, f.codec.encodeRecord(remote), later, ['preset p0', 'metadata bakedPresetNameOverrides']);
   });
 
   test(`audit R3: later reorder after an unacknowledged reorder survives foreign addition and ${inclusions} reinclusions`, () => {
@@ -1106,7 +1119,7 @@ for (const inclusions of [0, 1, 2]) {
       const seed = addPreset(addPreset(addPreset(store().getBundle(), 'p0'), 'p1'), 'p2');
       store().replaceBundle(seed); f.run(3000);
       const original = store().getBundle(), first = copy(original);
-      if (undo === 'rename and metadata') { first.presets[0].name = 'First'; first.v2pending = { first: true }; }
+      if (undo === 'rename and metadata') { first.presets[0].name = 'First'; first.bakedPresetNameOverrides = { baked_default: 'first' }; }
       else if (undo === 'addition') addPreset(first, 'temporary');
       else first.presets.reverse();
       store().replaceBundle(first); f.run(600);
@@ -1121,7 +1134,7 @@ for (const inclusions of [0, 1, 2]) {
       }
       assert.deepEqual(savedBundle(f, p).presets.map(p => p.id), ['p0', 'p1', 'p2', 'remote']);
       assert.equal(savedBundle(f, p).presets[0].name, 'p0');
-      assert.equal(Object.hasOwn(savedBundle(f, p), 'v2pending'), false);
+      assert.equal(Object.hasOwn(savedBundle(f, p), 'bakedPresetNameOverrides'), false);
       assert.deepEqual(store().getBundle().presets.map(p => p.id), ['p0', 'p1', 'p2', 'remote']);
       assert.equal(f.status(), 'Saved; merged a change saved elsewhere');
     });
@@ -1139,9 +1152,9 @@ for (const inclusions of [0, 1, 2]) {
         if (!dropped && title.includes('"d":1')) { dropped = true; return true; }
         return false;
       };
-      const first = store().getBundle(); first.presets[0].name = 'First'; first.v2pending = { first: true };
+      const first = store().getBundle(); first.presets[0].name = 'First'; first.bakedPresetNameOverrides = { baked_default: 'first' };
       store().replaceBundle(first); f.run(600);
-      const later = store().getBundle(); later.presets[0].name = 'Second'; later.v2pending = { second: true };
+      const later = store().getBundle(); later.presets[0].name = 'Second'; later.bakedPresetNameOverrides = { baked_default: 'second' };
       store().replaceBundle(later);
       const remote = addPreset(savedBundle(f, p), 'remote'), reads = f.page.requests.filter(r => r.o === 'r').length;
       p.disk.set(CURRENT, readRace === 'backup' ? 'damaged' : f.codec.encodeRecord(remote));
@@ -1154,7 +1167,7 @@ for (const inclusions of [0, 1, 2]) {
       const remoteBytes = p.disk.get(CURRENT);
       for (let i = 0; i < inclusions; i++) { if (i) f.run(350); f.includeScripts(); f.onload(); }
       f.run(20000);
-      assertDraftConflict(f, p, remoteBytes, later, ['preset p0', 'metadata v2pending']);
+      assertDraftConflict(f, p, remoteBytes, later, ['preset p0', 'metadata bakedPresetNameOverrides']);
     });
   }
 
@@ -1164,10 +1177,10 @@ for (const inclusions of [0, 1, 2]) {
     const seed = store().getBundle();
     for (let i = 0; i < 127; i++) addPreset(seed, 'p' + i);
     store().replaceBundle(seed); f.run(5000);
-    const first = store().getBundle(); first.presets[0].name = 'First'; first.v2pending = { first: true };
+    const first = store().getBundle(); first.presets[0].name = 'First'; first.bakedPresetNameOverrides = { baked_default: 'first' };
     store().replaceBundle(first);
     advanceUntil(f, () => savedBundle(f, p).presets[0].name === 'First', 'chunked own commit landed');
-    const later = addPreset(store().getBundle(), 'local'); later.presets[0].name = 'Second'; later.v2pending = { second: true };
+    const later = addPreset(store().getBundle(), 'local'); later.presets[0].name = 'Second'; later.bakedPresetNameOverrides = { baked_default: 'second' };
     store().replaceBundle(later); f.includeScripts(); f.onload();
     const remote = addPreset(savedBundle(f, p), 'remote'), remoteBytes = f.codec.encodeRecord(remote);
     p.disk.set(CURRENT, remoteBytes);
@@ -1176,7 +1189,7 @@ for (const inclusions of [0, 1, 2]) {
     for (let i = 0; i < inclusions; i++) { f.includeScripts(); f.onload(); f.run(2000); }
     const repaired = store().getBundle(); repaired.presets = repaired.presets.filter(p => p.id !== 'local');
     store().replaceBundle(repaired); f.run(20000);
-    assertDraftConflict(f, p, remoteBytes, repaired, ['preset p0', 'metadata v2pending']);
+    assertDraftConflict(f, p, remoteBytes, repaired, ['preset p0', 'metadata bakedPresetNameOverrides']);
   });
 }
 
@@ -1191,15 +1204,15 @@ for (const inclusions of [0, 1, 2]) {
       if (!dropped && title.includes('"d":1')) { dropped = true; return true; }
       return false;
     };
-    const first = store().getBundle(); first.presets[0].name = 'First'; first.v2pending = { first: true };
+    const first = store().getBundle(); first.presets[0].name = 'First'; first.bakedPresetNameOverrides = { baked_default: 'first' };
     store().replaceBundle(first); f.run(600);
-    const later = store().getBundle(); later.presets[0].name = 'Second'; later.v2pending = { second: true };
+    const later = store().getBundle(); later.presets[0].name = 'Second'; later.bakedPresetNameOverrides = { baked_default: 'second' };
     store().replaceBundle(later);
     const remote = addPreset(savedBundle(f, p), 'remote'); p.disk.set(CURRENT, f.codec.encodeRecord(remote));
     for (let i = 0; i < inclusions; i++) { if (i) f.run(350); f.includeScripts(); f.onload(); }
     f.run(40000); assert.equal(f.status(), 'UNAVAILABLE');
     dropReads = false; f.run(75000);
-    assertDraftConflict(f, p, f.codec.encodeRecord(remote), later, ['preset p0', 'metadata v2pending']);
+    assertDraftConflict(f, p, f.codec.encodeRecord(remote), later, ['preset p0', 'metadata bakedPresetNameOverrides']);
   });
 
   test(`audit R3: a newer record still closes the write gate across ${inclusions} own-commit reinclusions`, () => {
@@ -1230,7 +1243,7 @@ for (const operation of ['rename', 'delete', 'metadata', 'order']) {
     const original = p.disk.get(CURRENT), first = store().getBundle();
     if (operation === 'rename') first.presets[0].name = 'First';
     else if (operation === 'delete') first.presets.shift();
-    else if (operation === 'metadata') first.v2pending = { first: true };
+    else if (operation === 'metadata') first.bakedPresetNameOverrides = { baked_default: 'first' };
     else first.presets.reverse();
     for (let i = 0; i < 40; i++) {
       addPreset(first, 'extra' + i); first.presets.at(-1).name += ' 雪'.repeat(20);
@@ -1241,13 +1254,13 @@ for (const operation of ['rename', 'delete', 'metadata', 'order']) {
     const later = store().getBundle();
     if (operation === 'rename') later.presets[0].name = 'Second';
     else if (operation === 'delete') later.presets.unshift(copy(seed.presets[0]));
-    else if (operation === 'metadata') later.v2pending = { second: true };
+    else if (operation === 'metadata') later.bakedPresetNameOverrides = { baked_default: 'second' };
     else [later.presets[0], later.presets[1]] = [later.presets[1], later.presets[0]];
     store().replaceBundle(later); a.includeScripts(); a.onload();
     const remote = b.harness.$.HPColorsV3Store.getBundle();
     if (operation === 'rename') remote.presets[0].name = 'First';
     else if (operation === 'delete') remote.presets.shift();
-    else if (operation === 'metadata') remote.v2pending = { first: true };
+    else if (operation === 'metadata') remote.bakedPresetNameOverrides = { baked_default: 'first' };
     else remote.presets.reverse();
     addPreset(remote, 'remote'); b.harness.$.HPColorsV3Store.replaceBundle(remote); b.run(2000);
     assert.equal(b.status(), 'Saved');
@@ -1257,7 +1270,7 @@ for (const operation of ['rename', 'delete', 'metadata', 'order']) {
     const exported = store().decodeBundleCode(store().exportBundleCode(a.settings()));
     assert.deepEqual(copy(exported), later, 'unsaved draft remains exportable');
     assert.match(a.status(), /CONFLICT.*local draft not saved/i);
-    assert.match(a.status(), operation === 'metadata' ? /metadata v2pending/ : operation === 'order' ? /preset order/ : /preset p0/);
+    assert.match(a.status(), operation === 'metadata' ? /metadata bakedPresetNameOverrides/ : operation === 'order' ? /preset order/ : /preset p0/);
     const writes = a.page.writes; a.run(180000);
     assert.equal(a.page.writes, writes, 'overlap has no automatic retry');
     assert.equal(p.disk.get(CURRENT), remoteBytes);
@@ -1290,11 +1303,11 @@ test('audit R5: matching foreign values are still overlaps, and the status lists
   const p = profile(), f = launch(p); f.run(2000);
   const store = () => f.harness.$.HPColorsV3Store;
   store().replaceBundle(addPreset(addPreset(addPreset(store().getBundle(), 'p0'), 'p1'), 'p2')); f.run(1000);
-  const local = store().getBundle(); local.presets[0].name = 'Same'; local.v2pending = { same: true }; local.presets.reverse();
+  const local = store().getBundle(); local.presets[0].name = 'Same'; local.bakedPresetNameOverrides = { baked_default: 'same' }; local.presets.reverse();
   store().replaceBundle(local); f.edit('#445566'); const draft = store().getBundle();
   const remote = addPreset(copy(draft), 'remote'); remote.settings.side.enemy.barColorLow = '#123456';
   const remoteBytes = f.codec.encodeRecord(remote); p.disk.set(CURRENT, remoteBytes); f.run(5000);
-  assertDraftConflict(f, p, remoteBytes, draft, ['preset p0', 'metadata v2pending', 'preset order']);
+  assertDraftConflict(f, p, remoteBytes, draft, ['preset p0', 'metadata bakedPresetNameOverrides', 'preset order']);
 });
 
 function recoveryDraft(presetCount, remoteExtras) {

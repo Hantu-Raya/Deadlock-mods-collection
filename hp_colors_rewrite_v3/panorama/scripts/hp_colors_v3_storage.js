@@ -15,13 +15,12 @@
   // snapshot or a late reply to a retired bridge cannot match new work.
   var bridgeGeneration = 0;
   var INSTANCE = Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36);
-  // requires: include order is settings, from_v2, codec, storage. Collaborators are read at call time through one
+  // requires: include order is settings, codec, storage. Collaborators are read at call time through one
   // table (the codec and settings are replaced whole in tests and by a reincluded script).
   var deps = {
     get codec() { return $.HPColorsV3Codec; },
     get settings() { return $.HPColorsV3Settings; },
-    get sharing() { return $.HPColorsV3Sharing; },
-    get fromV2() { return $.HPColorsV3FromV2; }
+    get sharing() { return $.HPColorsV3Sharing; }
   };
   function isCallable(value) { return typeof value === "function"; }
   function isValid(panel) { try { return !!panel && isCallable(panel.IsValid) && panel.IsValid(); } catch (error) { return false; } }
@@ -36,7 +35,7 @@
   }
 
   // ==== Section 1: bridge (hosted page queue, create) ====
-  // Talks to the page only through the request queue; reads codec and from_v2 through deps.
+  // Talks to the page only through the request queue; reads codec through deps.
 
   function create(options) {
     var opts = options || {};
@@ -412,15 +411,6 @@
       });
     }
 
-    function loadLegacy(callback) {
-      function finish(result) {
-        loaded = result.kind === "valid" || result.kind === "newer" || result.kind === "absent";
-        unreadable = result.kind === "corrupt"; newerSave = result.kind === "newer";
-        callback(result);
-      }
-      // The v2 keys, envelope and current-then-backup order live in from_v2; storage passes readKey only.
-      deps.fromV2.loadLegacy(readKey, function (result) { finish(fitLegacy(result)); });
-    }
     // Reads current, then previous only when current is corrupt or absent. A
     // newer-schema current record stops here: falling back would let this
     // build overwrite data it cannot read.
@@ -457,7 +447,10 @@
             previousRecord.source = "previous";
             return callback(previousRecord);
           }
-          if (currentRecord.kind === "absent" && previousRecord.kind === "absent") return loadLegacy(callback);
+          if (currentRecord.kind === "absent" && previousRecord.kind === "absent") {
+            loaded = true; newerSave = false;
+            return callback({ kind: "absent" });
+          }
           loaded = false; unreadable = true;
           callback({ kind: "corrupt" });
         });
@@ -503,21 +496,11 @@
 
   // ==== Section 2: persistence (draft, merge, conflicts) and the HPColorsV3Store menu facade ====
   // Reads deps (codec, settings, sharing) and drives the bridge through load/save only.
-  // A converted v2 bundle must fit one v3 save: the converter never encodes, so it is fitted here.
   // The encoded record of a bundle, thrown as SAVE_TOO_LARGE when it is over one save. Looks up the codec at call time.
   function encodeWithinCap(bundle) {
     var record = deps.codec.encodeRecord(bundle);
     if (record.length > deps.codec.RECORD.maxChars) throw new Error(deps.codec.SAVE_TOO_LARGE);
     return record;
-  }
-  function fitLegacy(result) {
-    if (result.kind !== "valid") return result;
-    try {
-      encodeWithinCap(result.bundle);
-      return result;
-    } catch (error) {
-      return { kind: "conversion_error", message: "V2 save could not be converted: " + deps.codec.errorMessage(error), source: result.source };
-    }
   }
   // JSON-equivalent copy and compare without the text round trip: the result is what JSON.parse(JSON.stringify(x))
   // gives (undefined/function/symbol keys dropped, in arrays null; non-finite numbers null; -0 as 0; an own
@@ -800,7 +783,6 @@
         }
         if (result.kind !== "valid" && result.kind !== "newer" && result.kind !== "absent") {
           corrupt = false; unavailable();
-          if (result.kind === "conversion_error") status("UNAVAILABLE: " + result.message, "error");
           return;
         }
         corrupt = false; readonly = result.kind === "newer"; gate = !readonly;
@@ -838,7 +820,6 @@
           pending = clone(restored); pendingRecord = restoredRecord; pendingFor = pending;
           if (foreign && result.kind === "valid" && !migrationNotice) migrationNotice = "Saved; merged a change saved elsewhere";
         }
-        if (result.migrated && !readonly) { pending = clone(restored); serial += 1; }
         baseline = observed; baseMatch = result.match;
         applyLoaded(restored, result);
         if (readonly) { pending = null; touched = {}; clearBundleEdits(Infinity); status("Save from a newer version", "error"); }
@@ -1013,9 +994,7 @@
       bundle.sourcePresetId = preset.id || deps.codec.RECORD.reservedPresetId;
       bundle.sourceWasMapped = automatic === true ? mappedRoute === true :
         Object.keys(bundle.heroPresets || {}).some(function (hero) { return bundle.heroPresets[hero] === bundle.sourcePresetId; });
-      ["v2pending","rules"].forEach(function (key) {
-        if (Object.prototype.hasOwnProperty.call(preset,key)) bundle[key] = clone(preset[key]); else delete bundle[key];
-      });
+      if (Object.prototype.hasOwnProperty.call(preset,"rules")) bundle.rules = clone(preset.rules); else delete bundle.rules;
       commitBundle(bundle, false);
       menuApi.applyPresetSettings(bundle.settings, bundle.sourcePresetId, automatic === true, bundle.sourceWasMapped, bundle.rules || {});
       return true;
@@ -1025,14 +1004,10 @@
     },
     exportSettingsCode: function (settings) { return unwrap(deps.sharing.exportSettingsCode(settings, menuApi ? menuApi.getRules() : menuBundle && menuBundle.rules)).code; },
     decodeSettingsCode: function (code) {
-      return unwrap(deps.sharing.importSettingsCode(code, currentBundle(menuApi ? menuApi.getSettings() : deps.settings.defaults))).settings;
+      return unwrap(deps.sharing.importSettingsCode(code)).settings;
     },
     importSettingsCode: function (code) {
-      var result = unwrap(deps.sharing.importSettingsCode(code, currentBundle(menuApi ? menuApi.getSettings() : deps.settings.defaults)));
-      if (result.metadata) {
-        menuBundle = currentBundle(result.settings);
-        Object.keys(result.metadata).forEach(function (key) { menuBundle[key] = clone(result.metadata[key]); });
-      }
+      var result = unwrap(deps.sharing.importSettingsCode(code));
       importMode = "settings";
       // This store owns the import's one commit: a changed import commits through the menu's edit; an equal
       // one still commits here, so mode "settings" touches every slot (audit 2026-11-02: the menu used to

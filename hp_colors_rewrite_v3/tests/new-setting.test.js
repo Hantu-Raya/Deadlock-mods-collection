@@ -94,7 +94,6 @@ test('new-setting: a shared addition gets the next slot and a record bump, regen
   assert.match(result.stdout, new RegExp('hp_colors_rewrite_v3_showrank/tests/pin\\.test\\.js:2: record-version pin'));
   assert.match(result.stdout, /hp_colors_rewrite_v3\/tests\/nav\.test\.js:\d+: Icons card/);
   assert.match(result.stdout, /hp_colors_rewrite_v3\/tests\/audit-performance\.test\.js:\d+: syncAll validity budget \d+: \+1 control /);
-  assert.match(result.stdout, /hp_colors_rewrite_v3\/tests\/migration\.test\.js:\d+: largest convertible synthetic v2 save: \d+ scopes/);
 });
 
 test('new-setting: --same-version adds the slot to the newest record version instead of bumping again', t => {

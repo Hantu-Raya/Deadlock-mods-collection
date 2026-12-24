@@ -89,7 +89,6 @@
 		<include src="s2r://panorama/scripts/ui/friends.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_settings.vjs_c" />
 		<include src="s2r://panorama/scripts/hp_colors_v3_settings.vjs_c" />
-		<include src="s2r://panorama/scripts/hp_colors_v3_from_v2.vjs_c" />
 		<include src="s2r://panorama/scripts/hp_colors_v3_codec.vjs_c" />
 		<include src="s2r://panorama/scripts/hp_colors_v3_storage.vjs_c" />
 		<include src="s2r://panorama/scripts/hp_colors_v3_renderer.vjs_c" />

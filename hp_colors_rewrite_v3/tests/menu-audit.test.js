@@ -191,28 +191,23 @@ test('audit A8: returning a drag to its opening value still publishes that final
   assert.equal(f.find('HPColorsUndoButton').enabled, false); assert.equal(f.commits.length, 0);
 });
 
-test('audit metadata: applying and saving a preset carries its pending v2 settings and native rules; default application clears them', () => {
+test('audit metadata: applying and saving a preset carries its native rules; default application clears them', () => {
   const { p, bundle } = savedProfile();
   const seed = launch(p); seed.run(2000);
   const cell = seed.harness.$.HPColorsV3Settings.slots.find(slot => slot.setting === 'staminaShape').slot;
-  bundle.v2pending = { staminaShape: 'arrow' };
   bundle.rules = { [cell]: { slot: 1, minTier: 1, value: 'arrow' } };
   bundle.presets[0].settings.side.enemy.barColorLow = '#010203';
-  bundle.presets[0].v2pending = { staminaShape: 'circle' };
   bundle.presets[0].rules = { [cell]: { slot: 1, minTier: 2, value: 'circle' } };
   p.disk.set(CURRENT, seed.codec.encodeRecord(bundle));
   const f = launch(p); f.run(2000); const m = controls(f);
   m.preset(0, 'Apply');
   let current = f.harness.$.HPColorsV3Store.getBundle();
-  assert.deepEqual(copy(current.v2pending), bundle.presets[0].v2pending);
   assert.deepEqual(copy(current.rules), bundle.presets[0].rules);
   m.find('HPColorsPresetNameEntry').text = 'Copy of applied'; m.activate('HPColorsPresetSaveButton');
   current = f.harness.$.HPColorsV3Store.getBundle();
-  assert.deepEqual(copy(current.presets.at(-1).v2pending), bundle.presets[0].v2pending);
   assert.deepEqual(copy(current.presets.at(-1).rules), bundle.presets[0].rules);
   m.preset('baked_default', 'Apply');
   current = f.harness.$.HPColorsV3Store.getBundle();
-  assert.equal(Object.hasOwn(current, 'v2pending'), false);
   assert.equal(Object.hasOwn(current, 'rules'), false);
 });
 

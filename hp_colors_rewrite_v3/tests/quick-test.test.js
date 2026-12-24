@@ -72,7 +72,7 @@ test('variant, helper, script and tool files map to the suites that use them', (
   // stylesheets.js also backs the engine-facts gate, so it adds that suite to the generator's.
   assert.deepEqual(map(V3 + '/tools/lib/stylesheets.js').tests.filter(test => test !== suite('engine-facts')), generator, 'tools/lib/stylesheets.js maps like generate.js');
   assert.ok(map(V3 + '/tools/lib/stylesheets.js').tests.includes(suite('engine-facts')), 'tools/lib/stylesheets.js -> engine-facts');
-  assert.ok(map(V3 + '/tests/fixtures/v2-migration.json').tests.includes(suite('migration')));
+  assert.ok(map(V3 + '/tests/fixtures/console-sample.log').tests.includes(suite('logscan')));
 });
 
 test('documentation is ignored, unknown lane sources fall back to the full suites', () => {

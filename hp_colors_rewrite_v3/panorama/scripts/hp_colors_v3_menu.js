@@ -2641,9 +2641,7 @@
     while (ids.indexOf("user-" + number) >= 0 || (!name && names.indexOf("PRESET " + number) >= 0)) number++;
     bundle.presets.push({ id: "user-" + number, name: name ? presetName(name) : "PRESET " + number, settings: clone(settings) });
     var added = bundle.presets[bundle.presets.length - 1];
-    ["v2pending", "rules"].forEach(function (key) {
-      if (Object.prototype.hasOwnProperty.call(bundle, key)) added[key] = clone(bundle[key]);
-    });
+    if (Object.prototype.hasOwnProperty.call(bundle, "rules")) added.rules = clone(bundle.rules);
     bundle.nextUserPresetNumber = number + 1;
   }
   function copyPreset(preset) {
@@ -2960,12 +2958,11 @@
     setSaveResetAvailable: setSaveResetAvailable,
     refreshPresets: refreshPresets,
   };
-  // Either paste box takes either code kind. A v2 tag names its kind; otherwise try the box's own kind
-  // first. When both fail, report the first decoder's error unless it is only a kind mismatch.
+  // Either paste box takes either code kind: try the box's own kind first. When both fail, report the
+  // first decoder's error unless it is only a kind mismatch.
   var WRONG_KIND = "Use the matching settings or bundle paste box for this code.";
   function decodeCode(target, kind, text) {
-    var first = /HPCRP1/.test(text) ? "Bundle" : /HPCR2/.test(text) ? "Settings" : kind;
-    var kinds = [first, first === "Settings" ? "Bundle" : "Settings"], errors = [];
+    var kinds = [kind, kind === "Settings" ? "Bundle" : "Settings"], errors = [];
     for (var i = 0; i < kinds.length; i++) {
       var decoder = target["decode" + kinds[i] + "Code"];
       if (typeof decoder !== "function") continue;

@@ -1,11 +1,9 @@
 (function () {
   "use strict";
-  // requires: the menu layout includes settings, from_v2, codec, storage (from_v2 loads BEFORE the codec). The codec reads
-  // $.HPColorsV3Settings at load (contract below) and $.HPColorsV3FromV2 at call time (fromV2(): v2 codes and pre-v6
-  // migration); from_v2 and storage read $.HPColorsV3Codec at call time, so the order does not matter: nothing reads
-  // another script while loading.
+  // requires: the menu layout includes settings, codec, storage. The codec reads $.HPColorsV3Settings at load (contract
+  // below); storage reads $.HPColorsV3Codec at call time.
   var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
-  // Record limits: the one owner. storage, from_v2 and the menu read $.HPColorsV3Codec.RECORD at call time.
+  // Record limits: the one owner. storage and the menu read $.HPColorsV3Codec.RECORD at call time.
   var RECORD = Object.freeze({
     maxChars: 192000, settingsCodeChars: 4096, bundleCodeChars: 32768, maxPresets: 128, nameMax: 48,
     slotRange: Object.freeze([1, 4]), tierRange: Object.freeze([1, 3]),
@@ -59,8 +57,6 @@
     try { return copyJson(value); } catch (error) { if (error instanceof RangeError) return JSON.parse(JSON.stringify(value)); throw error; }
   }
   function contract() { return $.HPColorsV3Settings; }
-  // undefined when the script is absent: callers keep the baseline outcome (v2 codes throw, pending upgrade throws, conditions skip).
-  function fromV2() { return $.HPColorsV3FromV2; }
   // Slot and control lookups, built once per contract table (first match wins, like the scans they replace):
   // a sparse encode of a 128-preset library otherwise ran over two million control predicates.
   var lookups = null;
@@ -130,7 +126,7 @@
     var payload = encode(JSON.stringify(wire));
     return tag + "." + checksum(payload) + "." + payload;
   }
-  function unframe(code, tag, cap, legacy) {
+  function unframe(code, tag, cap) {
     if (typeof code !== "string") throw new Error("Paste a settings or bundle code first.");
     if (code.length > cap) throw new Error("This code is too large for its paste box.");
     var parts = code.trim().split(".");
@@ -138,7 +134,7 @@
     var record;
     try { record = JSON.parse(decode(parts[2])); }
     catch (error) { throw new Error("That code is incomplete or damaged."); }
-    if (!legacy && (!record || !Number.isInteger(record.v) || record.v < 1)) throw new Error("Invalid record version");
+    if (!record || !Number.isInteger(record.v) || record.v < 1) throw new Error("Invalid record version");
     return { record: record, sum: parts[1] };
   }
   function sparse(settings) {
@@ -355,8 +351,8 @@
     if (record.k !== kind) throw new Error("Wrong code kind");
     var newer = record.v > version() || futureDiff(record.d) || futureRules(record.c) ||
       Array.isArray(record.p) && record.p.some(function (item) { return item && (futureDiff(item.d) || futureRules(item.c)); });
-    var fromVersion = record.v, upgraded = fromVersion < version();
-    if (upgraded) record = upgrade(record, version(), UPGRADE_STEPS);
+    var fromVersion = record.v;
+    if (fromVersion < version()) record = upgrade(record, version(), UPGRADE_STEPS);
     var settings = expand(record.d, newer, fromVersion >= COMPACT_FROM), rules = expandRules(record.c, newer);
     var result = { settings: settings, rules: rules, newer: newer };
     if (kind === "bundle") {
@@ -386,26 +382,6 @@
         if (bundle.sourcePresetId === RESERVED_PRESET_ID) bundle.sourcePresetId = id;
         result.canonicalized = true;
       });
-      if (upgraded) {
-        // Only slots introduced after the record's version can lack deliberate edits.
-        // v2 dev records were default-emitting before promotion existed; treat them as v1.
-        if (bundle.v2pending || bundle.v2scopes || bundle.presets.some(function (preset) { return preset.v2pending || preset.v2scopes; })) {
-          var promote = fromV2() && fromV2().promotePending;
-          if (typeof promote !== "function") throw new Error("V2 pending upgrade unavailable");
-          promote(bundle,fromVersion);
-          bundle.presets.forEach(function (preset) { promote(preset,fromVersion); });
-          result.settings = bundle.settings;
-          result.migrated = true;
-        }
-      }
-      if (upgraded && fromV2()) {
-        [bundle].concat(bundle.presets, bundle.v2scopes || []).forEach(function (item) {
-          if (item.v2conditions !== undefined) {
-            fromV2().promoteConditions(item, fromVersion); result.migrated = true;
-          }
-        });
-        result.rules = bundle.rules || {};
-      }
       if (validateHeroRoutes(bundle, true)) result.canonicalized = true;
       result.bundle = bundle;
     }
@@ -425,11 +401,10 @@
   // A bundle code pasted from another player keeps only the fields this build reads (save-security audit
   // 2026-11-02, Claude + Claude Fable 5.1): no other data rides along into the save (IMPORT appends its presets,
   // REPLACE ALL also takes its bundle fields) or into the player's own later exports. Preset names are 1-48
-  // characters, trimmed, like rename, SAVE NEW and v2. The v2-migration fields an old code may carry stay
-  // (v2pending is copied into the active settings on apply; v2scopes/v2conditions feed the upgrade). The player's
-  // own save is read as-is and keeps unknown fields, so a newer build's data survives an older build's save.
-  var SHARED_PRESET_KEYS = ["id", "name", "settings", "rules", "v2pending", "v2scopes", "v2conditions"];
-  var SHARED_BUNDLE_KEYS = ["settings", "presets", "rules", "heroPresets", "heroDefault", "sourcePresetId", "sourceWasMapped", "v2pending", "v2scopes"];
+  // characters, trimmed, like rename and SAVE NEW. The player's own save is read as-is and keeps unknown fields, so a
+  // newer build's data survives an older build's save.
+  var SHARED_PRESET_KEYS = ["id", "name", "settings", "rules"];
+  var SHARED_BUNDLE_KEYS = ["settings", "presets", "rules", "heroPresets", "heroDefault", "sourcePresetId", "sourceWasMapped"];
   function pick(value, keys) {
     var result = {};
     keys.forEach(function (key) { if (Object.prototype.hasOwnProperty.call(value, key)) result[key] = value[key]; });
@@ -461,51 +436,33 @@
     try { var result = callback(); result.ok = true; return result; }
     catch (error) { return { ok: false, message: errorMessage(error) }; }
   }
-  // A converted v2 bundle must still fit one save; every supported v2 setting has a v3 slot, so nothing is dropped to fit.
-  function fitForSave(result) {
-    if (frame(bundleRecord(result.bundle), "HPV2S1").length > RECORD.maxChars) throw new Error(SAVE_TOO_LARGE);
-    return result;
-  }
   function exportCode(record, cap, message) {
     var code = frame(record, "HPC3");
     if (code.length > cap) throw new Error(message);
     return { code: code };
   }
   // Chat and web copies wrap codes in labels, quotes, backticks, trailing punctuation, line breaks or
-  // zero-width characters. Keep only the first code. The HPC3 checksum and v2 JSON still reject real damage.
+  // zero-width characters. Keep only the first code. The HPC3 checksum still rejects real damage. A v2 code
+  // (HPCR2, HPCRP1) is refused with its own message.
+  var V2_CODE = "This is an HP Colors v2 code; v3 cannot read it.";
   function pastedCode(code) {
     if (typeof code !== "string") return code;
     var text = code.replace(/[\u200b-\u200d\u2060\ufeff]/g, "");
     var match = /HPCRP1|HPCR2|HPC3\./i.exec(text);
     if (!match) return code.trim();
-    text = text.slice(match.index);
-    if (match[0].toUpperCase() === "HPC3.") {
-      // Base64url payloads never contain "." or whitespace, so a later "HPC3." starts another code.
-      text = text.replace(/\s+/g, "");
-      var next = text.slice(5).search(/HPC3\./i);
-      if (next >= 0) text = text.slice(0, next + 5);
-      var framed = /^HPC3\.([0-9a-fA-F]{8})\.([A-Za-z0-9_-]+)/i.exec(text);
-      return framed ? "HPC3." + framed[1].toLowerCase() + "." + framed[2] : text;
-    }
-    // v2 codes are a tag followed by JSON: stop after the JSON value closes. Raw line breaks and tabs are
-    // never valid inside JSON strings, so removing them only undoes wrapping.
-    var tag = match[0].toUpperCase(), depth = 0, quoted = false, escaped = false;
-    text = tag + text.slice(tag.length).replace(/[\r\n\t]+/g, "");
-    for (var i = tag.length; i < text.length; i++) {
-      var c = text.charAt(i);
-      if (quoted) { if (escaped) escaped = false; else if (c === "\\") escaped = true; else if (c === "\"") quoted = false; continue; }
-      if (c === "\"") quoted = true;
-      else if (c === "{" || c === "[") depth++;
-      else if ((c === "}" || c === "]") && --depth === 0) return text.slice(0, i + 1);
-    }
-    return text.trim();
+    if (match[0].toUpperCase() !== "HPC3.") throw new Error(V2_CODE);
+    // Base64url payloads never contain "." or whitespace, so a later "HPC3." starts another code.
+    text = text.slice(match.index).replace(/\s+/g, "");
+    var next = text.slice(5).search(/HPC3\./i);
+    if (next >= 0) text = text.slice(0, next + 5);
+    var framed = /^HPC3\.([0-9a-fA-F]{8})\.([A-Za-z0-9_-]+)/i.exec(text);
+    return framed ? "HPC3." + framed[1].toLowerCase() + "." + framed[2] : text;
   }
   $.HPColorsV3Codec = Object.freeze({
     RECORD: RECORD, SAVE_TOO_LARGE: SAVE_TOO_LARGE, valuesOf: values,
     checksum: checksum, upgrade: upgrade,
     errorMessage: errorMessage,
     encodeRecord: function (bundle) { return frame(bundleRecord(bundle), "HPV2S1"); },
-    decodeLegacyRecord: function (code) { return unframe(code, "HPV2S1", RECORD.maxChars, true).record; },
     classifyRecord: function (code) {
       if (code === null || code === undefined) return { kind: "absent" };
       var parsed;
@@ -526,8 +483,8 @@
       var record = { v: version(), k: "settings", d: sparse(settings) }; writeRules(record, rules);
       return exportCode(record, RECORD.settingsCodeChars, "Settings code exceeds 4,096 characters");
     }); },
-    importSettingsCode: function (code, base) { return attempt(function () { code = pastedCode(code); return typeof code === "string" && code.slice(0,5) === "HPCR2" ? fromV2().importSettingsCode(code, base) : readRecord(unframe(code, "HPC3", RECORD.settingsCodeChars).record, "settings"); }); },
+    importSettingsCode: function (code) { return attempt(function () { return readRecord(unframe(pastedCode(code), "HPC3", RECORD.settingsCodeChars).record, "settings"); }); },
     exportBundleCode: function (bundle) { return attempt(function () { return exportCode(bundleRecord(bundle, true), RECORD.bundleCodeChars, "Bundle exceeds 32,768 characters; export fewer presets"); }); },
-    importBundleCode: function (code) { return attempt(function () { code = pastedCode(code); return typeof code === "string" && code.slice(0,6) === "HPCRP1" ? fitForSave(fromV2().importBundleCode(code)) : sharedBundle(readRecord(unframe(code, "HPC3", RECORD.bundleCodeChars).record, "bundle")); }); },
+    importBundleCode: function (code) { return attempt(function () { return sharedBundle(readRecord(unframe(pastedCode(code), "HPC3", RECORD.bundleCodeChars).record, "bundle")); }); },
   });
 })();
