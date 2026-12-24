@@ -466,7 +466,7 @@ check("replay: estimated cooldowns apply the items' cooldown reduction and durat
 check("replay: an ability the game counts stacks for shows them on hover (Vindicta's Assassinate), through the relay page's op sk", () => {
   // How it could fail (user 2026-12-24: "abilities that can be stacked ... on hover will show the stacked"): the page does not ask
   // for the counters, an item's counter lands on an ability, the count is another player's, or an ability without one shows a number.
-  assert.match(PAGE_SCRIPTS[PREFS_URL], /ops: "[^"]*,sk"/, "the relay page must have op sk: pull the clone DPS_PREFS_PAGE names");
+  assert.match(PAGE_SCRIPTS[PREFS_URL], /ops: "[^"]*,sk[,"]/, "the relay page must have op sk: pull the clone DPS_PREFS_PAGE names");
   const meta = replayMeta();
   const hex = (id) => { const b = Buffer.alloc(4); b.writeUInt32LE(id); return `${b.toString("hex")}00000000`; };
   const snipe = 775377419, locket = 2059712766;
@@ -489,6 +489,36 @@ check("replay: an ability the game counts stacks for shows them on hover (Vindic
   assert.ok(!box(3, 3).events.onactivate, "a click on it is still the row's: follow the player");
   assert.ok(!box(3, 0).classes.has("RPHasStk") && stk(3, 0) === "" && !box(4, 3).classes.has("RPHasStk"), "no number on any other ability");
   assert.ok(noBoardErrors(w));
+});
+
+check("replay: a hero's shield is its own turquoise bar under the green one, from the demo's hits (relay op sh)", () => {
+  // How it could fail (user 2026-12-24): the shield is added to the health or its fill, sits on another hero, stays after the demo
+  // says it is gone or long after the last hit, or an empty bar shows on a hero without one.
+  assert.match(PAGE_SCRIPTS[PREFS_URL], /ops: "[^"]*,sh"/, "the relay page must have op sh: pull the clone DPS_PREFS_PAGE names");
+  const make = (sh) => {
+    const w = replayWorld({ demo: replayDemo(), cdJob: Object.assign(replayCdJob(), { sh }) });
+    w.show();
+    w.advance(12000);
+    w.f("RPPlay").events.onactivate(); // pause
+    return w;
+  };
+  const at = (t, s, v = 105) => ({ tick: Math.round(t * 64), v, s, hm: 1000 });
+  const w = make([at(80, 250), at(82, 100), at(140, 300), at(142, null)]);
+  assert.equal(w.web.cdPost.queries.filter((q) => /victim_shield_new/.test(q)).length, 1, "one query on the cooldown job");
+  const bar = (slot) => rpPanels(rpRow(w, slot), "RPShFill")[0], on = (slot) => rpRow(w, slot).classes.has("RPShielded");
+  const green = (slot) => rpPanels(rpRow(w, slot), "RPRowHpFill")[0].style.width;
+  const plain = make([]), shielded = Array.from({ length: 12 }, (_, i) => i + 1);
+  const seen = (t) => { rpSeek(w, t); return shielded.filter(on).map((slot) => [slot, bar(slot).style.width]); };
+  deq(seen(78), [], "none before the first hit");
+  deq(seen(84), [[5, "10%"]], "what the last hit left, on its hero");
+  rpSeek(plain, 84);
+  assert.equal(green(5), rpPanels(rpRow(plain, 5), "RPRowHpFill")[0].style.width, "the green bar is as without a shield");
+  deq(seen(100), [], "long after the last hit: unknown, so none");
+  deq(seen(146), [], "the demo says it is gone");
+  const css = read("panorama/styles/detailed_postgame/pg_replay.css");
+  assert.match(cssBody(css, ".RPShFill"), /background-color: #22CFE6;/, "blue turquoise");
+  assert.match(cssBody(css, ".RPHeroSh"), /visibility: collapse;/, "no empty bar on the map");
+  assert.ok(findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHeroSh")).length === 12, "on the map's bars too");
 });
 
 check("replay: each ability that grows for good shows its stacks: Hunger, Guided Arrow, Combo, Bat Swarm and the rest", () => {

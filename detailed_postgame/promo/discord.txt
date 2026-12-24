@@ -1,14 +1,15 @@
-# Detailed Postgame v5
+# Detailed Postgame v5.1
 Turns the post-game **Scoreboard** screen into a stats board for all 12 players. The match on one screen, and the board at any moment of it.
 
 **Made for coaches and match reviews**: go through a match even after the game's own replay download has expired, as long as deadlock-api.com has its data.
 
-**New in v5: MATCH REPLAY** (a new page after Graphs)
+**MATCH REPLAY** (a page after Graphs)
 - The whole match on a map of the city, **3D or 2D**: every player with health, camera from overhead down to the street (drag to turn and tilt in 3D, wheel to zoom), play bar with speed up to 64x and a timeline
 - **See through walls**: buildings open up around every hero (HOLES in the settings menu)
 - **DUMMIES**: put any hero on the map in either team's colour to show a position or a plan
 - **Kill feed**, **trails**, buildings, mid-boss pit, both bridge buffs and the urn carrier
 - Both teams at the sides with **exact cooldowns** from the match's demo (an estimate is marked ~ if the demo lacks the data) and the items owned at that moment
+- **New in v5.1**: hover an ability for its **stacks** at that moment, a turquoise **shield** bar, bigger round abilities, room for 16 items, smoother holes, Vulkan. The page buttons hide: hover the "Detailed Postgame" line to bring them up
 - **Hero statuses**: stun, sleep, silence, cube, movement lock, curse, root, hex, chained, Eternal Night, dragged, pulled down, fear, and estimated blind, crow, disarm and bleed (marked ~), with the ability that did it. The map button shows one main status: **Cube first**, then **ultimates**, then **game-changing items and abilities**
 - The game's own flat look, and **winter snow** like the ESC menu (SNOW in the settings menu turns it off)
 

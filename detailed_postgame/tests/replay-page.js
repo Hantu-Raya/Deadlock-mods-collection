@@ -656,6 +656,22 @@ check("replay: a see-through hole's middle is its hero button's face, in the hol
   assert.match(hlsl, /float2 at = c \/ size;\s+at\.x \+= HMO;/, "the shader looks there");
 });
 
+check("replay: the loading panel's snow lies on its top edge and BEGIN NOW! is clear of the bar", () => {
+  // How it could fail (user 2026-12-24): the piles float at the text's height, inside the panel's padding; a later rule's margin
+  // puts the button back on the progress bar.
+  const css = read("panorama/styles/detailed_postgame/pg_replay.css");
+  const top = (sel) => Number(/margin-top: (\d+)px/.exec(cssBody(css, sel))[1]), up = Number(/\n\.RPSnowCaps \{[^}]*margin-top: -(\d+)px/.exec(css)[1]);
+  assert.equal(top(".RPStatusCaps"), top(".RPStatus") - up, "the piles stand on its top edge, as on the other panels");
+  assert.equal(/width: \d+px/.exec(cssBody(css, ".RPStatusCaps"))[0], /width: \d+px/.exec(cssBody(css, ".RPStatus"))[0]);
+  // (its blur clips what lies outside it: inside, the piles were not drawn at all, live 2026-12-24)
+  const w = replayWorld();
+  let caps = null;
+  for (const p of findAll(w.f("RPView").GetParent(), "Panel").concat(findAll(w.f("RPStatus").GetParent(), "Panel"))) if (p.classes.has("RPStatusCaps")) caps = p;
+  assert.ok(caps && caps.GetParent() === w.f("RPStatus").GetParent(), "beside the panel, not in it");
+  assert.equal(findAll(w.f("RPStatus"), "Panel").filter((p) => p.classes.has("RPSnowCaps")).length, 0);
+  assert.match(cssBody(css, ".RPBtn.RPBegin"), /margin: 12px 4px 0px 4px;/, "stronger than .RPBtn's own margin");
+});
+
 check("replay: the see-through holes are 25 % bigger zoomed far out, and as before close up", () => {
   // How it could fail (user 2026-12-24: bigger zoomed out, about 25 %): they grow close up too, jump at some zoom, shrink again
   // farther out, or grow in one direction only (a hole must stay on its button: the check above).

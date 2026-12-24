@@ -9,7 +9,7 @@
 
   const TAG = "[DPS]";
   // STANDALONE ONLY (pak11): credit + donate strip under the stock page nav; observer_hud has its own branding and none of this.
-  const MOD_VERSION = "5";
+  const MOD_VERSION = "5.1";
   const CREDIT_TEXT = `DETAILED POSTGAME V${MOD_VERSION} BY HANTURAYA`;
   const DONATE_URL = "https://ko-fi.com/hantuaraya";
   // Checks run at once on CitadelMatchDetailsUpdated and CitadelPostGameSelectScreenIndex, otherwise once a second; while hidden
@@ -206,11 +206,11 @@
     if (ok(UI.match)) UI.match.SetPanelEvent("onactivate", copyMatchId);
     if (ok(UI.viewBtn)) UI.viewBtn.SetPanelEvent("onactivate", () => setView(board.view === "damage" ? "stats" : "damage"));
     setView(board.view);
-    // standalone-only credit strip: the text carries the version, only the donate label takes clicks
+    // standalone-only credit strip: the text carries the version and brings the page nav up (footOn), the donate label takes clicks
     UI.credit = ctx.FindChildTraverse("NSCredit");
     UI.creditDonate = ctx.FindChildTraverse("NSCreditDonate");
-    const creditText = ctx.FindChildTraverse("NSCreditText");
-    if (ok(creditText)) creditText.text = CREDIT_TEXT;
+    UI.creditText = ctx.FindChildTraverse("NSCreditText");
+    if (ok(UI.creditText)) UI.creditText.text = CREDIT_TEXT;
     if (ok(UI.creditDonate)) UI.creditDonate.SetPanelEvent("onactivate", openDonate);
   }
 
@@ -226,26 +226,18 @@
     if (intro) p.AddClass("NSIntro"); else p.RemoveClass("NSIntro");
   }
 
-  // ---------- footer toaster --------
-  // The stock page footer (.CarouselNav = screen arrows + dots, #ReplayButton) covers the bottom of the board. While the board is shown
-  // (built, Scoreboard screen focused, page visible) both are hidden by default and pop in like a toast while the mouse is on them; when the
-  // board first shows they pop in for FOOT_INTRO_S and leave, so the player learns they are there. Off the board nothing of it is left:
-  // every inline style written here is written back to its stock value. Stock panels are restyled in place, never reparented. Inline styles + panel events (not a
-  // stylesheet in the page override): the page override is pinned and a wrong include breaks the whole page. An opacity-0 panel still
-  // hit-tests (so the hidden nav takes the hover), FooterBar / FooterBarMid are hittest=false and never get :hover, and an ancestor of
-  // a hovered panel has :hover (BHasHoverStyle). The events sit on the nav and on #ReplayButton's parent (FooterBarBR: the stock
-  // button's own events, e.g. a tooltip, stay untouched). One scheduled check per transition, no polling.
-  const FOOT_INTRO_S = 5;
-  const FOOT_GRACE_S = 0.5;
+  // ---------- footer toaster ----------
+  // The stock page footer (.CarouselNav = screen arrows + dots, #ReplayButton) is hidden on our two pages, the board and MATCH
+  // REPLAY: below the screen, where nothing takes the mouse. Only the mouse on the donation strip's text slides it up to its stock
+  // place (user 2026-12-24); the bottom of the screen and DONATE do not. It stays while the mouse is on the strip or, once up, on the
+  // footer itself, and goes FOOT_GRACE_S after the mouse left them. On the stock pages nothing of it is left: explicit stock values.
+  const FOOT_GRACE_S = 0.5; // the way from the strip up to the buttons
   const FOOT_IN_S = 0.4;
   const FOOT_OUT_S = 0.3;
-  const FOOT_DROP_PX = 28; // small: if the hit box follows the transform, the hidden nav must still be partly on screen to take the hover
+  const FOOT_DROP_PX = 100; // the buttons span y 1011..1050 of 1080: all of them below the screen
   const FOOT_POP = "cubic-bezier( 0.3, 1.6, 0.5, 1 )"; // overshoots: the same curve as the stylesheet's NSStamp
   const FOOT_STOCK = { transitionProperty: "none", transitionDuration: "0s", transitionTimingFunction: "ease", opacity: "1", transform: "none" };
   const foot = { on: false, shown: false, token: 0, nav: null, replay: null, zone: null, strip: null, hooked: [] };
-  // Live 2026-12-10 (pak11 86d7a653): neither the hidden nav nor FooterBarBR took the hover (opacity 0 or the transform moved their hit
-  // box), so an own transparent strip (#NSFootZone, footStrip) takes it where the hidden panels were; once they show, the mouse is on
-  // them instead (FooterBar is drawn over the board).
   function footFind() {
     if (!ok(UI.page)) return false;
     if (!ok(foot.nav)) {
@@ -258,80 +250,71 @@
     }
     return ok(foot.nav) || ok(foot.replay);
   }
-  function footHeld() {
-    return [foot.nav, foot.zone, foot.strip].some((p) => ok(p) && p.BHasHoverStyle());
-  }
+  const footHeld = () => [foot.strip, foot.nav, foot.zone].some((p) => ok(p) && p.BHasHoverStyle());
   // Both panels move together. The transition is written before the target so the change animates.
   function footMove(show, instant) {
     foot.shown = show;
     const how = instant ? { transitionDuration: "0s" }
-      : show ? { transitionDuration: `${FOOT_IN_S}s`, transitionTimingFunction: FOOT_POP }
+      : show ? { transitionDuration: `0.05s, ${FOOT_IN_S}s`, transitionTimingFunction: FOOT_POP }
         : { transitionDuration: `${FOOT_OUT_S}s`, transitionTimingFunction: "ease-in" };
-    const to = show ? { opacity: "1", transform: "translateY( 0px )" } : { opacity: "0", transform: `translateY( ${FOOT_DROP_PX}px )` };
+    // (opacity 0 too: a panel moved out of its parent's box at full opacity was never drawn again once back, live 2026-12-24)
+    const to = { opacity: show ? "1" : "0", transform: `translateY( ${show ? 0 : FOOT_DROP_PX}px )` };
     for (const p of [foot.nav, foot.replay]) css(p, { transitionProperty: "opacity, transform", ...how, ...to });
   }
-  // Back to stock with explicit values, never null: a null write leaves opacity 0 hidden live (the OH validator's stuckHidden rule). The
-  // transition goes first, so the panel does not animate back.
-  function footClear(panel) {
-    css(panel, FOOT_STOCK);
-  }
-  // The mouse left (or the intro ran out): hide unless the mouse is on one of them again.
   function footSettle(token) {
     if (stopped || !foot.on || token !== foot.token || footHeld()) return;
     footMove(false, false);
   }
-  function footOver() {
-    if (stopped || !foot.on) return;
+  function footOver(panel) {
+    if (stopped || !foot.on || (panel !== foot.strip && !foot.shown)) return;
     foot.token++;
     if (!foot.shown) footMove(true, false);
   }
   function footOut() {
-    if (stopped || !foot.on) return;
+    if (stopped || !foot.on || !foot.shown) return;
     const token = ++foot.token;
     $.Schedule(FOOT_GRACE_S, () => footSettle(token));
   }
-  // The strip: own, full width, FOOT_STRIP_PX high at the bottom of the board root (the ScoreboardScreen, drawn under FooterBar), before
-  // the credit strip so DONATE stays on top. Live 2026-12-10 (pak11 c4a60139): a strip made in the page's own container took no hover.
-  const FOOT_STRIP_PX = 80;
-  function footStrip() {
-    if (ok(foot.strip)) return foot.strip;
-    const root = ok(UI.frame) ? UI.frame.GetParent() : null; // NSBoard
-    if (!ok(root)) return null;
-    const strip = $.CreatePanel("Panel", root, "NSFootZone");
-    strip.hittest = true;
-    css(strip, { width: "100%", height: `${FOOT_STRIP_PX}px`, verticalAlign: "bottom" });
-    if (ok(UI.credit) && UI.credit.GetParent() === root) root.MoveChildBefore(strip, UI.credit);
+  // strip: the text of the donation strip of the page that shows
+  function footOn(strip) {
+    if ((foot.on && foot.strip === strip) || !ok(strip) || !footFind()) return;
     foot.strip = strip;
-    return strip;
-  }
-  function footOn() {
-    if (foot.on || !footFind()) return;
-    const strip = footStrip();
-    if (ok(strip)) { strip.visible = true; strip.hittest = true; }
+    foot.hooked = foot.hooked.filter(ok);
+    if (strip !== UI.creditText && strip.text !== CREDIT_TEXT) { // the replay page's: the same text and link
+      strip.text = CREDIT_TEXT;
+      const donate = strip.GetParent().FindChildTraverse("RPCreditDonate");
+      if (ok(donate)) donate.SetPanelEvent("onactivate", openDonate);
+    }
     for (const p of [foot.nav, foot.zone, strip]) {
       if (!ok(p) || foot.hooked.includes(p)) continue;
-      p.SetPanelEvent("onmouseover", footOver);
+      p.SetPanelEvent("onmouseover", () => footOver(p));
       p.SetPanelEvent("onmouseout", footOut);
       foot.hooked.push(p);
     }
     foot.on = true;
-    const token = ++foot.token;
+    foot.token++;
     footMove(false, true);
-    $.Schedule(0.05, () => {
-      if (stopped || !foot.on || token !== foot.token) return;
-      footMove(true, false);
-      $.Schedule(FOOT_INTRO_S, () => footSettle(token));
-    });
-    log("footer: hidden on the board, shown on hover");
+    log("footer: hidden, shown by the mouse on the donation strip");
   }
   function footOff() {
     if (!foot.on) return;
     foot.on = false;
     foot.shown = false;
+    foot.strip = null;
     foot.token++;
-    footClear(foot.nav);
-    footClear(foot.replay);
-    if (ok(foot.strip)) { foot.strip.hittest = false; foot.strip.visible = false; }
+    css(foot.nav, FOOT_STOCK);
+    css(foot.replay, FOOT_STOCK);
+  }
+  // Our page that shows, checked every tick: one class read a second off the Scoreboard. (A screen pick is no sign of it: a click on
+  // the nav's own icon sent none; and a panel put into CustomUIConfig by pg_replay.js never arrived here. Both live 2026-12-24.)
+  let replayStrip = null;
+  function footWatch(shown, focused) {
+    let strip = shown ? UI.creditText : null;
+    if (!focused && UI.replayScreen && UI.replayScreen.BHasClass("Focused")) {
+      if (!ok(replayStrip)) replayStrip = UI.replayScreen.FindChildTraverse("RPCreditText");
+      strip = replayStrip;
+    }
+    if (strip) footOn(strip); else footOff();
   }
 
   // ---------- progress bar ----------
@@ -1462,8 +1445,6 @@
     if (ok(UI.frame)) { UI.frame.RemoveClass("NSOn"); UI.frame.RemoveClass("NSIntro"); }
     creditSet(false, false);
     footOff();
-    if (ok(foot.strip)) foot.strip.DeleteAsync(0);
-    foot.strip = null;
     for (const col of board.cols) {
       if (ok(col.column)) col.column.DeleteAsync(0);
       css(col.items, { transitionDuration: "0s", opacity: "1", visibility: "visible" });
@@ -3161,6 +3142,7 @@
       UI.screen = UI.page.FindChildTraverse("ScoreboardScreen");
       UI.scoreboard = UI.page.FindChildTraverse("Scoreboard");
       UI.graphs = UI.page.FindChildTraverse("Graphs");
+      UI.replayScreen = UI.page.FindChildTraverse("ReplayScreen");
     }
     if (board.hooked !== UI.page) {
       board.hooked = UI.page;
@@ -3190,7 +3172,7 @@
     board.focused = focused;
     if (!focused && HOVER.items) unhoverItems(HOVER.items, true);
     const shown = focused && ok(UI.frame) && UI.frame.BHasClass("NSOn");
-    if (shown) footOn(); else footOff();
+    footWatch(shown, focused);
     endTagOn(shown);
     if (!focused && board.hoverCol >= 0) restoreFinal();
     if (board.key && focused && !board.introShown) playIntro();

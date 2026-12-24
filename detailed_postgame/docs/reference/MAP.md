@@ -6,7 +6,7 @@
 - The v5 archive is `dist/Detailed_Postgame_v5_26.12.22.7z`. This repository does not record whether it has been uploaded. The last recorded release is v4, 2026-12-10, client build 6899, hash `2166464d`.
 - The newest pak seen in the game is `31f13364` (14,821,653 B, client build 6916, 2026-12-22).
 - The validator passes with 86 checks.
-- The relay page is hpv2-store `313c69d`. `PAGE_URL` asks for `?ev=12`.
+- The relay page is hpv2-store `56c2599`. `PAGE_URL` asks for `?ev=13`.
 
 [LIVE-VERIFIED.md](LIVE-VERIFIED.md) holds the evidence for everything seen in the game.
 

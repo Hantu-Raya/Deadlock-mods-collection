@@ -57,7 +57,7 @@ flowchart LR
 2. The scan reads the stock scoreboard rows (bound values and the healing split), the tooltips (souls by source, item names) and, on the Graphs screen, every graph column (the stat timeline).
 3. The board restyles stock panels in place and creates its own panels inside the rows from `pg_column.xml`.
 4. The relay supplies the saved stat choice of each row (ops `r` and `w`) and the item purchase times (op `it`, on the first hover of the lead graph or a player's items).
-5. The footer toaster and the foot zone use inline styles and panel events on the page's own panels, because the board's stylesheet does not reach them.
+5. The footer toaster uses inline styles and panel events on the page's own panels, because the board's stylesheet does not reach them.
 
 ## Data flow: MATCH REPLAY
 
@@ -75,7 +75,7 @@ flowchart LR
    - The job takes seconds for a demo deadlock-api has read before, and up to a few minutes otherwise.
 5. The cooldowns job is a second op `ev` request on the same page.
    - It reads the cooldown tables of the players' abilities and items (1 to 2 queries, chosen through `CD_IDS` on the page) and `CCitadelTrooperMinimap` sampled every 33 ticks.
-   - The mod asks for version 10 when `hello` lists `sk` (version 9 plus the ability stacks), else 9 (`cdd`), else 8 (`pt`), else 6 (`tr`), else 5.
+   - The mod asks for version 11 when `hello` lists `sh` (version 10 plus the shields), else 10 (`sk`, version 9 plus the ability stacks), else 9 (`cdd`), else 8 (`pt`), else 6 (`tr`), else 5.
    - Version 9 also discovers the tables the demo has. The discovery runs beside the events job (request field `d: 1`), and a third job reads any table of the players' ids that `CD_IDS` lacks.
    - `decodeCd` and `decodeTroopers` decode the reply. It gives exact cooldown windows read with their ticks (kinds 0 to 3 abilities and the ultimate, 4 to 7 recharges, 9 active items, 13 item recharges), charges left (kinds 20 to 23) and trooper tracks.
    - A failed cooldown job is asked again after 32 s and 60 s. Nothing is estimated while it is pending.
@@ -209,14 +209,14 @@ The relay is the hpv2-store page `dps/v1` (<https://hantu-raya.github.io/hpv2-st
 | `ev`, cooldowns | 9 (8, 6 or 5 on older pages) | exact cooldown windows, charges and, from version 6, trooper tracks, in chunks | replay | `CD2` (`CD1` for version 5) |
 | `st` | 2 (1 without `st2`) | per-hero status spans with the applying ability and caster, in chunks | replay | `SP2` (`SP1`) |
 
-- `hello` lists `r,w,it,mp,ev,cd,tr,pt,st,st2,cdd,sk`. `cd`, `tr`, `pt`, `st2`, `cdd` and `sk` are capabilities that select a version, not ops.
+- `hello` lists `r,w,it,mp,ev,cd,tr,pt,st,st2,cdd,sk,sh`. `cd`, `tr`, `pt`, `st2`, `cdd`, `sk` and `sh` are capabilities that select a version, not ops.
 - The replay asks only for what the page lists.
 - A page without `mp` makes the replay say "THE REPLAY PAGE IS OUT OF DATE".
 - The full paths need a page that lists `pt` (hpv2-store, 2026-12-21). An older page still gives the replay on the metadata's seconds.
-- Op history on hpv2-store: `mp` v2 and `ev` in commit 5738333, `cd` (version 5) in 88a14db, `tr` (version 6) in 98928f2, `pt` (`mp` v3, `ev` v7) in 7d25259, `st` in 1498b84, `st2` in 49ac2a4, `cdd` (version 9) in 2cba4b0 and f6887a3, `sk` (`ev` v10) in 313c69d.
+- Op history on hpv2-store: `mp` v2 and `ev` in commit 5738333, `cd` (version 5) in 88a14db, `tr` (version 6) in 98928f2, `pt` (`mp` v3, `ev` v7) in 7d25259, `st` in 1498b84, `st2` in 49ac2a4, `cdd` (version 9) in 2cba4b0 and f6887a3, `sk` (`ev` v10) in 313c69d, `sh` (`ev` v11) in 56c2599.
 - A request for an older version must give the same text byte for byte. The relay tests check that ([BUILD.md](BUILD.md#relay-tests)).
 
-**Page URL.** `pg_replay_feed.js` loads `dps/v1/?ev=12` (`PAGE_URL`). Bump that number whenever the page's ops change: CEF keeps a GitHub Pages page about 10 minutes, and an older cached page answers a new request badly. The board loads the same page without a query string (`PREFS_URL`).
+**Page URL.** `pg_replay_feed.js` loads `dps/v1/?ev=13` (`PAGE_URL`). Bump that number whenever the page's ops change: CEF keeps a GitHub Pages page about 10 minutes, and an older cached page answers a new request badly. The board loads the same page without a query string (`PREFS_URL`).
 
 **Observer HUD.** Board builds of Observer HUD that use `dps/v1` (the local `observer_hud/` copy in this repository does) share the page, so keep `r`, `w` and `it` compatible. Current Observer HUD source (repository `deadlock-night-shift-hackathon`) points its board at `observer-hud-store/board/`.
 

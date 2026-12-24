@@ -2,6 +2,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const { MockPanel } = require("../../scripts/hp-colors-panorama-test-adapter.js");
 const fs = require("node:fs");
 const path = require("node:path");
 const { MODULE, read, cssBody, check, boardCss, deq, findAll, enUS } = require("./harness.js");
@@ -544,121 +545,67 @@ check("board: the damage breakdown lists each player's Damage Dealt by Type unde
   assert.ok(noBoardErrors(w));
 });
 
-check("board: the stock footer nav and REPLAY button are hidden on the board, pop in on hover and for 5 s when the board first shows, and are exactly stock off the board", () => {
-  // How it could fail: they stay over the bottom of the board; the hidden nav cannot be hovered (hit testing off, or the events on a panel that never gets the hover);
-  // the intro never ends or never starts again on a screen switch; the mouse leaving hides at once (no grace) or while the mouse is still on a child; an inline
-  // style outlives the board (other screens, page hidden, teardown); the stock REPLAY button's own events are replaced; the loop polls per frame.
+check("board: the stock footer nav and REPLAY button are below the screen on our pages and only the mouse on the donation strip's text brings them up", () => {
+  // How it could fail (user 2026-12-24: hidden by default, only the strip reveals it): it pops in when the board shows; the bottom of
+  // the screen, DONATE or the hidden nav itself reveals it; it leaves while the mouse is on its way up to the buttons or on them; it
+  // stays after the mouse left; the donation strip goes with it; its hiding outlives our pages; the stock button loses its events.
   const js = read("panorama/scripts/detailed_postgame/pg_board.js");
-  assert.match(js, /const FOOT_INTRO_S = 5;/, "5 s intro");
-  assert.match(js, /function footClear\(panel\) \{\s*css\(panel, FOOT_STOCK\);/, "restored with explicit stock values, not null");
-  assert.match(js, /FOOT_POP = "cubic-bezier\( 0\.3, 1\.6, 0\.5, 1 \)"/, "a pop with overshoot");
-  assert.ok(/footMove\(show, instant\)[^]*?transitionProperty: "opacity, transform", \.\.\.how, \.\.\.to/.test(js), "the transition is written before the target");
-  const footSrc = js.slice(js.indexOf("// ---------- footer toaster"), js.indexOf("// ---------- progress bar"));
-  assert.ok(!/(?<!strip)\.hittest\s*=|hittest:|stockHit/.test(footSrc), "the stock panels keep hit testing (only the own strip's is written)");
-  // Live 2026-12-10: the hidden nav took no hover, so an own strip under FooterBar takes it (created before FooterBar, removed at teardown).
-  assert.match(footSrc, /root\.MoveChildBefore\(strip, UI\.credit\)/, "the strip sits in the board under the credit strip");
-  assert.match(js, /if \(ok\(foot\.strip\)\) foot\.strip\.DeleteAsync\(0\);/, "the strip goes at teardown");
-  const KEYS = ["opacity", "transform", "transitionProperty", "transitionDuration", "transitionTimingFunction"];
+  assert.ok(!/NSFootZone|FOOT_INTRO_S/.test(js), "no zone along the bottom, no intro");
   const w = boardWorld();
   w.boot();
-  const nav = w.page.FindChildTraverse("CarouselNavItems").GetParent();
-  const replay = w.page.FindChildTraverse("ReplayButton");
-  const zone = replay.GetParent();
-  assert.ok(nav.BHasClass("CarouselNav") && zone.BHasClass("FooterBarBR"), "the panels are the page override's");
-  // Stock = never written, or written back with the stock value (explicit, not null: a null write leaves opacity 0 hidden live).
-  const STOCKV = { opacity: "1", transform: "none", transitionProperty: "none", transitionDuration: "0s", transitionTimingFunction: "ease" };
-  const stock = (p) => KEYS.forEach((k) => assert.ok([undefined, "", STOCKV[k]].includes(String(p.style[k]) === "undefined" ? undefined : String(p.style[k])), `${p.id || p.classes}: stock ${k}: ${p.style[k]}`));
-  const shown = (p) => String(p.style.opacity) === "1" && p.style.transform === "translateY( 0px )";
-  const hidden = (p) => String(p.style.opacity) === "0" && p.style.transform === "translateY( 28px )";
-  const both = (f, why) => { assert.ok(f(nav), `nav: ${why}`); assert.ok(f(replay), `replay: ${why}`); };
-  const events = () => ({ nav: Object.keys(nav.events).sort(), zone: Object.keys(zone.events).sort(), replay: Object.keys(replay.events).sort() });
-  stock(nav); stock(replay);
-  assert.deepEqual(events().replay, [], "the stock button's events are not touched");
+  const nav = w.page.FindChildTraverse("CarouselNavItems").GetParent(), replay = w.page.FindChildTraverse("ReplayButton"), zone = replay.GetParent();
+  const at = (p) => String(p.style.transform), up = "translateY( 0px )", down = "translateY( 100px )";
+  const both = (want, why) => assert.deepEqual([at(nav), at(replay)], [want, want], why);
+  const stock = (why) => { for (const p of [nav, replay]) assert.ok([undefined, "", "none"].includes(p.style.transform === undefined ? undefined : at(p)), why); };
+  const over = (p) => { p.hovered = true; if (p.events.onmouseover) p.events.onmouseover(); }, out = (p) => { p.hovered = false; if (p.events.onmouseout) p.events.onmouseout(); };
+  stock("before the board");
   present(w, pgMatch(121685912));
   w.advance(5000);
-  assert.equal(w.shown(), 1, "built");
   w.selectScreen("ScoreboardScreen");
   w.advance(1500);
-  assert.equal(nav.hittest, true);
-  assert.equal(replay.hittest, true);
-  both(shown, "the intro shows them");
-  assert.equal(nav.style.transitionTimingFunction, "cubic-bezier( 0.3, 1.6, 0.5, 1 )", "the pop overshoots");
-  assert.deepEqual(events().replay, [], "still no event on the stock button");
-  assert.equal(typeof nav.events.onmouseover, "function");
-  assert.equal(typeof zone.events.onmouseout, "function");
-  w.advance(2000);
-  both(shown, "still shown 3.5 s in");
-  w.advance(2500);
-  both(hidden, "hidden after the 5 s intro");
-  // hover in: both come back, the mouse leaves: after the grace, not at once
-  nav.hovered = true; nav.events.onmouseover();
-  w.advance(100);
-  both(shown, "hover on the hidden nav shows both");
-  nav.hovered = false; nav.events.onmouseout();
-  w.advance(300);
-  both(shown, "grace: not hidden at once");
-  nav.hovered = true; nav.events.onmouseover();
-  w.advance(1000);
-  both(shown, "the mouse came back inside the grace: they stay");
-  nav.hovered = false; nav.events.onmouseout();
-  w.advance(1000);
-  both(hidden, "hidden after the grace");
-  assert.equal(replay.style.transitionTimingFunction, "ease-in", "slides out without the overshoot");
-  zone.hovered = true; zone.events.onmouseover();
-  w.advance(100);
-  both(shown, "hover on the REPLAY side shows both");
-  zone.events.onmouseout(); // a mouseout while a child still holds the hover (zone.hovered stays true): stays
-  w.advance(2000);
-  both(shown, "a mouseout with the mouse still on it does not hide");
-  zone.hovered = false; zone.events.onmouseout();
-  w.advance(1000);
-  both(hidden, "hidden");
-  // hover during the intro cancels the pending hide; leaving starts a fresh one
-  w.selectScreen("GraphsScreen");
-  w.advance(3000);
-  stock(nav); stock(replay);
-  w.selectScreen("ScoreboardScreen");
-  w.advance(1500);
-  both(shown, "back on the Scoreboard screen: the intro again");
-  nav.hovered = true; nav.events.onmouseover();
+  const host = w.boardHost(), text = host.FindChildTraverse("NSCreditText"), donate = host.FindChildTraverse("NSCreditDonate"), strip = host.FindChildTraverse("NSCredit");
+  both(down, "hidden from the start");
+  const faded = () => [nav, replay].map((p) => String(p.style.opacity));
+  assert.deepEqual(faded(), ["0", "0"], "and transparent: moved out of its parent's box at full opacity the game never draws it again (live 2026-12-24)");
+  assert.ok(1011 + 100 > 1080, "all of it below the screen");
   w.advance(6000);
-  both(shown, "hovered through the intro: stays");
-  nav.hovered = false; nav.events.onmouseout();
-  w.advance(1000);
-  both(hidden, "and goes after the mouse leaves");
-  // off the board everything is stock, and a late event does nothing
+  both(down, "and no intro later");
+  assert.ok(strip.BHasClass("NSOn") && strip.BHasClass("NSIntro") && ![undefined, ""].includes(text.text), "the strip and DONATE show");
+  assert.equal(host.FindChildTraverse("NSFootZone"), null, "nothing takes the mouse along the bottom");
+  for (const [p, why] of [[donate, "DONATE"], [nav, "the hidden nav"], [zone, "the bottom right corner"]]) { over(p); w.advance(600); both(down, why); out(p); w.advance(600); both(down, why); }
+  over(text);
+  both(up, "the mouse on the strip slides it up");
+  assert.equal(nav.style.transitionDuration, "0.05s, 0.4s", "a slide, not a jump or a fade");
+  assert.deepEqual(faded(), ["1", "1"], "and drawn");
+  out(text); w.advance(300); over(nav); w.advance(3000);
+  both(up, "it stays while the mouse is on the buttons");
+  out(nav); w.advance(600);
+  both(down, "and goes when the mouse leaves");
+  over(text); w.advance(100); out(text); w.advance(600);
+  both(down, "the same from the strip");
+  assert.deepEqual(Object.keys(replay.events), [], "the stock button's events are not touched");
   w.selectScreen("GraphsScreen");
-  w.advance(3000);
-  stock(nav); stock(replay);
-  nav.events.onmouseover();
-  w.advance(500);
-  stock(nav); stock(replay);
+  w.advance(1500);
+  stock("stock on the game's own pages, where there is no strip");
+  // MATCH REPLAY has a strip of its own
+  const screen = w.page.FindChildTraverse("ReplayScreen") || new MockPanel("Panel", w.page, "ReplayScreen");
+  const box = new MockPanel("Panel", screen, "RPCredit"), mine = new MockPanel("Label", box, "RPCreditText"), give = new MockPanel("Label", box, "RPCreditDonate");
   w.selectScreen("ScoreboardScreen");
   w.advance(1500);
-  both(shown, "intro");
-  w.page.RemoveClass("PageVisible");
+  w.selectScreen("GraphsScreen"); // (a click on the nav's own icon sends no screen pick: only the focus moves)
+  for (const id of ["ScoreboardScreen", "GraphsScreen"]) w.page.FindChildTraverse(id).classes.delete("Focused");
+  screen.classes.add("Focused");
   w.advance(1500);
-  stock(nav); stock(replay);
-  w.page.AddClass("PageVisible");
+  both(down, "hidden on MATCH REPLAY too");
+  assert.equal(mine.text, text.text, "the same strip");
+  assert.equal(typeof give.events.onactivate, "function", "its DONATE opens the page");
+  over(give); w.advance(600); both(down, "not from DONATE");
+  over(mine); both(up, "from the strip"); out(mine); w.advance(600); both(down, "and away");
+  screen.classes.delete("Focused");
+  w.selectScreen("GraphsScreen");
   w.advance(1500);
-  both(shown, "page shown again: the intro");
-  w.advance(6000);
-  both(hidden, "hidden");
-  w.boardHost().NSStop();
-  stock(nav); stock(replay);
-  assert.ok(noBoardErrors(w));
-  // no polling: a hidden footer on a quiet board costs only the 1 s check
-  const w2 = boardWorld();
-  w2.boot();
-  present(w2, pgMatch(121685912));
-  w2.selectScreen("ScoreboardScreen");
-  w2.advance(9000);
-  const nav2 = w2.page.FindChildTraverse("CarouselNavItems").GetParent();
-  assert.equal(String(nav2.style.opacity), "0", "hidden");
-  const before = w2.harness.operationCounts.schedules;
-  w2.advance(10000);
-  const used = w2.harness.operationCounts.schedules - before;
-  assert.ok(used <= 14, `a hidden footer on a quiet board schedules only the 1 s check (${used} in 10 s)`);
+  stock("and stock again");
+  assert.deepEqual(faded(), ["1", "1"], "visible there");
 });
 
 check("board: the lead plot spans to the background's right edge (12 px inner pad) and the end tag hangs outside it at the last point's height, never clipped", () => {
@@ -711,7 +658,7 @@ check("board: the lead plot spans to the background's right edge (12 px inner pa
   // view; it is hidden off the board and at teardown, and placed again after a fit change and on the way back from the damage view.
   assert.match(js, /const want = board\.tagOn && !board\.revealing && board\.view !== "damage" && board\.graphScale > 0;/, "the tag shows only on the shown board, after the reveal, in the stats view");
   assert.match(js, /if \(!UI\.page\.BHasClass\("PageVisible"\)\) \{\s*footOff\(\);\s*endTagOn\(false\);/, "hidden with the page");
-  assert.match(js, /if \(shown\) footOn\(\); else footOff\(\);\s*endTagOn\(shown\);/, "follows the board's shown state");
+  assert.match(js, /footWatch\(shown, focused\);\s*endTagOn\(shown\);/, "follows the board's shown state");
   assert.match(js, /function teardown\(\) \{[^]*?board\.revealToken\+\+;\s*board\.revealing = false;\s*endTagOn\(false\);/, "teardown hides it and ends the reveal state");
   assert.match(js, /function fitWrite\(s\) \{[^}]*?\}[^]*?if \(board\.tagOn\) endTagSoon\(\);/, "placed again after a fit change");
   assert.match(js, /function setView\(view\) \{[^]*?renderDamage\(\);\s*if \(board\.tagOn\) endTagSoon\(\);/, "placed again on the way back from the damage view");

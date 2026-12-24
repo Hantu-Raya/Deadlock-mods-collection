@@ -837,8 +837,18 @@
 	visibility: collapse;
 }
 
+/* the snow on its top edge (118 px, less the 12 the piles stand up) */
+.RPStatusCaps {
+	width: 640px;
+	height: 13px;
+	horizontal-align: center;
+	margin-top: 106px;
+	visibility: collapse;
+}
 .RPRoot.RPBusy .RPStatus,
-.RPRoot.RPFailed .RPStatus { visibility: visible; }
+.RPRoot.RPFailed .RPStatus,
+.RPRoot.RPBusy .RPStatusCaps,
+.RPRoot.RPFailed .RPStatusCaps { visibility: visible; }
 
 .RPStatusText {
 	width: 100%;
@@ -873,9 +883,9 @@
 
 .RPRoot.RPFailed .RPRetry { visibility: visible; }
 
+.RPBtn.RPBegin { margin: 12px 4px 0px 4px; } /* clear of the bar: .RPBtn, further down, has a margin of its own */
 .RPBegin {
 	horizontal-align: center;
-	margin-top: 10px;
 	color: ohOffBlack;
 	background-color: #EC9719;
 	visibility: collapse;
@@ -1002,10 +1012,24 @@
 
 .RPTeamRight .RPRowHpFill { horizontal-align: right; }
 
+/* a hero's shield (relay op sh): its own bar under the health, never part of the green one; nothing without a shield */
+.RPRowSh { width: 100%; height: 3px; margin-top: 1px; }
+.RPHeroSh {
+	width: 30px;
+	height: 3px;
+	horizontal-align: center;
+	margin-top: 47px;
+	background-color: #000000cc;
+	visibility: collapse;
+}
+.RPHero.RPShielded .RPHeroSh { visibility: visible; }
+.RPShFill { width: 0%; height: 100%; background-color: #22CFE6; }
+.RPTeamRight .RPShFill { horizontal-align: right; }
+
 .RPRowKit {
 	width: 100%;
 	height: 50px;
-	margin-top: 4px;
+	margin-top: 0px;
 	flow-children: right;
 }
 
@@ -1891,6 +1915,7 @@
 }
 
 .RPRoot.RPSnowShow .RPSnowCaps { visibility: visible; }
+.RPStatusCaps .RPSnowCaps { margin-top: 0px; }
 .RPCapA { x: 3%; }
 .RPCapB { x: 36%; }
 .RPCapC { x: 62%; }
@@ -1898,3 +1923,24 @@
 
 #RPSnowSet.RPHidden { visibility: collapse; }
 
+/* the donation strip of the replay page, as the board's (.NSCredit): the nav stays hidden until the mouse is on its text */
+.RPCredit {
+	width: fit-children;
+	height: 18px;
+	horizontal-align: center;
+	vertical-align: bottom;
+	margin-bottom: 4px;
+	flow-children: right;
+}
+.RPCredit Label {
+	height: 18px;
+	padding-top: 2px;
+	font-family: ohFaceBlock;
+	font-size: 12px;
+	letter-spacing: 1px;
+	text-shadow: ohShadow2;
+}
+.RPCreditText { color: ohOffWhiteA67; }
+.RPCreditSep { color: #AEAA9466; margin: 0px 8px; }
+.RPCreditDonate { color: #EC9719; padding: 0px 6px; }
+.RPCreditDonate:hover { color: ohOffWhite; }

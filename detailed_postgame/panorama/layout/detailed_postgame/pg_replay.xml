@@ -182,6 +182,16 @@
 			<Label id="RPKothState" class="RPKothState" text="" />
 		</Panel>
 		<Panel id="RPStatus" class="RPStatus" hittest="false">
+			<Label id="RPStatusText" class="RPStatusText" text="" />
+			<Panel class="RPStatusTrack" hittest="false">
+				<Panel id="RPStatusFill" class="RPStatusFill" hittest="false" />
+			</Panel>
+			<Label id="RPRetry" class="RPBtn RPRetry" text="TRY AGAIN" hittest="true" />
+			<!-- Start before everything is in (pg_replay.js openGate): shown once the positions are loaded. -->
+			<Label id="RPBegin" class="RPBtn RPBegin" text="BEGIN NOW!" hittest="true" />
+		</Panel>
+		<!-- its snow, beside it: the panel's blur clips what lies outside it -->
+		<Panel class="RPStatusCaps" hittest="false" hittestchildren="false">
 			<Panel class="RPSnowCaps" hittest="false" hittestchildren="false">
 				<Panel class="XmasSnowCap XmasSnowPileM RPCapB">
 					<Panel class="XmasSnowLump S1" />
@@ -195,13 +205,6 @@
 					<Panel class="XmasSnowLump S3" />
 				</Panel>
 			</Panel>
-			<Label id="RPStatusText" class="RPStatusText" text="" />
-			<Panel class="RPStatusTrack" hittest="false">
-				<Panel id="RPStatusFill" class="RPStatusFill" hittest="false" />
-			</Panel>
-			<Label id="RPRetry" class="RPBtn RPRetry" text="TRY AGAIN" hittest="true" />
-			<!-- Start before everything is in (pg_replay.js openGate): shown once the positions are loaded. -->
-			<Label id="RPBegin" class="RPBtn RPBegin" text="BEGIN NOW!" hittest="true" />
 		</Panel>
 		<!-- The kill feed (pg_replay.js writeFeed) and the demo events' state under it. -->
 		<Panel id="RPFeed" class="RPFeed" hittest="false" />
@@ -488,6 +491,12 @@
 					</Panel>
 				</Panel>
 			</Panel>
+		</Panel>
+		<!-- the donation strip (pg_board.js creditOf, footOn): the mouse on its text slides the page nav up, DONATE does not -->
+		<Panel id="RPCredit" class="RPCredit" hittest="false">
+			<Label id="RPCreditText" class="RPCreditText" text="" hittest="true" />
+			<Label class="RPCreditSep" text="|" hittest="false" />
+			<Label id="RPCreditDonate" class="RPCreditDonate" text="DONATE" hittest="true" />
 		</Panel>
 	</Panel>
 </root>

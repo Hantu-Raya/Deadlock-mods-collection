@@ -252,7 +252,7 @@ var RPModel = function (options) {
   // Kind 20..23 (ability slot kind - 20, hpv2-store page of 2026-12-21): the charges left, slot.kind.id.d0.n0.d1.n1...
   // (d the time from the change before, n the charges from then on) -> [{ t, n }].
   // Kind 30..33 (ability slot kind - 30, relay op sk), the same shape: the stacks the game counts for the ability
-  // (m_vecBonusCounterValues: Sticky Bomb, Assassinate...).
+  // (m_vecBonusCounterValues: Sticky Bomb, Assassinate...). Kind 40 (relay op sh): his shield, in thousandths of his most health.
   function decodeCd(text) {
     const parts = String(text).split("|");
     if (parts.length !== 2 || parts[0] !== "CD1") return null;
@@ -262,7 +262,7 @@ var RPModel = function (options) {
         const f = rec.split(".");
         const slot = Number(f[0]), kind = Number(f[1]), id = f[2];
         if (!(slot >= 1 && slot <= 12) || !(kind >= 0)) continue;
-        if ((kind >= 20 && kind <= 23) || (kind >= 30 && kind <= 33)) {
+        if ((kind >= 20 && kind <= 23) || (kind >= 30 && kind <= 33) || kind === 40) {
           const steps = [];
           let at = 0;
           for (let k = 3; k + 1 < f.length; k += 2) {
@@ -526,6 +526,7 @@ var RPModel = function (options) {
           a.chg = exact.get(`${p.slot}.${i + 20}`) || null;
           a.stk = exact.get(`${p.slot}.${i + 30}`) || null;
         });
+        p.shield = exact.get(`${p.slot}.40`) || null;
         for (const it of p.items) it.cdw = exact.get(`${p.slot}.9.${it.id}`) || null;
       }
     }
@@ -823,6 +824,14 @@ var RPModel = function (options) {
       if (out.length > 1) out.sort(stOrder);
       return out;
     }
+    // a hero's shield at t as a share of his most health, on its own (never part of hp). The demo reads it only when it is hit, so a
+    // reading holds until the next one, SHIELD_HOLD_S at the most: after that long it was gone more often than not (159366757).
+    const SHIELD_HOLD_S = 6;
+    function shieldAt(pl, t) {
+      let last = null;
+      for (const s of pl.shield || []) { if (s.t > t) break; last = s; }
+      return last && t - last.t <= SHIELD_HOLD_S ? last.n / 1000 : 0;
+    }
     // the stacks of an ability the game counts them for (0 before the first), -1 for any other
     const stacksAt = (a, t) => (a.stk ? Math.max(0, stepAt(a.stk, t)) : -1);
     // the charge counter at t: { n, exact } for an ability holding 2+ charges then (CD1 kind 20..23, else estimated), or null
@@ -1059,7 +1068,7 @@ var RPModel = function (options) {
 
     return { dur: mp.dur, iv: mp.iv, deaths: mp.deaths, players, bySlot, teamOf: (slot) => teamOf(mp, slot), feed, pending, estimated,
       hasStatuses: !!st, takes: bridges.map((b) => b.takes), urn, midKills: mid.kills,
-      sampleAt, heroZ, rowAt, statusAt, lastDeath, scoreAt, netWorthAt, midbossAt, bridgeAt, urnAt, riftAt, buildingDown,
+      sampleAt, shieldAt, heroZ, rowAt, statusAt, lastDeath, scoreAt, netWorthAt, midbossAt, bridgeAt, urnAt, riftAt, buildingDown,
       zipOwnersAt, troopersAt };
   }
 

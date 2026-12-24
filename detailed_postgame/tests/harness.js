@@ -149,9 +149,11 @@ const isStJob = (post) => post.queries.length === 3 && post.queries.some((q) => 
 const isTrQuery = (q) => /CCitadelTrooperMinimap/.test(q);
 // version 10 adds the stacks query (the controllers' bonus counters), answered from web.cdJob.sk
 const isSkQuery = (q) => /m_vecBonusCounterAbilities/.test(q);
+// version 11 adds the shields query (the hits on a shield), answered from web.cdJob.sh
+const isShQuery = (q) => /victim_shield_new/.test(q);
 const isDiscoveryJob = (post) => post.queries.length === 1 && /WHERE "delta_type" = 'create'/.test(post.queries[0]) && !/m_flCooldownEnd/.test(post.queries[0]);
 const isCdJob = (post) => post.queries.some((q) => /m_flCooldownEnd/.test(q)) &&
-  post.queries.every((q) => isTrQuery(q) || isSkQuery(q) || (/m_flCooldownEnd/.test(q) && /LEAD\("f"\)/.test(q)));
+  post.queries.every((q) => isTrQuery(q) || isSkQuery(q) || isShQuery(q) || (/m_flCooldownEnd/.test(q) && /LEAD\("f"\)/.test(q)));
 // Real-data mode (DPS_REAL_CD, replayWorld's `real`): the recorded deadlock-api traffic of .tmp/re/cooldowns/cdcheck/live.js
 // (POST by the body's hash, a done job by its id, results by url) answers instead of the synthetic web.demo / cdJob / stJob.
 const realCache = () => process.env.DPS_REAL_CACHE || path.join(REPO, ".tmp", "re", "cooldowns", "cdcheck", "cache");
@@ -191,7 +193,7 @@ function demoDownload(web, url) {
   const j2 = /j2-(\d+)\.ndjson\.zst$/.exec(url);
   if (j2) {
     const q = web.cdPost && web.cdPost.queries[Number(j2[1])];
-    const rows = web.cdJob && (q && isTrQuery(q) ? web.cdJob.tr || [] : q && isSkQuery(q) ? web.cdJob.sk || [] : web.cdJob[Number(j2[1])]);
+    const rows = web.cdJob && (q && isTrQuery(q) ? web.cdJob.tr || [] : q && isSkQuery(q) ? web.cdJob.sk || [] : q && isShQuery(q) ? web.cdJob.sh || [] : web.cdJob[Number(j2[1])]);
     if (!rows) return { ok: false, status: 404 };
     const bytes = zlib.zstdCompressSync(Buffer.from(rows.map((r) => JSON.stringify(r)).join("\n") + "\n"));
     return { ok: true, status: 200, arrayBuffer: () => syncThen(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)) };
@@ -367,7 +369,7 @@ const WEIGHT_NS = {
 const RAW_EXCLUDED = new Set(["childWrappers", "nodeVisits"]);
 // The post-game board (plan phase 2): at most 11 native calls per second while its page shows and
 // nothing changes; while hidden one visibility check a second (a reopen can bring no event, live).
-const BUDGET_BOARD = { calls: 12, us: 3, hiddenUs: 2 }; // 12: the fit check reads the page width once per 1 s check while shown
+const BUDGET_BOARD = { calls: 13, us: 3.4, hiddenUs: 2 }; // 13: the fit check reads the page width and footWatch the replay screen's focus once per 1 s check
 const ATTRIB = { on: !!process.env.DPS_ATTRIB, map: new Map() };
 
 const lastRun = { logs: null, nodes: 0 }; // nodes: subtree node visits of the last counted window

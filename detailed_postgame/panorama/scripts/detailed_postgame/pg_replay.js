@@ -1034,6 +1034,7 @@
       mk("Panel", ring, "", "RPHeroSkull", {}); // over the face while the hero lies dead (RPDying)
       const hp = mk("Panel", p, "", "RPHeroHp", {});
       const fill = mk("Panel", hp, "", "RPHeroHpFill", {});
+      const shield = mk("Panel", mk("Panel", p, "", "RPHeroSh", {}), "", "RPShFill", {}); // his shield, its own bar under the health
       // the status's glyph at the ring's lower left and the applying ability at its upper right (relay op st). Placed by
       // margins on the button (flow-children: none): a zero-height box holding them drew nothing (live 2026-12-21)
       mk("Panel", p, "", "RPHeroStMark", {});
@@ -1041,7 +1042,7 @@
       const badge = mk("Panel", p, "", "RPHeroStBadge", {});
       const badgeImg = mk("Image", badge, "", "RPHeroStImg", { scaling: "stretch-to-fit-preserve-aspect" });
       const urn = mk("Panel", p, "", "RPHeroUrn", {}); // last: drawn over the ring's lower right while he carries it
-      marks.heroes.push({ panel: p, fill, urn, badge, badgeImg, stEst, pl, shown: null, x: "", y: "", hp: -1, low: null, carry: null, dying: null, op: "",
+      marks.heroes.push({ panel: p, fill, shield, sh: 0, urn, badge, badgeImg, stEst, pl, shown: null, x: "", y: "", hp: -1, low: null, carry: null, dying: null, op: "",
         stKey: "" });
     }
     // the mid-boss and bridge buff times, made last so they draw over the heroes
@@ -1136,6 +1137,7 @@
           m.fill.style.backgroundColor = hp > 10 ? "#5ed15a" : hp > 5 ? "#e0b13a" : "#e0453a";
           m.hp = hp;
         }
+        writeShield(m, m.panel, R.data.shieldAt(m.pl, t));
       }
       const low = !!s && s.hp < LOW_HP;
       if (low !== m.low) { m.panel.SetHasClass("RPLowHp", low); m.low = low; }
@@ -1305,6 +1307,7 @@
       const stat = mk("Label", top, "", "RPRowStat", {});
       const hp = mk("Panel", body, "", "RPRowHp", {});
       const fill = mk("Panel", hp, "", "RPRowHpFill", {});
+      const shield = mk("Panel", mk("Panel", body, "", "RPRowSh", {}), "", "RPShFill", {}); // the shield, its own bar
       const kit = mk("Panel", body, "", "RPRowKit", {});
       const abils = mk("Panel", kit, "", "RPAbils", {});
       const ab = (pl.abil || []).map((a, i) => {
@@ -1322,9 +1325,17 @@
       const items = mk("Panel", kit, "", "RPItems", {});
       const strip = mk("Panel", body, "", "RPRowSt", {}); // the active statuses (writeRowStatus), under the kit
       row.SetPanelEvent("onactivate", () => followHero(pl.slot));
-      marks.rows.push({ panel: row, bar, stat, fill, wait, pl, ab, items, tiles: [], itemKey: "", txt: "", hp: -1, dead: null,
+      marks.rows.push({ panel: row, bar, stat, fill, shield, sh: 0, wait, pl, ab, items, tiles: [], itemKey: "", txt: "", hp: -1, dead: null,
         low: null, waitTxt: "", trail: null, strip, chips: [], stKey: "" });
     }
+  }
+  // a hero's shield on a health bar of his (x: { shield, sh }), its width the share of his most health; gone at 0
+  function writeShield(x, panel, share) {
+    const w = share > 0 ? clamp(Math.ceil(share * 100), 1, 100) : 0;
+    if (w === x.sh) return;
+    if (!w !== !x.sh) panel.SetHasClass("RPShielded", w > 0);
+    x.shield.style.width = `${w}%`;
+    x.sh = w;
   }
   // item tiles, made as needed: { panel, img, cd, n, it, clip, txt, est, cast }
   function itemTile(r, i) {
@@ -1413,6 +1424,7 @@
       r.fill.style.backgroundColor = hp > 20 ? "#5ed15a" : hp > 10 ? "#e0b13a" : "#e0453a";
       r.hp = hp;
     }
+    writeShield(r, r.panel, s ? R.data.shieldAt(pl, t) : 0);
     const low = !!s && s.hp < LOW_HP;
     if (low !== r.low) { r.panel.SetHasClass("RPLowHp", low); r.low = low; }
     const on = trailOn(pl.slot);

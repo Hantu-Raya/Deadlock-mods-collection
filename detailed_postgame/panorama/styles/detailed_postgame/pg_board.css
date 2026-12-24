@@ -29,7 +29,8 @@
    One line at the bottom centre of the screen, under the stock page-nav row. Measured 2026-11-13 (live shots,
    build 6861, 16:9 and 4:3): the nav buttons span y 1011..1050 of the 1080 virtual height at both ratios (the
    stock footer is not scaled by the board), so the strip's 18 px box sits at y 1058..1076 (4 px margin-bottom),
-   8 px under the buttons. It is a sibling of NSFrame, outside the ui-scale fit. Only NSCreditDonate is hittable. */
+   8 px under the buttons. It is a sibling of NSFrame, outside the ui-scale fit. NSCreditDonate takes clicks; the mouse on
+   NSCreditText slides the hidden page nav up (pg_board.js footOn). */
 .NSCredit {
 	width: fit-children;
 	height: 18px;

@@ -78,7 +78,7 @@ _Avoid_: history, scrubber
 **DAMAGE BREAKDOWN**: The second view of the board, listing each player's damage dealt by type.
 _Avoid_: damage view, breakdown panel
 
-**Footer toaster**: The hiding of the stock footer controls while the board is shown and their popping back on hover. The **foot zone** (`#NSFootZone`) is our strip along the bottom that takes that hover.
+**Footer toaster**: The hiding of the stock footer controls on the Scoreboard and MATCH REPLAY; the mouse on the donation strip's text (`#NSCreditText`, `#RPCreditText`) slides them up.
 _Avoid_: footer hider, auto-hide
 
 **Credit strip (`#NSCredit`)**: The `DETAILED POSTGAME V<MOD_VERSION> BY HANTURAYA | DONATE` line at the bottom centre; standalone only.
