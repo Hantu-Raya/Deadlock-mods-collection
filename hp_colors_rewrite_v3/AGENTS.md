@@ -32,7 +32,7 @@ Each names its test. Tests are in `tests/`.
 - Never hand-edit generated files: `generated/`, `hp_colors_v3_settings.js`, `hp_colors_v3_world_settings.js`, `unit_status_v2.css` and the layouts `hud_escape_menu`, `unit_status_overlay_v2`, `citadel_hud_top_bar`, `citadel_status_effect`. `generator`
 - Setting slots are append-only and retired slots are never reused. Add settings with `new-setting.js`. `generator`, `codec`
 - A changed default bumps the record version and lists the changed slots, so old saves keep their meaning. `generator`, `codec`
-- Save only to `hantu.hpcolors.v3/state` and `.prev`, only after the page offers `cas`, and never over a newer save. `storage`, `audit-storage`, `store-page`
+- Save only to `hantu.hpcolors.v3/state` and `.prev`, only after the page offers `cas`, and never over a newer save. `storage`, `storage-two-writer.property`, `store-page`
 - Releasing a bar restores captured stock values exactly. Clear with `null`, never `""`; clear alias styles through the base property. `renderer`
 - At most 10 selectors and 1,024 selector characters per CSS rule. A long list compiled and then stopped the Escape menu loading. `generator`, `engine-facts`
 - Never `opacity-mask: none`; delete the mask declaration instead. `generator`

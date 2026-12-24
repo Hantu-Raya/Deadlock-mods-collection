@@ -3,15 +3,13 @@
 //  1. load(save(x)) equals x, unknown hero keys and unknown fields included. A preset id that is not a string and a
 //     hero map that is not an object are still refused, on save and on load.
 //  2. A load, edit, save cycle keeps hero keys this build does not know, and routing and the hero list ignore them.
-//  3. One writer alone never reaches CONFLICT, across edits and conditions set before the load, settings imports,
-//     lost replies, script reloads and restarts. The save then holds the player's cells over the older saved ones.
-// A failure prints its seed. HPV3_STORAGE_SEED=<seed> runs every property with that one seed.
+// A failure prints its seed. PROP_SEED=<seed> runs every property with that one seed.
 // HPV3_SOURCE_ROOT points at another copy of the mod.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
-const { createPanoramaHarness, createVmContext, runInVm, sourceRoot, loadLayout } = require('./boot-layout');
+const { createPanoramaHarness, createVmContext, runInVm, sourceRoot } = require('./boot-layout');
 const { profile, launch, CURRENT } = require('./storage-fixture');
 const { installTopBarIdentityTree } = require('../../scripts/hp-colors-panorama-test-adapter');
 
@@ -39,13 +37,13 @@ function random(seed) { // mulberry32
 }
 function property(name, first, cases, run) {
   test(name, () => {
-    const replay = process.env.HPV3_STORAGE_SEED;
+    const replay = process.env.PROP_SEED;
     const seeds = replay ? [Number(replay)] : Array.from({ length: cases }, (_, index) => first + index);
     for (const seed of seeds) {
       try { run(random(seed), seed); }
       catch (error) {
-        console.error(`property "${name}" failed: replay with HPV3_STORAGE_SEED=${seed}`);
-        error.message = `HPV3_STORAGE_SEED=${seed}: ${error.message}`;
+        console.error(`property "${name}" failed: replay with PROP_SEED=${seed}`);
+        error.message = `PROP_SEED=${seed}: ${error.message}`;
         throw error;
       }
     }
@@ -141,17 +139,13 @@ property('a preset id that is not a string and a hero map that is not an object 
 });
 
 // ---- The real menu over the real hosted page ----
-const POOL = [['barColorLow', 'enemy'], ['barColorMid', 'ally'], ['barWidth', 'enemy'], ['barColorHigh', 'enemy'], ['barVisible', 'enemy']];
 function session(disk, options) {
   const m = launch(disk, options);
   const api = m.harness.$, find = id => { const panel = m.harness.contextPanel.FindChildTraverse(id); assert.ok(panel, id); return panel; };
   const fire = (id, event = 'onactivate') => { const handler = find(id).events[event]; assert.equal(typeof handler, 'function', id + ' ' + event); handler(); };
-  const row = (key, side) => api.HPColorsV3Settings.controls.find(item => item.key === key && item.side === side);
-  const cell = (key, side) => api.HPColorsV3Settings.slots.find(slot => slot.setting === key && slot.side === side).slot;
   const bundle = () => plain(api.HPColorsV3Store.getBundle());
-  return { ...m, find, fire, row, cell, bundle, store: () => api.HPColorsV3Store };
+  return { ...m, find, fire, bundle, store: () => api.HPColorsV3Store };
 }
-const pooled = (settings, [key, side]) => settings.side[side][key];
 const selectOne = m => m.fire(m.find('HPColorsPresetList').Children().find(tile => tile.GetAttributeString('hpv3_preset_id', '') === 'user-1').id);
 
 property('a load, edit, save cycle keeps unknown hero keys; routing and the hero list ignore them', 2000, 2, rng => {
@@ -167,9 +161,13 @@ property('a load, edit, save cycle keeps unknown hero keys; routing and the hero
   assert.match(m.status(), /^Saved/);
   assert.deepEqual(m.bundle().heroPresets, saved.heroPresets);
   // A preset mapped only to an unknown key is not "mapped": a hero without a route keeps it.
-  m.store().replaceBundle({ ...m.bundle(), heroPresets: { ...unknown } });
-  m.store().applyPreset(m.bundle().presets[0]);
-  assert.equal(m.bundle().sourceWasMapped, false);
+  // A route applies it as told; a player's pick counts as mapped when a hero this build knows routes to it.
+  for (const [automatic, routed, routes, mapped] of [[true, true, {}, true], [true, false, { hero_inferno: 'user-1' }, false],
+    [false, true, { hero_inferno: 'user-1' }, true], [false, true, {}, false]]) {
+    m.store().replaceBundle({ ...m.bundle(), heroPresets: { ...unknown, ...routes } });
+    m.store().applyPreset(m.bundle().presets[0], automatic, routed);
+    assert.equal(m.bundle().sourceWasMapped, mapped, JSON.stringify([automatic, routed, routes]));
+  }
   tree.setHeroName('Abrams'); m.run(4000);
   assert.equal(m.bundle().sourcePresetId, 'user-1');
   selectOne(m);
@@ -186,108 +184,4 @@ property('a load, edit, save cycle keeps unknown hero keys; routing and the hero
   m.fire('HPColorsPresetSelectedDeleteButton'); m.fire('HPColorsPresetDeleteConfirmButton'); m.run(4000);
   assert.match(m.status(), /^Saved/);
   assert.deepEqual(plain(codec.classifyRecord(disk.disk.get(CURRENT)).bundle.heroPresets), {});
-});
-
-// Conditions are read from the menu's own draft controls, so an edit goes through the same commit as a player's.
-function setCondition(m, rng, key, side) {
-  const row = m.row(key, side);
-  m.fire(row.conditionId);
-  if (!m.find('HPColorsConditionDialog').BHasClass('Open')) return; // greyed row
-  if (rng.chance(0.25) && m.find('HPColorsConditionRemoveButton').enabled) { m.fire('HPColorsConditionRemoveButton'); }
-  else {
-    const slot = 'HPColorsConditionSlot' + (1 + rng.int(4));
-    for (let i = 1 + rng.int(3); i > 0; i--) m.fire(slot);
-    if (row.type === 'color') { m.find('HPColorsConditionHex').text = value(rng, row); m.fire('HPColorsConditionHex', 'ontextentrysubmit'); }
-    else if (row.type === 'number') { m.find('HPColorsConditionNumberEntry').text = String(value(rng, row)); m.fire('HPColorsConditionNumberEntry', 'ontextentrysubmit'); }
-    else m.fire('HPColorsConditionBooleanToggle');
-    if (m.find('HPColorsConditionApplyButton').enabled) m.fire('HPColorsConditionApplyButton');
-  }
-  if (m.find('HPColorsConditionDialog').BHasClass('Open')) m.fire('HPColorsConditionCancelButton');
-}
-function setting(m, rng, key, side) {
-  const row = m.row(key, side);
-  const id = row.type === 'color' ? row.hexId : row.entryId;
-  m.find(id).text = String(value(rng, row));
-  m.fire(id, 'ontextentrysubmit');
-}
-function importSettings(m, rng) {
-  const settings = plain(contract.defaults), rules = {};
-  for (const [key, side] of POOL) {
-    if (rng.chance(0.4)) settings.side[side][key] = value(rng, m.row(key, side));
-    if (rng.chance(0.3)) rules[m.cell(key, side)] = { slot: 1 + rng.int(4), minTier: 1 + rng.int(3), value: value(rng, m.row(key, side)) };
-  }
-  const code = m.harness.$.HPColorsV3Sharing.exportSettingsCode(settings, rules);
-  assert.equal(code.ok, true, code.message);
-  m.find('HPColorsSettingsCodeEntry').text = code.code;
-  m.fire('HPColorsSettingsImportButton');
-  return { settings, rules };
-}
-
-property('one writer alone never reaches CONFLICT and every edit, made before or after the load, is saved', 3000, 8, rng => {
-  // The older save: values and conditions on some of the pool's cells.
-  const row = (key, side) => controls.get(side + '/' + key), cell = (key, side) => slots.find(slot => slot.setting === key && slot.side === side).slot;
-  const saved = { settings: plain(contract.defaults), presets: [], heroPresets: { hero_inferno: 'baked_default' } };
-  const rules = {};
-  for (const [key, side] of POOL) {
-    if (key !== 'barVisible' && rng.chance(0.5)) saved.settings.side[side][key] = value(rng, row(key, side));
-    if (rng.chance(0.5)) rules[cell(key, side)] = { slot: 1 + rng.int(4), minTier: 1 + rng.int(3), value: value(rng, row(key, side)) };
-  }
-  if (Object.keys(rules).length) saved.rules = rules;
-  const disk = profile(rng.chance(0.15) ? {} : { [CURRENT]: codec.encodeRecord(saved) });
-  const stored = disk.disk.has(CURRENT);
-
-  // What the save must hold: the stored values, under every cell the player touched.
-  const expected = { settings: plain((stored ? saved : { settings: contract.defaults }).settings), rules: plain(stored && saved.rules || {}) };
-  const log = [];
-  const slow = () => ({ navLatencySec: rng.pick([0.5, 2, 6, 12]), deadUntilSec: rng.chance(0.2) ? 45 : 0 });
-  let m = session(disk, slow()), page = m.page;
-  const check = step => assert.doesNotMatch(m.status(), /CONFLICT/, step + ' after ' + log.join(', '));
-
-  const act = () => {
-    const [key, side] = rng.pick(POOL);
-    const kind = key === 'barVisible' ? 'condition' : rng.pick(['setting', 'setting', 'condition', 'condition', 'import']);
-    const before = { settings: m.settings(), rules: m.bundle().rules || {} };
-    log.push(kind + ' ' + side + '.' + key);
-    if (kind === 'import') {
-      const imported = importSettings(m, rng);
-      expected.settings = imported.settings; expected.rules = plain(imported.rules);
-      return;
-    }
-    if (kind === 'setting') setting(m, rng, key, side); else setCondition(m, rng, key, side);
-    const after = { settings: m.settings(), rules: m.bundle().rules || {} };
-    for (const at of POOL) {
-      if (pooled(after.settings, at) !== pooled(before.settings, at)) expected.settings.side[at[1]][at[0]] = pooled(after.settings, at);
-      const id = m.cell(...at);
-      if (JSON.stringify(after.rules[id]) === JSON.stringify(before.rules[id])) continue;
-      if (after.rules[id]) expected.rules[id] = after.rules[id]; else delete expected.rules[id];
-    }
-  };
-  const drain = () => {
-    page.options.dropTitle = null;
-    m.run(150000);
-    check('drain');
-  };
-
-  for (let step = 10 + rng.int(14); step > 0; step--) {
-    const turn = rng();
-    if (turn < 0.6) act();
-    else if (turn < 0.66) { log.push('reload scripts'); page = m.reload(slow()); }
-    else if (turn < 0.72) { log.push('restart'); drain(); m = session(disk, slow()); page = m.page; }
-    else if (turn < 0.78) {
-      // Replies get lost for a while: the writer must not take its own commit for another writer's.
-      log.push('lost replies');
-      page.options.dropTitle = () => rng.chance(0.5);
-    }
-    const wait = rng.pick([0, 0, 100, 700, 3000, 9000, 20000]);
-    if (wait) { log.push(wait + 'ms'); m.run(wait); }
-    check('step');
-  }
-  drain();
-  // A load that failed with nothing to save stays UNAVAILABLE; anything still unsaved shows in the checks below.
-  assert.match(m.status(), /^(Saved|UNAVAILABLE$)/, log.join(', '));
-  if (!disk.disk.has(CURRENT)) return; // nothing was ever edited on an empty profile
-  const read = plain(codec.classifyRecord(disk.disk.get(CURRENT)).bundle);
-  for (const at of POOL) assert.equal(pooled(read.settings, at), pooled(expected.settings, at), at.join(' ') + ' after ' + log.join(', '));
-  assert.deepEqual(read.rules || {}, expected.rules, 'conditions after ' + log.join(', '));
-  if (stored) assert.deepEqual(read.heroPresets, saved.heroPresets);
 });

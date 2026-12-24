@@ -10,4 +10,4 @@ Consequences:
 - A player who moves from v2 straight to this release starts with v3 defaults. v3 never writes v2 keys, so the v2 save stays on the store page.
 - Older v3 saves and `HPC3` codes still read through the versioned upgrades ([ADR 0001](0001-versioned-sparse-records.md)).
 
-See [codec](../../panorama/scripts/hp_colors_v3_codec.js) and [migration tests](../../tests/migration.test.js).
+See [codec](../../panorama/scripts/hp_colors_v3_codec.js) and [record upgrade tests](../../tests/record-upgrade.property.test.js).

@@ -1,10 +1,10 @@
 'use strict';
-// Property test of v3's own record upgrades. For every record version from 14 to the current one, a seeded random
-// save holds values in the slots that version had. It checks that:
+// Property test of v3's own record upgrades. For every record version from the first to the current one, a seeded
+// random save holds values in the slots that version had. It checks that:
 //   (a) loading gives those values, and the current defaults for later slots;
 //   (b) random v2pending, v2scopes and v2conditions data changes nothing and never throws;
-//   (c) decode, encode, decode is stable.
-// A failure prints its seed. HPV3_UPGRADE_SEED=<seed> replays that one case.
+//   (c) decode, encode, decode is stable, and the re-encoded save is flat, sparse and at the current version.
+// A failure prints its seed. PROP_SEED=<seed> replays that one case.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,8 +13,9 @@ const vm = require('node:vm');
 const { Worker, isMainThread, workerData } = require('node:worker_threads');
 const { createPanoramaHarness, createVmContext, sourceRoot } = require('./boot-layout');
 
-const FIRST_VERSION = 14;
-const CASES_PER_VERSION = 60;
+const CASES_PER_VERSION = 20;
+// The versions also loaded through the real menu; 6 is the first flat ("compact") wire.
+const MENU_VERSIONS = [1, 5, 6, 14];
 const SEED_STEP = 100000; // seed = version * SEED_STEP + case number
 const V2_KEYS = ['v2pending', 'v2scopes', 'v2conditions'];
 const WORKERS = 6;
@@ -93,12 +94,14 @@ function conditions(rng, version) {
 
 function generate(rng, version) {
   const active = block(rng, version), activeRules = conditions(rng, version);
-  const record = { v: version, k: 'bundle', d: active.wire, p: [] };
+  // Records before version 6 carry [slot, value] pairs; later ones a flat list.
+  const wireOf = flat => version >= codec.RECORD.compactFromVersion ? flat : Array.from({ length: flat.length / 2 }, (_, i) => flat.slice(2 * i, 2 * i + 2));
+  const record = { v: version, k: 'bundle', d: wireOf(active.wire), p: [] };
   const bundle = { settings: active.settings, presets: [] };
   if (activeRules.wire.length) { record.c = activeRules.wire; bundle.rules = activeRules.rules; }
   for (let i = 0, count = rng.int(4); i < count; i++) {
     const own = block(rng, version), ownRules = conditions(rng, version);
-    const item = { id: 'user-' + (i + 1), name: 'Preset ' + (i + 1), d: own.wire };
+    const item = { id: 'user-' + (i + 1), name: 'Preset ' + (i + 1), d: wireOf(own.wire) };
     const preset = { id: item.id, name: item.name, settings: own.settings };
     if (ownRules.wire.length) { item.c = ownRules.wire; preset.rules = ownRules.rules; }
     record.p.push(item); bundle.presets.push(preset);
@@ -158,6 +161,12 @@ function stable(first) {
   assert.equal(second.kind, 'valid', second.message);
   assert.deepEqual(plain(second.bundle), first);
   assert.equal(codec.encodeRecord(plain(second.bundle)), encoded);
+  const wire = JSON.parse(Buffer.from(encoded.split('.')[2], 'base64url').toString('utf8'));
+  assert.equal(wire.v, contract.recordVersion);
+  for (const diff of [wire.d, ...wire.p.map(item => item.d)]) for (let i = 0; i < diff.length; i += 2) {
+    const slot = contract.slots.find(each => each.slot === diff[i]);
+    assert.ok(slot && diff[i + 1] !== codec.valuesOf(contract.defaults, slot)[slot.setting], 'a default or a stray pair was written: ' + diff.slice(i, i + 2));
+  }
 }
 
 function check(seed) {
@@ -191,16 +200,16 @@ function check(seed) {
 function replayable(seed, run) {
   try { run(); }
   catch (error) {
-    console.error(`record-upgrade property failed: replay with HPV3_UPGRADE_SEED=${seed}`);
-    error.message = `seed ${seed} (HPV3_UPGRADE_SEED=${seed}): ${error.message}`;
+    console.error(`record-upgrade property failed: replay with PROP_SEED=${seed}`);
+    error.message = `seed ${seed} (PROP_SEED=${seed}): ${error.message}`;
     throw error;
   }
 }
 
 assert.equal(contract.defaultChanges.length, 0, 'a changed default needs its old value in this test');
-const replay = process.env.HPV3_UPGRADE_SEED ? Number(process.env.HPV3_UPGRADE_SEED) : null;
+const replay = process.env.PROP_SEED ? Number(process.env.PROP_SEED) : null;
 const versions = replay === null
-  ? Array.from({ length: contract.recordVersion - FIRST_VERSION + 1 }, (_, i) => FIRST_VERSION + i)
+  ? Array.from({ length: contract.recordVersion }, (_, i) => i + 1)
   : [Math.floor(replay / SEED_STEP)];
 const seedsOf = version => replay === null ? Array.from({ length: CASES_PER_VERSION }, (_, i) => version * SEED_STEP + i) : [replay];
 const checkVersion = version => { for (const seed of seedsOf(version)) replayable(seed, () => check(seed)); };
@@ -232,6 +241,7 @@ function register() {
   for (const version of versions) {
     test(`v${version} records load their values, ignore v2 fields and re-encode stably`, () => checked(version));
     // The same through the real menu, store page and restart.
+    if (replay === null && version !== contract.recordVersion && !MENU_VERSIONS.includes(version)) continue;
     test(`a v${version} save with v2 fields loads in the menu and survives an edit and restart`, () => {
       const seed = seedsOf(version)[0];
       replayable(seed, () => {

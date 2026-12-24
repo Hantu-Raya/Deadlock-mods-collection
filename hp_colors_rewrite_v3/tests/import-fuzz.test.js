@@ -1,5 +1,5 @@
 'use strict';
-// Import fuzz cases (helper, not a suite): import-fuzz-<n>.test.js each run one shard.
+// Every schema extreme, imported through the real menu into the preview and the world.
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
@@ -199,73 +199,66 @@ function check(m, worlds, settings, code) {
   }
 }
 
-// Sharded so node --test runs the shards in parallel (one process per file): groups g with g % shards
-// === shard, on both bases; shard 0 also runs the pulse scenario and the user's code. The shards together
-// cover every control value on both bases, as the single test did.
-function run(shard, shards) {
-  test(`imported schema extremes paint the preview and world without invalid inline CSS and round-trip unchanged (shard ${shard + 1}/${shards})`, { timeout: 180000 }, () => {
-    const m = menu();
-    const worlds = ['enemy', 'ally'].map(side => world(m, side));
-    const controls = m.h.$.HPColorsV3Settings.controls;
-    const defaults = clone(m.h.$.HPColorsV3Settings.defaults);
-    const on = everything(defaults, controls);
-    const pulse = clone(on);
-    pulse.side.enemy.pulseThreshold = pulse.side.ally.pulseThreshold = 100;
-    pulse.side.enemy.pulseHideBar = false;
-    scenario = 'low HP pulse with shields and empty stamina pips';
-    if (shard === 0) try {
-      check(m, worlds, pulse);
-      for (const fx of worlds) {
-        assert.equal(fx.api.facts().eligible, true, 'player bar is eligible');
-        assert.equal(fx.fill.BHasClass('HPColorsV3Pulse'), true, 'low-health pulse is active');
+test('imported schema extremes paint the preview and world without invalid inline CSS and round-trip unchanged', { timeout: 180000 }, () => {
+  const m = menu();
+  const worlds = ['enemy', 'ally'].map(side => world(m, side));
+  const controls = m.h.$.HPColorsV3Settings.controls;
+  const defaults = clone(m.h.$.HPColorsV3Settings.defaults);
+  const on = everything(defaults, controls);
+  const pulse = clone(on);
+  pulse.side.enemy.pulseThreshold = pulse.side.ally.pulseThreshold = 100;
+  pulse.side.enemy.pulseHideBar = false;
+  scenario = 'low HP pulse with shields and empty stamina pips';
+  try {
+    check(m, worlds, pulse);
+    for (const fx of worlds) {
+      assert.equal(fx.api.facts().eligible, true, 'player bar is eligible');
+      assert.equal(fx.fill.BHasClass('HPColorsV3Pulse'), true, 'low-health pulse is active');
+    }
+  } catch (error) { record('thrown/codec', error && error.stack || String(error)); }
+  // Twelve cohorts of controls take their values together.
+  const groups = Array.from({ length: 12 }, () => []);
+  controls.forEach((row, index) => groups[index % groups.length].push(row));
+  const covered = new Set();
+  let count = 0;
+  for (const [base, start] of [['defaults', defaults], ['everything on', on]]) {
+    for (const group of groups) for (let index = 0; index < Math.max(...group.map(row => values(row).length)); index++) {
+      const chosen = group.filter(row => index < values(row).length).map(row => [row, values(row)[index]]);
+      if (!chosen.length) continue;
+      const settings = clone(start);
+      for (const [row, value] of chosen) set(settings, row, value);
+      for (const [row, value] of chosen) {
+        const actual = (row.side === 'shared' ? settings.shared : settings.side[row.side])[row.key];
+        if (actual === value) covered.add(`${base}:${row.side}.${row.key}:${JSON.stringify(value)}`);
       }
-    } catch (error) { record('thrown/codec', error && error.stack || String(error)); }
-    const all = Array.from({ length: 12 }, () => []);
-    controls.forEach((row, index) => all[index % all.length].push(row));
-    const groups = all.filter((group, index) => index % shards === shard);
-    const covered = new Set();
-    let count = 0;
-    for (const [base, start] of [['defaults', defaults], ['everything on', on]]) {
-      for (const group of groups) for (let index = 0; index < Math.max(...group.map(row => values(row).length)); index++) {
-        const chosen = group.filter(row => index < values(row).length).map(row => [row, values(row)[index]]);
-        if (!chosen.length) continue;
-        const settings = clone(start);
-        for (const [row, value] of chosen) set(settings, row, value);
+      scenario = `${base} + ${chosen.map(([row, value]) => `${row.side}.${row.key}=${JSON.stringify(value)}`).join(', ')}`;
+      const initial = new Set(failures.keys());
+      try { check(m, worlds, settings); }
+      catch (error) { record('thrown/codec', error && error.stack || String(error)); }
+      count++;
+      const novel = [...failures.keys()].filter(key => !initial.has(key));
+      // On failure re-import one edited control at a time; retain the full
+      // group when no single edit reproduces the same error.
+      if (novel.length && chosen.length > 1) {
+        const groupFailures = novel.map(key => [key, failures.get(key)]);
+        for (const key of novel) failures.delete(key);
         for (const [row, value] of chosen) {
-          const actual = (row.side === 'shared' ? settings.shared : settings.side[row.side])[row.key];
-          if (actual === value) covered.add(`${base}:${row.side}.${row.key}:${JSON.stringify(value)}`);
+          const isolated = clone(start); set(isolated, row, value);
+          scenario = `${base} + ${row.side}.${row.key}=${JSON.stringify(value)}`;
+          try { check(m, worlds, isolated); }
+          catch (error) { record('thrown/codec', error && error.stack || String(error)); }
         }
-        scenario = `${base} + ${chosen.map(([row, value]) => `${row.side}.${row.key}=${JSON.stringify(value)}`).join(', ')}`;
-        const initial = new Set(failures.keys());
-        try { check(m, worlds, settings); }
-        catch (error) { record('thrown/codec', error && error.stack || String(error)); }
-        count++;
-        const novel = [...failures.keys()].filter(key => !initial.has(key));
-        // On failure re-import one edited control at a time; retain the full
-        // group when no single edit reproduces the same error.
-        if (novel.length && chosen.length > 1) {
-          const groupFailures = novel.map(key => [key, failures.get(key)]);
-          for (const key of novel) failures.delete(key);
-          for (const [row, value] of chosen) {
-            const isolated = clone(start); set(isolated, row, value);
-            scenario = `${base} + ${row.side}.${row.key}=${JSON.stringify(value)}`;
-            try { check(m, worlds, isolated); }
-            catch (error) { record('thrown/codec', error && error.stack || String(error)); }
-          }
-          for (const [key, failure] of groupFailures) if (!failures.has(key)) failures.set(key, failure);
-        }
+        for (const [key, failure] of groupFailures) if (!failures.has(key)) failures.set(key, failure);
       }
     }
-    scenario = 'user supplied code';
-    if (shard === 0) try { check(m, worlds, clone(defaults), USER_CODE); }
-    catch (error) { record('thrown/codec', error && error.stack || String(error)); }
-    const expected = new Set();
-    for (const base of ['defaults', 'everything on']) for (const row of groups.flat()) for (const value of values(row))
-      expected.add(`${base}:${row.side}.${row.key}:${JSON.stringify(value)}`);
-    assert.ok(controls.length > 0 && groups.length > 0 && count >= groups.length * 2, 'all schema cohorts of this shard sampled');
-    assert.deepEqual([...expected].filter(key => !covered.has(key)), [], 'every control value retained on both bases');
-    assert.deepEqual([...failures.values()], [], `${count + 2} import cases; distinct failures:\n${[...failures.values()].map(f => `${f.scenario}: ${f.kind} ${f.detail} ${f.source}`).join('\n')}`);
-  });
-}
-
-module.exports = { run, SHARDS: 6 };
+  }
+  scenario = 'user supplied code';
+  try { check(m, worlds, clone(defaults), USER_CODE); }
+  catch (error) { record('thrown/codec', error && error.stack || String(error)); }
+  const expected = new Set();
+  for (const base of ['defaults', 'everything on']) for (const row of groups.flat()) for (const value of values(row))
+    expected.add(`${base}:${row.side}.${row.key}:${JSON.stringify(value)}`);
+  assert.ok(controls.length > 0 && count >= groups.length * 2, 'all schema cohorts sampled');
+  assert.deepEqual([...expected].filter(key => !covered.has(key)), [], 'every control value retained on both bases');
+  assert.deepEqual([...failures.values()], [], `${count + 2} import cases; distinct failures:\n${[...failures.values()].map(f => `${f.scenario}: ${f.kind} ${f.detail} ${f.source}`).join('\n')}`);
+});
