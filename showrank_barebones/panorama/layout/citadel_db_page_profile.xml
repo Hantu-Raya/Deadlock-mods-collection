@@ -582,7 +582,7 @@
 				<CitadelHTMLPanel id="ShowRankBarebonesSettingsPage" class="ShowRankBarebonesTotalsChart" visible="false" hittest="false" acceptsfocus="false" />
 			</Panel>
 			<Panel id="ShowRankBarebonesCredit" class="ShowRankBarebonesCredit">
-				<Label class="ShowRankBarebonesCreditText" text="ShowRank v1.1.1 · made by" hittest="false" />
+				<Label class="ShowRankBarebonesCreditText" text="ShowRank v1.2.0 · made by" hittest="false" />
 				<Label id="ShowRankBarebonesCreditLink" class="ShowRankBarebonesCreditText ShowRankBarebonesCreditLink" text="hanturaya" onactivate="$.DispatchEvent(&apos;ExternalBrowserGoToURL&apos;, &apos;https://x.com/hanturaya&apos;);" />
 			</Panel>
 		</AsyncDataPanel>
