@@ -889,6 +889,13 @@ CitadelHudTopBarPlayer.Disconnected #ShowRankBarebonesMissingIndicator
 	opacity: 1;
 }
 
+.wants_scoreboard CitadelHudTopBarPlayer .PlayerName.ShowRankBarebonesTopbarLink:hover
+{
+	opacity: 1;
+	color: #ffffff;
+	text-decoration: underline;
+}
+
 #PlayerName.ShowRankBarebonesScoreboardLink:hover Label
 {
 	color: #ffffff;

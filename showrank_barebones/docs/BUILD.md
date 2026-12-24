@@ -48,7 +48,7 @@ Restart Deadlock; watch VConsole for script errors.
 - **Hover sweep:** over many names, no card shows another player's data.
 - **Reused profile page:** open several players in turn, including a private one; nothing carries over. Check Rank History, VS Community and match blocks.
 - **Idle:** leave hideout, match, profile and Escape untouched; nothing flickers, reloads or logs.
-- **Links:** player menu, scoreboard names.
+- **Links:** player menu, scoreboard names. In a match, with the scoreboard open and the mouse free, a top bar name opens its player's profile; closing it returns to the match. Deadlock's own hover on the card still works.
 
 ## A real match without the Watch page
 

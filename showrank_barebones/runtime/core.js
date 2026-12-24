@@ -56,6 +56,11 @@ function dispatch() {
         // DispatchEvent can throw.
     }
 }
+function openPlayerProfile(account) {
+    if (account) {
+        dispatch("CitadelShowProfilePageForAccount", Number(account));
+    }
+}
 function canonicalAccount(value) {
     return viewedProfileIdentityPolicy.canonicalAccount(String(value)) || "";
 }

@@ -78,6 +78,9 @@ function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
   };
   world.addCard = (person, slot = world.roster.indexOf(person)) => {
     const label = new Panel('Label', { id: 'ShowRankBarebonesTopbarPlayerName' });
+    const link = new Panel('Label', { classes: ['PlayerName'] });
+    const status = new Panel('Panel', { id: 'StatusRow' });
+    const details = new Panel('Panel', { id: 'PlayerDetailsContainer', children: [status] });
     const heroImage = new Panel('CitadelHeroImage', { id: 'HeroImage' });
     const badge = new Panel('CitadelHeroBadge', { id: 'HeroBadge', children: [heroImage] });
     const image = new Panel('Image', { id: 'ShowRankBarebonesTopbarRankImage' });
@@ -85,8 +88,8 @@ function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
     const box = new Panel('Panel', { id: 'ShowRankBarebonesTopbarRankImageBadge', children: [stock] });
     const spinner = new Panel('Panel', { id: 'ShowRankBarebonesTopbarRankSpinner' });
     image.visible = box.visible = spinner.visible = false;
-    const card = new Panel('CitadelHudTopBarPlayer', { id: `TopBarPlayer${slot}`, children: [label, badge, image, box, spinner] });
-    Object.assign(card, { label, badge, heroImage, image, box, stock, spinner });
+    const card = new Panel('CitadelHudTopBarPlayer', { id: `TopBarPlayer${slot}`, children: [label, badge, image, box, spinner, details, link] });
+    Object.assign(card, { label, link, details, status, badge, heroImage, image, box, stock, spinner });
     world.teams[slot < size ? 0 : 1].add(card);
     const seat = { card, slot, person };
     card.label.text = person && person.cardLoaded ? person.name : '';
@@ -141,9 +144,23 @@ function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
     }
     return card.image.visible ? /players\/(\d+)\//.exec(card.image.images.at(-1))[1] : '';
   };
+  world.linked = (card) => card.link.BHasClass('ShowRankBarebonesTopbarLink');
+  world.click = (card) => {
+    game.dispatched.length = 0;
+    card.link.panelEvents.onactivate();
+    return game.dispatched.map(({ name, args }) => `${name} ${args.join(' ')}`);
+  };
+  world.checkClick = (seat, step) => {
+    const opened = world.click(seat.card);
+    if (!opened.length) return;
+    assert.ok(!hud.BHasClass(HIDEOUT), `${step}: a click in the hideout`);
+    assert.deepEqual(opened, [`CitadelShowProfilePageForAccount ${seat.person && seat.person.account}`], `${step}: another player's profile`);
+  };
   world.check = (step) => {
     for (const seat of world.seats) {
       const account = world.shown(seat.card);
+      assert.equal(world.linked(seat.card), !!account, `${step}: ${seat.card.id} is a link exactly while its player is known`);
+      world.checkClick(seat, step);
       if (!account) continue;
       assert.ok(!hud.BHasClass(HIDEOUT), `${step}: a rank in the hideout`);
       assert.equal(account, seat.person && seat.person.account, `${step}: ${seat.card.id} shows the rank of another player`);
@@ -245,6 +262,33 @@ property('I07 I08 I09 I10 I11 I12 I13 I14 I15 I24 I27 B18 B19 B20 B21 B22: every
     world.game.advance(random.pick([0.06, 0.2, 0.5, 2, 20]));
     world.check(log.join(' '));
   }
+});
+
+property('a click on a top bar name opens the player on that card now, and a name without a known player opens nothing', 200, (random) => {
+  const world = createWorld(random, { duplicates: random.pick([0, 0.3]) });
+  world.start();
+  world.game.advance(1);
+  for (const seat of world.seats) {
+    const { details, status } = seat.card;
+    assert.deepEqual([details.hittest, status.hittest, status.hittestchildren], [false, false, false], 'the hero box covers the name');
+    if (world.unique(seat)) assert.deepEqual(world.click(seat.card), [`CitadelShowProfilePageForAccount ${seat.person.account}`]);
+    assert.equal(world.click(seat.card).length, world.linked(seat.card) ? 1 : 0);
+  }
+  // The card has its new player, but the runtime has not looked yet.
+  const [one, two] = random.shuffle(world.seats);
+  const people = [one.person, two.person];
+  world.occupy(one, people[1]);
+  world.occupy(two, people[0]);
+  world.checkClick(one, 'swapped');
+  world.checkClick(two, 'swapped');
+  world.occupy(one, null);
+  assert.deepEqual(world.click(one.card), []);
+  world.enterHideout();
+  world.game.advance(1);
+  world.seats.forEach((seat) => {
+    assert.ok(!world.linked(seat.card));
+    assert.deepEqual(world.click(seat.card), []);
+  });
 });
 
 property('B18 B19 B22: clearly unique loaded names have their rank within 1 s, and then nothing is pending', 400, (random) => {

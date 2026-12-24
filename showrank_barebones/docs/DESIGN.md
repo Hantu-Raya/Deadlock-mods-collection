@@ -25,7 +25,7 @@ In px.
 | Top bar switch | 60 from bottom |
 | Hover stats row | 50 high; gray 48 x 48 hero; titles 12, values 16 |
 | Hover stats husk | hero 40 x 40; values 12 high, 40 wide (hero name 84); shine 160 wide, crosses in 1.4 s |
-| Scoreboard name hover | white, underlined |
+| Scoreboard and top bar name hover | white, underlined |
 
 ## Colours
 

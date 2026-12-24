@@ -58,5 +58,6 @@ The tests use a fake engine, so they still pass if Deadlock changes these.
 | `TooltipVisible` on the `CitadelTooltip*` host | Hover cards show no rank |
 | `HealthVisible`, `Dead`, `Disconnected` on top bar cards; `GameTime` text `[-]m:ss`; `connectedToHideout`; `ShowEscapeMenu` on `CitadelHud` | Wrong MISSING marks; hideout or Escape not detected |
 | `HeroBadge.heroid` readable on top bar cards and Escape rows; `HeroImage` reloads for a new hero | No Escape ranks; stale card after a hero change |
+| Top bar card: `.PlayerName` under `PlayerDetailsContainer` and its `StatusRow`, which we take out of the mouse's way | Names on the top bar cannot be clicked |
 | Summary panel `CitadelHudRankedPlayerSummary` can be created: `Team1Players`/`Team2Players`, `UserName.accountid` with a name label, `RankedBadge.rank`/`.subRank`, `HeroScenePanelBacker` | No automatic ranks |
 | Profile: `PageVisible`, `AsyncMatchHistory`, `AsyncContents`, `AsyncSuccessState`, `AsyncFailureState`, `isZeroValue`, `heroRow`, `hero_<name>`, `statSectionName` | Charts, match blocks or totals never appear |

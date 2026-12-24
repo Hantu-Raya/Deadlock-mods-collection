@@ -14,11 +14,6 @@ function resolveAccount(root) {
     ]);
     return identity.state === "valid" ? identity.account : "";
 }
-function openPlayerProfile(account) {
-    if (account) {
-        dispatch("CitadelShowProfilePageForAccount", Number(account));
-    }
-}
 function isCardHost(panel) {
     return panel.paneltype === "CitadelContextMenuPlayer" || String(panel.paneltype).indexOf("CitadelTooltip") === 0;
 }

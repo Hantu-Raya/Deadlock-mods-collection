@@ -88,6 +88,27 @@ function installMatch(root) {
         });
         return list;
     }
+    function nameLabel(card) {
+        return findByClass(card, "PlayerName")[0];
+    }
+    // Reads the seat at the click: a card that stays can have a new player by then.
+    function bindName(card) {
+        var label = nameLabel(card);
+        var details = findChild(card, "PlayerDetailsContainer");
+        var status = findChild(card, "StatusRow");
+        if (label && details && status) {
+            // Deadlock lays the hero's box, with its status row, over the name; the hero inside it still takes the mouse.
+            details.hittest = false;
+            status.hittest = false;
+            status.hittestchildren = false;
+            label.SetPanelEvent("onactivate", function () {
+                var seat = seats()[cards.indexOf(card)];
+                if (seat && !inHideout(root)) {
+                    openPlayerProfile(seat.account);
+                }
+            });
+        }
+    }
     function dropSummary() {
         if (isValid(summary)) {
             summary.DeleteAsync(0);
@@ -139,6 +160,7 @@ function installMatch(root) {
             var seat = list[index];
             var spinner = findChild(card, "ShowRankBarebonesTopbarRankSpinner");
             showRank(findChild(card, "ShowRankBarebonesTopbarRankImage"), seat.account, seat.rank, spinner);
+            setClass(nameLabel(card), "ShowRankBarebonesTopbarLink", !!seat.account);
             if (!seat.account || seat.rank) {
                 setShown(spinner, !seat.account && searching);
             }
@@ -270,6 +292,7 @@ function installMatch(root) {
         }
         if (cards.indexOf(card) < 0) {
             cards.push(card);
+            bindName(card);
             // A card that stays gets no announcement. Its hero image loads again for a new hero, with the new name already set.
             try {
                 $.RegisterEventHandler("ImageLoaded", findChild(card, "HeroImage"), function () {
