@@ -37,3 +37,8 @@ for(const runtime of runtimes()){
   assert.ok(ring(f),'pickup ring in the QOLLOCK topbar row');
  });
 }
+// QOLLOCK 4.1.1 dropped the script that fills the souls-per-minute labels; a top bar that keeps them shows "0/m".
+test('the composed top bar has no souls-per-minute label, which no script would fill',()=>{
+ const file=path.join(__dirname,'../panorama/layout/citadel_hud_top_bar.xml'),xml=require('node:fs').readFileSync(file,'utf8');
+ assert.ok(!/ql_spm|SPMDisplay/.test(xml));
+});

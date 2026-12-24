@@ -687,7 +687,7 @@ function createPanoramaHarness(options = {}) {
     Msg: (message) => { harness.logs.push(String(message)); },
   };
   harness.$ = guardDollar(harness.$);
-  // CustomUIConfig stays: renderer.test.js and import-fuzz-cases.js override it. GetCursorPosition and
+  // CustomUIConfig stays: tests override it. GetCursorPosition and
   // SetMouseCallback were removed (no test or current script used them; no engine string exists for them).
   harness.GameUI = {
     CustomUIConfig: () => harness.shared,
