@@ -1,7 +1,7 @@
 (function () {
   "use strict";
-  // By-part ESC menu (ticket 08). Rows are generated statically; this binds them to the settings
-  // model, publishes through the ticket-03 path and keeps fold/search/page state menu-local.
+  // ESC menu: rows are generated statically; this binds them to the settings, publishes, and keeps fold, search and
+  // page state local.
   var activeRoot = null;
   var pending = null;
   var generation = 0;
@@ -14,15 +14,16 @@
   var effectiveSettings = null, lastPublishedRevision = -1;
   var ABILITY_SLOTS = 4, MAX_TIER = 3, SIDES = ["enemy", "ally"], UNDO_LIMIT = 40, THRESHOLD_GAP = 1;
   var GESTURE_PUBLISH_MS = 50, ANSWER_THROTTLE_MS = 500;
-  // One value per ability slot (ABILITY_SLOTS and MAX_TIER must equal the codec RECORD slotRange[1] and tierRange[1]; tests/menu.test.js checks it).
+  // One value per ability slot: ABILITY_SLOTS and MAX_TIER must equal codec RECORD slotRange[1] and tierRange[1].
   function slotArray(value) { var slots = []; for (var i = 0; i < ABILITY_SLOTS; i++) slots.push(value); return slots; }
   var tiers = slotArray(-1), requiredSlots = slotArray(false), ruleRows = {};
-  var signature = null, abilityOwner = null, abilityPanels = slotArray(null), matchedRules = "";
+  var signature = null, abilityOwner = null, abilityPanels = slotArray(null);
+  // HPV3_DEBUG var matchedRules = "";
   var panels = Object.create(null);
   var hueThumbs = Object.create(null);
   var bound = Object.create(null);
   var ready = false;
-  var lastMissing = "";
+  // HPV3_DEBUG var lastMissing = "";
   var handlerId = null;
   var pageIndex = -1;
   var syncing = false;
@@ -52,9 +53,9 @@
   var resetPage = null;
   var deletePreset = "";
   var bundleReplacement = null;
-  // Record limits and the reserved baked id: the codec owns them (it loads before this script); read when used.
+  // Record limits and the reserved baked id: the codec owns them; read when used.
   function limits() { return $.HPColorsV3Codec.RECORD; }
-  // The reserved id is the codec's RECORD.reservedPresetId; kept literal because tests boot the menu without the codec.
+  // Literal copy of codec RECORD.reservedPresetId: tests boot the menu without the codec.
   var DEFAULT_PRESET_ID = "baked_default", DEFAULT_PRESET_NAME = "Rewrite Default";
   var UNUSABLE_CODE = "That code holds settings this version cannot use.";
   // Outbound addresses: the hosted supporters strip (its page, opened inside the menu) and the donation page.
@@ -66,32 +67,28 @@
   var routePending = false;
   var identity = { generation: 0, epoch: 0, job: null, phase: "", hero: "", candidate: "", samples: 0,
     root: null, hud: null, topBar: null, clock: null, card: null, label: null, discoverAt: 0 };
-  // SHOW BOUNDS (v2 showBounds): session-only view state. It rides beside the settings in the
-  // config message and is never saved, coded, preset or undone. Like v2's root attribute it is kept
-  // on the top panel, so a reloaded menu keeps it until the game restarts.
+  // SHOW BOUNDS: session view state sent beside the settings, never saved, coded or undone; kept on the top panel, so
+  // a reloaded menu keeps it until the game restarts.
   var BOUNDS_ATTR = "hpv3_show_bounds";
   var showBounds = false;
   // The side shown (JS mirror of the HPC3SideAlly class on the host; written beside the class in selectSide, read here).
   var shownSide = "enemy";
-  // COLORBLIND VIEW (2026-10-28): the game's full-screen color blindness convars, one weight per type, so
-  // the types mix. The game state is kept on the top panel for this game: the convars are not archived,
-  // start at 0 in every game and have no read-back. Since 2026-10-29 the choice is also saved in the
-  // bundle's personal colorblind list (never in codes or presets) and sent again once per game.
+  // COLORBLIND VIEW drives the game's full-screen convars (one weight per type): not archived, 0 each game, no
+  // read-back. Kept on the top panel and saved in the bundle (never in codes or presets), resent once per game.
   var COLORBLIND_TYPES = ["Protanopia", "Deuteranopia", "Tritanopia"];
   var COLORBLIND_ATTR = "hpv3_colorblind_", COLORBLIND_SESSION_ATTR = "hpv3_colorblind_session";
   var colorblind = {};
-  // Own bottom-HUD health bar (v2 paintHudHealthWash, hp_colors_v2_menu.js 1968-2055).
+  // Own bottom-HUD health bar.
   var HUD_TEXTURE = 'url("s2r://panorama/images/hud/healthbar/healthbar_fill_texture_png.vtex")';
   var HUD_WHITE = "#FFFFFF", HUD_TEAM = { team1: "#E7B659", team2: "#5B79E6" };
   var HUD_PROPS = ["backgroundImage", "backgroundColor", "washColor"];
   var hud = { root: null, chain: null, container: null, owner: null, stale: [], job: null };
   var publishedHudKey = "";
-  // The settings the HUD work reads: paintHud (enabled, mode, colour) and legacyWanted (enabled, shield style).
-  // A publish that changes none of them leaves the HUD alone (onHudSettings).
+  // The settings the HUD work reads (paintHud, legacyWanted); a publish that changes none of them leaves the HUD alone.
   var HUD_KEYS = ["enabled", "hudHealthColorMode", "hudHealthColor", "hudShieldStyle"];
 
-  // Reinclusion on the same context: the previous instance must stop publishing, answering and
-  // retrying, or its queued answer would rebroadcast a retired epoch. Its settings carry over.
+  // Reinclusion: the previous instance must stop publishing and retrying, or a queued answer would rebroadcast a
+  // retired epoch. Its settings carry over.
   var previous = $.HPColorsMenuPublisher;
   if (previous && typeof previous.retire === "function") {
     try { inherited = previous.retire(); } catch (error) { inherited = null; }
@@ -126,15 +123,11 @@
   }
   function clone(value) {
     if (jsonSkipped(value)) return JSON.parse(JSON.stringify(value));
-    // Data nested deeper than the recursion allows: the text round trip decides, exactly as before this copy existed.
+    // Too deep to recurse: the text round trip decides.
     try { return copyJson(value); } catch (error) { if (error instanceof RangeError) return JSON.parse(JSON.stringify(value)); throw error; }
   }
-  // JSON-equivalent copy and compare without the text round trip. Validated settings are three flat maps of
-  // primitives (the generated defaults hold no object or array value), so each map copies key by key; a value
-  // that is not a primitive (a stray key a record may carry) takes the recursive path. The copy is what
-  // JSON.parse(JSON.stringify(x)) gives (undefined/function/symbol keys dropped, in arrays null; non-finite numbers null; -0 as 0; an own
-  // "__proto__" key stays an own key), and sameJson(a, b) is true exactly when JSON.stringify(a) === JSON.stringify(b).
-  // The prototypes JSON.parse hands out (they differ from this script's own only when JSON is another realm's).
+  // JSON round-trip copy/compare without the text (flat settings maps copy key by key); sameJson(a, b) iff the JSON
+  // texts are equal. OBJECT_PROTO/ARRAY_PROTO: the prototypes JSON.parse hands out (another realm's may differ).
   var OBJECT_PROTO = Object.getPrototypeOf(JSON.parse("{}")), ARRAY_PROTO = Object.getPrototypeOf(JSON.parse("[]"));
   var LITERAL_OBJECT = Object.getPrototypeOf({}), LITERAL_ARRAY = Object.getPrototypeOf([]);
   function jsonSkipped(item) { var kind = typeof item; return kind === "undefined" || kind === "function" || kind === "symbol"; }
@@ -186,9 +179,7 @@
     try { return sameJson(a, b); } catch (error) { if (error instanceof RangeError) return JSON.stringify(a) === JSON.stringify(b); throw error; }
   }
   function valuesFor(settings, row) { return row.side === "shared" ? settings.shared : settings.side[row.side]; }
-  // `booting` is true only inside boot's single synchronous bind/sync pass, over panels that the same boot call
-  // just collected from the live tree with nothing in the pass able to delete one: validity is not asked again
-  // there. Every other lookup (events, timers, polls, anything that holds a panel beyond the pass) keeps the check.
+  // `booting`: only inside boot's synchronous bind/sync pass, over just-collected panels, is validity not rechecked.
   var booting = false;
   function panel(id) { var found = panels[id]; return booting ? found || null : valid(found) ? found : null; }
   function store() { var value = $.HPColorsV3Store; return value && typeof value === "object" ? value : null; }
@@ -205,7 +196,6 @@
     if (!repeated) target.AddClass(className);
     else $.Schedule(0, function () { if (!retired && token === generation && valid(target)) target.AddClass(className); });
   }
-  // Change-gated class write on a generated panel.
   function mark(id, name, value) {
     var target = panel(id);
     if (target && target.BHasClass(name) !== value) target.SetHasClass(name, value);
@@ -233,8 +223,7 @@
     if (text !== undefined) child.text = text;
     return child;
   }
-  // Preview bar (ticket 09): its own script and scheduler; the menu only forwards page, side, open and settings.
-  // Every call is guarded and its failure swallowed as `false`: the preview is optional chrome.
+  // Preview bar: its own script. Calls are guarded and failures swallowed: the preview is optional.
   function previewApi() { return $.HPColorsV3Preview || null; }
   function previewAttach(root, initial) {
     var target = previewApi();
@@ -252,12 +241,11 @@
     var target = previewApi();
     try { if (target) target.setSide(name); } catch (error) { /* Optional chrome. */ }
   }
-  // `shake` marks an explicit menu edit: the sample shakes after the repaint (see the preview's setSettings).
+  // `shake` marks an explicit menu edit: the sample shakes after the repaint.
   function previewSetSettings(shake) {
     var target = previewApi();
     try { if (target) target.setSettings(effectiveSettings, { showBounds: showBounds, shake: shake }); } catch (error) { /* Optional chrome. */ }
   }
-  // After attach the preview replays the menu's session state in one go (page, side, settings, open).
   function syncPreview() {
     if (!previewAttach(host(), effectiveSettings)) return;
     previewSetPage(contractRef.menu.pages[pageIndex].name);
@@ -268,8 +256,8 @@
 
   function publish(force) {
     if (!config || retired || !publicationResolved || !force && lastPublishedRevision === config.revision) return;
-    // Live 6779: the Escape-menu context has no GameUI global, so publishing is event-only.
-    // showBounds is added only while on, so the default message is exactly the settings envelope.
+    // The Escape-menu context has no GameUI global, so publishing is event-only. showBounds is added only while on, so the
+    // default message is exactly the settings envelope.
     var message = { magic: config.magic, epoch: config.epoch, revision: config.revision, settings: effectiveSettings };
     if (showBounds) message.showBounds = true;
     $.DispatchEvent("ClientUI_FireOutput", JSON.stringify(message));
@@ -321,20 +309,18 @@
     } catch (error) { /* Unrelated or malformed world event. */ }
   }
   function resolveEffective() {
-    var next = copyJson(config.settings), matched = [], unmatched = [];
+    var next = copyJson(config.settings);
+    // HPV3_DEBUG var matched = [], unmatched = [];
     Object.keys(config.rules).forEach(function (cell) {
       var row = ruleRows[cell], rule = config.rules[cell];
       if (!row) return;
-      if (tiers[rule.slot - 1] >= rule.minTier) { valuesFor(next, row)[row.key] = rule.value; matched.push(cell); }
-      else unmatched.push(cell);
+      if (tiers[rule.slot - 1] >= rule.minTier) valuesFor(next, row)[row.key] = rule.value;
+      // HPV3_DEBUG (tiers[rule.slot - 1] >= rule.minTier ? matched : unmatched).push(cell);
     });
     // Independently valid threshold rules may cross; preserve the same low < high invariant.
     next.shared.lowThreshold = Math.min(next.shared.lowThreshold, next.shared.highThreshold - THRESHOLD_GAP);
-    var observation = matched.join(",") + "|" + unmatched.join(",");
-    if (observation !== matchedRules) {
-      matchedRules = observation;
-      // HPV3_DEBUG $.Msg("[HPV3] rules matched " + matched.join(",") + " unmatched " + unmatched.join(","));
-    }
+    // HPV3_DEBUG var observation = matched.join(",") + "|" + unmatched.join(",");
+    // HPV3_DEBUG if (observation !== matchedRules) { matchedRules = observation; $.Msg("[HPV3] rules matched " + matched.join(",") + " unmatched " + unmatched.join(",")); };
     if (sameJsonSafe(next, effectiveSettings)) return false;
     if (effectiveSettings !== null) config.revision++;
     effectiveSettings = next;
@@ -353,11 +339,9 @@
   // The ability signature panels are gone or stale: forget them so the next sample looks them up again.
   function deadSignature() { signature = null; abilityOwner = null; abilityPanels = slotArray(null); }
   function clearTiers() {
-    var changed = tiers.some(function (tier) { return tier !== -1; });
+    // HPV3_DEBUG var changed = tiers.some(function (tier) { return tier !== -1; });
     tiers = slotArray(-1);
-    if (changed) {
-      // HPV3_DEBUG $.Msg("[HPV3] tiers " + tiers.join(","));
-    }
+    // HPV3_DEBUG if (changed) $.Msg("[HPV3] tiers " + tiers.join(","));
     deadSignature();
     if (config && resolveEffective()) publish();
     syncAbilitySlots();
@@ -400,8 +384,7 @@
     }
   }
 
-  // ---- SHOW BOUNDS: a view toggle, not a setting (no Undo entry, no store commit) ----
-  // Walks up from the menu root (at most 32 parents) to the top panel.
+  // SHOW BOUNDS: a view toggle, not a setting (no Undo, no store commit); walks at most 32 parents to the top panel.
   function topPanel() {
     var top = null;
     for (var node = activeRoot, depth = 0; valid(node) && depth < 32; depth++) { top = node; node = node.GetParent(); }
@@ -411,7 +394,7 @@
     if (panel("HPColorsShowBoundsToggle")) panel("HPColorsShowBoundsToggle").SetHasClass("Checked", showBounds);
   }
   function toggleBounds() {
-    // Like v2, nothing toggles before the first publication (a cold load is still pending).
+    // Nothing toggles before the first publication (a cold load is still pending).
     if (retired || !config || !publicationResolved) return;
     showBounds = !showBounds;
     var top = topPanel();
@@ -475,8 +458,7 @@
     syncColorblind();
     saveColorblind();
   }
-  // Once the store loads: the first load in a game sends the saved types; a game that already has a
-  // choice (made before the store loaded, or restored earlier) keeps it and saves it if it differs.
+  // The first load in a game sends the saved types; a game that already has a choice keeps it and saves it if new.
   function restoreColorblind() {
     var top = topPanel();
     if (retired || !top) return;
@@ -498,16 +480,8 @@
     on(id, "onactivate", function () { if (panel(id) === target) toggleColorblind(type); });
   }
 
-  // ==== Identity: the game-HUD scraper (phase, local hero, ability tiers) ====
-  // The three HUD sections (Identity, HudPainter, ShieldLane) touch no menu panel. The rest of the file sees them
-  // through identity.phase / identity.hero, onHudSettings(shared) on each publish, and retireHud() on retire/boot.
-  // Cross-context ownership and recovery: the legacy shield lane marks its container with the
-  // hpc3_legacy_shield attribute ("1" owned, "2" released) so a reloaded menu can take over or clean up an earlier
-  // context's inline styles; hud.stale lists replaced health bars whose release was refused (retried each second);
-  // retire() cancels timers but does not release inline styles, the next context's paint does.
-  // The poll runs three named steps in order: identity refs (pollIdentity), watchEscape, then phase/hero/tiers.
-  // The shield lane has its own timer and re-checks its theme on the 1 s hud.job.
-  // One local-player watcher publishes one resolved settings object; world bars never route.
+  // ==== Identity: game-HUD scraper. Identity, HudPainter and ShieldLane touch no menu panel. retire() keeps inline ====
+  // styles; the next context recovers them (hpc3_legacy_shield: "1" owned, "2" released).
   function stopIdentityWatch() {
     identity.generation++;
     if (identity.job) $.CancelScheduled(identity.job);
@@ -518,9 +492,7 @@
     identity.discoverAt = 0;
     deadSignature();
   }
-  // Inside one identity poll (one synchronous pass: nothing in it deletes a panel) a panel proven valid is not
-  // asked again; outside a poll every call goes to the engine. The memo is emptied when the poll ends, so no
-  // panel is trusted across polls, retries or contexts.
+  // Within one identity poll (synchronous) a panel proven valid is not asked again; the memo empties when it ends.
   var inPoll = false, vSeen = [];
   function validOnce(candidate) {
     if (!inPoll) return valid(candidate);
@@ -599,8 +571,7 @@
     }
     syncAbilitySlots();
   }
-  // Routing waits while a gesture, the colour picker, the condition editor or a confirm dialog is open (a route
-  // would close or retarget it); each closer calls resumeHeroRoute().
+  // Routing waits while a gesture, picker, condition editor or confirm dialog is open; closers call resumeHeroRoute().
   function heroRouteBlocked() { return !!(gesture || picker || conditionDraft || resetPage !== null || deletePreset || bundleReplacement); }
   function applyHeroRoute(watch, epoch) {
     if (retired || watch !== identity.generation || epoch !== identity.epoch || !publicationResolved) return;
@@ -609,19 +580,16 @@
     if (identity.phase !== "hideout" && (identity.phase !== "active" || !identity.hero)) return;
     var target = storeReady();
     if (!target) return;
-    // Audit 2026-11-02: the settled 1 s watch copied the whole preset library (6 MB per 10 s at 128
-    // presets) only to find nothing to apply; the route alone decides that.
+    // The route alone decides whether to act: the 1 s watch never copies the preset library for nothing.
     var route = typeof target.getRoute === "function" ? target.getRoute() : presetBundle(), map = route.heroPresets || {};
     var mapped = identity.phase === "active" && Object.prototype.hasOwnProperty.call(map, identity.hero);
     var id = mapped ? map[identity.hero] : route.heroDefault || null;
     if (id === null && sourceWasMapped) id = DEFAULT_PRESET_ID;
-    // A route fires once per hero, phase or route target, not on every sample: a preset applied by hand
-    // (Default included) stays until the hero, phase or route changes (user, 2026-11-02: applying Default
-    // while a hero default was set came back to the hero default a second later).
+    // A route fires once per hero, phase or route target, so a preset applied by hand (Default included) stays until one
+    // of those changes.
     var key = identity.phase + "\u0001" + identity.hero + "\u0001" + (id || "");
     if (key === routedKey) return;
-    // A store that refuses preset edits (newer or unconfirmed unreadable save) refuses every route: ask again
-    // next sample without copying the library.
+    // A store that refuses preset edits refuses every route: ask again next sample without copying the library.
     if (typeof target.canEditPresets === "function" && !target.canEditPresets()) return;
     routedKey = key;
     if (id === null || id === sourcePresetId) {
@@ -658,8 +626,7 @@
       watchEscape();
       var phase = identityPhase(), heroChanged = false;
       if (phase !== identity.phase) {
-        // A new phase routes again, even to the same hero and preset; the first phase after boot keeps the
-        // key a reload inherited.
+        // A new phase routes again, even to the same hero and preset; the first phase after boot keeps the inherited key.
         if (identity.phase) routedKey = "";
         identity.phase = phase; identity.epoch++; identity.candidate = ""; identity.samples = 0;
         clearTiers();
@@ -699,17 +666,8 @@
     scheduleIdentity(identity.generation, identity.epoch, 0);
   }
 
-  // ==== HudPainter ====
-  // ---- Own bottom-HUD health bar. Only this menu owns inline backgroundImage, backgroundColor and
-  // washColor on the local #health_and_abilities_container … #health_bar_Left (never unit bars).
-  // While HP Colors is on, OFF paints v2's plain white bar (neutral fill texture, white background,
-  // white wash) over the team texture and the yellow mid-health tint; TEAM and CUSTOM add their wash
-  // to that base. Writing a wash repaints at once, while clearing it alone waits for the engine's next
-  // health update, so OFF writes white instead of clearing. HP Colors off, a load still pending and
-  // an unknown or conflicting team in TEAM release all three with null (v2: no inline stock exists),
-  // including leftovers from an earlier menu context, whose cache this one does not have.
-  // A refused release keeps ownership (hud.stale for a replaced bar) and is retried every second,
-  // even while HP Colors is off, until it lands.
+  // ==== HudPainter: own bottom-HUD bar; only this menu writes its wash. A refused release is retried every second. ====
+  // OFF writes white (a cleared wash waits for a health update); HP Colors off, loading or unknown team release with null.
   function onHudSettings(shared) {
     var key = "";
     for (var i = 0; i < HUD_KEYS.length; i++) { var value = shared[HUD_KEYS[i]]; key += (i ? ":" : "") + (value == null ? "" : value); }
@@ -739,13 +697,8 @@
     }
   }
   function releaseHud(owner) { HUD_PROPS.forEach(function (property) { writeHud(owner, property, null); }); }
-  // Another script may clear the wash this menu painted (QOLLOCK 4.1.0's Colored Healthbar releases
-  // health_bar_Left's wash with ClearPropertyFromCode when it turns off; 4.1.1 also writes and clears a
-  // neutral backgroundColor there). A painted wash that now reads empty loses its washColor and
-  // backgroundColor cache entries, so the paint below writes both again. A non-empty read (the other
-  // script's own colour while it is on) is left alone: only an empty one counts, never a differently
-  // spelled value. Only washColor is read (one style read per 1 s check, inside the ticket 22 watch
-  // budget): the other mod clears both together. Called only after resolveHud() found the bar in the same check.
+  // QOLLOCK's Colored Healthbar may clear this wash: a painted wash that reads empty drops its washColor and
+  // backgroundColor cache so paint rewrites both. Only empty counts; one style read per 1 s check.
   function recoverHud(owner) {
     if (!owner || owner.styles.washColor == null) return;
     var now = owner.panel.style.washColor;
@@ -772,8 +725,7 @@
     var bar = valid(bars) ? bars.FindChildTraverse("health_bar") : null;
     var left = valid(bar) ? bar.FindChildTraverse("health_bar_Left") : null;
     if (!valid(left) || left.GetParent() !== bar) return false;
-    // The parent chain up to and including the HUD root's own link: any replacement, move or
-    // detached HUD re-resolves on the next check.
+    // The parent chain up to the HUD root's link: any replacement, move or detach re-resolves on the next check.
     var links = [];
     for (var node = left; valid(node) && node !== hud.root && links.length < 32; node = node.GetParent()) links.push({ panel: node, parent: node.GetParent() });
     if (!links.length || links[links.length - 1].parent !== hud.root) return false;
@@ -805,10 +757,8 @@
       writeHud(hud.owner, "washColor", color);
     } else releaseHud(hud.owner);
     syncLegacy(found);
-    // While on, an identity watch like v2's in-match poll: 1 s once the bar is known (HUD
-    // replacement, team changes), 5 s while the HUD or its bar is missing or detached. While off
-    // or loading it runs only until a refused release lands; then it costs nothing and the next
-    // publication paints.
+    // Identity watch while on: 1 s once the bar is known, 5 s while the HUD or bar is missing. While off or loading it
+    // runs only until a refused release lands.
     var refusedRelease = hud.stale.length > 0 || (!color && releasePending(hud.owner));
     if (!live && !refusedRelease) return;
     var token = generation;
@@ -818,67 +768,34 @@
     });
   }
 
-  // ==== ShieldLane ====
-  // ---- Ticket 38: Your shield bar, Separate (old): the own HUD from before 6711 (issues/38) ----
-  // client.dll 6796-6805 (IDA; mechanism debated with m1):
-  // - The game still feeds the old #shield_bar (fill, shieldActive = shield max > 0); 6711 only removed
-  //   its CSS, so it is shown again in the old green.
-  // - #health_bar draws lowervalue / max. The game writes lowervalue = h / D, D = max(max HP, h + S + B +
-  //   recent loss), and never writes max, so max = max HP / D draws h / max HP (also on the pending bars).
-  // - D moves every frame and the labels come from other updaters, so D comes from bars UpdateBar
-  //   (0x181C0DE30) writes in one pass: health lower = h/D, shield_bar_2 upper = (h+S)/D and shield_bar
-  //   = S/Smax, so D = S / (upper - lower). With no shield points, h = the HP text (h + S + B) times
-  //   h/D over the #ratking_armor_bar top (h + S + B) / D, both read in one tick once per sample; each
-  //   frame then takes D = h / (h/D), so a draining barrier never meets a stale total.
-  // - UpdateTickBar (0x181C74D60) spaces #healthLines by D: a line per 250, large per 1000, at
-  //   y = 100 * (1 - v / D) %. While corrected, an owned panel with the same id (so the stock rules
-  //   apply) draws them at max HP.
-  // - The HP number while shielded is an owned label over the faded game label (live 6805: a collapsed
-  //   game label stayed lost). An empty shield whose game number is blank gets an owned "0" in the game
-  //   shield-number classes.
-  // - A Rat King barrier B = (ratking top - shield_bar_2 top) * D leaves the health bar and number too:
-  //   it gets the old spirit-shield pair, an owned #tech_shield_bar (removed in 6711; pre-6711 rule values
-  //   inline) and the still-present, unfed #TechShieldNumbers, in the Rat King colour. No barrier max
-  //   reaches the HUD, so the bar shows B over its peak since the barrier appeared.
-  // - The game view returns for unreadable numbers. QOLLOCK's pak03 keeps these stock panels (ticket 40):
-  //   under a QOLLOCK healthbar theme its own layout and look stay and only the correction runs; its
-  //   Minecraft healthbar draws the bars invisible, so there the lane stays off.
-  // Cost: Merged nothing. Separate: 10/s two classes; 20/s while the shield is empty; every frame while it
-  // has points, a barrier is up or the scale is corrected: two bar reads (three with a barrier, one more
-  // after a change), work only on change,
-  // classes, texts and owned-panel validity every 50 ms. Writes only on change, inline only (QOLLOCK's
-  // pak03 replaces the stock sheets). Benchmarked for ticket 38; the bench script was not kept.
+  // ==== ShieldLane: "Separate (old)" own shield bar. #health_bar draws lower/max; the game writes lower = h/D, ====
+  // D = max(max HP, h + S + B + recent loss), never max: max = max HP / D draws h / max HP. Inline only, on change.
   var LEGACY_ATTR = "hpc3_legacy_shield";
   var LEGACY_OWN = { label: "HPColorsLegacyHealthLabel", zero: "HPColorsLegacyShieldZero", lines: "HPColorsLegacyLines",
     barrier: "HPColorsLegacyBarrier", barrierNumber: "HPColorsLegacyBarrierNumber" };
-  var LEGACY_RAT_KING = "#C8A165"; // #ratking_armor_bar .ProgressBarMiddle, hud_health.css 6711-6805
+  var LEGACY_RAT_KING = "#C8A165"; // #ratking_armor_bar .ProgressBarMiddle (hud_health.css)
   // modifier_ratking_ratarmor is the caster's own armour (abilities.vdata "ratking_armor_caster").
   var LEGACY_RAT_KING_HERO = "hero_ratking";
-  // Pre-6711 "#shield_bar, #tech_shield_bar" (hud_health.css 6710), offBlack as hex; margin-right is
-  // 29px alone and 12px beside an active shield bar (".shieldActive #tech_shield_bar").
+  // Pre-6711 "#shield_bar, #tech_shield_bar" rule (offBlack as hex); margin-right 29px alone, 12px beside an active
+  // shield bar.
   var LEGACY_BARRIER_STYLE = { backgroundColor: "rgba(0, 0, 0, 0.6)", border: "2px solid #10130D", borderRadius: "3px",
     ignoreParentFlow: "true", horizontalAlign: "right", transform: "rotateZ(12deg)", marginTop: "30px" };
-  // The recent heal/damage counters sit in #HealthRegenAndTotal at 6711+ offsets (165px/160px) made for its
-  // 250px width; in the old 115px box they start past its right edge, so they get 6710's too, heal included
-  // while shielded: any spot right of the damage is cut at the health area's edge (live 6819, ticket 41).
+  // The recent heal/damage counters sit at 6711+ offsets, past the old 115px box's edge, so they get the 6710 ones.
   var LEGACY_LAYOUT = [["regen", { width: "115px", horizontalAlign: "right", marginTop: "5px", marginRight: "10px" }],
     ["healCounters", { marginLeft: "35px", marginTop: "30px" }], ["damageCounters", { marginLeft: "35px", marginTop: "160px" }],
     ["box", { marginRight: "10px" }], ["numbers", { marginRight: "23px", visibility: "visible" }],
     ["shieldLeft", { backgroundColor: "#4BDC68" }]];
-  // QOLLOCK 4.0.5 healthbar types 1-5 (core/ql_hud.js): each restyles these panels, so LEGACY_LAYOUT stays off.
+  // QOLLOCK healthbar themes restyle these panels: LEGACY_LAYOUT stays off (its Minecraft bars are invisible: lane off).
   var LEGACY_QOL_THEMES = ["minimalist_healthbar_active", "fg_healthbar_active", "klutz_healthbar_active",
     "budhud_healthbar_active", "minecraft_healthbar_active"];
   var LEGACY_QOL_HIDDEN = "minecraft_healthbar_active"; // #HealthBarContent at opacity 0.0001
-  // Inline styles this lane may own: [panel, property, stock-equivalent written before the clear, so the
-  // stock look stays even if a clear does not take]. Live 6779/6782: margin longhands and horizontalAlign
-  // throw when cleared alone, so margins clear through their base and the alignment goes back to the
-  // sheet value (hud_health_container.css 6711-6805).
+  // Inline styles this lane may own: [panel, property, stock value written before the clear]. Margin longhands and
+  // horizontalAlign throw when cleared alone, so margins clear through their base.
   var LEGACY_OWNED = [["regen", "width"], ["regen", "margin"], ["regen", "horizontalAlign"], ["healCounters", "margin"], ["damageCounters", "margin"], ["box", "margin"],
     ["numbers", "margin"], ["numbers", "visibility"], ["shieldLeft", "backgroundColor"], ["shield", "visibility", "collapse"],
     ["merged", "visibility", "visible"], ["armor", "visibility"], ["lines", "visibility", "visible"], ["current", "opacity", "1"],
     ["bulletBox", "visibility"], ["bullet", "opacity", "1"], ["techBox", "visibility", "collapse"], ["tech", "opacity", "1"]];
-  // Watch cadence: a due callback runs once per frame, so this is every frame up to 120 fps (user choice,
-  // 2026-10-21: above 120 fps a correction can land a frame later, for fewer calls per second).
+  // Watch cadence: a due callback runs once per frame, so this is every frame up to 120 fps.
   var LEGACY_FRAME = 1 / 120;
   // Full class/text samples: every 50 ms while a shield max, barrier or corrected scale can change unseen, else 100 ms.
   var LEGACY_SAMPLE_FAST_MS = 50, LEGACY_SAMPLE_SLOW_MS = 100, LEGACY_IDLE_S = 0.1;
@@ -947,9 +864,8 @@
   }
   function writeLegacy(key, property, value) { legacyStyle(legacy.p[key], key + "." + property, property, value); }
   function showLegacy(id, panel, shown) { legacyStyle(panel, id + ".visibility", "visibility", shown ? "visible" : "collapse"); }
-  // Health follows every change. The pending damage/heal bars draw only while UpdateBar sets their
-  // pending*Active class (otherwise their middle is empty), so then they follow every change, else at
-  // most once per 50 ms sample. Each bar keeps its own written value; a refused write is retried.
+  // Health follows every change. Pending damage/heal bars draw only while their pending*Active class is set, so they
+  // follow every change then, else once per 50 ms sample; a refused write is retried.
   function scaleLegacy(k, all) {
     legacy.scale = k;
     for (var i = 0; i < LEGACY_SCALED.length; i++) {
@@ -958,12 +874,8 @@
       try { legacy.p[key].max = k; legacy.scaled[key] = k; } catch (error) { legacy.scaled[key] = NaN; }
     }
   }
-  // Hands everything back, also what an earlier menu context left (marked on the container: "1", or "2"
-  // under a QOLLOCK theme, whose layout this lane never wrote and so never clears).
-  // The container last released with nothing owned and no mark on it. While it stays the same container and no
-  // panels are owned, the 1 s HUD watch skips the attribute read and the state reset. Only syncLegacy sets the
-  // mark and takes panels (legacyReset with panels, which clears this); a new container, a retired context or
-  // a fresh script instance starts without it.
+  // Hands everything back, an earlier context's too (container mark "1"; "2" under a QOLLOCK theme, never written). A
+  // released, unmarked container is cached so the 1 s watch skips it.
   var legacyIdleFor = null;
   function releaseLegacy(container) {
     if (legacy.job) { $.CancelScheduled(legacy.job); legacy.job = null; }
@@ -993,8 +905,8 @@
     legacyReset(null, null);
     legacyIdleFor = !p && mark === "" && valid(container) ? container : null;
   }
-  // QOLLOCK: its pak03 adds #currentHealthOverHearts to every healthbar type (looked up once per container).
-  // The theme class on an ancestor is read on each 1 s HUD watch: "" (none), a theme, or the hidden one.
+  // QOLLOCK adds #currentHealthOverHearts to every healthbar type. The ancestor theme class is read each 1 s watch:
+  // "" (none), a theme, or the hidden one.
   function legacyTheme(container) {
     if (legacy.qolFor !== container) { legacy.qolFor = container; legacy.qol = !!container.FindChildTraverse("currentHealthOverHearts"); }
     if (!legacy.qol) return "";
@@ -1021,8 +933,7 @@
     if (!legacy.job) legacyTick();
   }
   function legacyInt(text) { var match = /^\s*(?:\/\s*)?(\d+)\s*$/.exec(String(text)); return match ? Number(match[1]) : NaN; }
-  // An owned label with a game class, laid over the game label it stands in for (out of the flow).
-  // A freshly created owned panel starts with none of its write-cache entries (see the style writer above).
+  // An owned label with a game class over the game label it stands in for; a new one has an empty write cache.
   function forgetLegacy(id) { delete legacy.styles[id + ".visibility"]; delete legacy.styles[id + ".color"]; delete legacy.styles[id + ".marginRight"]; }
   function legacyOwnLabel(parent, id, className, over, text) {
     var label = passive("Label", parent, id, className, text); label.style.visibility = "collapse";
@@ -1031,7 +942,7 @@
     forgetLegacy(id);
     return label;
   }
-  // Ticks at max HP, rebuilt only when max HP changes.
+  // Owned #healthLines spaced by max HP (the game's use D): a line per 250, large per 1000, rebuilt when max HP changes.
   function legacyLines(max) {
     var game = legacy.p.lines;
     if (!legacy.lines) {
@@ -1056,9 +967,7 @@
     var full = !r || !(now - legacy.fullAt < (r.capacity || r.barrier || legacy.scale !== 1 ? LEGACY_SAMPLE_FAST_MS : LEGACY_SAMPLE_SLOW_MS));
     try {
       if (r && !r.barrier && !(r.shieldValue > 0)) {
-        // Watch: with no shield points and no barrier the ratking top (h+S+B)/D equals h/D. Shield points or
-        // a barrier appearing move D (so h/D) or the top, whichever the other does not, so both are read
-        // (live 6805: until the next sample, the frame a barrier appeared showed a gap and the merged number).
+        // With no shield points or barrier the ratking top equals h/D; either appearing moves D or the top, so read both.
         lower = Number(p.health.lowervalue); top = Number(p.armor.uppervalue);
         if (!full && lower === r.lower && top === r.top) return legacySchedule();
         upper = Number(p.merged.uppervalue);
@@ -1103,7 +1012,7 @@
     writeLegacy("bulletBox", "visibility", r.capacity ? "visible" : null);
     r.pending = r.shieldMax = r.textHealth = undefined; // read on demand, once per sample
     r.max = r.capacity || r.barrier || legacy.scale !== 1 ? legacyInt(p.total.text) : NaN;
-    // Live 6805: with the shield empty the game's shield number did not read as 0.
+    // With the shield empty the game's shield number does not read as 0.
     var zero = r.capacity && !(shieldValue > 0) && legacyInt(p.bullet.text) !== 0;
     if (zero && !legacy.zero) legacy.zero = legacyOwnLabel(p.bulletBox, LEGACY_OWN.zero, "progress_bar_current", p.bullet, "0");
     showLegacy(LEGACY_OWN.zero, legacy.zero, zero);
@@ -1156,7 +1065,8 @@
     legacyNumber(p, (shieldUp || r.barrier) && r.health >= 0, r.health, r.max);
     legacyBarrier(p, r, r.barrier && r.health >= 0 ? Math.round((r.top - r.upper) * scale) : NaN);
   }
-  // The Rat King barrier in the old spirit-shield pair: bar = B over its peak, number = B.
+  // The Rat King barrier B (ratking top - shield_bar_2 top, times D) goes in the old spirit-shield pair: bar = B over
+  // its peak (no barrier max reaches the HUD), number = B.
   function legacyBarrier(p, r, points) {
     var shown = points >= 0;
     if (shown) {
@@ -1202,15 +1112,15 @@
     }
     legacy.barrierParts = found === 3;
   }
-  // While the shield has points, the HP number is health in an owned label; the game's is faded under it.
+  // While the shield has points, the HP number is health in an owned label; the game's is faded (collapsed, it stays lost).
   function legacyNumber(p, number, health, max) {
     if (number && !legacy.label) { legacy.label = legacyOwnLabel(p.box, LEGACY_OWN.label, "currentHealthLabel", p.current); legacy.text = ""; }
     var label = legacy.label;
     if (number) {
       var text = String(health), colorId = LEGACY_OWN.label + ".color", colorKey = text + "/" + max;
       if (legacy.text !== text) { label.text = text; legacy.text = text; }
-      // The game's mid/low classes follow health / max HP, so the colour is re-read only when either
-      // changes or the label is shown again, for two ticks in case the class lands a frame later.
+      // The game's mid/low classes follow health / max HP: re-read the colour when either changes or the label reappears,
+      // for two ticks (the class can land a frame later).
       if (legacy.colorKey !== colorKey || legacy.styles[LEGACY_OWN.label + ".visibility"] !== "visible") { legacy.colorKey = colorKey; legacy.colorTicks = 2; }
       if (legacy.colorTicks > 0) {
         legacy.colorTicks = Math.max(0, legacy.colorTicks - 1);
@@ -1222,9 +1132,8 @@
     // HPV3_DEBUG if (number !== (legacy.styles["current.opacity"] === "0")) $.Msg("[HPV3] legacy shield number " + (number ? "owned " + health : "game") + " game text=" + p.current.text + " shield text=" + p.bullet.text);
     writeLegacy("current", "opacity", number ? "0" : "1");
   }
-  // Every frame up to 120 fps (Panorama runs a due callback once per frame; quiet frames cost two or three bar reads)
-  // wherever the bar can change unseen: a shield max, a barrier, a corrected scale, or a local hero that
-  // is Rat King or not known yet. Otherwise only native changes happen, so 10/s keeps the classes fresh.
+  // Every frame up to 120 fps while the bar can change unseen (shield max, barrier, corrected scale, Rat King or
+  // unknown hero); else 10/s keeps the classes fresh.
   function legacySchedule() {
     var r = legacy.read, token = generation;
     var watch = !r || r.capacity || r.barrier || legacy.scale !== 1 || identity.hero === "" || identity.hero === LEGACY_RAT_KING_HERO;
@@ -1252,8 +1161,7 @@
     if (text.charAt(0) !== "#") text = "#" + text;
     return /^#[0-9a-f]{6}$/i.test(text) ? text.toUpperCase() : null;
   }
-  // Stock colour-slider ramp, including black/white end caps. Hex/picker values are never
-  // quantized: the nearest ramp position is only a view of the full RGB value.
+  // Stock colour-slider ramp with black/white end caps; hex/picker values are never quantized.
   var HUE_STOPS = [[0, [0, 0, 0]], [0.08, [255, 0, 0]], [0.22, [255, 255, 0]],
     [0.36, [0, 255, 0]], [0.5, [0, 255, 255]], [0.64, [0, 0, 255]],
     [0.78, [255, 0, 255]], [0.92, [255, 0, 0]], [1, [255, 255, 255]]];
@@ -1274,7 +1182,7 @@
   function hexToHue(hex) {
     var c = [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
     var best = 0, distance = Infinity;
-    // Project onto each straight ramp segment; exact and avoids 401 samples per colour sync.
+    // Exact projection onto each straight ramp segment.
     for (var i = 1; i < HUE_STOPS.length; i++) {
       var a = HUE_STOPS[i - 1], b = HUE_STOPS[i], dot = 0, length = 0;
       for (var j = 0; j < 3; j++) { var d = b[1][j] - a[1][j]; dot += (c[j] - a[1][j]) * d; length += d * d; }
@@ -1434,16 +1342,9 @@
     on("HPColorsConditionCancelButton", "onactivate", closeCondition);
   }
 
-  // ---- Model -> controls ----
-  // One entry per control type, used by sync, binding, reset, the condition editor and the requirement
-  // greying. editor = the condition dialog's editor panel suffix; field = the dialog entry a rejected
-  // value shakes; equal compares a rule value with the ordinary one.
-  // The last Changed/Marked/Checked/Selected/Active value written to each row, page and group panel (id ->
-  // {class -> boolean}), so syncAll (Undo, preset apply, hero routing) and showPage/selectGroup skip
-  // same-value class writes. Rows themselves are never skipped: text, value and hue ramp writes still run.
-  // Only sync(), showPage and selectGroup write these classes on these ids (the editor, tab and tile code use
-  // other ids; the search only reads a group's Active class). Cleared wherever `panels` is replaced (new context root,
-  // every collection pass); a panel that is missing is not remembered. A fresh script instance starts empty.
+  // ---- Model -> controls. Per control type: editor = condition editor suffix, field = entry a rejected value shakes ----
+  // Last class state written per row/page/group id (only sync, showPage, selectGroup write these), so same-value writes
+  // are skipped. Cleared with `panels`; a missing panel is not remembered.
   var shownRow = {};
   function rowClass(id, name, on) {
     var shown = shownRow[id];
@@ -1560,8 +1461,7 @@
       }
     }
   };
-  // Members a type may leave out: boolean/enum have no editor to read or seed, compare plainly and reset to
-  // the default. Filled in once at boot; number and color override what differs.
+  // Members a type leaves out (boolean/enum have no editor to read or seed) default here, once at boot.
   var BASE_TYPE = {
     field: "HPColorsConditionNumberEntry",
     equal: function (a, b) { return a === b; },
@@ -1589,14 +1489,12 @@
     for (var i = 0; i < contractRef.controls.length; i++) sync(contractRef.controls[i]);
     syncRequirements();
   }
-  // ---- Dependent rows (2026-10-28): a row whose switch or mode is off greys out and takes no input ----
-  // requirementRows (key|side -> row) and requirementKeys (every key a condition reads) are built with the
-  // contract at boot; shownActive is what each row's panels last showed and is cleared whenever the panels
-  // are collected again.
+  // ---- Dependent rows: a row whose switch or mode is off greys out and takes no input ----
+  // shownActive is what each row last showed; cleared whenever the panels are collected again.
   var requirementRows = {}, requirementKeys = {}, shownActive = {};
-  // The rows with a condition and, parallel to them, the ids of the panels each greys (those it has).
+  // The rows with a condition and, parallel to them, the ids of the panels each greys.
   var requirementList = [], requirementIds = [];
-  // The words of every unmet condition for one side; a met switch passes on its own row's missing words (cascade).
+  // The words of every unmet condition for one side; a met switch passes on its own row's missing words.
   function conditionMissing(condition, side) {
     if (condition.any) {
       return condition.any.some(function (inner) { return !conditionMissing(inner, side).length; }) ? [] : [condition.text];
@@ -1642,12 +1540,8 @@
       for (var j = 0; j < ids.length; j++) { var control = panel(ids[j]); if (control) control.enabled = active; }
     }
   }
-  // The last HasCond/Changed state written to each nav dot ("id\nclass" -> boolean), so an edit only touches
-  // the dots whose state changed. Only syncNavDots writes these two classes on these ids (syncNews owns
-  // HasNew). Cleared wherever `panels` is replaced: a new context root (boot, activeRoot change) and every
-  // collection pass (boot retry or reinclusion), because the dots may then be different panel objects. A dot
-  // whose panel is missing is not remembered, so it is written when it appears. A fresh script instance starts
-  // empty (module state).
+  // Last HasCond/Changed state per nav dot ("id\nclass"), written only here and cleared with `panels`; a missing dot
+  // is not remembered.
   var shownNav = {};
   function markNav(id, name, value) {
     var key = id + "\n" + name;
@@ -1803,9 +1697,8 @@
     if (values[row.key] === value) { sync(row, hueEdit); return false; }
     values[row.key] = value;
     if (!contractRef.validate(next)) { sync(row); return false; }
-    // The pre-edit snapshot is only used when this edit is recorded as its own undo step. A step inside the
-    // open gesture of the same row is covered by the gesture's own `before` (recorded by endGesture), so the
-    // snapshot (a deep copy of the whole preset bundle) is not built for it.
+    // The pre-edit snapshot (a copy of the preset bundle) is built only when this edit records its own undo step; one
+    // inside the same row's open gesture uses the gesture's `before`.
     var before = gesture && gesture.key === gestureKey(row) ? null : historySnapshot();
     var previousEffective = effectiveSettings;
     if (gesture && gesture.key !== gestureKey(row)) endGesture();
@@ -1877,8 +1770,7 @@
     on(row.resetId, "onactivate", function () {
       closeFor(CLOSES_ON_OPEN.editor);
       var cell = cellFor(row), value = controlType(row).resetValue(row);
-      // A row with a condition rule resets value and rule together, as one undo step (editSettings, like a
-      // group reset). A greyed row takes no input, so commit puts its controls back as before.
+      // A row with a condition rule resets value and rule together as one undo step; a greyed row's controls are put back.
       if (!config || !config.rules[cell] || !rowActive(row)) { commit(row, value); return; }
       var next = clone(config.settings), rules = clone(config.rules);
       valuesFor(next, row)[row.key] = value;
@@ -1893,8 +1785,8 @@
     controlType(row).bind(row);
   }
 
-  // ---- Pages, folds and search (menu-local: never touch config or the store) ----
-  // Page names the menu treats specially: Presets refreshes its library on show, New carries the news list.
+  // ---- Pages, folds and search: menu-local, never touch config or the store ----
+  // Presets refreshes its library on show; New carries the news list.
   var PAGE_PRESETS = "Presets", PAGE_NEW = "New";
   function pageIndexOf(name) {
     var pages = contractRef.menu.pages;
@@ -1963,8 +1855,7 @@
     var title = card && card.FindChildrenWithClassTraverse("HPC3CardTitle")[0];
     trigger(title, "HPC3SearchLanding");
   }
-  // Group, page and single-row resets: every row concerned goes back to its default and loses its condition
-  // rule (a single row's reset is bindControl's, which does the same for that one row).
+  // Group, page and single-row resets send every row to its default and drop its condition rule.
   function resetRows(next, rules, page, group) {
     contractRef.controls.forEach(function (row) {
       if (row.page === page && (group === undefined || row.group === group)) {
@@ -1985,8 +1876,7 @@
     if (!root) return;
     var terms = words(raw);
     var searching = terms.length > 0;
-    // Clearing an already clear search (every tab, sub-nav and NEW click) leaves no SearchMiss to undo:
-    // only the scroll reset remains. The root class, not a JS flag, survives script reinclusion.
+    // Clearing a clear search leaves only the scroll reset; the root class, not a JS flag, survives reinclusion.
     if (!searching && !root.BHasClass("Searching")) {
       var clean = panel("HPColorsSettingsList");
       if (valid(clean) && typeof clean.ScrollToTop === "function") clean.ScrollToTop();
@@ -2057,14 +1947,12 @@
     previewOpen(open);
   }
 
-  // ---- NEW tab (ticket 36): no setting, Undo entry or shared code. Dismissed ids live in the bundle's
-  // newsDismissed list; items also leave NEWS_DAYS after their date. Without a loaded store, a dismissal
-  // lasts for this session. ----
+  // ---- NEW tab: no setting, Undo or code. Dismissed ids live in the bundle's newsDismissed; items also leave after ----
+  // NEWS_DAYS. Without a loaded store a dismissal lasts this session.
   var NEWS_DAYS = 30, NEWS_FLASH_SEC = 1.2, newsSession = Object.create(null), newsFlash = [], newsFlashJob = null, newsNav = 0;
-  // Session-only dismissals (no store yet, or a refused save) survive script reinclusion in the same session.
+  // Session-only dismissals (no store, or a refused save) survive script reinclusion.
   if (inherited && Array.isArray(inherited.newsSession)) inherited.newsSession.slice(0, 64).forEach(function (id) { if (typeof id === "string") newsSession[id] = true; });
-  // The saved list is read from the bundle refreshPresets already loads: storage refreshes the menu after
-  // every bundle write, load and merge, so news syncs never clone the bundle themselves.
+  // The saved list is read from the bundle refreshPresets already loads (storage refreshes after every write/load).
   var newsSavedIds = [];
   function readNewsSaved(bundle) {
     var saved = bundle && bundle.newsDismissed;
@@ -2094,8 +1982,7 @@
       mark(page.navId, "HasNew", page.name === PAGE_NEW ? showing.length > 0 : pages[page.name] === true);
       if (page.name === PAGE_NEW) mark(page.id, "NoNews", !showing.length);
     });
-    // Sub-nav entries (groups) of showing items' targets, like stock's sub-section indicator; the generator
-    // lists each item's entries.
+    // Sub-nav entries of showing items' target groups; the generator lists each item's entries.
     var groups = Object.create(null);
     showing.forEach(function (item) { item.subNavIds.forEach(function (id) { groups[id] = true; }); });
     contractRef.menu.news.forEach(function (item) { item.subNavIds.forEach(function (id) { mark(id, "HasNew", groups[id] === true); }); });
@@ -2120,11 +2007,8 @@
     newsFlash.forEach(function (id) { if (panel(id)) panel(id).RemoveClass("NewFlash"); });
     newsFlash = [];
   }
-  // Live 2026-10-21: the target page was collapsed under NEW, so it has no layout in the click frame
-  // and a scroll then does nothing. A page shown before keeps its rows' old heights while collapsed
-  // (live 2026-10-21: Team colors, Low stamina and Old shield bar stayed at the page top), so a height
-  // cannot say the new layout is done. Scroll on every frame of a short window instead; once the row
-  // fits, a repeat is a no-op.
+  // A page collapsed until this click has no layout yet (collapsed pages keep stale heights), so scroll on every frame
+  // of a short window; once the row fits, a repeat is a no-op.
   var NEWS_SCROLL_FRAMES = 10;
   function scrollAfterLayout(target) {
     // Closing the menu, another item, a page change or reinclusion drops the pending scroll.
@@ -2163,8 +2047,7 @@
     newsFlashJob = $.Schedule(NEWS_FLASH_SEC, function newsFlashEnd() { newsFlashJob = null; if (token === generation && !retired) endNewsFlash(); });
   }
 
-  // Credits and Feedback are informational only: no setting, record, store commit or Undo entry.
-  // Closing either returns focus to the footer button that opened it.
+  // Credits and Feedback are informational only; closing either returns focus to the button that opened it.
   var INFO_DIALOGS = [["HPColorsCreditsDialog", "HPColorsPreviewCreditsButton"], ["HPColorsFeedbackDialog", "HPColorsPreviewFeedbackButton"]];
   function closeInfo() {
     for (var i = 0; i < INFO_DIALOGS.length; i++) {
@@ -2180,17 +2063,15 @@
     return false;
   }
 
-  // ---- Dialogs: one leave helper, one registry in ESC priority order, one close-on-open table ----
-  // Every dialog closes the same way: drop "Open", and only if it really was open give focus back to the
-  // control that opened it.
+  // ---- Dialogs: one leave helper, one ESC-priority registry, one close-on-open table ----
+  // Closing drops "Open" and, only if it was open, refocuses the opener.
   function leaveDialog(dialogId, focusId, wasOpen) {
     var dialog = panel(dialogId);
     if (dialog) dialog.RemoveClass("Open");
     if (wasOpen && panel(focusId)) panel(focusId).SetFocus();
   }
-  // Escape closes the first open entry (fixed priority). `quiet` entries (the advisory update notice) do not
-  // count as busy: they wait for no one and never block another dialog. `late` entries (the info dialogs) are
-  // skipped by dialogBusy's flag loop and checked last through infoOpen().
+  // Escape closes the first open entry. `quiet` entries never count as busy or block; `late` ones are checked last via
+  // infoOpen().
   var DIALOGS = [
     { id: "update", quiet: true, close: closeUpdate,
       isOpen: function () { var dialog = panel("HPColorsUpdateDialog"); return !!dialog && dialog.BHasClass("Open"); } },
@@ -2202,8 +2083,7 @@
     { id: "delete", isOpen: function () { return !!deletePreset; }, close: cancelDelete },
     { id: "bundle", isOpen: function () { return !!bundleReplacement; }, close: cancelBundleReplacement },
   ];
-  // What each opener (or page/menu change) closes first. The order is observable
-  // (the last close that has a focus target wins focus), so it is kept per entry, not normalised.
+  // What each opener (or page/menu change) closes first; order is observable (the last focus target wins).
   var CLOSES_ON_OPEN = {
     editor: [closePicker, closeCondition, endGesture],
     page: [closePicker, closeCondition, endGesture, cancelReset, cancelDelete, cancelBundleReplacement, closeHeroPicker, closeInfo],
@@ -2215,9 +2095,8 @@
   };
   function closeFor(steps) { for (var i = 0; i < steps.length; i++) steps[i](); }
 
-  // ---- Update notice (ticket 33): advisory, no setting, record, store commit or Undo entry ----
-  // The hosted store page reads latest.json; a newer release warns once per game session, after
-  // the menu has faded in and while no dialog, picker or slider drag is active.
+  // ---- Update notice: advisory. A newer release warns once per game session, after the fade-in and only while no ----
+  // dialog, picker or drag is active.
   var UPDATE_DELAY_SEC = 0.5, UPDATE_PENDING_RETRY_SEC = 2, UPDATE_PENDING_RETRIES = 5, UPDATE_IDLE_RETRY_SEC = 1;
   var updateOpen = 0, updateJob = null, updateUrl = null;
   function releaseParts(text) {
@@ -2234,10 +2113,8 @@
     if (updateJob) $.CancelScheduled(updateJob);
     updateJob = $.Schedule(seconds, function updateCheck() { updateJob = null; step(); });
   }
-  // ---- ESC-menu update badge (2026-11-02): a "!" beside HP COLORS while a newer release exists. It is
-  // checked each time the Escape menu opens (stock hud.css shows #EscapeMenu under .ShowEscapeMenu on #Hud),
-  // with the same lv request as the editor's notice; nothing is asked while the menu is closed. The identity
-  // watch reads the class on each sample (1 s in play, 5 s in lobby/hideout/postgame): no job of its own. ----
+  // ---- ESC-menu "!" badge while a newer release exists, checked when the Escape menu opens (#EscapeMenu shows under ----
+  // .ShowEscapeMenu on #Hud); the identity watch reads that class.
   var badge = { shown: false, ask: 0 };
   function resetEscapeWatch() { badge.ask++; badge.shown = false; }
   function watchEscape() {
@@ -2245,8 +2122,8 @@
     if (shown && !badge.shown) askBadge(++badge.ask, 0);
     badge.shown = shown;
   }
-  // One advisory lv request for the badge and the editor notice: `current()` says whether the answer is still wanted,
-  // a pending answer is asked again through `again(tries + 1)` (up to UPDATE_PENDING_RETRIES), `found(result)` gets a version.
+  // One lv request for badge and notice: current() says if the answer is still wanted, again(n) retries a pending one,
+  // found(result) gets a version.
   function askLatestRelease(current, tries, again, found) {
     var target = store();
     if (!current() || !target || typeof target.latestRelease !== "function") return;
@@ -2304,9 +2181,8 @@
     for (var i = 0; i < DIALOGS.length; i++) if (!DIALOGS[i].quiet && !DIALOGS[i].late && DIALOGS[i].isOpen()) return true;
     return infoOpen() || textEntryFocused(); // last: their panel lookups run only when no state flag already said busy
   }
-  // Each build opens its own file: the composed QOLLOCK menu keeps QOLLOCK's pinned storage bridge
-  // panel and the composed ShowRank menu ShowRank's party bridge. No link for this build: no DOWNLOAD.
-  // Only the HP Colors mod's own download page (id 603113); the store owns the test (isDownloadUrl).
+  // The build is detected by its bridge panel (QOLLOCK storage, ShowRank party); no link for this build: no DOWNLOAD.
+  // Only the mod's own GameBanana page passes (store.isDownloadUrl).
   function updateDownload(downloads) {
     var build = panel("QOLStorageBridge") ? "qollock" : panel("ShowRankBarebonesPartyBridge") ? "showrank" : "normal";
     var url = downloads && Object.prototype.hasOwnProperty.call(downloads, build) ? downloads[build] : null;
@@ -2347,8 +2223,7 @@
     panel("HPColorsCreditsDialog").AddClass("Open");
     panel("HPColorsCreditsCloseButton").SetFocus();
   }
-  // Ticket 43: the footer FEEDBACK pops a dialog that asks for Discord feedback. Its underlined name copies
-  // the username; the status line reports the result, so the name stays readable when copying fails.
+  // FEEDBACK dialog: the underlined name copies the Discord username and stays readable when copying fails.
   var FEEDBACK_DISCORD = "hanturaya101";
   function openFeedback() {
     closeFor(CLOSES_ON_OPEN.page);
@@ -2356,9 +2231,8 @@
     panel("HPColorsFeedbackDialog").AddClass("Open");
     panel("HPColorsFeedbackCloseButton").SetFocus();
   }
-  // Every copy action: live 6785/6821 the Escape menu throws "Invalid number of arguments" on
-  // CopyStringToClipboard, so the text goes through a TextEntry carrier (ticket 29). `refocus` takes focus
-  // back after the carrier held it.
+  // The Escape menu throws "Invalid number of arguments" on CopyStringToClipboard, so the text goes through a
+  // TextEntry carrier; `refocus` takes focus back.
   function copyText(text, entry, refocus) {
     var copied = false;
     try { copied = $.DispatchEvent("CopyStringToClipboard", text) !== false; } catch (error) { /* Live: throws here. */ }
@@ -2421,7 +2295,7 @@
     editSettings(next, rules);
   }
 
-  // ---- v2 stock picker bridge: seed HexValue, suppress its seed event, validate RGB ----
+  // ---- Stock picker bridge: seed HexValue, suppress its seed event, validate RGB ----
   function seedPicker() {
     if (!picker || !valid(nativeHex)) return;
     pickerSeeding = true;
@@ -2444,9 +2318,8 @@
     leaveDialog("HPColorsPickerDialog", closing.owner.focusId(closing), true);
     resumeHeroRoute();
   }
-  // What opens the picker supplies these (the picker reads no other editor's state): allowed(row) gates the
-  // open, begin(row) runs after the other dialogs closed and returns the opening colour, set(p, color) applies
-  // a change, cancel(p, openingColor) restores without recording, done(p) accepts, focusId(p) gets the focus back.
+  // The opener supplies allowed(row), begin(row) -> opening colour, set(p, color), cancel(p, opening) without recording,
+  // done(p) and focusId(p).
   var ROW_PICKER = {
     allowed: function (row) { return rowActive(row); },
     begin: function (row) { closeCondition(); beginGesture(gestureKey(row)); return valuesFor(config.settings, row)[row.key]; },
@@ -2590,8 +2463,7 @@
     panel("HPColorsHeroSearchField").text = "";
     var list = panel("HPColorsHeroList"); list.RemoveAndDeleteChildren(); heroTiles = [];
     var heroes = contractRef.heroes.filter(function (hero) {
-      // Released heroes can stay development-flagged upstream (Baba; Violet on 6790), so only
-      // disabled or testing-flagged heroes are hidden.
+      // Released heroes can stay development-flagged upstream, so only disabled or testing-flagged heroes are hidden.
       return !hero.disabled && !hero.needsTesting && !hero.limitedTesting;
     }).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
     [null].concat(heroes).forEach(function (hero, index) {
@@ -2757,8 +2629,8 @@
       if (!target || typeof target.replaceBundle !== "function" || !target.replaceBundle(next)) throw new Error("Bundle replacement refused; nothing changed.");
       sourcePresetId = next.sourcePresetId || ""; sourceWasMapped = next.sourceWasMapped === true;
       syncPresetSelection(presetBundle());
-      // Steps from before name presets of the replaced library, so they are dropped. The one step left brings
-      // back the previous active settings and rules, attached to no preset, and keeps the new hero routing.
+      // Earlier undo steps name the replaced library and are dropped; the one left restores the previous settings and
+      // rules (no preset) and keeps the new hero routing.
       var previous = JSON.parse(before);
       clearHistory();
       if (JSON.stringify([previous.settings, previous.rules]) !== JSON.stringify([config.settings, config.rules]))
@@ -2889,8 +2761,7 @@
       applyThroughStore({ id: DEFAULT_PRESET_ID, settings: contractRef.defaults });
     }
   }
-  // Pressing Enter in the preset-name entry does nothing by design: only the SAVE NEW button commits the
-  // draft (a stray Enter must not save). The handler stays explicit so the entry's submit is a deliberate no-op.
+  // Enter in the preset-name entry is a deliberate no-op: only SAVE NEW saves (a stray Enter must not).
   function noopSubmit() {}
   function bindPresets() {
     on("HPColorsPresetDefault", "onactivate", function () { selectPreset(DEFAULT_PRESET_ID); });
@@ -2907,7 +2778,7 @@
       if (mutatePresets(function (bundle) {
         createPreset(bundle, config.settings, panel("HPColorsPresetNameEntry").text.trim());
         addedId = bundle.presets[bundle.presets.length - 1].id;
-        // v2 hides its baked default when an All Heroes user preset is first saved.
+        // The first All Heroes user preset hides the baked default.
         hideBakedDefault(bundle);
         // The new preset holds the current settings, so it becomes the applied one and takes later edits.
         bundle.sourcePresetId = addedId; bundle.sourceWasMapped = false;
@@ -2955,7 +2826,7 @@
     if (done) setSaveResetAvailable(false);
   }
 
-  // ---- Status labels and share codes (hooks provided by the storage ticket's $.HPColorsV3Store) ----
+  // ---- Status labels and share codes (hooks on $.HPColorsV3Store) ----
   function setLabel(id, text, tone) {
     var label = panel(id);
     if (!label) return;
@@ -2985,8 +2856,8 @@
     setSaveResetAvailable: setSaveResetAvailable,
     refreshPresets: refreshPresets,
   };
-  // Either paste box takes either code kind: try the box's own kind first. When both fail, report the
-  // first decoder's error unless it is only a kind mismatch.
+  // Either paste box takes either code kind: its own first; if both fail, report the first error that is not a
+  // kind mismatch.
   var WRONG_KIND = "Use the matching settings or bundle paste box for this code.";
   function decodeCode(target, kind, text) {
     var kinds = [kind, kind === "Settings" ? "Bundle" : "Settings"], errors = [];
@@ -3118,8 +2989,7 @@
   // One walk per boot attempt instead of a FindChildTraverse per id.
   function collect(parent, found) {
     var children = parent.Children();
-    // The one validity check per panel: a panel that passes is `found` and, inside boot's single synchronous pass,
-    // is trusted by panel() without asking again.
+    // The one validity check per panel: inside boot's synchronous pass a `found` panel is trusted without re-asking.
     for (var i = 0; i < children.length; i++) {
       if (!valid(children[i])) continue;
       if (children[i].id) found[children[i].id] = children[i];
@@ -3146,7 +3016,7 @@
       gesture = null; picker = null; conditionDraft = null; resetPage = null; deletePreset = ""; bundleReplacement = null;
       nativeHex = null; nativeBound = null;
       ready = false;
-      lastMissing = "";
+      // HPV3_DEBUG lastMissing = "";
       if (answerJob) $.CancelScheduled(answerJob);
       answerJob = null;
       cancelGesturePublish();
@@ -3261,11 +3131,8 @@
       // HPV3_DEBUG $.Msg("[HPV3] menu boot " + contractRef.version);
       return;
     }
-    var missingKey = missingIds.join(", ");
-    if (missingKey !== lastMissing) {
-      lastMissing = missingKey;
-      // HPV3_DEBUG $.Msg("[HPV3] menu missing controls: " + missingKey);
-    }
+    // HPV3_DEBUG var missingKey = missingIds.join(", ");
+    // HPV3_DEBUG if (missingKey !== lastMissing) { lastMissing = missingKey; $.Msg("[HPV3] menu missing controls: " + missingKey); };
     if (!pending && retryCount < 6) {
       var token = generation;
       pending = $.Schedule(Math.min(0.1 * Math.pow(2, retryCount), 2), function menuRetry() {

@@ -5,29 +5,26 @@
   var context = $.GetContextPanel(), config = null, stopped = false, listener = null;
   // Opt-in (QOLLOCK's composed topbar root carries the class): cards also answer to their hero name.
   var heroNames = context.BHasClass("HPColorsV3TimersHeroNames");
-  // Shared state (every section reads it): jobs, config, since (the match epoch), rows, records, paused.
-  // Each section below owns its own state object; nothing else writes those.
+  // Shared state: jobs, config, since (match epoch), rows, records, paused. Each section alone writes its own state.
   var jobs = {}, rows = [], records = Object.create(null), localLabels = [], since = 0;
   var gateState = { lastClock: null };
-  // Reinclusion retains only authority and pending restoration leases, not active rows or records.
-  // Opaque epochs need one string per replacement publisher, not per revision/sample; eviction
-  // would reopen replay. This session-only history is collected with the context.
+  // Reinclusion keeps only authority and pending restoration leases. Retired epochs are one string per publisher;
+  // evicting any would reopen replay.
   var authority = $.HPColorsV3TimersAuthority || { epoch: "", revision: -1, retired: [] };
   $.HPColorsV3TimersAuthority = authority;
-  var retiredEpochs = authority.retired, follower = { epoch: "", attempt: 0 }, ultimate = { last: null, lastAt: -Infinity };
+  var retiredEpochs = authority.retired, follower = { attempt: 0 }, ultimate = { last: null, lastAt: -Infinity };
   var pausePanel = null, paused = false, pauses = [];
   var bounty = { key: "", at: -Infinity, enemyDied: false, deathSince: -1 };
   var clockLabel = null, cardParts = new WeakMap(), scoreLabels = null;
-  // ---- CADENCE: every period and window of this context (seconds for $.Schedule, milliseconds for Date.now).
-  // The world context (timers_world.js CADENCE) accepts each snapshot for a longer window than its period here.
+  // CADENCE (s for $.Schedule, ms for Date.now): the world (timers_world.js) accepts each snapshot for longer than
+  // its period here.
   var BOUNTY_SAMPLE_S = 1, BOUNTY_REPUBLISH_MS = 5000;     // world BOUNTY_WINDOW_MS 12000
   var ULTIMATE_SAMPLE_S = 1, ULTIMATE_REPUBLISH_MS = 2000; // world ULTIMATE_WINDOW_MS 12000
   var DISCOVERY_S = 5;                                     // gate republished each pass; world GATE_WINDOW_MS 15000
   var PROGRESS_S = 1, REQUEST_LADDER_S = [0.5, 1, 2, 4, 8];
-  // Three uses of the same 24 s: how long a pickup record stays usable (the world republishes every 6 s, so
-  // it stays fresh), how much pause history is kept, and how old a record's progress sample may be.
+  // 24 s: pickup record lifetime (the world republishes every 6 s), pause history kept and max progress sample age.
   var RECORD_TTL_MS = 24000, PAUSE_HISTORY_MS = 24000, PROGRESS_AGE_MS = 24000;
-  // A configuration push samples between ticks: a rate over less than one period would divide a native clip step by milliseconds.
+  // A config push samples between ticks: a rate over under one period would divide a clip step by milliseconds.
   var ULTIMATE_RATE_MIN_MS = ULTIMATE_SAMPLE_S * 1000;
   var ULT_CORRECTION_DEG = 15; // world extrapolates the same 359.999 ceiling
   // Ultimate snapshot players: [player, angle, rate, hero?]; bounty snapshot players: [player, souls, hero?].
@@ -68,12 +65,9 @@
     paused = !!next;
     pauses = pauses.filter(function (p) { return p.end === null || now - p.end <= PAUSE_HISTORY_MS; });
   }
-  // ======== BountyFormula: kill bounty (state: bounty; server.dll 6839 soloBounty) ========
-  // ---- Kill bounty (ticket 50): souls YOUR solo kill on each card pays you now, from server.dll 6839
-  // (rva 9f2b50 base + first-kill bonus, a0ff20 comeback, 9e7a90/c3f770 killer payment; issues/50-kill-bounty.md).
-  // Live 6839 server log: the kill popup = base share + first-kill bonus + killer portion (0.3 of the comeback;
-  // 70% of it goes to tick gold instead when the killer is richer than the victim team's average). Float32 like
-  // the server. Mode-hash variants are not visible here; non-default maps are gated off.
+  // ==== BountyFormula: kill bounty (state: bounty; server.dll soloBounty) ====
+  // Solo kill pays base + first-kill bonus + 0.3 comeback (70% of it to tick gold if you are richer than the victim
+  // team average). Float32 like the server; non-default maps are gated off.
   var f = Math.fround;
   function soloBounty(seconds, k) {
     var base = Math.trunc(f(f(200) + f(f(Math.max(0, Math.min(1, f(f(seconds) / f(2400))))) * f(2000))));
@@ -100,14 +94,13 @@
     var unit = m[3] === "k" ? 1000 : 1000000;
     return { value: Math.round(Number(m[1] + "." + (m[2] || "0")) * unit), tol: unit / Math.pow(10, m[2] ? m[2].length : 0) / 2 };
   }
-  // Full integers, comma-grouped integers or decimal k/m abbreviations ({s:gold}); anything else is unknown.
+  // Full integers, comma-grouped or decimal k/m ({s:gold}); anything else is unknown.
   function parseSouls(text) {
     var r = parseRounded(text);
     return r && Number.isSafeInteger(r.value) && r.value >= 0 ? r.value : null;
   }
-  // Stock team net worth ({s:team_networth}; live 6839 "50k" with server TotalVictimTeamNW 50400) and team kills.
-  // Card souls ({s:gold}) can run above net worth (live: local card 2.1k at server NW 1515), so a side's card
-  // sum is kept inside its team label's rounding. Looked up once, revalidated before use.
+  // {s:team_networth} is rounded ("50k") and card {s:gold} can exceed net worth, so a side's card sum is kept
+  // inside its team label's rounding. Looked up once, revalidated before use.
   function scores() {
     var live = !!scoreLabels && [scoreLabels.friendly, scoreLabels.enemy, scoreLabels.kills].every(valid);
     if (!live) {
@@ -126,10 +119,8 @@
     var match = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(text);
     return match && Number(match[3]) < 60 && (!match[1] || Number(match[2]) < 60) ? Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]) : null;
   }
-  // Two callers, two conditions, each reading the match classes in the order and with the short-circuits it always had.
-  // Hero testing (Testing Tools, bots) pays hero kills by the same server rules, so bountyMatch counts it
-  // whatever its map class says (live 6839: no pill there before), while the pickup gate treats testing as a
-  // scan-everything match. Tutorial, hideout and Street Brawl stay off for both.
+  // bountyMatch counts hero testing (it pays by the server rules); the pickup gate treats it as scan-everything.
+  // Tutorial, hideout and Street Brawl stay off for both.
   function bountyMatch() {
     var testing = context.BAscendantHasClass("connectedToHeroTesting");
     return (testing || context.BAscendantHasClass("isDefaultMap")) && !["connectedToTutorial", "connectedToHideout", "gamemode_streetbrawl"].some(function (c) { return context.BAscendantHasClass(c); });
@@ -166,8 +157,8 @@
     // Spectating (no local card): no side owns either label, and nobody's first kill or redirect applies.
     var score = scores(), known = sides.some(function (s) { return s.friendly; });
     sides.forEach(function (s) { s.nw = known ? bounded(s.total, s.friendly ? score.friendly : score.enemy) : s.total; });
-    // The 125 first-kill bonus is the killer's own first kill. Live 6839 the team kills label stayed 0 for 22 s
-    // after the first kill (second kill showed +125 too), so an enemy card seen Dead also ends it this match.
+    // The 125 first-kill bonus is the killer's own first kill. The team kills label can stay 0 for 22 s after it, so an
+    // enemy card seen Dead also ends it this match.
     if (bounty.deathSince !== since) { bounty.deathSince = since; bounty.enemyDied = false; }
     if (known && !bounty.enemyDied) bounty.enemyDied = cards.some(function (c) { return c.row && !c.side.friendly && c.owner.BHasClass("Dead"); });
     var firstKill = self !== null && score.kills === 0 && !bounty.enemyDied;
@@ -177,8 +168,7 @@
       var player = card.row.observedName, hero = card.row.observedHero; player = scan.unique(player) ? player : ""; hero = scan.unique(hero) && hero !== player ? hero : "";
       if (!player && !hero) return;
       var killers = sides[0] === card.side ? sides[1] : sides[0], mine = known && !card.side.friendly;
-      // The clock label trails server time by about a second: live 6839 kills at labels 3:40, 3:55 and 4:11
-      // paid Base Bounty 384, 396 and 410, the bounties of 3:41, 3:56 and 4:12.
+      // The clock label trails server time by about a second: a kill at label 3:40 pays the 3:41 bounty.
       var value = soloBounty(seconds + 1, { victim: card.souls, victimTeam: card.side.nw, victims: card.side.count,
         killerTeam: killers.nw, killers: killers.count, self: mine ? self : null, firstKill: mine && firstKill });
       players.push(heroNames ? [player, value, hero] : [player, value]);
@@ -196,13 +186,12 @@
         bounty.key = key; bounty.at = now;
       }
     } catch (error) { /* Topbar races retry on the next sample. */ }
-    // One-second samples: the base rises about 1.5 souls a second, and 2 s samples trailed the popup by 5 (live 6839).
+    // One-second samples: the base rises about 1.5 souls a second, and 2 s samples trail the popup by 5.
     schedule("bounty", BOUNTY_SAMPLE_S, bountyTick);
   }
-  // ======== RowDiscovery (shared by every section: topbar cards and local labels) ========
-  // With heroNames, a world bar titled with the hero name (citadel_unit_status_hero_name_mode; Street
-  // Brawl showed hero names) still finds its card. A name identifies a card only when no other card
-  // (local included) shows it as a player or hero name. Without heroNames no hero label is read.
+  // ==== RowDiscovery (shared by every section: topbar cards and local labels) ====
+  // With heroNames a world bar titled with the hero name (citadel_unit_status_hero_name_mode) still finds its card,
+  // only when no other card shows that name.
   function heroLabel(owner) {
     if (!heroNames) return null;
     var found = owner.FindChildrenWithClassTraverse("HeroName");
@@ -249,7 +238,7 @@
     var parent = row.ultimate.GetParent(); row.parent = parent;
     var siblings = parent.Children(), index = siblings.indexOf(row.ultimate); row.next = siblings[index + 1]; row.previous = siblings[index - 1];
     row.cooldown = parent.FindChildTraverse("UltimateCooldownTextShown") || parent.FindChildTraverse("te_UltimateCooldownTextShown");
-    // Live 6782: horizontalAlign cannot be cleared alone; release to the captured value or v2's "left".
+    // horizontalAlign cannot be cleared alone: release to the captured value or "left".
     row.align = valid(row.cooldown) ? row.cooldown.style.horizontalAlign || "left" : "left";
     row.container = $.CreatePanel("Panel", parent, "HPColorsV3PickupIndicators"); row.container.hittest = row.container.hittestchildren = false;
     row.left = $.CreatePanel("Panel", row.container, "HPColorsV3PickupLeft"); row.right = $.CreatePanel("Panel", row.container, "HPColorsV3PickupRight"); row.icons = [];
@@ -367,12 +356,12 @@
     catch (error) { schedule("progress", PROGRESS_S, progressTick); }
   }
   // ======== Gate: scan gate publisher (state: gateState) ========
-  function publishGate(known) {
+  function publishGate(scan) {
     var seconds = clockSeconds();
     if (seconds !== null && gateState.lastClock !== null && seconds < gateState.lastClock) { since = Date.now(); records = Object.create(null); ultimate.last = null; rows.forEach(function (r) { r.sample = null; }); }
     if (seconds !== null) gateState.lastClock = seconds;
     var normal = pickupNormal();
-    var scan = known || counts(), gate = { magic: "HPV3_PICKUP_SCAN_GATE", scan: !normal || seconds === null || seconds >= 300, localName: scan.local, since: since, at: Date.now() };
+    var gate = { magic: "HPV3_PICKUP_SCAN_GATE", scan: !normal || seconds === null || seconds >= 300, localName: scan.local, since: since, at: Date.now() };
     if (heroNames) gate.localHero = scan.localHero;
     $.DispatchEvent("ClientUI_FireOutput", JSON.stringify(gate));
   }
@@ -422,8 +411,7 @@
     } catch (error) { /* Native cooldown races retry on the next sample. */ }
     schedule("ultimate", ULTIMATE_SAMPLE_S, ultimateTick);
   }
-  // ======== ConfigFollower: request ladder, config acceptance and pickup snapshots (state: follower, authority) ========
-  // Pickup record validation used by the snapshot branch of receive().
+  // ==== ConfigFollower: request ladder, config acceptance and pickup snapshots (state: follower, authority) ====
   function validProgress(progress, mask, at) {
     return Array.isArray(progress) && progress.length === 4 && progress.every(function (p, bit) {
       return p === null || p && mask & (1 << bit) && typeof p.angle === "number" && Number.isFinite(p.angle) && p.angle >= -360 && p.angle <= 0 &&
@@ -433,9 +421,8 @@
   function requestConfig() {
     if (config || stopped) return;
     if (!valid(context)) { stop(); return; }
-    // Late menus and lost replies: this context fires the request on the output channel itself (not through
-    // bridge.send) with epoch "" and revision -1, which is what the bridge sends for an absent epoch.
-    // The ladder below counts failures per HUD; the renderer's own ladder counts differently (kept as is).
+    // Sent on the output channel itself (not bridge.send) with epoch "" and revision -1, the bridge's values for an
+    // absent epoch. This ladder counts failures per HUD; the renderer's counts differently.
     try { $.DispatchEvent("ClientUI_FireOutput", JSON.stringify({ magic: "HPV3_CONFIG_REQUEST", epoch: "", revision: -1 })); }
     catch (error) { /* Delivery may race HUD attachment; the bounded cadence retries. */ }
     if (!config) schedule("request", REQUEST_LADDER_S[Math.min(follower.attempt++, REQUEST_LADDER_S.length - 1)], requestConfig);
@@ -447,17 +434,17 @@
     try {
       var m = JSON.parse(raw), now = Date.now();
       if (m.magic === "HP_COLORS_V3_CONFIG") {
-        // Match the renderer's retained revision floor. A fresh consumer may hydrate the current
-        // revision once; a retired epoch or older current-epoch revision is never accepted.
+        // Match the renderer's revision floor: a fresh consumer may take the current revision once; retired epochs and
+        // older revisions are never accepted.
         if (typeof m.epoch !== "string" || !m.epoch || m.epoch.length > 128 || !Number.isSafeInteger(m.revision) || m.revision < 0 ||
             (m.epoch === authority.epoch ? m.revision < authority.revision || config && m.revision === authority.revision : retiredEpochs.indexOf(m.epoch) >= 0) ||
             !$.HPColorsV3WorldSettings.validate(m.settings)) return;
         cancel("request");
-        if (m.epoch !== follower.epoch) {
-          if (authority.epoch && authority.epoch !== m.epoch && retiredEpochs.indexOf(authority.epoch) < 0) retiredEpochs.push(authority.epoch);
+        if (m.epoch !== authority.epoch) {
+          if (authority.epoch && retiredEpochs.indexOf(authority.epoch) < 0) retiredEpochs.push(authority.epoch);
           records = Object.create(null); ultimate.last = null;
         }
-        follower.epoch = m.epoch; config = m.settings;
+        config = m.settings;
         authority.epoch = m.epoch; authority.revision = m.revision;
         if (!enabled("pickupTimersEnabled")) { records = Object.create(null); cancel("progress"); }
         if (!enabled("ultimateTimerEnabled")) { cancel("ultimate"); ultimate.last = null; rows.forEach(function (r) { r.sample = null; }); }
@@ -477,8 +464,8 @@
       updatePause(now); renderRows();
     } catch (error) { /* Untrusted transport is fail-closed; races retry at the next native sample. */ }
   }
-  // ======== PickupArtwork retirement: restores native ultimates before deleting artwork (state: retirement) ========
-  // Survives reinclusion so a replacement script finishes pending restorations; owned by this section.
+  // ==== PickupArtwork retirement: restores native ultimates before deleting artwork (state: retirement) ====
+  // Survives reinclusion so a replacement script finishes pending restorations.
   var retirement = $.HPColorsV3TimerRetirement || { rows: [], job: null };
   $.HPColorsV3TimerRetirement = retirement;
   var retiredRows = retirement.rows;

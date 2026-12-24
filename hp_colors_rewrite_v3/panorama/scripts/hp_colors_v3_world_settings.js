@@ -225,14 +225,6 @@
     "neutralHpOffsetY",0,3,-210,210,1,"",
     "neutralHpTilt",0,3,-360,360,1,"",
   ];
-  function validateValue(row, value) {
-    if (!row) return false;
-    if (row.type === "boolean") return typeof value === "boolean";
-    if (row.type === "color") return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
-    if (row.type === "enum") return row.options.some(function (option) { return option.value === value; });
-    if (row.type === "number") return Number.isFinite(value) && value >= row.bounds[0] && value <= row.bounds[1] && Math.abs((value - row.bounds[0]) / row.step - Math.round((value - row.bounds[0]) / row.step)) <= 1e-8;
-    return false;
-  }
   var memory = null, seen = false, colorPattern = null;
   function check(row, value) {
     var type = rows[row + 2];
@@ -261,5 +253,5 @@
     seen = shared.lowThreshold === undefined || shared.highThreshold === undefined || shared.lowThreshold < shared.highThreshold;
     return seen;
   }
-  $.HPColorsV3WorldSettings = { version: "3.0.0", validate: validate, validateValue: validateValue };
+  $.HPColorsV3WorldSettings = { version: "3.0.0", validate: validate };
 })();

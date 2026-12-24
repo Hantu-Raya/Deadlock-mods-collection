@@ -1,12 +1,7 @@
 (function () {
   "use strict";
-  // Menu preview bar (ticket 09). A fake unit-status tree under HPColorsPreview ids is painted by the
-  // world renderer's own classify -> facts -> plan -> apply chain ($.HPColorsV3Renderer.createPainter).
-  // Carrier classes are data here, except the sample marks writeSampleMarks puts on the pane and canvas. Play, edit-shake and layout-settle
-  // work have separate generation tokens; unlaid geometry polls at 4 Hz only while the preview is open.
-  // The renderer publishes the shared vocabulary (status labels, status scales, pickup kinds, parts)
-  // as $.HPColorsV3Renderer.statusLabels / statusScales / pickupKinds / parts (all but statusLabels are built on first read); only this sample tree's ids live here.
-  // Sample numbers handed to the shared painter: the ultimate timer angle, the fixed kill bounty and the part that mirrors the fill.
+  // Menu preview: a fake unit-status tree (HPColorsPreview ids) painted by the world renderer's own chain
+  // ($.HPColorsV3Renderer.createPainter). Unlaid geometry polls at 4 Hz only while the preview is open.
   var SAMPLE = { idPrefix: "HPColorsPreview", ultimateAngle: 180, bounty: 1250, mirror: "visualFill" };
   // Parts only the sample tree has (the painter's canvas, the effect-size sample, the fill mirror); every other key is a renderer part.
   var PREVIEW_ONLY = ["canvas", "fx", "visualFill"];
@@ -40,7 +35,7 @@
   // Carrier classes the world unit-status root would carry for each sample.
   var KINDS = {
     hero: { title: "HERO", classes: ["player", "CLASS_PLAYER"], maxHp: 1000, css: "HPC3PreviewKindHero",
-      names: { enemy: "Infernus", ally: "Infernus" } }, // ticket 22c: matches the Infernus scene model
+      names: { enemy: "Infernus", ally: "Infernus" } }, // matches the Infernus scene model
     neutral: { title: "NEUTRAL CAMP", classes: ["neutral_normal", "team_neutral"], maxHp: 600, css: "HPC3PreviewKindNeutral", names: { enemy: "", ally: "" } },
     objective: { title: "OBJECTIVE", classes: ["building", "CLASS_DESTROYABLE_BUILDING", "boss_tier1"], maxHp: 4000,
       css: "HPC3PreviewKindObjective", names: { enemy: "", ally: "" } }
@@ -50,34 +45,25 @@
   var SETTLE_SECONDS = 0.1;
   var UNLAID_SECONDS = 0.25;
   var SETTLE_LIMIT = 5;
-  // Unit-kind camera: the stage content box is a fixed 284x278 (menu.css .HPC3PreviewStage is 286x280 with a 1px
-  // transparent border on each side, inside the 330px column; menu.test.js checks the two agree).
-  // Content around the bar (canvas px, measured live 2026-10-14): pickups/stamina/name 57 above, HP text 26 below,
-  // level badge/rejuvenator 32.5 left of the bar, ult badge 10 right of it. Zoom only ever goes down from 2x.
-  // Unit bars keep the stock 79x18 bar at its stock spot (user, 2026-10-29), so the fit is computed once.
+  // Unit-kind camera: the stage content box is 284x278 (menu.css .HPC3PreviewStage, checked by menu.test.js).
+  // Measured px around the bar: 57 above, 26 below, 32.5 left, 10 right. Zoom only goes down from 2x.
   var UNIT_CAMERA = (function () {
     var STAGE_W = 284, STAGE_H = 278, STAGE_PAD = 8, MAX_ZOOM = 2, MIN_ZOOM = 0.4, BAR_CX = 100, BAR_CY = 74;
     var left = BAR_CX - 79 / 2 - 32.5, right = BAR_CX + 79 / 2 + 10, top = BAR_CY - 18 / 2 - 57, bottom = BAR_CY + 18 / 2 + 26;
     var zoom = Math.round(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, (STAGE_W - 2 * STAGE_PAD) / (right - left), (STAGE_H - 2 * STAGE_PAD) / (bottom - top))) * 100) / 100;
-    // The scale wrapper is top-left aligned; canvas margins (canvas px, layout only: a transformed root
-    // would clip noclip children) put the box centre mid-stage.
+    // The scale wrapper is top-left aligned; canvas margins centre it (a transformed root would clip noclip children).
     return { zoom: Math.round(zoom * 100) + "%", left: Math.round((STAGE_W / (2 * zoom) - (left + right) / 2) * 10) / 10 + "px",
       top: Math.round((STAGE_H / (2 * zoom) - (top + bottom) / 2) * 10) / 10 + "px" };
   })();
-  // Ticket 22c live 1:1 (user 2026-10-15): the HERO stage is the live SHOW BOUNDS box. Its 284x298 inner box
-  // (menu.css) is the 200x210 world canvas at k = 284/200, origin to origin, so bar size and offsets paint where
-  // live puts them. Ticket 27 round 2 moves clipping out to the plate's inner scene window, so the model
-  // continues below the unchanged camera box. Its size/margins use the same k; the layered scene window's
-  // white opacity-brush (live check 8) clips the render and icon_mask03 vignettes scene and backdrop together.
+  // HERO stage = live SHOW BOUNDS box: menu.css's 284x298 inner box is the 200x210 world canvas at k = 284/200.
+  // The scene window's white opacity-brush clips the render; icon_mask03 vignettes scene and backdrop together.
   var HERO_ZOOM = "142%", HERO_K = 1.42;
-  // Zoom-out (user 2026-10-15): above HERO_ZOOM_WIDTH px of active-side bar width the camera pulls back by
-  // f = HERO_ZOOM_WIDTH / width about the 1:1 canvas centre (stage px 142, 149.1), so the bar keeps its 136.7 px
-  // on-stage width. The model's layout size/margins scale about the same point (written only when f changes);
-  // its plate-sized layered scene window still clips. HERO_MODEL is the static CSS geometry (stage px).
+  // Above HERO_ZOOM_WIDTH px of bar width the camera pulls back by f = HERO_ZOOM_WIDTH / width about the canvas
+  // centre (stage px 142, 149.1); the model scales with it. HERO_MODEL is the static CSS geometry (stage px).
   var HERO_ZOOM_WIDTH = 136.7, HERO_ANCHOR_X = 100 * HERO_K, HERO_ANCHOR_Y = 105 * HERO_K;
   var HERO_MODEL = { width: 316.8, height: 364.5, left: -15.8, top: 78.8 }; // menu.css: 10% higher, 10% wider camera
-  // Live 6779: pre-transform-scale2d scales about the centre (transform-origin is ignored), so a matching
-  // translateX keeps the visual fill left-anchored; both transition together (stock #UnitStatus precedent).
+  // pre-transform-scale2d scales about the centre (transform-origin is ignored), so a matching translateX keeps the
+  // fill left-anchored; both transition together.
   var INNER_W = 69, visualKey = "";
   var cameraZoom = "", cameraLeft = "", cameraTop = "", heroModel = null, modelZoom = HERO_ZOOM;
 
@@ -87,8 +73,7 @@
   var view = { showBounds: false };
   var available = false, isOpen = false, retired = false, syncing = false;
   var page = "Bar", unitKind = "neutral", kind = "hero", side = "enemy";
-  // Ticket 35: session-only sample team. Each side starts at its usual team (enemy Sapphire, ally Amber);
-  // a side change restores that default. Never a setting, code, preset or Undo step.
+  // Session-only sample team: enemy Sapphire, ally Amber, restored on side change; never saved, coded or undone.
   var SIDE_TEAMS = { enemy: "team2", ally: "team1" }, team = SIDE_TEAMS.enemy;
   var hp = 75, shown = 75, from = 75, playing = false, playIndex = 0, feedback = "", layersShown = false;
   var settleTries = 0;
@@ -108,10 +93,6 @@
   function valid(panel) {
     try { return !!panel && panel.IsValid(); } catch (error) { return false; }
   }
-  function inside(panel) {
-    for (var node = panel, depth = 0; valid(node) && depth < 40; node = node.GetParent(), depth++) if (node === pane) return true;
-    return false;
-  }
   function setText(panel, text) { if (valid(panel) && panel.text !== text) panel.text = text; }
   function setClass(panel, name, on) { if (valid(panel) && panel.BHasClass(name) !== on) panel.SetHasClass(name, on); }
 
@@ -127,14 +108,13 @@
     var found = {}, controls = {}, key;
     for (key in PARTS) {
       found[key] = pane.FindChildTraverse(PARTS[key]);
-      if (!valid(found[key]) || !inside(found[key])) return false;
+      if (!valid(found[key])) return false;
     }
     for (key in UI) {
       controls[key] = pane.FindChildTraverse(UI[key]);
-      if (!valid(controls[key]) || !inside(controls[key])) return false;
+      if (!valid(controls[key])) return false;
     }
     parts = found; ui = controls;
-    // Ticket 51: the percent label is a direct child of the readout row, so it needs no ancestry walk.
     parts.hpPercent = parts.row.FindChild("HPColorsPreviewHpPercent") || null;
     resetResolved();
     // Optional: without the scene panel the preview still works; the CSS geometry is the 1:1 state.
@@ -176,9 +156,8 @@
   }
 
   function isCritical() {
-    // client.dll RE, 2026-10-14, Deadlock 6779: IsHealthCritical uses
-    // health/maxHealth <= RemapValClamped(maxHealth, 1000, 2750, .20, .10).
-    // Hero VData constructor defaults; heroes.vdata does not override them.
+    // client.dll IsHealthCritical: health/maxHealth <= RemapValClamped(maxHealth, 1000, 2750, .20, .10), from the Hero
+    // VData constructor defaults (heroes.vdata does not override them).
     var maxHp = KINDS[kind].maxHp, threshold = 0.20 - Math.max(0, Math.min(1, (maxHp - 1000) / 1750)) * 0.10;
     return shown / 100 <= threshold;
   }
@@ -189,7 +168,7 @@
     statusLabels.forEach(function (key) {
       setClass(pane, "HPC3PreviewSample" + key, kind === "hero" && settings && settings.shared.enabled && sampleLabel === key);
     });
-    // Ticket 52: the effect whose size was edited last joins the status row; its class picks the icon and the size rule.
+    // The effect whose size was edited last joins the status row; its class picks the icon and the size rule.
     setClass(pane, "HPC3PreviewSampleFx", kind === "hero" && !!settings && settings.shared.enabled && sampleFx !== "");
     if (parts.fx && paintedFx !== sampleFx) {
       $.HPColorsV3Renderer.statusScales.forEach(function (entry) { setClass(parts.fx, entry.icon, sampleFx === entry.key); });
@@ -248,9 +227,8 @@
     updateStatus();
   }
   function setStyle(panel, key, value) { if (valid(panel) && panel.style[key] !== value) panel.style[key] = value; }
-  // Unit kinds fit the bar and its accessories into the stage: zoom out as the bar grows or moves, never past 2x.
-  // Offsets widen the box symmetrically so they stay visible instead of being re-centred away. HERO is the fixed
-  // 1:1 mapping up to HERO_ZOOM_WIDTH, then pulls back with the model.
+  // Unit kinds zoom out as the bar grows or moves (never past 2x), offsets widening the box symmetrically; HERO
+  // keeps the 1:1 mapping up to HERO_ZOOM_WIDTH, then pulls back with the model.
   function camera() {
     var zoomText = HERO_ZOOM, leftText = "0px", topText = "0px";
     if (kind === "hero") {
@@ -266,13 +244,12 @@
     } else {
       zoomText = UNIT_CAMERA.zoom; leftText = UNIT_CAMERA.left; topText = UNIT_CAMERA.top;
     }
-    // Panorama reads uiScale back as "176.0% 176.0% 176.0%", so compare against what we last wrote, not the style.
+    // Panorama reads uiScale back as "176.0% 176.0% 176.0%", so compare against what we last wrote.
     if (zoomText !== cameraZoom) { ui.scale.style.uiScale = zoomText; cameraZoom = zoomText; }
     if (leftText !== cameraLeft) { parts.canvas.style.marginLeft = leftText; cameraLeft = leftText; }
     if (topText !== cameraTop) { parts.canvas.style.marginTop = topText; cameraTop = topText; }
   }
-  // The scene panel scales about the same anchor by layout size/margins, not a transform (unproven on a scene
-  // render); the cache means HP, play and repeated settings never rewrite it.
+  // The scene panel scales by layout size/margins, not a transform (unproven on a scene render).
   function heroCamera(zoomText) {
     if (zoomText === modelZoom || !valid(heroModel)) return;
     var g = parseFloat(zoomText) / 100 / HERO_K, round = function (value) { return Math.round(value * 10) / 10 + "px"; };
@@ -286,8 +263,8 @@
     setStyle(panel, "width", "100%");
     setStyle(panel, "clip", "rect(0%, " + right + "%, 100%, " + left + "%)");
   }
-  // Play feedback: the delta layer spans new -> previous HP on damage, the healing layer old -> new on heal.
-  // HasHealth marks a shown layer like the engine does, so BAR STYLE OLD mirrors it into its boxes.
+  // Play: the delta layer spans new -> previous HP on damage, healing old -> new on heal. HasHealth marks a shown
+  // layer like the engine does, so BAR STYLE OLD mirrors it into its boxes.
   function writeLayers() {
     if (feedback === "Damage") span(parts.delta, shown, from); else if (layersShown) setStyle(parts.delta, "width", "0%");
     if (feedback === "Healing") span(parts.healing, from, shown); else if (layersShown) setStyle(parts.healing, "width", "0%");
@@ -377,8 +354,8 @@
     if (target.job) { try { $.CancelScheduled(target.job); } catch (error) { /* Already ran. */ } }
     target.job = null;
   }
-  // A stale callback must not clear the current job slot. Play and settle callbacks (`guarded`) also stop once the
-  // preview is closed, retired or its pane is gone. Job functions keep their names: tests find the jobs by them.
+  // A stale callback must not clear the current slot; `guarded` ones also stop once closed or retired.
+  // Job functions keep their names: tests find the jobs by them.
   function fires(target, token, guarded) {
     if (token !== target.generation) return false;
     target.job = null;
@@ -509,13 +486,11 @@
     },
     setPage: function (name) { change(function () { sampleLabel = ""; sampleFx = ""; page = name; kind = kindFor(page); }); },
     setSide: setSide,
-    // Settings edits repaint in place; a running sequence continues with the new settings.
-    // The optional options carry session-only SHOW BOUNDS (never part of the settings) and `shake`: a user edit, so the
-    // sample shakes after the repaint (reads the new settings' damageShakeEnabled, hence set and paint first).
+    // Settings edits repaint in place. options carries session-only SHOW BOUNDS and `shake` (a user edit): shake
+    // after the repaint, which reads the new damageShakeEnabled.
     setSettings: function (next, nextView) {
       try {
-        // A status is not normally active on this plain sample. Show only the label
-        // being edited; do not synthesize gameplay classes or change HP/critical flashing.
+        // A status is not normally active on this sample: show only the edited label; never synthesize gameplay classes.
         var shared = $.HPColorsV3Renderer;
         if (settings && next && shared && shared.statusLabels) shared.statusLabels.forEach(function (key) {
           if (["IndicatorVisible", "OffsetX", "OffsetY"].some(function (suffix) { return settings.shared[key + suffix] !== next.shared[key + suffix]; }))
@@ -529,7 +504,7 @@
         if (nextView && typeof nextView === "object") view = { showBounds: nextView.showBounds === true };
         if (available && isOpen && !retired) paint();
       } finally {
-        // Fires even when paint threw, as when the menu made two separate calls (setSettings, then shakeOnEdit).
+        // Fires even when paint threw.
         if (nextView && nextView.shake === true) shakeOnEdit();
       }
     },
@@ -537,7 +512,7 @@
       cancel();
       // Hand the tree back in stock state: the next instance starts a fresh ownership ledger.
       if (painter) { try { painter.release(); } catch (error) { /* Old tree gone. */ } }
-      // The next instance assumes the model's static CSS (1:1) geometry, so hand a zoomed-out model back at 1:1.
+      // The next instance assumes the static CSS (1:1) geometry, so hand a zoomed-out model back at 1:1.
       try { heroCamera(HERO_ZOOM); } catch (error) { /* Old tree gone. */ }
       retired = true; isOpen = false; available = false;
     },

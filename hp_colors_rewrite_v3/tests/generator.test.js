@@ -6,12 +6,19 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { OUTPUTS } = require('../tools/generate');
+const { OUTPUTS, runCommand } = require('../tools/generate');
 const { checkStylesheets } = require('../tools/lib/stylesheets');
 const root = path.resolve(__dirname, '..');
 const cli = path.join(root, 'tools/generate.js');
 const table = JSON.parse(fs.readFileSync(path.join(root, 'settings/schema.json'), 'utf8'));
-function run(...args) { return spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' }); }
+// The generator's command-line work, called in process: the status and output a child process would end with.
+function run(...args) {
+  let stdout = '';
+  try { runCommand(root, args, line => { stdout += line + '\n'; }); return { status: 0, stdout, stderr: '' }; }
+  catch (error) { return { status: 1, stdout, stderr: error.message + '\n' }; }
+}
+// The real command line, where it is what is under test: exit code, message and nothing written on failure.
+function spawnRun(...args) { return spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' }); }
 function temporary(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hpv3-generator-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -29,18 +36,18 @@ function hashes(dir, prefix = '') {
 
 test('CLI deterministically generates all outputs, committed --check passes and stale files fail', t => {
   const dir = temporary(t);
-  assert.equal(run('--output-root', dir).status, 0);
+  assert.equal(spawnRun('--output-root', dir).status, 0);
   const first = hashes(dir);
   assert.deepEqual(Object.keys(first).sort(), Object.keys(OUTPUTS).sort());
   assert.equal(run('--output-root', dir).status, 0);
   assert.deepEqual(hashes(dir), first);
-  assert.equal(run('--check', '--output-root', dir).status, 0);
+  assert.equal(spawnRun('--check', '--output-root', dir).status, 0);
   assert.equal(run('--check').status, 0);
-  for (const relative of Object.keys(first)) {
+  for (const [index, relative] of Object.keys(first).entries()) {
     const file = path.join(dir, relative);
     const original = fs.readFileSync(file);
     fs.appendFileSync(file, '\nSTALE\n');
-    assert.notEqual(run('--check', '--output-root', dir).status, 0, relative);
+    assert.notEqual((index ? run : spawnRun)('--check', '--output-root', dir).status, 0, relative);
     assert.equal(fs.readFileSync(file, 'utf8').endsWith('\nSTALE\n'), true, 'check must not repair files');
     fs.writeFileSync(file, original);
   }
@@ -90,7 +97,8 @@ for (const [name, mutate] of Object.entries(mutations)) {
     const input = path.join(dir, 'input.json');
     fs.writeFileSync(input, JSON.stringify(rows));
     const output = path.join(dir, 'out');
-    const result = run('--settings', input, '--output-root', output);
+    // One malformed row goes through the real command line.
+    const result = (name === 'colliding menu ids' ? spawnRun : run)('--settings', input, '--output-root', output);
     assert.notEqual(result.status, 0);
     if (name === 'colliding menu ids') assert.match(result.stderr,/Duplicate key or menu id/);
     if (name.startsWith('requires')) assert.match(result.stderr, /[Rr]equire|either-of/, name + ': ' + result.stderr);
@@ -363,7 +371,7 @@ test('world settings validator (flat table, incremental) agrees with the full va
   assert.throws(() => worldRows([{ ...base, options: [{ value: '' }] }]), /non-empty/);
   // The published members stay.
   const published = worldOf();
-  assert.deepEqual(Object.keys(published).sort(), ['validate', 'validateValue', 'version']);
+  assert.deepEqual(Object.keys(published).sort(), ['validate', 'version']);
 });
 
 // A6: values the generator prints into the menu that the menu script also owns.

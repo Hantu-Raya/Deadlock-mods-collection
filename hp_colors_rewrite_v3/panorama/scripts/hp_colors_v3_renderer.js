@@ -4,14 +4,13 @@
   if ($.HPColorsV3Renderer) $.HPColorsV3Renderer.stop();
   var MAGIC = "HP_COLORS_V3_CONFIG";
   var headerRe = null; // built on the first message: world bars that never receive one never compile it
-  // One shared empty plan; callers only read it (apply never writes, the preview alias writes only when styles.fill/classes.fill exist).
+  // One shared empty plan; callers only read it.
   var EMPTY_PLAN = Object.freeze({ styles: Object.freeze({}), classes: Object.freeze({}), parents: Object.freeze({}) });
   function emptyPickups() { return { pickupIcons: [], pickupInners: [], pickupBorders: [], pickupTracks: [], pickupGlyphs: [], pickupKinds: [] }; }
   // A neutral camp uses the enemy side's config.
   function sideConfig(config, carrier) { return config.side[carrier.side === "neutral" ? "enemy" : carrier.side]; }
-  // TUNING: cadences and limits, plain locals so loading costs nothing (this file is evaluated once per health bar)
-  // and the per-tick path keeps plain variable reads.
-  // The game has no change event for panel classes or layout, so polling stays; the numbers are the cost/latency trade.
+  // TUNING: plain locals (this file is evaluated once per health bar). The game has no change event for panel classes
+  // or layout, so polling stays.
   var TICK_ACTIVE = 0.15;                 // tick period while a bar is painted (health/layer signatures only)
   var TICK_DORMANT = 1;                   // tick period while the bar is gated off (the 1 s player wake)
   var CARRIER_CHECK_MS = 1000;            // carrier lineage / class re-check
@@ -28,8 +27,7 @@
   var MAX_MEASUREMENT = 1000000;          // layout reads beyond this are engine garbage
   var REQUEST_DELAYS = [0.5, 1, 2, 4, 8]; // config request backoff
   var REQUEST_FAILURE_LIMIT = 3;          // unanswered config requests before giving up
-  // DEFAULTS: schema defaults (settings/schema.json) the planner compares against to decide a row is still stock.
-  // tests/renderer.test.js compares every entry to the schema through schemaDefaults(). The bar offset default is -3.8.
+  // DEFAULTS: schema defaults the planner compares against to see whether a row is still stock (tests pin them).
   var DEFAULT_STAMINA_WIDTH = 11, DEFAULT_STAMINA_HEIGHT = 4.48, DEFAULT_NAME_SIZE = 14;
   var DEFAULT_NAME_OUTLINE = 5, DEFAULT_HP_TEXT_OUTLINE = 5, DEFAULT_BAR_OFFSET_Y = -3.8;
   var DEFAULT_SHAKE_STRENGTH = 3, DEFAULT_LINE_OPACITY = 100;
@@ -44,30 +42,19 @@
   var STOCK_ACCESSORY_CENTER_Y = 85, STOCK_ACCESSORY_PAD = 14; // level/ult accessory placement: centre line and padding of the stock layout
   var STOCK_MOTION_ORIGIN = 8500;                              // shake transform-origin numerator (percent of canvas height * 100)
   var STOCK_NAME_MAX_WIDTH = 170;                              // stylesheet fallback for #name max-width
-  // LEASE: ledger pseudo-keys. A stock lease on a style property keys by its property name; the reparent lease keys "@parent"
-  // and a class toggle keys "@class:<name>" (restore, claim and apply branch on these).
+  // LEASE ledger pseudo-keys: a style lease keys by property name, a reparent lease "@parent", a class toggle
+  // "@class:<name>".
   var LEASE_PARENT = "@parent", LEASE_CLASS = "@class:", LEASE_CORE_CLASS = LEASE_CLASS + "HPColorsV3Core";
-  // PAINTER-VISIBLE STATE: module state the painter-path helpers read or write besides their arguments. The menu preview shares
-  // these helpers, so each is keyed by panel (WeakMap) or reset per painter, never by the world carrier:
-  //   classReads / childKinds   per-panel class and child-kind memos (has, childrenOfKind); classReads resets only in checkCarriers
-  //   pickupEntries / textWrites  per-panel pickup entries (pickupParts) and the last text written (ledger-adjacent text cache)
-  //   statusScaleSource / statusScaleClasses  memo of the native status icon scale source (reconcileNativeIndicators)
-  //   laidSizes / nameBases / accessoryBounds / hiddenLayers  last laid sizes, captured name bases, accessory and layer facts
-  //   staminaShowing / ultimateArtwork / bountyParts / lineChildren read cache fields and the timer facts only.
+  // PAINTER-VISIBLE STATE is shared with the menu preview: keyed by panel (WeakMap) or reset per painter, never by
+  // the world carrier. classReads resets only in checkCarriers.
   var root = null, carriers = [], ancestry = [], cache = null, cachedFacts = null, memo = null;
-  var stateVersion = 0, appliedPlan = null, appliedVersion = -1;   // apply() skip key (bump sites listed at apply)
+  var stateVersion = 0, appliedPlan = null, appliedVersion = -1;   // apply() skip key (see apply)
   var settings = null, revision = -1, epoch = "", lastRaw = "", ledger = [], carrierSignature = "", kind = null;
   // SHOW BOUNDS: session-only view state that travels beside the settings, never inside them.
   var showBounds = false;
   var job = null, jobTicket = 0, requestJob = null, handlerId = null, generation = 0, running = false;
-  // What outlives this IIFE (reinclusion), the four stores in one place:
-  //   $.HPColorsV3RendererAuthority  config epoch / revision floor / retired epochs (below)
-  //   root.HPColorsV3StockLedger     explicit stock writes, read in start() (dies with the root panel)
-  //   grid.HPColorsV3PipState        per-pip-grid paint state (paintOld)
-  //   $.HPColorsV3Renderer           the previous instance, stopped by the file's first statement
-  // Authority outlives this IIFE: reinclusion must not let an old publisher regain control.
-  // Opaque epochs require one retained string per replacement publisher (not per revision/paint).
-  // Do not evict history: that reopens replay. It is session-only and collected with this context.
+  // Outlives this IIFE: $.HPColorsV3RendererAuthority (epoch floor, retired epochs), root.HPColorsV3StockLedger,
+  // grid.HPColorsV3PipState and the previous instance. Never evict retired epochs: that reopens replay.
   var authority = $.HPColorsV3RendererAuthority || { epoch: "", revision: -1, retired: [] };
   $.HPColorsV3RendererAuthority = authority;
   var retiredEpochs = authority.retired;
@@ -91,14 +78,13 @@
   var allClasses = playerClasses.concat(objectiveClasses, npcClasses, neutralClasses, ["enemy", "friend", "LocalPlayer", "team1", "team2", "spectating"], stockClasses);
   var fonts = { default: "Retail Demo, Noto Sans, sans-serif", oracle: "VALVEOracle, Reaver, sans-serif", pulp: "VALVEPulp, Noto Sans, sans-serif" };
   var accessoryBounds = new WeakMap(), hiddenLayers = new WeakMap();
-  // Last laid name/row size per panel (a replaced panel starts empty) and the captured name max-width.
   var laidSizes = new WeakMap(), nameBases = new WeakMap();
-  // Native line/stamina-icon identity classes are fixed for a panel's lifetime. Mutable
-  // depletion classes stay live in CSS (shapes) or are polled (arrows).
+  // Native line/stamina-icon identity classes are fixed for a panel's lifetime; mutable depletion classes stay live
+  // in CSS (shapes) or are polled (arrows).
   var childKinds = new WeakMap();
   var pickupEntries = new WeakMap(), lastPickups = -Infinity, textWrites = new WeakMap();
   var stateHooks = [], timerFacts = { pickupAllowed: true, ultimateAngle: null, bounty: null };
-  // What the state subscribers were last told (compared field by field on every tick; no key string is built).
+  // Compared field by field on every tick; no key string is built.
   var notified = { active: null, source: null, epoch: null, revision: null, signature: null, parts: null };
   // ====== DRIVER STATE: timer hooks, tick scheduling, config authority ======
   function timerSource() {
@@ -122,8 +108,7 @@
     var state = { settings: settings, active: active, parts: cache, source: source };
     stateHooks.slice().forEach(function (fn) { fn(state); });
   }
-  // The world timers' view of one bar (from the state record they were notified with): the panels they sample, behind
-  // getters so each read happens only where the sampler asks for it. One shared object, nothing allocated per read.
+  // The world timers' view of one bar: getters read only what the sampler asks for; one shared object.
   var barParts = null, barPickups = { icons: null, kinds: null, borders: null };
   var barView = {
     // The bar title (the player or hero name), upper-cased; "" while unreadable or still a {localization} token.
@@ -159,29 +144,25 @@
     timerFacts = { pickupAllowed: next.pickupAllowed, ultimateAngle: next.ultimateAngle, bounty: bounty };
     if (cache) { cache.ultimateAngle = next.ultimateAngle; cache.bounty = bounty; }
     if (cache && bounty !== null && settings && settings.shared.killBountyEnabled) bountyParts(cache);
-    // Timer-only prediction changes reuse the last observed health/layout facts.
-    // They must not add a second fill/geometry poll or shift the 0.15s scheduler.
+    // Timer-only changes reuse the last health/layout facts: no second geometry poll, no shift of the 0.15s scheduler.
     if (!gateChanged && running && cachedFacts && settings && cache && (!ultimateChanged || valid(cache.ultimateOverlay))) {
       var current = Object.assign({}, cachedFacts, { ultimateAngle: next.ultimateAngle, bounty: bounty });
-      // The plan just applied is the next tick's plan too (the memo key leaves timer facts out): keep it,
-      // so a once-a-second bounty or ultimate step costs one plan per bar, not two.
+      // The plan just applied is the next tick's plan too (the memo key leaves timer facts out), so keep it.
       try { memo = null; apply(memoisedPlan(current)); cachedFacts = current; return; }
       catch (error) { /* Pending leases retry through the normal guarded paint. */ }
     }
     invalidate("facts");
     if (running) scheduleTick(0, generation);
   }
-  // The named reset scopes of the cached facts / memoised plan. "facts" also forces the next tick to repaint; "probe" also
-  // forgets the last probe signature; "painted" does the probe reset without forcing a repaint (lease release paths);
-  // "geometry" also drops the sampled geometry. Only reached on change events, never per tick.
+  // Reset scopes: "facts" also forces a repaint; "probe" forgets the probe signature; "painted" is probe without a
+  // repaint (lease release); "geometry" drops sampled geometry. Only on change events.
   function invalidate(scope) {
     cachedFacts = null; memo = null; stateVersion++;
     if (scope !== "painted") lastFull = -Infinity;
     if (scope === "probe" || scope === "painted") lastProbe = "";
     else if (scope === "geometry") { geometry = null; lastGeometry = -Infinity; }
   }
-  // Each scheduled tick carries the generation and a ticket captured when it is scheduled. A canceled callback
-  // delivered late (or any replaced one) fails the ticket check before touching the current job slot.
+  // A canceled or replaced callback delivered late fails the generation/ticket check before touching the job slot.
   function scheduleTick(delay, token) {
     cancelTick();
     var ticket = jobTicket;
@@ -201,8 +182,8 @@
     if (nextEpoch === authority.epoch) return nextRevision > authority.revision || !settings && nextRevision === authority.revision;
     return retiredEpochs.indexOf(nextEpoch) < 0;
   }
-  // The one place a config envelope is accepted or refused: shape, epoch/revision rule, settings validation.
-  // Returns the shared `accepted` record (no allocation per message) or null; the caller consumes it at once.
+  // The one place a config envelope is accepted (shape, epoch/revision, settings). Returns the shared `accepted`
+  // record or null; consume it at once.
   var accepted = { settings: null, epoch: "", revision: -1, showBounds: false };
   function acceptConfig(raw) {
     var data = JSON.parse(raw);
@@ -268,18 +249,8 @@
     delete classSources[key];
     return false;
   }
-  // ====== PART REGISTRY: one table of every panel the renderer touches (read at load/attach/discover, never per paint) ======
-  // key      name in `cache` / the painter's parts, and the part name plan.styles / classes / parents address
-  // id       panel id (stock id, or our XML / runtime id); `suffix` is the id without the world prefix (ids built with a prefix)
-  // parents  keys of the panels it hangs under, tried in this order ("root" = the unit-status root; discover and reconcile both read it)
-  // find     child | traverse | class (first child carrying `cls`) | runtime (created by us) | native (adopted by reconcile) | derived (not a panel)
-  // at       discovery step: 1 chain (valid-guarded), 2 stock parts read raw, 3 pip grid, 4 ultimate art; 0 = reconcile / runtime only
-  // owned    our own XML or runtime panel, never stock; preview:false = the menu sample tree does not supply it
-  // lineage  chain | optional | valid: how lineageValid() checks it, in `lin` order; `ready` = order of the discover() validity check
-  // accessory = reconcileAccessories() order (`held`: only once the panel exists, `reparent`: its parent there is not parents[0])
-  // Load cost is paid once per bar (every unit bar is its own script context, evaluated cold), and cold script code costs per bytecode, not
-  // per byte of data. So the world tables are flat constant arrays read in place (no row objects, no derived lists, no sorting) and the
-  // menu-only views are built on first read behind getters.
+  // PART REGISTRY: every panel the renderer touches. The script is evaluated once per bar, so world tables are flat
+  // constant arrays and menu-only views are built on first read.
   var WORLD_PREFIX = "HPColorsV3";
   var PIP_PARTS = ["Outline", "Empty", "Shield", "Armor", "Fill", "Healing", "Delta", "KillMarker"];
   var STATUS_LABELS = Object.freeze(["critical", "assassinate", "unkillable"]);
@@ -290,14 +261,8 @@
   var ID_KILLSTREAK = "KillStreakIndicator", ID_REJUV = "RejuvenatorActive";
   var ID_BOUNTY_ANCHOR = "HPColorsV3BountyAnchor", ID_BOUNTY_PILL = "HPColorsV3Bounty", ID_BOUNTY_VALUE = "HPColorsV3BountyValue";
   var SUFFIX_ULT_OVERLAY = "UltimateOverlay", SUFFIX_ULT_DARK = "UltimateDark", SUFFIX_ULT_FILL = "UltimateFill";
-  // PART_DATA: the rows the world bars use, a flat array of ROW_COLUMNS values per row, grouped by discovery step (rows 0..CHAIN_END-1 =
-  // step 1, up to STOCK_END = step 2, GRID_END = step 3, ULT_END = step 4, then rows that only reconcile touches), each group in table
-  // order. A row's number is its position here. Columns:
-  //   0 key   1 id   2,3 parents (second "" when there is one)   4 find (index into FIND_NAMES)
-  //   5 flags: 1 guarded, 2 owned, 4 no preview sample, 8 held, 16 orNull, 32 local   6 parentClass   7 cls   8 reparent
-  // Row numbers: 0 motion 1 readout 2 anchor 3 row 4 status 5 info 6 stack 7 primary 8 inner 9 fill | 10 shield 11 armor 12 deferred 13 healing
-  // 14 delta 15 lines 16 outline 17 value 18 hpPercent 19 name 20 killMarker 21 level 22 levelLabel 23 ult 24 pulseOverlay 25 rejuvAnchor
-  // 26 effects | 27 pipGrid 28..35 pipOutline..pipKillMarker | 36 ultBackground 37 ultReady | 38 ultimateOverlay.
+  // PART_DATA: ROW_COLUMNS values per row, grouped by discovery step; row number = position. Columns: key, id, parents x2,
+  // find (FIND_NAMES), flags (1 guarded, 2 owned, 4 no preview, 8 held, 16 orNull, 32 local), parentClass, cls, reparent.
   var ROW_COLUMNS = 9, CHAIN_END = 10, STOCK_END = 27, GRID_END = 36, ULT_END = 38;
   var PART_DATA = [
     "motion", "HPColorsV3MotionFrame", "root", "", 0, 3, "", "", "",
@@ -340,14 +305,13 @@
     "ultReady", "unit_ult_ready_icon", "ultBackground", "", 0, 1, "", "", "",
     "ultimateOverlay", "HPColorsV3UltimateOverlay", "ultBackground", "", 3, 14, "", "", ""
   ];
-  // Row numbers, in the order each reader walks them. discover() checks DISCOVER_READY (in this order) before it builds the cache;
-  // lineageValid() walks the chain rows, then the optional rows, then the valid-guarded rows; reconcileAccessories() walks ACCESSORIES.
-  // (`lin`, `ready` and `accessory` of the published table are the positions in these lists.)
+  // Row numbers in read order: discover() checks DISCOVER_READY first; lineageValid() walks chain, optional, then
+  // valid-guarded rows. The published table's lin/ready/accessory are positions in these lists.
   var DISCOVER_READY = [4, 5, 6, 7, 8, 9, 0, 2, 3];
   var LINEAGE_CHAIN = [4, 5, 6, 7, 8, 9], LINEAGE_OPTIONAL = [17, 19], LINEAGE_VALID = [10, 11, 0, 2, 3, 16];
   var ACCESSORIES = [21, 22, 23, 36, 37, 38, 25];
-  // Ticket 52, in class-letter order A..H: the size setting and the game's icon class (abilities.vdata m_strSmallIconCssClass); the letter
-  // hp_colors_v3_status.css pairs with it is "ABCDEFGH"[index] (tests/status-effect-sizes.test.js pins the stylesheet to this table).
+  // Status sizes in class-letter order A..H: setting and game icon class (abilities.vdata m_strSmallIconCssClass).
+  // status.css pairs by "ABCDEFGH"[index] (a test pins it).
   var STATUS_SCALE_KEYS = ["statusScaleFixation", "statusScaleMalice", "statusScaleScrewjab", "statusScaleDjinnsMark", "statusScaleSerratedKnives",
     "statusScaleBarrage", "statusScalePulseGrenade", "statusScaleArcticBeam"];
   // World pickups in bit order: the native class that marks the icon and the sample name the preview builds its ids and glyph from.
@@ -414,8 +378,7 @@
   }
   // A status label sits at its stock place while it is shown and not offset (no anchor panel is needed).
   function labelAtDefault(shared, key) { return shared[key + "IndicatorVisible"] && !shared[key + "OffsetX"] && !shared[key + "OffsetY"]; }
-  // One panel lookup shared by discover (raw or valid-guarded per table row); `row` is the row's number in PART_DATA and `held` supplies the
-  // parents found so far.
+  // Shared by discover: `row` is the PART_DATA row number and `held` supplies the parents found so far.
   function findPart(row, held) {
     var o = row * ROW_COLUMNS, flags = PART_DATA[o + 5], parentClass = PART_DATA[o + 6], find = PART_DATA[o + 4], id = PART_DATA[o + 1];
     var panel = null;
@@ -455,12 +418,8 @@
   function wakeCarriers() {
     var openKinds = openUnitClasses(settings);
     var eligible = settings && settings.shared.enabled && kind && kind.eligible;
-    // A player's four nonneutral NPC tags never change its ownership (classify needs !player or a
-    // boss tag for npc), and the root carrier is re-probed by any() each second anyway. Neutral and
-    // boss facts stay in the wake list.
-    // Every fifth dormant check probes kind tags on the existing ancestry,
-    // replacing (not adding to) relation probes. Split late facts wake in <=5s;
-    // closed gates pay no extra calls and the 1s player wake remains intact.
+    // A player's four nonneutral NPC tags never change ownership. Dormant bars probe kind tags every fifth check, so
+    // late facts wake in <=5s and closed gates pay no extra calls (the 1s player wake stays).
     if (status.state === "dormant" && openKinds.length) dormantChecks++;
     else dormantChecks = 0;
     var wake;
@@ -500,12 +459,12 @@
     if (neutral) eligible = eligible && unitKind === "npc" && !!(config && config.shared.neutralEnabled);
     else {
       eligible = eligible && enemy !== friend;
-      // Only objectives have a gate here; other NPC bars are never customized (Customize NPC bars removed 2026-10-29).
+      // Only objectives have a gate here; other NPC bars are never customized.
       if (unitKind !== "player") eligible = eligible && unitKind === "objective" && !!(config && config.side[side] &&
         config.side[side].objectiveEnabled);
     }
-    // Closed unit gates need no team, spectator or critical-style probes. Relation
-    // and kind still recheck each second so recycling into an open gate wakes.
+    // Closed unit gates need no team, spectator or critical probes; relation and kind still recheck each second so a
+    // recycled bar wakes.
     if (unitKind !== "player" && !eligible) return { signature: [unitKind, neutral, enemy, friend, local].join("|"),
       kind: unitKind, side: side, eligible: false };
     var team1 = anyOf(["team1"]), team2 = anyOf(["team2"]), spectating = anyOf(["spectating"]);
@@ -547,9 +506,8 @@
     var found = { motion: null, readout: null, anchor: null, row: null, status: null, info: null, stack: null, primary: null, inner: null, fill: null }, i;
     for (i = 0; i < CHAIN_END; i++) found[PART_DATA[i * ROW_COLUMNS]] = findPart(i, found);
     for (i = 0; i < DISCOVER_READY.length; i++) if (!valid(found[PART_DATA[DISCOVER_READY[i] * ROW_COLUMNS]])) return false;
-    // Allocation and feedback belong to the PRIMARY inner; never UnitShieldbar.
-    // One literal names every key the bar ever stores (baseline key order first), so the long-lived cache read on every tick keeps one
-    // fixed-shape object: the table loops below only ASSIGN to these keys, and later code only assigns too (never adds a key).
+    // Allocation and feedback belong to the PRIMARY inner, never UnitShieldbar. The cache literal names every key
+    // (baseline order first) to keep one object shape: later code only assigns.
     var next = { status: null, info: null, stack: null, primary: null, inner: null, fill: null, motion: null, anchor: null, row: null,
       shield: null, armor: null, deferred: null, healing: null, delta: null, lines: null, outline: null, value: null, hpPercent: null,
       name: null, killMarker: null, lineChildren: [], level: null, levelLabel: null, levelNumber: 0, ult: null,
@@ -626,8 +584,7 @@
     for (var labelIndex = 0; labelIndex < 3; labelIndex++) {
       var key = STATUS_LABELS[labelIndex];
       if (!cache[key] && labelAtDefault(settings.shared, key)) continue;
-      // One native child snapshot resolves all three label/anchor pairs, including
-      // newly created replacements; default settings do not take the snapshot.
+      // One native child snapshot resolves all three label/anchor pairs, including replacements.
       if (!labelChildren) labelChildren = root.Children();
       var anchorId = LABEL_ANCHOR_ID[labelIndex], nativeId = LABEL_NATIVE_ID[labelIndex], anchorKey = LABEL_ANCHOR_KEY[labelIndex];
       stateVersion++;
@@ -645,8 +602,7 @@
       }
     });
   }
-  // World pickups are native StatusEffect panels, not timer snapshots. Sample on
-  // v2's existing 3s cadence; native progress clips/images/visibility remain engine-owned.
+  // World pickups are native StatusEffect panels, sampled on the 3s cadence; clips and images stay engine-owned.
   function pickupParts(container, samples) {
     var result = emptyPickups();
     if (!valid(container)) return result;
@@ -700,7 +656,7 @@
     return side.staminaColorEnabled || side.staminaShape !== "arrow" || side.staminaWidth !== DEFAULT_STAMINA_WIDTH || side.staminaHeight !== DEFAULT_STAMINA_HEIGHT ||
       side.staminaOffsetX !== 0 || side.staminaOffsetY !== 0;
   }
-  // Low stamina (ticket 35) needs Custom stamina color; threshold 0 is off.
+  // Low stamina needs Custom stamina color; threshold 0 is off.
   function staminaLow(carrier, config) {
     return staminaWanted(carrier, config) && config.side[carrier.side].staminaColorEnabled && config.side[carrier.side].staminaLowThreshold > 0;
   }
@@ -731,16 +687,13 @@
     cache.stamina = container; cache.staminaIcons = next.icons; cache.staminaEmpty = next.empty; cache.staminaPips = next.pips;
     stateVersion++; invalidate("probe");
   }
-  // Low stamina counts the stock empty marker only: stock draws an empty charge from `.StaminaPip.PipEmpty`
-  // and nothing else, so the count matches what the game shows and one read per pip covers every input.
-  // Arrows and shapes without low stamina keep the wider six-class rule in staminaParts.
-  // Callers pass pips they have just validated (sampleStamina) or collected (the preview painter).
+  // Low stamina counts only stock's empty marker `.StaminaPip.PipEmpty` (what the game draws). Pips are already
+  // valid here (sampleStamina or the preview painter).
   function pipEmpties(pips) {
     return pips.map(function (pip) { return pip.BHasClass("PipEmpty"); });
   }
-  // The game shows charges only after a dash (stock `.StaminaRecentlyUsed .StaminaPip`). The class sits on an
-  // ancestor of the pips; the preview puts it on the container, so check the container, then the window root.
-  // Once one of them has shown it, only that one is checked.
+  // The game shows charges only after a dash (stock `.StaminaRecentlyUsed .StaminaPip`), set on an ancestor: check the
+  // container, then the window root; once one shows it, only that one.
   function staminaShowing(container) {
     if (cache && cache.staminaGate) return (cache.staminaGate === "root" ? root : container).BHasClass("StaminaRecentlyUsed");
     var found = container.BHasClass("StaminaRecentlyUsed") ? "container" : root.BHasClass("StaminaRecentlyUsed") ? "root" : "";
@@ -750,8 +703,7 @@
   function reconcileStamina() {
     if (!cache || !staminaWanted(kind, settings)) return;
     var low = staminaLow(kind, settings);
-    // Low stamina reads charge states in sampleStamina at bar cadence and checks every pip it reads, so the
-    // structure walk (container, pips, icons) runs every 3 s like pickups, or at once when a read pip is gone.
+    // The structure walk (container, pips, icons) runs every 3 s like pickups, or at once when a read pip is gone.
     if (low && cache.staminaLowOn && valid(cache.stamina) && !cache.staminaStale && Date.now() - cache.staminaChecked < STAMINA_STRUCTURE_MS) return;
     var container = root.FindChild("StaminaContainer");
     var next = staminaParts(container, staminaProbe(kind, settings) && !low);
@@ -763,8 +715,7 @@
     cache.staminaLowOn = low; cache.staminaChecked = Date.now(); cache.staminaStale = false;
     if (!same || next.empty.some(function (value, i) { return value !== cache.staminaEmpty[i]; })) keepStamina(container, next);
   }
-  // Low stamina at bar cadence: the show check, and one PipEmpty read per pip while the game shows the
-  // charges. Hidden charges are not read: nobody sees their color.
+  // Low stamina at bar cadence: one show check and one PipEmpty read per pip; hidden charges are not read.
   function sampleStamina() {
     if (!valid(cache.stamina) || !cache.staminaPips.length) return;
     var shown = staminaShowing(cache.stamina);
@@ -797,8 +748,7 @@
     return { width: css(panel, "actuallayoutwidth", "x", sample), height: css(panel, "actuallayoutheight", "y", sample),
       x: css(panel, "actualxoffset", "x", sample), y: css(panel, "actualyoffset", "y", sample) };
   }
-  // v2's full-canvas stock origins; capture extent only when all contributors are laid.
-  // Keep the original size across our own scale/offset writes, retrying on the existing cadence.
+  // Stock full-canvas origins: capture extent only when all contributors are laid; keep the size across our writes.
   function accessory(panel, g, left) {
     if (!valid(panel)) return null;
     var size = accessoryBounds.get(panel);
@@ -809,16 +759,15 @@
     return size ? { width: size.width, height: size.height,
       x: left + (g.canvas.width - STOCK_CANVAS_WIDTH) / 2, y: STOCK_ACCESSORY_CENTER_Y - (size.height + STOCK_ACCESSORY_PAD) / 2 } : null;
   }
-  // Live 6779: opacity-0 (fading) panels report width 0. Like v2 applyPlayerName/positionReadout,
-  // keep the last laid size; a panel never laid reports 0 and its placement waits.
+  // Opacity-0 (fading) panels report width 0: keep the last laid size; a never-laid panel reports 0 and waits.
   function laid(panel) {
     var sample = measurement(panel), size = { width: css(panel, "actuallayoutwidth", "x", sample), height: css(panel, "actuallayoutheight", "y", sample) };
     if (size.width > 0 && size.height > 0) laidSizes.set(panel, size);
     else if (panel && laidSizes.has(panel)) size = laidSizes.get(panel);
     return size;
   }
-  // v2 widens the captured inline #name max-width (170 stylesheet fallback). Read once per panel at its
-  // first geometry sample, which always precedes ownership: a new module or carrier releases first.
+  // The inline #name max-width (170 stylesheet fallback) is read once, at the first geometry sample, which precedes
+  // ownership.
   function nameBase(panel) {
     if (!panel) return STOCK_NAME_MAX_WIDTH;
     if (!nameBases.has(panel)) nameBases.set(panel, valid(panel) ? parseFloat(String(panel.style.maxWidth || "")) : NaN);
@@ -844,7 +793,7 @@
   }
   // checked: the caller read IsValid for this panel earlier in the same synchronous tick (the engine cannot delete it since).
   function signal(panel, layer, checked) {
-    // Live 6779 clips carry padding ("rect( 0.0%, 86.6%, 100.0%, 0.0%) "); trim like v2.
+    // Live clips carry padding ("rect( 0.0%, 86.6%, 100.0%, 0.0%) "); trim.
     var input = { clip: String(panel.style.clip || "").trim(), width: "", transform: "", preScale: "" };
     var percentOnly = percentRect(input) !== null;
     if (!percentOnly) {
@@ -863,9 +812,8 @@
     input.hidden = hiddenLayers.get(panel) || false;
     return input;
   }
-  // Visibility can change independently of the live clip. Refresh on full paint
-  // or a changed probe, not on every idle percent-clip sample.
-  // Returns whether any layer's hidden state changed, i.e. whether the input must be signed again.
+  // Layer visibility can change without the live clip: refresh on full paint or a changed probe. Returns whether any
+  // layer's hidden state changed.
   function refreshLayerVisibility(input, parts, keys) {
     var changed = false;
     (keys || ["shield", "armor", "healing", "delta"]).forEach(function (key) {
@@ -883,10 +831,8 @@
       geometry: input.geometry, level: input.level, stamina: input.stamina, pickups: input.pickups, row: input.row, old: input.old });
     return input;
   }
-  // BAR STYLE OLD only (v2 layoutOld): the engine draws floor(total/250) lines at 250k/total
-  // of #UnitHealthbarLines (IDA 6711 CCitadelHudUtils::UpdateTickBar), none above 50, so the
-  // last line yields the HP+shield total without reading HP text. New lines report FLT_MAX
-  // layout until laid, so its inline percent position wins; layout is the fallback.
+  // BAR STYLE OLD: the engine draws floor(total/250) #UnitHealthbarLines at 250k/total (max 50), so the last line
+  // gives the HP+shield total. New lines report FLT_MAX until laid: prefer the inline percent.
   function oldSignal(parts) {
     var lines = lineChildren(parts), last = lines.length ? lines[lines.length - 1] : null;
     var match = /^(\d+(?:\.\d+)?)%/.exec(last ? String(last.style.position || "").trim() : "");
@@ -963,7 +909,7 @@
     var old = input.old, spans = {};
     [["shield", input.shield], ["armor", input.armor], ["healing", old.healing], ["delta", old.delta]].forEach(function (entry) {
       var span = layerSpan(entry[1], input.innerWidth);
-      // 1e-6 steps like v2 sampleOldLayers; the plan converts with the current line total.
+      // 1e-6 steps; the plan converts with the current line total.
       spans[entry[0]] = span ? [Math.round(span[0] * 1e6) / 1e6, Math.round(span[1] * 1e6) / 1e6] : null;
     });
     return { total: old.count ? old.count * 250 * old.width / old.x : 0, spans: spans, clipped: !!percentRect(input.fill) };
@@ -1000,7 +946,7 @@
   function anchor(value, size, extent, weight, oversizedCenter) {
     return extent > size ? oversizedCenter ? (size - extent) / 2 + weight * extent : weight * extent : clamp(value, weight * extent, size - (1 - weight) * extent);
   }
-  // Ticket 35: editable Amber/Sapphire colors; "" when the team is unknown so callers fall back.
+  // Editable Amber/Sapphire colors; "" when the team is unknown so callers fall back.
   function teamColor(config, team) {
     return team === "team1" ? config.shared.teamAmberColor : team === "team2" ? config.shared.teamSapphireColor : "";
   }
@@ -1035,10 +981,8 @@
     var player = input.kind === "player", neutral = input.side === "neutral";
     var side = sideConfig(config, input), g = input.geometry, row = input.row;
     if (!side) return EMPTY_PLAN;
-    // Unit bars (objectives and neutral camps) keep the game's layout and take only colors (user, 2026-10-29:
-    // "don't modify the layout to match the player ones"): everything that moves, sizes, styles or reparents
-    // below is hero-only. Neutral camps and objectives each have their own HP number options on UNITS
-    // (shared neutralHp*/objectiveHp* settings; eligible non-hero bars are only these two kinds).
+    // Unit bars (objectives, neutral camps) keep the game's layout and take only colors; everything that moves, sizes,
+    // styles or reparents below is hero-only. Camps and objectives have their own HP number options.
     var unitHp = player ? "" : neutral ? "neutral" : "objective";
     var colorsEnabled = !player || side.barColorEnabled;
     var w = g.canvas.width || STOCK_CANVAS_WIDTH, h = g.canvas.height || STOCK_CANVAS_HEIGHT;
@@ -1048,15 +992,15 @@
     var tx = side.barOffsetX + (cx - w / 2) * (1 - sx), ty = side.barOffsetY + (cy - h / 2) * (1 - sy);
     var highColor = side.barColorTeamHigh && teamColor(config, input.team) || side.barColorHigh;
     var color = bands(input, config, side, "barColor", highColor);
-    // BAR STYLE: V2 restores the stock masks through one root class; OLD draws 100-HP boxes
-    // once the line total is known (count capped like v2: 128 boxes cover the 50-line maximum).
+    // BAR STYLE V2 (value "original") restores the stock masks through one root class; OLD draws 100-HP boxes once the
+    // line total is known (128 boxes cover the 50-line maximum).
     var style = player ? config.shared.barStyle : "none", old = style === "old", total = old && input.old ? input.old.total : 0;
     var pipCount = total > 0 ? Math.max(0, Math.ceil(total / PIP_HP - 0.05)) : 0;
     if (pipCount > MAX_PIPS || !(g.primary.width > 0)) pipCount = 0;
     var pipRows = pipCount ? Math.min(Math.ceil(pipCount / PIPS_PER_ROW), PIP_TALL_ROWS) : 0;
     // An unlaid inner under OLD boxes (opacity 0) still has the fill's percent clip.
     var healthKnown = input.laid || !!(pipCount && input.old.clipped);
-    // v2's unit surface pulses the bar; only player surfaces pulse/resize HP text.
+    // Unit bars pulse only the bar; player surfaces also pulse and resize HP text.
     var bandColor = color, lowPulse = !neutral && side.pulseEnabled && healthKnown && Math.floor(input.fraction * 100) <= side.pulseThreshold;
     var barPulse = lowPulse && colorsEnabled, textPulse = player && lowPulse && side.hpTextVisible && side.pulseReadout;
     var pulseModifiers = player && lowPulse && side.hpTextVisible && side.pulseReadoutModifiers;
@@ -1064,8 +1008,7 @@
     var duration = (60 / side.pulseBpm).toFixed(3) + "s";
     if (barPulse && side.pulseColorEnabled && side.pulseColorMode === "fixed") color = side.pulseColor;
     var styles = { outline: {} }, texts = {};
-    // Unit bars are never reparented into the motion frame: the native status keeps its stock layout,
-    // ui-scale and damage motion, and only inline colors are written.
+    // Unit bars are never reparented into the motion frame (stock layout, ui-scale and motion stay); only colors are set.
     if (player) {
       styles.stack = { preTransformScale2d: String(sx) + ", " + String(sy), transform: translation(tx, ty) };
       styles.motion = { transformOrigin: "50% " + String(Math.round(STOCK_MOTION_ORIGIN / h * 1000000) / 1000000) + "%" };
@@ -1074,19 +1017,18 @@
       HPColorsV3BarHidden: player && colorsEnabled && (!side.barVisible || pulseHidden), HPColorsV3Outline: player && side.barOutlineEnabled && !old,
       HPColorsV3HPText: player && side.hpTextVisible, HPColorsV3HPHidden: player && !side.hpTextVisible && input.side === "enemy",
       HPColorsV3NameHidden: player && !side.nameVisible, HPColorsV3BarLines: player, HPColorsV3LinesHidden: player && !side.linesVisible && !old } };
-    // V2 masks: the primary container only while unoutlined (live 6782: a mask cannot be cancelled).
+    // V2 masks: the primary container only while unoutlined (a mask cannot be cancelled).
     if (style === "original") { classes.root.HPColorsV3BarMask = true; classes.root.HPColorsV3BarMaskPrimary = !side.barOutlineEnabled; }
     if (old) classes.root.HPColorsV3BarOld = true;
-    // SHOW BOUNDS (v2 canvasBoundsVisibility): only customized bars outline their canvas.
+    // SHOW BOUNDS: only customized bars outline their canvas.
     if (view && view.showBounds === true) classes.root.HPColorsV3Bounds = true;
     if (pipCount) { classes.root.HPColorsV3BarPips = true; classes.pipGrid = { HPColorsV3PipGridActive: true }; }
-    // Damage shake (v2 slots 76/77): one root class swaps the motion frame's keyframes; strength 3
-    // is the native wiggle, so the default adds no class. Unit bars keep the native motion.
+    // Damage shake: one root class swaps the motion frame's keyframes; strength 3 is the native wiggle (no class).
+    // Unit bars keep the native motion.
     if (player && !config.shared.damageShakeEnabled) classes.root.HPColorsV3ShakeOff = true;
     else if (player && config.shared.damageShakeStrength !== DEFAULT_SHAKE_STRENGTH) classes.root["HPColorsV3Shake" + config.shared.damageShakeStrength] = true;
-    // Ticket 52: the stylesheet the status row's own layout includes (hp_colors_v3_status.css via citadel_status_effect.xml)
-    // scales the game's icon by its class and lets the 32 px row fit it. The script only sets these root classes, so a
-    // new icon is drawn at its size at once and no native icon is read or written.
+    // hp_colors_v3_status.css (via citadel_status_effect.xml) scales the game's icon by class; the script only sets these
+    // root classes and never reads or writes a native icon.
     if (player) {
       if (statusScaleSource !== config.shared) {
         statusScaleSource = config.shared; statusScaleClasses = [];
@@ -1098,13 +1040,12 @@
       for (var fxClass = 0; fxClass < statusScaleClasses.length; fxClass++) classes.root[statusScaleClasses[fxClass]] = true;
       if (statusScaleClasses.length > 0) classes.root.HPColorsV3FxOn = true;
     }
-    // v2 oldGridLift: anchored level/ultimate badges follow the grid's vertical centre, not the hidden bar's.
+    // Anchored level/ultimate badges follow the grid's vertical centre, not the hidden bar's.
     var gridLift = pipRows && config.shared.accessoryAnchorEnabled ? (pipRows * PIP_ROW_PX / 2 - g.primary.height / 2 + 2.5) * sy : 0;
     var parents = player ? { status: "motion", name: "motion" } : {};
     if (colorsEnabled) {
       styles.fill = { washColor: neutral ? config.shared.neutralColor : color };
-      // Neutral bars only show the bar and the damage delta: the delta follows the enemy side
-      // (GameBanana report 2026-10-27; user 2026-10-28). Healing and shields stay stock there.
+      // Neutral bars show only the bar and damage delta (it follows the enemy side); healing and shields stay stock.
       styles.delta = { washColor: side.barDeltaColor };
       if (!neutral) {
         styles.healing = { washColor: side.barHealingColor };
@@ -1138,8 +1079,8 @@
     }
     var oldPlan = null;
     if (pipCount) {
-      // Raw engine fractions times the line total (fill and layers share it); never the
-      // shield-corrected health. HP snaps to 0.1 so clip float dust cannot light a box.
+      // Raw engine fractions times the line total, never the shield-corrected health; HP snaps to 0.1 so clip float dust
+      // cannot light a box.
       var hpOf = function (value) { return Math.round(value * total * 10) / 10; };
       var layerColor = function (part, key) { return styles[part] && styles[part][key] || ""; };
       oldPlan = { count: pipCount, max: total, hp: hpOf(input.fillCoverage), primaryWidth: g.primary.width,
@@ -1153,8 +1094,7 @@
       if (markerGate) oldPlan.marker = { hp: total * side.killMarkerThreshold / 100, width: Math.max(1, side.killMarkerWidth), color: side.killMarkerColor };
     }
     if (player) {
-      // Like the rejuvenator, move an owned full-canvas anchor, not the native
-      // animated tag. Zero offsets leave native parent, styles and animations untouched.
+      // Move an owned full-canvas anchor, not the native animated tag; zero offsets leave the native panel untouched.
       STATUS_LABELS.forEach(function (key) {
         if (!config.shared[key + "IndicatorVisible"]) styles[key] = { visibility: "collapse" };
         var x = config.shared[key + "OffsetX"], y = config.shared[key + "OffsetY"];
@@ -1197,10 +1137,8 @@
         styles.ultimateFill = { washColor: progressColor, clip: "radial(50% 50%, 0deg, " + angle + "deg)" };
         styles.ultimateDark = { washColor: progressColor, brightness: String(Math.max(0, 1 - config.shared.ultimateTimerDarkness / 100)) };
       }
-      // Live 6839 (user, 2026-11-02): moving each pickup icon left the other status effects in place and a
-      // pickup moved below its own row was clipped away. The whole native status-effect row moves instead,
-      // following the bar, plus the pickup offsets. It sits at the canvas top, and a panel drawn above its
-      // parent's top edge is never shown, so it never moves up past its native place.
+      // The whole native status-effect row moves with the bar (a single icon moved below its row is clipped). A panel above
+      // its parent's top edge is never shown, so it never moves up past its native place.
       var effectsX = side.barOffsetX + (config.shared.pickupTimersEnabled ? config.shared.pickupOffsetX : 0);
       // Relative to the default bar offset (schema barOffsetY -3.8), so the default look leaves the row in place.
       var effectsY = side.barOffsetY - DEFAULT_BAR_OFFSET_Y + (config.shared.pickupTimersEnabled ? config.shared.pickupOffsetY : 0);
@@ -1210,12 +1148,10 @@
       styles.rejuvAnchor = { transform: translation(config.shared.rejuvOffsetX, config.shared.rejuvOffsetY) };
       styles.rejuv = { transform: "rotateZ(" + config.shared.rejuvTilt + "deg)",
         preTransformScale2d: String(Math.round(config.shared.rejuvSize / 24 * 1000000) / 1000000) };
-      // Ticket 50: kill bounty pill under enemy hero bars, kept inside the bar canvas (a panel drawn
-      // outside its parent's rect is never shown). The topbar computes the value; this only places it.
+      // The kill bounty pill stays inside the bar canvas (a panel outside its parent's rect is never shown).
       if (config.shared.killBountyEnabled && input.enemy && Number.isSafeInteger(input.bounty) && input.bounty >= 0) {
         classes.root.HPColorsV3KillBounty = true;
-        // Size scales the whole pill by ui-scale (laid out again, so the number stays sharp), growing down from
-        // its top centre; the canvas clamps grow with it. Tilt turns the pill about its own centre.
+        // Size scales the pill by ui-scale (stays sharp), growing down from its top centre; tilt is about its centre.
         var bountyScale = config.shared.killBountySize / 17;
         var bountyX = clamp(side.barOffsetX + config.shared.killBountyOffsetX, 34 * bountyScale - w / 2, w / 2 - 34 * bountyScale);
         var bountyY = clamp(cy + side.barOffsetY + g.primary.height * sy / 2 + 3 + config.shared.killBountyOffsetY, 0, h - 24 * bountyScale);
@@ -1226,13 +1162,10 @@
         texts.bountyValue = String(input.bounty).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
       }
       if (config.shared.pickupTimersEnabled) {
-        // Pickups keep the game's status-effect size (user, 2026-11-02: "same size as the status effects") and the
-        // row's own gaps (user, 2026-11-02: the status effects on the health bar should not be separated);
-        // pickupSize and pickupSpacing size only the top-bar pickup icons.
+        // Pickups keep the game's status-effect size and gaps; pickupSize and pickupSpacing size only the top-bar icons.
         styles.pickupBorders = { washColor: "#FFEFD7" };
         styles.pickupInners = (input.pickups || []).map(function (bit) { return { washColor: config.shared[pickupColors[bit]] }; });
-        // Stock CooldownOverlay is blank for pickups. Give it the border artwork as a
-        // full track below the engine-clipped progress ring; the ledger releases every write.
+        // Stock CooldownOverlay is blank for pickups: give it the border art as a full track under the engine-clipped ring.
         styles.pickupTracks = (input.pickups || []).map(function (bit) {
           return { washColor: mix("#000000", config.shared[pickupColors[bit]], 1 - config.shared.pickupBackgroundDarkness / 100).toUpperCase(),
             backgroundImage: 'url("s2r://panorama/images/hud/world_space/status_border.vsvg")',
@@ -1261,7 +1194,7 @@
             icon.backgroundColor = "";
             icon.borderColor = "#FFFFFF";
             icon.washColor = "#FFFFFF";
-          // Inline styles cannot use stylesheet macros (live 6793 threw on "offBlack"): #10130D is offBlack.
+          // Inline styles cannot use stylesheet macros ("offBlack" throws): #10130D is offBlack.
           } else if (colored) icon.washColor = empty ? "#10130D" : chargeColor;
           return icon;
         });
@@ -1276,11 +1209,10 @@
       styles.outline.transform = translation(g.inner.x - thickness, g.inner.y - thickness);
     }
     if (player && side.hpTextVisible) {
-      // Ticket 51: the percent is the bar's health fraction (the bar-color fraction), in an owned label that
-      // follows the adopted number in the row. It waits for a known fraction; until then the number shows.
+      // The percent is the bar's health fraction, in an owned label after the number; until it is known the number shows.
       var hpPercent = healthKnown && (side.hpTextFormat === "both" || side.hpTextFormat === "percent");
       parents.value = hpPercent ? { parent: "row", before: "hpPercent" } : "row";
-      // Ticket 35: an unknown team falls back to the bar colors.
+      // An unknown team falls back to the bar colors.
       var hpTeam = side.hpTextColorMode === "team" && teamColor(config, input.team);
       var hpColor = hpTeam || (side.hpTextColorMode === "custom"
         ? bands(input, config, side, "hpText", side.hpTextTeamHigh && teamColor(config, input.team)) : bandColor);
@@ -1291,7 +1223,7 @@
       var y = clamp(cy + side.barOffsetY - 8 + hpY * sy, 0, Math.max(0, h - row.height));
       styles.anchor = { width: pixels(w), height: pixels(h) };
       styles.row = { horizontalAlign: align === "left" ? "right" : align === "center" ? "center" : "left" };
-      // A row never laid has no extent to clamp; placement waits for its first laid sample (v2).
+      // A row never laid has no extent to clamp; placement waits for its first laid sample.
       if (row.width > 0 && row.height > 0) styles.row.transform = translation(x - q * w, y);
       var hpSize = pulseModifiers ? side.pulseReadoutSize : side.hpTextSize;
       styles.value = { washColor: hpColor, fontFamily: fonts[side.hpTextFont], fontSize: pixels(hpSize),
@@ -1309,8 +1241,7 @@
         classes.root.HPColorsV3HPPercent = true;
         classes.root.HPColorsV3HPPercentOnly = percentOnly;
         texts.hpPercent = (percentOnly ? "" : "/ ") + percentValue + "%";
-        // Same look as the number; the gap after it scales with the font. Tilt turns the whole row instead
-        // of each label, so the two read as one line.
+        // Same look as the number; the gap after it scales with the font. Tilt turns the whole row so both read as one line.
         styles.hpPercent = { washColor: hpColor, fontFamily: styles.value.fontFamily, fontSize: styles.value.fontSize,
           padding: styles.value.padding, marginLeft: pixels((percentOnly ? 0 : Math.round(0.3 * hpSize)) - room), marginRight: pixels(-room) };
         if (styles.value.textShadow) styles.hpPercent.textShadow = styles.value.textShadow;
@@ -1324,35 +1255,34 @@
         }
       }
     } else if (player) {
-      // The original label stays in InfoHealthContainer, retaining native show/fade
-      // rules. Compensate the original compact frame's 65px top and centered width.
+      // The original label stays in InfoHealthContainer (native show/fade); compensate the compact frame's 65px top and
+      // centred width.
       styles.value = { marginTop: "66px", marginRight: pixels((input.friend ? 20 : 10) + (w - 100) / 2) };
     } else if (unitHp && config.shared[unitHp + "HpPositionEnabled"]) {
-      // Unit HP number (neutral camps, objectives): Always show is a root class (world.css keeps unkillable hidden);
-      // a custom spot replaces the stock rotateZ(-3deg) on the unmoved stock label, so offsets 0 and tilt -3
-      // match the stock spot.
+      // Unit HP number: Always show is a root class (world.css keeps unkillable hidden); a custom spot replaces stock
+      // rotateZ(-3deg), so offsets 0 and tilt -3 match stock.
       styles.value = { transform: translation(config.shared[unitHp + "HpOffsetX"], config.shared[unitHp + "HpOffsetY"]) +
         " rotateZ(" + config.shared[unitHp + "HpTilt"] + "deg)" };
     }
     classes.root.HPColorsV3UnitHPAlways = !!unitHp && config.shared[unitHp + "HpTextMode"] === "always";
     var nameRoom = Math.max(2, Math.ceil(side.nameOutline)), nameAlign = side.nameAlign;
     var weight = nameAlign === "left" ? 1 : nameAlign === "center" ? 0.5 : 0;
-    // OLD rows grow up from the bar; the first keeps the native name spot (v2 nameRiseWithPips).
+    // OLD rows grow up from the bar; the first keeps the native name spot.
     var nameOffsetY = side.nameOffsetY - (player && config.shared.nameRiseWithPips && pipRows > 1 ? (pipRows - 1) * PIP_ROW_PX * sy : 0);
     var nameX = anchor(w / 2 + side.nameOffsetX + (2 * weight - 1) * nameRoom, w, g.name.width, weight, true);
     var nameY = clamp(45 + nameOffsetY, 0, Math.max(0, h - g.name.height)) - 45;
-    // Customized names are level by CSS (v2 `.WindowRoot #name`); NAME TILT rotates after the offset.
+    // Customized names are level by CSS (`.WindowRoot #name`); NAME TILT rotates after the offset.
     var nameTilt = config.shared.nameTilt, nameRotation = nameTilt ? "rotateZ(" + nameTilt + "deg)" : "";
     if (player && side.nameVisible && (side.nameAlign !== "center" || side.nameOffsetX || nameOffsetY || nameTilt ||
         side.nameColorEnabled || side.nameSize !== DEFAULT_NAME_SIZE || side.nameOutline !== DEFAULT_NAME_OUTLINE)) {
-      // v2 applyPlayerName: the label box and its text grow the same way (stock #name centres both).
+      // The label box and its text grow the same way (stock #name centres both).
       var nameGrowth = nameAlign === "left" ? "right" : nameAlign === "center" ? "center" : "left";
       styles.name = { padding: "2px " + pixels(nameRoom) + " 0px " + pixels(nameRoom), maxWidth: pixels((Number.isFinite(g.name.maxWidth) ? g.name.maxWidth : STOCK_NAME_MAX_WIDTH) + 2 * (nameRoom - 2)),
         horizontalAlign: nameGrowth, textAlign: nameGrowth };
       if (side.nameSize !== DEFAULT_NAME_SIZE) {
         styles.name.fontSize = pixels(side.nameSize); styles.name.maxHeight = pixels(Math.ceil(side.nameSize * 1.5));
       }
-      // A name never laid has no extent to clamp; its translate waits for the first laid sample (v2).
+      // A name never laid has no extent to clamp; its translate waits for the first laid sample.
       if ((nameAlign !== "center" || side.nameOffsetX || nameOffsetY) && g.name.width > 0 && g.name.height > 0)
         styles.name.transform = translation(nameX - weight * w, nameY) + (nameRotation ? " " + nameRotation : "");
       else if (nameRotation) styles.name.transform = nameRotation;
@@ -1369,30 +1299,23 @@
     if (!memo || memo.key !== key) { memo = { key: key, value: plan(input, settings, { showBounds: showBounds }) }; status.plansComputed++; }
     return memo.value;
   }
-  // ====== LEASE: style property table, write-if-changed, restore, claim and apply of the ledger ======
-  // Live 6779: assigning "" fails to parse for some properties (textShadow). Like v2's setStyle,
-  // clear with null; shorthand-backed longhands clear their shorthand and rewrite the siblings.
+  // ==== LEASE: style property table, write-if-changed, restore, claim and apply of the ledger ====
+  // Assigning "" fails to parse for some properties (textShadow): clear with null; shorthand-backed longhands clear
+  // the shorthand and rewrite the siblings.
   var STYLE_ALIASES = {
     margin: ["marginTop", "marginRight", "marginBottom", "marginLeft"],
     font: ["fontFamily", "fontSize", "fontStyle", "fontWeight", "fontStretch"],
     animation: ["animationName", "animationDuration", "animationTimingFunction", "animationDelay",
       "animationIterationCount", "animationDirection", "animationFillMode", "animationFrameTime"],
-    // Live 6779: borderColor is an alias of border; clearing it alone throws (v2 STYLE_ALIAS_GROUPS).
+    // borderColor is an alias of border; clearing it alone throws.
     border: ["borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth",
       "borderTopStyle", "borderRightStyle", "borderBottomStyle", "borderLeftStyle"],
-    // Live 6785: backgroundSize is a layer alias of backgroundImage (panorama.dll: image "combined with
-    // background-position, background-size, background-texture-size and background-repeat"); clearing it
-    // alone threw on the pickup track release (HERO -> UNITS). Reading backgroundImage back returns the
-    // whole layer ("url(...) / 100.0% 100.0% unset unset"), which is not writable, so the layer is cleared
-    // whole and nothing is restored. Owners write the layer together (pickup tracks) or own no image
-    // (stamina icons keep their stylesheet artwork).
+    // backgroundSize is a layer alias of backgroundImage: clearing it alone throws and the read-back is not writable,
+    // so the layer is cleared whole. Owners write the layer together or own no image.
     backgroundImage: [],
   };
-  // Unit bars release to CSS with null; captured non-empty inline values are restored exactly.
-  // v2 NAME_STOCK_ALIGN (live): a null alignment clear left a moved name aligned in game. Stock
-  // #name has no inline alignment and centres both ways, so release writes that value instead.
-  // Live 6782: horizontalAlign is a style alias; clearing it alone throws. The HP row releases to its
-  // stylesheet value (world.css #HPColorsV3ReadoutRow, menu.css .HPC3PreviewReadoutLine; v2 1687-1688).
+  // Released with these, not null: a null clear leaves a moved #name aligned in game; horizontalAlign cannot be cleared
+  // alone, so the HP row gets its stylesheet value (world.css, menu.css).
   var EXPLICIT_STOCK = { name: { horizontalAlign: "center", textAlign: "center" }, row: { horizontalAlign: "right" } };
   function aliasBase(key) {
     if (/^margin(Top|Right|Bottom|Left)$/.test(key)) return "margin";
@@ -1414,14 +1337,8 @@
       throw new Error(String(error && error.message || error) + " (" + key + "=" + JSON.stringify(value) + ")");
     }
   }
-  // ---- BAR STYLE OLD grid (v2 layoutOldPips/fillOldPips/paintOldLayers/syncOldOutline/
-  // syncOldKillMarker), same geometry: 10 boxes per row, first box bottom-left, rows grow up and
-  // more than four rows compress into four rows of height. Each layer holds one row panel per
-  // 1,000 HP with ten static boxes, so a total change rewrites rows, not every box. Fill and
-  // feedback layers clip their rows like the engine clips its own HP layers (stock
-  // #unit_healthbar_lagging keeps its .healthbar_border child inside that clip), so a health
-  // change rewrites only rows whose clip moved. Boxes are renderer-created children of the owned
-  // grid: write-only caches replace the ledger, and the ledger-owned active class shows the grid.
+  // BAR STYLE OLD grid: 10 boxes per row (1,000 HP), rows grow up, over four compress; layers clip rows like the
+  // engine's HP layers. Boxes are our own children: write-only caches replace the ledger.
   var PIP_HP = 100, PIPS_PER_ROW = 10, ROW_HP = 1000, PIP_ROW_PX = 6, PIP_TALL_ROWS = 4, PIP_WIDTH_PERCENT = 8.5;
   var PIP_LAYERS = ["Shield", "Armor", "Healing", "Delta"];
   var EMPTY_CLIP = "rect(0%, 0%, 100%, 0%)";
@@ -1511,8 +1428,7 @@
       put(parts["pip" + name], state.applied[name], "washColor", span.color);
       clip(name, entry, span.left, span.right);
     });
-    // Rims: solid px backers (box ± thickness) under the empty boxes; health never rewrites them.
-    // Row panels carry each row's top/height, so a row-count change rewrites rows only.
+    // Rims are solid px backers (box ± thickness) under the empty boxes; only a row-count change rewrites them.
     var rim = old.outline, outlineKey = rim ? [layout, old.primaryWidth, rim.thickness, rim.opacity, rim.color].join("|") : "off";
     if (state.outline !== outlineKey) {
       put(parts.pipOutline, state.applied.Outline, "visibility", rim ? "visible" : "collapse");
@@ -1556,9 +1472,8 @@
     }
     return writes;
   }
-  // target = { root, parts, ledger, settle, rediscover }: the world bar or the menu preview.
-  // A native setter may change the panel and then throw, so restore() and claim() forget owner.value before each
-  // call: until the call returns, the lease claims no value and the next paint writes again.
+  // target = { root, parts, ledger, settle, rediscover }. A native setter may change the panel then throw, so
+  // restore() and claim() forget owner.value before each call and the next paint writes again.
   function restore(owner) {
     if (owner.key === LEASE_PARENT) {
       if (!valid(owner.stockParent)) return false;
@@ -1582,12 +1497,8 @@
     owner.owned = false;
     return true;
   }
-  // applyTo keeps its working state in module scratch so a paint allocates no per-call closures, entry objects or
-  // lookup maps (it never re-enters: no engine call it makes calls back into a paint). Per ledger the index
-  // panel -> key -> owner persists between calls (applyIndexes); it is rebuilt when the ledger length differs and
-  // dropped (dropIndex) wherever the ledger is spliced. An owner is "wanted by this call" when owner.seen holds
-  // this call's stamp; the stamp base is random so owners shared through root.HPColorsV3StockLedger with an earlier
-  // script instance can never match by accident.
+  // applyTo keeps scratch state at module level (no per-paint allocation; it never re-enters). The ledger index lasts
+  // until the ledger changes; owners are stamped per call from a random base so an older script's never match.
   var applyStamp = 0, applyIndexes = null, applyClean = true, wantCount = 0, wantPanel = null, wantKey = null, wantPart = null, wantValue = null, wantBefore = null;
   var applyWatch = [], appliedWatch = null, applyIndex = null, applyDead = null, classKeys = null, NONE = [];
   function ledgerIndex(list) {
@@ -1614,8 +1525,8 @@
     var keys = applyIndex.get(panel), owner = keys && keys.get(key);
     if (owner) owner.seen = applyStamp;
   }
-  // Existing leases are validated at the carrier check, not once per property per paint. A part that is not in the
-  // ledger and not valid makes the paint "unclean": it is retried on every call, never skipped (see apply).
+  // Leases are validated at the carrier check, not per property per paint; an invalid planned part outside the ledger
+  // makes the paint unclean, so it is retried.
   function available(panel) {
     if (!panel) return false;
     if (applyIndex.has(panel)) return true;
@@ -1628,10 +1539,8 @@
     if (styles === undefined || styles === null) Object.keys(styles);
     for (var key in styles) want(panel, key, part, styles[key]);
   }
-  // Live 6782: the engine deletes panels we lease (UnitHealthbarLines children when the bar
-  // total drops, as a barrier is hit or expires) and every native call on them then throws
-  // "Underlying panel is deleted!". A dead panel has nothing to restore: drop its leases, keep
-  // the rest of this apply, and rediscover parts next tick. Live-panel failures still throw.
+  // The engine deletes leased panels (UnitHealthbarLines children as the bar total drops) and calls on them throw:
+  // drop their leases and rediscover next tick. Live-panel failures still throw.
   function panelName(panel) {
     try { return panel.id || "(anonymous)"; } catch (error) { return "(unreadable)"; }
   }
@@ -1667,8 +1576,7 @@
         owner.stockClass = panel.BHasClass(key.slice(LEASE_CLASS.length));
       } else {
         var captured = panel.style[key], explicit = EXPLICIT_STOCK[part];
-        // Live 6785: a panel with inline layer longhands reads backgroundImage back as the whole layer
-        // ("url( ... )  / 100.0% 100.0% unset unset"); only the image part is writable.
+        // A panel with inline layer longhands reads backgroundImage back as the whole layer; only the image is writable.
         if (key === "backgroundImage" && typeof captured === "string") captured = captured.replace(/\s+\/\s.*$/, "");
         owner.captured = captured !== undefined && captured !== null && captured !== "";
         owner.stock = owner.captured ? captured : "";
@@ -1753,28 +1661,8 @@
     }
     return writes;
   }
-  // stateVersion: one counter that says "everything the world's applyTo reads besides the plan has not changed since the
-  // last clean apply". apply() skips an apply of the plan it already applied cleanly while the counter is unchanged.
-  // Every bump site (a bump after the last apply and before the next one is all that matters, so a site bumps once per
-  // function, anywhere in it):
-  //   cache panel parts written:    discover (new cache + its late parts), reconcileLines (lines, lineChildren),
-  //                                 reconcileAccessories, reconcileNativeIndicators (anchors, native rows), reconcilePickups
-  //                                 (effects, pickup arrays), keepStamina (stamina container/icons/pips), ultimateArtwork
-  //                                 and bountyParts (runtime panels), resetCache and the teardown catch (cache dropped)
-  //   ledger changed outside apply: checkCarriers splice, prune and claim's push (inside apply, before it is recorded),
-  //                                 start() ledger re-adoption, teardown
-  //   other inputs:                 start()/teardown (root, ledger, settings), onConfig (settings, epoch, revision,
-  //                                 showBounds), setTimerFacts (timer facts; also a new plan object), invalidate
-  //                                 ("facts" and "painted" scopes: any drop of the cached facts / memo)
-  // Not bumped, on purpose: cache fields that are plain values and reach the plan only through facts (levelNumber,
-  // nativeLineCount, staminaGate/Shown/LowOn/Checked/Stale, ultimateAngle, bounty): they change the plan object, which
-  // is part of the key. A plan identical to the applied one with the same panels and ledger changes nothing, because
-  // owners are compared with their own record (owner.value / textWrites), never with engine reads: the idle paint
-  // makes no engine call to detect drift, so skipping it hides no repair. Owner state changes only inside applyTo,
-  // and any other plan applied in between replaces appliedPlan. A paint that threw, dropped a dead panel, met an
-  // invalid planned part or an invalid text panel is not recorded, so it is retried exactly as before.
-  // Panels the paint found valid without a ledger owner (a parent or before target nobody styles): the old paint
-  // re-read IsValid on them every time and released the lease when one died, so the skip re-reads them too.
+  // stateVersion covers what applyTo reads besides the plan: bump it on panel cache, ledger, root or settings changes
+  // (plain facts change the plan object). Unclean paints are not recorded; ownerless panels are re-read before a skip.
   function recordWatch() {
     appliedWatch = null;
     for (var i = 0; i < applyWatch.length; i++) {
@@ -1856,11 +1744,11 @@
       if (kind.kind === "player" && settings.shared.ultimateTimerEnabled && cache.ultimateAngle !== null &&
           (!valid(cache.ultimateOverlay) || !valid(cache.ultimateDark) || !valid(cache.ultimateFill))) ultimateArtwork(cache, WORLD_PREFIX);
       if (kind.kind === "player" && settings.shared.killBountyEnabled && cache.bounty !== null && !cache.bountyLooked) bountyParts(cache);
-      // Only health/layer and bound-row extent signatures run at 0.15s. Geometry
-      // refreshes at 1.5s, plus one settling sample after a layout-changing write.
+      // Only health/layer and bound-row extent signatures run at 0.15s; geometry refreshes at 1.5s, plus one settling
+      // sample after a layout write.
       if (!geometry || settleGeometry || force || Date.now() - lastGeometry >= GEOMETRY_MS) sampleGeometry();
-      // Low stamina follows the bar: every 0.15 s tick while active; while idle every other tick (0.3 s),
-      // stretched for more than six charges so idle reads stay at the six-charge rate (10 charges: 0.6 s).
+      // Low stamina follows the bar: every 0.15 s tick while active; idle every other tick, stretched past six charges to
+      // the six-charge read rate.
       if (cache.stamina && staminaLow(kind, settings) && (status.state !== "idle" ||
           ++staminaIdleTicks % Math.max(2, Math.ceil((cache.staminaPips.length + 1) / STAMINA_IDLE_CHARGES)) === 0)) sampleStamina();
       var input = probe(), changed = input.signature !== lastProbe, configKey = epoch + "|" + revision, probed = input.signature;
@@ -1868,8 +1756,7 @@
         // probe() already signed the input; only a changed layer visibility needs a new signature.
         if (refreshLayerVisibility(input, cache)) signProbe(input);
         changed = input.signature !== lastProbe; probed = input.signature;
-        // Like v2's layoutOld, the OLD line total and feedback layers are read on paints only:
-        // the 0.15s idle probe stays fill/shield/barrier, which every total or feedback change moves.
+        // The OLD line total and feedback layers are read on paints only: any change to them moves the idle probe too.
         if (oldWanted(settings, kind)) { input.old = oldSignal(cache); refreshLayerVisibility(input, cache, ["healing", "delta"]); signProbe(input); }
         var current = facts(input); apply(memoisedPlan(current)); status.fullPaints++;
         // HPV3_DEBUG var debugSide = kind.kind === "player" && settings.side[kind.side], debugWanted = !!debugSide && staminaWanted(kind, settings), debugFilled = current.stamina.filter(function (empty) { return !empty; }).length, debugLow = debugWanted && staminaLow(kind, settings) && current.stamina.length > 0 && debugFilled <= debugSide.staminaLowThreshold;
@@ -1901,8 +1788,7 @@
   }
   function onConfig(raw) {
     if (!running || typeof raw !== "string") return;
-    // The config publisher owns this canonical envelope header. Other modules
-    // receive opaque messages, even when a player name contains the config magic.
+    // The config publisher owns this envelope header; other messages stay opaque even if a player name has the magic.
     if (!(headerRe || (headerRe = new RegExp('^\\s*\\{\\s*"magic"\\s*:\\s*"' + MAGIC + '"\\s*[,}]'))).test(raw)) {
       // The validity read waits until a config message needs state; the timers subscriber ignores a dead panel itself.
       if ($.HPColorsV3Bridge) $.HPColorsV3Bridge.emit(raw);
@@ -1935,10 +1821,8 @@
       requestFailures = sent ? 0 : requestFailures + 1; requestConfig(token);
     });
   }
-  // Teardown order (also the first step of start()): stop scheduling (running/generation, tick, request retry, event handler),
-  // release panels (checkCarriers before resetCache so paints are lifted from the live carriers), clear instance state,
-  // report "stopped" to timers, then release the sibling relay. Panel release is guarded: native teardown races must not
-  // prevent cancellation or reinclusion; its catch only clears what resetCache would, without touching panels.
+  // Teardown (also start()'s first step): stop scheduling, release panels (checkCarriers before resetCache), report
+  // "stopped", release the relay. Release is guarded so teardown races cannot block cancellation.
   function teardown() {
     running = false; generation++; stateVersion++;
     cancelTick();
@@ -1971,14 +1855,9 @@
     // HPV3_DEBUG $.Msg("[HPV3] renderer boot " + $.HPColorsV3WorldSettings.version);
     tick(generation, true); requestConfig(generation);
   }
-  // ====== PREVIEW: the menu painter over the same chain ======
-  // Menu preview: the world's classify -> facts -> plan -> apply chain over a caller-owned part map
-  // and ledger. It reads no world state, schedules nothing and registers no listener.
-  // parts: the part-table keys the caller's own tree supplies (plus pickupContainer / pickupSamples). sample: what a fixed sample
-  // pretends, so the world rules carry no preview numbers: { idPrefix: id prefix of the runtime panels it creates, ultimateAngle:
-  // angle of the ultimate timer, bounty: kill bounty shown, mirror: part key that copies the fill's plan }.
-  // paint() returns { facts, plan, writes, settle, painted, reason }: painted = the plan styled something; reason = off (master off
-  // or no config) | unlaid (no layout yet) | painted | unstyled (laid, nothing to write).
+  // ==== PREVIEW: the menu painter over the same chain; no world state, timers or listeners ====
+  // parts: keys the caller supplies; sample: { idPrefix, ultimateAngle, bounty, mirror }. paint() returns { facts,
+  // plan, writes, settle, painted, reason: off | unlaid | painted | unstyled }.
   function createPainter(canvas, parts, sample) {
     var target = { root: canvas, parts: parts, ledger: [], settle: false, rediscover: false };
     sample = sample || { idPrefix: "", ultimateAngle: null, bounty: null, mirror: "" };
@@ -2003,7 +1882,7 @@
         Object.keys(pickups).forEach(function (key) { parts[key] = pickups[key]; });
         parts.ultimateAngle = carrier.eligible && carrier.kind === "player" && config.shared.ultimateTimerEnabled ? sample.ultimateAngle : null;
         if (parts.ultimateAngle !== null) ultimateArtwork(parts, sample.idPrefix);
-        // Ticket 50: the sample's fixed bounty (a solo kill at 16:00 without comeback); enemy samples only (plan).
+        // The sample's fixed bounty (a solo kill at 16:00, no comeback); enemy samples only.
         parts.bounty = carrier.eligible && carrier.kind === "player" && config.shared.killBountyEnabled ? sample.bounty : null;
         var input = probeInput(parts, geometryOf(canvas, parts));
         if (oldWanted(config, carrier)) input.old = oldSignal(parts);
@@ -2036,8 +1915,7 @@
     },
     refreshPickups: reconcilePickups, barFacts: barFacts,
     setTimerFacts: setTimerFacts,
-    // parts / statusScales / pickupKinds are built on first read (the menu preview); world bars never build them (see PART REGISTRY).
-    // defaults is read by tests only.
+    // parts / statusScales / pickupKinds are built on first read (menu preview only); defaults is read by tests only.
     statusLabels: STATUS_LABELS, labelAtDefault: labelAtDefault,
     get parts() { return publishedPartTable(); }, get statusScales() { return publishedScaleTable(); }, get pickupKinds() { return publishedPickupTable(); },
     get defaults() { return schemaDefaults(); } };

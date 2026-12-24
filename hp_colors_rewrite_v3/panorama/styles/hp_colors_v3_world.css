@@ -39,10 +39,8 @@
 	animation-timing-function: ease-out;
 }
 
-/* SHAKE STRENGTH and DAMAGE SHAKE (v2 unit_status_v2.css:1638-1686): one owned root class swaps the
-   motion frame's keyframes; strength 3 keeps the native wiggle. These stay before the objective rules below
-   (equal specificity, later wins), so a late building or boss class stops the shake. Only hero bars use the
-   motion frame; unit bars keep the native status and its stock damage motion. */
+/* SHAKE STRENGTH / DAMAGE SHAKE: one root class swaps the motion frame's keyframes (3 = native). Kept before the
+   objective rules (equal specificity, later wins) so building and boss classes stop it. */
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3MotionFrame,
 .active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3MotionFrame
 {
@@ -103,7 +101,7 @@
 	animation-name: none;
 }
 
-/* Stock active_damage_wiggle (vendor/unit_status_v2.css:73-89) at 1-10 degrees, as v2's hpv2_shake_N. */
+/* Stock active_damage_wiggle at 1-10 degrees. */
 @keyframes 'HPColorsV3Shake1'
 {
 	0%
@@ -248,13 +246,10 @@
 	}
 }
 
-/* Stock vendor/unit_status_v2.css:67-70 suppresses boss/building damage motion;
-   v2 unit_status_v2.css:1832-1844 includes all nine kinds on the full motion frame. The engine can put
-   the kind and damage classes on WindowRoot itself, so every root-local and mixed placement is listed too;
-   all of them follow the strength rules at equal specificity, so a late kind class stops any shake at once. */
-/* Since 2026-10-29 only hero bars use the motion frame (unit bars keep the native status), so these rules guard a
-   recycled hero panel that gains a kind class before the next classification. */
-/* Live 6782: Panorama rejects one 37-selector rule ("Failed to parse selector"); keep each rule small (stock uses <= 10). */
+/* Buildings and bosses suppress damage motion on every root-local and mixed placement of the kind class (the
+   engine can set it on WindowRoot), at equal specificity so a late class stops it. */
+/* Only hero bars use the motion frame; these rules guard a recycled hero panel that gains a kind class early. */
+/* Panorama rejects one 37-selector rule ("Failed to parse selector"); keep each rule at <= 10 selectors. */
 .boss_barracks.active_damage .WindowRoot.HPColorsV3Core #HPColorsV3MotionFrame,
 .boss_barracks.active_damage.WindowRoot.HPColorsV3Core #HPColorsV3MotionFrame,
 .active_damage .boss_barracks.WindowRoot.HPColorsV3Core #HPColorsV3MotionFrame,
@@ -383,9 +378,7 @@
 	background-color: #10130D;
 }
 
-/* SHOW BOUNDS (ticket 22, v2 #HPV2CanvasBounds): a full-canvas rim outside the motion frame,
-   collapsed (not laid out) until the owned root class asks for it. Border precedent:
-   vendor/unit_status_v2.css 1438; visibility/z-index/ignore-parent-flow as #HPColorsV3BarOutline. */
+/* SHOW BOUNDS: a full-canvas rim outside the motion frame, not laid out until the owned root class asks. */
 .WindowRoot #HPColorsV3CanvasBounds
 {
 	width: 100%;
@@ -400,8 +393,7 @@
 	visibility: visible;
 }
 
-/* These rules disappear with the native parent restoration. Keeping otherwise
-   unspecified platform defaults out of inline ownership avoids guessed clears. */
+/* Unspecified platform defaults stay out of inline ownership (no guessed clears): native restore drops these rules. */
 .WindowRoot #HPColorsV3MotionFrame #UnitStatus,
 .WindowRoot #HPColorsV3MotionFrame #UnitHealthbarsContainer,
 .WindowRoot #HPColorsV3MotionFrame #UnitHealthbar,
@@ -416,9 +408,8 @@
 	height: fit-children;
 }
 
-/* Customized hero names are level like v2 (unit_status_v2.css:2423); stock precedent .neutral_vault #name
-   (vendor/unit_status_v2.css:963-967). NAME TILT writes an inline rotation; release returns the stock -4deg.
-   Unit bars (no HPColorsV3Layout) keep the stock name and layout. */
+/* Customized hero names are level; NAME TILT writes an inline rotation, release returns stock -4deg. Unit bars
+   keep the stock name. */
 .WindowRoot.HPColorsV3Core.HPColorsV3Layout #name
 {
 	transform: none;
@@ -455,8 +446,8 @@
 	100% { brightness: 1; }
 }
 
-/* Static geometry and dynamic native-state overrides must never become inline
-   stock fallbacks. Values that vary with settings remain ledger-owned inline. */
+/* Static geometry and native-state overrides never become inline fallbacks; only setting-dependent values are
+   ledger-owned inline. */
 .WindowRoot.HPColorsV3Core #HPColorsV3MotionFrame #UnitStatus
 {
 	width: 100%;
@@ -508,8 +499,7 @@
 {
 	visibility: collapse;
 }
-/* Ticket 51: owned HP percent label after the adopted number, in the stock number's look (vendor
-   #UnitHealthbarValue: bold, offWhite, offBlack outline); the renderer writes font, size, color and outline. */
+/* HP percent label after the number in the stock number's look; the renderer writes font, size, color and outline. */
 .WindowRoot #HPColorsV3HPPercent
 {
 	font-weight: bold;
@@ -532,8 +522,8 @@
 {
 	visibility: collapse;
 }
-/* Neutral camp / objective HP number Always show (user, 2026-10-29): stock shows it only after local damage
-   (vendor opacity 0, visibility from ShowHealthValue); unkillable keeps the stock hide. */
+/* Neutral camp / objective HP number Always show (stock shows it only after local damage); unkillable keeps
+   the stock hide. */
 .WindowRoot.HPColorsV3Core.HPColorsV3UnitHPAlways #UnitHealthbarValue
 {
 	visibility: visible;
@@ -585,7 +575,7 @@
 	visibility: visible;
 }
 
-/* v2 level geometry and engine binding; absent from stock, collapsed on release. */
+/* Level geometry and engine binding; absent from stock, collapsed on release. */
 .WindowRoot #HPColorsV3Level,
 .HPC3PreviewLevel
 {
@@ -649,7 +639,7 @@
 {
 	background-color: #000000;
 }
-/* Live 6782: keep each rule at <= 10 selectors (a 37-selector list failed to parse in game). */
+/* Keep each rule at <= 10 selectors (longer lists fail to parse). */
 .HPColorsV3Core .HPColorsV3StaminaCircle .PipEmpty .StaminaPipIcon,
 .HPColorsV3Core .HPColorsV3StaminaCircle .StaminaRecentlyUsed .StaminaPipIcon,
 .HPColorsV3Core .HPColorsV3StaminaCircle .StaminaRecentlyDepleted .StaminaPipIcon,
@@ -660,8 +650,8 @@
 	background-color: #000000;
 }
 
-/* v2 pulse: brightness on fill/native number, opacity on the color overlay.
-   Only threshold/config transitions write classes/duration; CSS owns animation. */
+/* Pulse: brightness on fill/native number, opacity on the overlay. Only threshold/config transitions write
+   classes; CSS owns animation. */
 .HPColorsV3Core .HPColorsV3Pulse
 {
 	animation-name: HPColorsV3PulseMedium;
@@ -713,7 +703,7 @@
 .WindowRoot #KillStreakIndicator.HPColorsV3KillStreakAdopted,
 .HPC3PreviewKillStreak.HPColorsV3KillStreakAdopted
 {
-	/* 32x45 flame behind the 20x20 badge: centred would be top -12.5; sit 7.5px higher (user, 2026-10-14). */
+	/* 32x45 flame behind the 20x20 badge: centred would be top -12.5; it sits 7.5px higher. */
 	margin: -20px 0px 0px 0px;
 	horizontal-align: center;
 	vertical-align: top;
@@ -729,8 +719,7 @@
 	overflow: noclip;
 }
 
-/* Kill bounty (ticket 50): a full-canvas anchor the renderer translates; the pill copies the stock neutral
-   camp bounty (#NeutralBounty: offBlack pill, shardColor icon_soul, numericOracle) at its 70% scale. */
+/* Kill bounty pill: a full-canvas anchor the renderer translates; the stock #NeutralBounty look at 70% scale. */
 .HPColorsV3BountyAnchor
 {
 	width: 100%;
@@ -790,11 +779,8 @@
 .HPColorsV3UltimateOverlay { visibility: collapse; z-index: 1; }
 .HPColorsV3UltimateArtwork { brightness: 2; }
 
-/* BAR STYLE V2 (v2 unit_status_v2.css 1951-2018): the generated stock sheet deletes the three
-   stock masks; owned root classes restore exactly those (vendor/unit_status_v2.css 263, 325, 351).
-   Live 6782: opacity-mask: none does not cancel a mask, so the outlined primary container is never
-   given one: HPColorsV3BarMaskPrimary is planned only while V2 is on and the outline is off, and
-   the outline backer takes the slanted shape instead. The shield container is always masked. */
+/* BAR STYLE V2: root classes restore the three stock masks. opacity-mask: none cannot cancel a mask, so an
+   outlined primary container never gets one (the backer takes the shape); the shield is always masked. */
 .WindowRoot.HPColorsV3BarMask #UnitShieldbar,
 .WindowRoot.HPColorsV3BarMaskPrimary #UnitHealthbar,
 .WindowRoot.HPColorsV3BarMask #UnitHealthbarInner,
@@ -804,8 +790,7 @@
 	opacity-mask: url("s2r://panorama/images/hud/healthbar/healthbar_backer_horiz_mask_flipped.vsvg");
 }
 
-/* BAR STYLE OLD (v2 unit_status_v2.css 2020-2141). Without a line-derived total (fallback) the
-   engine lines become 250-HP gaps over the 69x12 fill box (stock #UnitHealthbarInner geometry). */
+/* BAR STYLE OLD without a line total (fallback): engine lines become 250-HP gaps over the 69x12 fill box. */
 .WindowRoot.HPColorsV3BarOld #UnitHealthbar #UnitHealthbarInner
 {
 	background-color: #182123;
@@ -836,8 +821,7 @@
 {
 	width: 2px;
 }
-/* Boxes: the native bar, lines and kill marker stay measurable at opacity 0 (fill clip and
-   line positions remain the health/total signals); the deferred layer has no OLD look. */
+/* Boxes: bar, lines and kill marker stay measurable at opacity 0 (health/total signals); deferred has no OLD look. */
 .WindowRoot.HPColorsV3BarOld.HPColorsV3BarPips #UnitHealthbar
 {
 	overflow: noclip;
@@ -858,7 +842,7 @@
 {
 	visibility: collapse;
 }
-/* Only the current primary's grid carries the ledger-owned active class (audit 19). */
+/* Only the current primary's grid carries the ledger-owned active class. */
 .WindowRoot.HPColorsV3BarOld.HPColorsV3BarPips #UnitHealthbar #HPColorsV3PipGrid.HPColorsV3PipGridActive,
 #HPColorsPreviewCanvas.HPColorsV3BarOld.HPColorsV3BarPips #HPColorsPreviewBar #HPColorsPreviewPipGrid.HPColorsV3PipGridActive
 {
@@ -882,8 +866,8 @@
 	height: 100%;
 	overflow: noclip;
 }
-/* One row panel per 1,000 HP; the renderer writes row position/height (and clip on fill and
-   feedback rows). Boxes keep their column; widths are written only for the empty layer. */
+/* One row panel per 1,000 HP (the renderer writes position, height, clip); boxes keep their column and only the
+   empty layer gets widths. */
 .HPColorsV3PipRow
 {
 	width: 100%;
@@ -898,7 +882,6 @@
 {
 	height: 100%;
 }
-/* Radius precedent: vendor/unit_status_v2.css 1434/1506. */
 .HPColorsV3Pip,
 .HPColorsV3PipOutlineBox
 {
@@ -924,9 +907,8 @@
 {
 	visibility: collapse;
 }
-/* Ticket 52: the menu preview's sample of an enlarged status effect. The world rules are in
-   hp_colors_v3_status.css, which only the shipped status layout includes; these mirror them for the menu
-   preview's own sample icon, which the menu layout builds. */
+/* The menu preview's enlarged status-effect sample; mirrors hp_colors_v3_status.css, which only the shipped status
+   layout includes. */
 /* A: Fixation */
 #HPColorsPreviewCanvas.HPColorsV3FxA110 .fixated
 {

@@ -12,22 +12,15 @@
   // The text for a save over RECORD.maxChars; storage reads it from here at call time.
   var SAVE_TOO_LARGE = "Save exceeds 192,000 characters; remove some presets";
   var RESERVED_PRESET_ID = RECORD.reservedPresetId, importSerial = 0;
-  // A default change increments the generated recordVersion and adds an
-  // ordered step here: preserve the old value for each absent changed slot.
-  // Changed-default slots are explicitly emitted by every subsequent version,
-  // including when equal to the new default. defaultChanges stores slot ids,
-  // not a second default-value baseline, so older readers can project them.
-  // No frozen second baseline is kept.
-  // Slot-only additions adopt shipped defaults; changed defaults still require
-  // an explicit upgrade step preserving absent old values.
+  // A default change bumps recordVersion and adds an upgrade step keeping the old value of absent slots; changed
+  // defaults are then always emitted. Slot-only additions adopt the shipped default.
   var UPGRADE_STEPS = {};
   contract().slotAdditions.forEach(function (change) {
     if (!contract().defaultChanges.some(function (defaults) { return defaults.version === change.version; }))
       UPGRADE_STEPS[change.version] = function (record) { return record; };
   });
-  // Deep copy of plain JSON data without the text round trip (what JSON.parse(JSON.stringify(x)) gives: undefined/
-  // function keys dropped, non-finite numbers null, -0 as 0, an own "__proto__" key kept as an own key).
-  // The prototypes JSON.parse hands out (they differ from this script's own only when JSON is another realm's).
+  // Deep copy equal to JSON.parse(JSON.stringify(x)) without the text round trip. OBJECT_PROTO/ARRAY_PROTO are the
+  // prototypes JSON.parse hands out (they differ only when JSON is another realm's).
   var OBJECT_PROTO = Object.getPrototypeOf(JSON.parse("{}")), ARRAY_PROTO = Object.getPrototypeOf(JSON.parse("[]"));
   var LITERAL_OBJECT = Object.getPrototypeOf({}), LITERAL_ARRAY = Object.getPrototypeOf([]);
   function jsonSkipped(item) { var kind = typeof item; return kind === "undefined" || kind === "function" || kind === "symbol"; }
@@ -50,15 +43,14 @@
     }
     return out;
   }
-  // A top-level value JSON cannot hold (undefined, a function) still takes the text path, which throws as before.
+  // A top-level value JSON cannot hold (undefined, a function) takes the text path, which throws.
   function clone(value) {
     if (jsonSkipped(value)) return JSON.parse(JSON.stringify(value));
-    // Data nested deeper than the recursion allows: the text round trip decides, exactly as before this copy existed.
+    // Too deep to recurse: the text round trip decides.
     try { return copyJson(value); } catch (error) { if (error instanceof RangeError) return JSON.parse(JSON.stringify(value)); throw error; }
   }
   function contract() { return $.HPColorsV3Settings; }
-  // Slot and control lookups, built once per contract table (first match wins, like the scans they replace):
-  // a sparse encode of a 128-preset library otherwise ran over two million control predicates.
+  // Slot and control lookups, built once per contract table; first match wins.
   var lookups = null;
   function tables() {
     var c = contract();
@@ -80,8 +72,7 @@
     return ("0000000" + hash.toString(16)).slice(-8);
   }
   function encode(text) {
-    // Older JSON engines can leave lone UTF-16 surrogates unescaped. Preserve
-    // them as JSON escapes rather than failing UTF-8 encoding or replacing data.
+    // Older JSON engines can leave lone UTF-16 surrogates unescaped; escape them so UTF-8 encoding cannot fail.
     var safe = [];
     for (var index = 0; index < text.length; index++) {
       var code = text.charCodeAt(index);
@@ -117,7 +108,7 @@
     catch (error) { throw new Error("That code contains invalid text."); }
   }
   function frame(record, tag) {
-    // v6 removes pair brackets on the wire; runtime diffs and v1–5 stay pairs.
+    // v6+ drops the pair brackets on the wire; runtime diffs and v1-5 records stay pairs.
     var wire = clone(record);
     if (wire.v >= COMPACT_FROM) {
       wire.d = [].concat.apply([], wire.d);
@@ -140,9 +131,7 @@
   function sparse(settings) {
     var c = contract();
     if (!c.validate(settings)) throw new Error("Invalid settings");
-    // A scratch copy only so the rounded values below do not write into the caller's settings. Valid settings
-    // hold primitives under every slot, and only the slot values are read or written, so the three maps are
-    // copied one level deep (no JSON round trip per preset).
+    // A scratch copy one level deep (values are primitives), so rounding does not write into the caller's settings.
     settings = { side: { enemy: Object.assign({}, settings.side.enemy), ally: Object.assign({}, settings.side.ally) }, shared: Object.assign({}, settings.shared) };
     var result = [];
     var explicit = Object.create(null);
@@ -195,9 +184,8 @@
     });
     if (!contract().validate(settings)) {
       if (!newer) throw new Error("Invalid settings values");
-      // If old cross-field rules reject a future combination, keep compatible
-      // fields. Revisit deferred values so mutually compatible threshold edits
-      // are not rejected merely because of application order.
+      // If cross-field rules reject a newer combination, keep compatible fields and retry the deferred ones, so threshold
+      // pairs are not rejected by application order.
       settings = clone(contract().defaults);
       var remaining = accepted.slice(), progress = true;
       while (remaining.length && progress) {
@@ -214,9 +202,8 @@
   }
   // A removed setting's slots (record.json retiredSlots) are skipped in older records, never written.
   function retired(slot) { return (contract().retiredSlots || []).indexOf(Number(slot)) >= 0; }
-  // The one verdict on a setting entry (slot id, value), shared by expand, expandRules and the newer-build check:
-  // "ok", "unknown" (no such slot), "retired" (removed slot) or "invalid" (known slot, rejected value).
-  // newer: an unknown slot is then "unknown" without asking retired(). unchecked: skip the value check (the caller validates it).
+  // Verdict on (slot id, value): "ok", "unknown", "retired" or "invalid". newer: unknown slots skip the retired()
+  // check. unchecked: the caller validates the value.
   function classify(id, value, newer, unchecked) {
     var slot = slotById(id);
     if (!slot) return newer ? "unknown" : retired(id) ? "retired" : "unknown";
@@ -289,7 +276,7 @@
         bundle.sourcePresetId = null; bundle.sourceWasMapped = false; changed = true;
       }
     }
-    // A migrated hero-scoped Current can outlive (or never have had) a saved source.
+    // sourceWasMapped may come with a null source, never with a missing one.
     if (bundle.sourceWasMapped && bundle.sourcePresetId === undefined) throw new Error("Invalid preset source");
     if (bundle.heroDefault !== undefined && bundle.heroDefault !== null) {
       if (typeof bundle.heroDefault !== "string") throw new Error("Invalid hero default preset");
@@ -325,7 +312,7 @@
       ids[preset.id] = true;
       var item = metadata(preset, ["settings", "d", "rules", "c"]); item.d = sparse(preset.settings); writeRules(item, preset.rules); record.p.push(item);
     });
-    // NEW-tab dismissals (ticket 36) and the colorblind choice are personal and stay out of shared bundle codes.
+    // newsDismissed and colorblind are personal: they stay out of shared bundle codes.
     var extra = metadata(bundle, sharing ? ["settings", "presets", "rules", "newsDismissed", "colorblind"] : ["settings", "presets", "rules"]);
     if (Object.keys(extra).length) record.b = extra;
     return record;
@@ -399,11 +386,8 @@
     if (/URI malformed|JSON|Unexpected|circular|TypeError/i.test(text)) return "That code or preset bundle could not be read.";
     return text;
   }
-  // A bundle code pasted from another player keeps only the fields this build reads (save-security audit
-  // 2026-11-02, Claude + Claude Fable 5.1): no other data rides along into the save (IMPORT appends its presets,
-  // REPLACE ALL also takes its bundle fields) or into the player's own later exports. Preset names are 1-48
-  // characters, trimmed, like rename and SAVE NEW. The player's own save is read as-is and keeps unknown fields, so a
-  // newer build's data survives an older build's save.
+  // A pasted bundle keeps only the fields this build reads (preset names 1-48, trimmed); nothing else reaches the
+  // save. The player's own save keeps unknown fields, so a newer build's data survives.
   var SHARED_PRESET_KEYS = ["id", "name", "settings", "rules"];
   var SHARED_BUNDLE_KEYS = ["settings", "presets", "rules", "heroPresets", "heroDefault", "sourcePresetId", "sourceWasMapped"];
   function pick(value, keys) {
@@ -442,9 +426,8 @@
     if (code.length > cap) throw new Error(message);
     return { code: code };
   }
-  // Chat and web copies wrap codes in labels, quotes, backticks, trailing punctuation, line breaks or
-  // zero-width characters. Keep only the first code. The HPC3 checksum still rejects real damage. A v2 code
-  // (HPCR2, HPCRP1) is refused with its own message.
+  // Keep only the first code of a chat or web copy (labels, quotes, line breaks, zero-width characters); the HPC3
+  // checksum still rejects damage. A v2 code (HPCR2, HPCRP1) is refused with its own message.
   var V2_CODE = "This is an HP Colors v2 code; v3 cannot read it.";
   function pastedCode(code) {
     if (typeof code !== "string") return code;
@@ -460,7 +443,7 @@
     return framed ? "HPC3." + framed[1].toLowerCase() + "." + framed[2] : text;
   }
   $.HPColorsV3Codec = Object.freeze({
-    RECORD: RECORD, SAVE_TOO_LARGE: SAVE_TOO_LARGE, valuesOf: values,
+    RECORD: RECORD, SAVE_TOO_LARGE: SAVE_TOO_LARGE, valuesOf: values, clone: clone,
     checksum: checksum, upgrade: upgrade,
     errorMessage: errorMessage,
     encodeRecord: function (bundle) { return frame(bundleRecord(bundle), "HPV2S1"); },
@@ -472,8 +455,7 @@
         var result = readRecord(parsed.record, "bundle");
         result.kind = result.newer ? "newer" : "valid"; result.sum = parsed.sum; return result;
       } catch (error) {
-        // A framed future save is not corruption that an older build may
-        // replace, even if the future body cannot be projected at all.
+        // A framed save from a newer build is "newer", not corrupt, so an older build never replaces it.
         return { kind: parsed && parsed.record.v > version() ? "newer" : "corrupt",
           message: errorMessage(error) };
       }
