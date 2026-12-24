@@ -334,7 +334,7 @@
 .HPC3FeedbackStatus { margin-top: 8px; font-size: 16px; }
 /* Copy carrier only: laid out (so it can take focus) but never seen or clicked. */
 .HPC3FeedbackEntry { ignore-parent-flow: true; width: 160px; height: 24px; opacity: 0; }
-/* 6785 live: noclip tiles escape the unscrolled grid's scissor; a solid-white opacity-brush layers it (ENGINE.md clipping). */
+/* 6785 live: noclip tiles escape the unscrolled grid's scissor; a solid-white opacity-brush layers it (docs/ENGINE.md clipping). */
 .HPC3HeroGrid { width: 100%; max-width: 440px; height: 356px; horizontal-align: center; padding: 8px; overflow: squish scroll; flow-children: right-wrap; opacity-brush: gradient(linear, 0% 0%, 0% 100%, from(#ffffff), to(#ffffff)); }
 .HPC3HeroSearch { width: 100%; height: 40px; margin-top: 12px; }
 .HPC3HeroSearch .HPC3PresetName { width: 100%; height: fit-children; padding: 0px 8px 0px 36px; vertical-align: center; }
@@ -789,7 +789,7 @@
 .HPC3AbilitySlot.Unavailable { opacity: 0.45; }
 .HPC3AbilitySlot.Unavailable.Checked { opacity: 0.75; }
 
-/* User-requested stock keyframe copies: ticket 27 round 3 / ENGINE.md.
+/* User-requested stock keyframe copies: ticket 27 round 3 / docs/ENGINE.md.
    Owned transitions remain opacity-only; active state scale is not a transition. */
 .HPC3Dialog.Open .HPC3DialogCard, .HPC3Dialog.Open .HPC3NoticeBg, .HPC3Dialog.Open .HPC3NoticeShadow { animation-name: HPC3HeroNoticeBackgroundTransitionOn; animation-duration: 0.25s; animation-iteration-count: 1; }
 .HPC3DialogCard { opacity-mask: url("s2r://panorama/images/buttons/button_nav_mask_threshold_psd.vtex"); opacity-mask-threshold: 2% 2%; }

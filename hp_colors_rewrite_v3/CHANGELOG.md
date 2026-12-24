@@ -1,0 +1,86 @@
+# Changelog
+
+Player-facing notes, newest first. The version is `settings/record.json` `release`: fixes bump the patch, player-visible features the minor.
+
+## Next release (in development)
+
+- **Removed:** HP Colors v2 saves are no longer brought over. Pasting a v2 code (HPCR2 or HPCRP1) shows "This is an HP Colors v2 code; v3 cannot read it." Codes from the web preset builder are v2 codes, so they no longer import.
+
+## 3.7.4 (2026-12-23)
+
+- Rebuilt for Deadlock 6942; the Escape menu keeps the holiday snowfall.
+- QOLLOCK edition works with the QOLLOCK 4.1.1 22 December hotfix.
+- Fixed: the ShowRank edition builds against ShowRank Barebones 1.1.0 again.
+- Includes 3.7.3, which was never published.
+
+## 3.7.2 (2026-11-30)
+
+- Rebuilt for Deadlock 6889. QOLLOCK edition works with QOLLOCK 4.1.1.
+- Fixed (QOLLOCK): no more stuck "0/m" souls-per-minute labels on the top bar.
+- Fixed: turning off QOLLOCK's Colored Healthbar no longer leaves your health bar with the wrong background.
+
+## 3.7.1 (2026-11-27)
+
+- Rebuilt for Deadlock 6871, keeping the new rejuvenator timer labels and the Low Health tag.
+- QOLLOCK edition works with QOLLOCK 4.1.0; closing the menu lets QOLLOCK's Customize editor close first.
+- Fixed: turning off QOLLOCK's Colored Healthbar no longer removes your own HUD bar color.
+
+## 3.7.0 (2026-11-13)
+
+- **Added:** HP number format: number, number / percent (200 / 10%) or percent, per side.
+- **Added:** size sliders (100 to 250%) for eight stacking status effects above hero bars.
+- Resetting a setting also removes its ability condition; UNDO brings both back.
+- Less work for every health bar and in the menu.
+
+## 3.6.0 (2026-11-02)
+
+- **Added:** kill bounty pill on enemy hero bars, and a deferred damage color (Shiv's Bloodletting, Nurse Harrow's Vapors).
+- **Added:** a "!" beside HP COLORS in the Escape menu when a newer version is out.
+- Edits made while a custom preset is applied are saved into it. A preset you apply yourself now stays.
+- Settings that do nothing are greyed out. Pickup offsets move the whole status-effect row.
+- Pickup size and spacing apply to the top bar only.
+
+## 3.5.0 (2026-10-29)
+
+- **Added:** HP number options for neutral camps and objectives.
+- Customized neutral camps and objectives only change color and keep the game's layout.
+- The COLORBLIND choice is saved. **Removed:** Customize NPC bars.
+
+## 3.4.0 (2026-10-29)
+
+- **Added:** COLORBLIND tab (protanopia, deuteranopia, tritanopia).
+- Settings that need another switch are greyed out, with a tooltip saying which. FEEDBACK moved under the preview.
+- Sharper ultimate badge; tooltips open above the row.
+- Fixed: neutral damage flash color and half-empty OLD bars on neutral camps and objectives (thanks panicpulsenow).
+
+## 3.3.2 (2026-10-25)
+
+- **Added:** FEEDBACK button that copies the author's Discord name.
+- Fixed: the old shield bar no longer hides the heal and damage numbers (thanks Commun4).
+
+## 3.3.1 (2026-10-22)
+
+- Fixed (QOLLOCK): *Your shield bar: Separate (old)* now works.
+
+## 3.3.0 (2026-10-22)
+
+- **Added:** names can take their team's Amber or Sapphire color.
+
+## 3.2.2 (2026-10-21)
+
+- Fixed: Nurse Harrow has her portrait and ability icons in the pickers.
+
+## 3.2.1 (2026-10-21)
+
+- **Added:** NEW tab; team colors; low-stamina color; ally dash charge settings; the old separate shield bar.
+- Level, ultimate, pickup and rejuvenator settings moved to a new ICONS tab.
+- Fixed (QOLLOCK): hero-name titled bars show ultimate progress and pickup rings.
+
+## 3.1.1 (2026-10-18)
+
+- **Added:** update notice with a DOWNLOAD button.
+- Fixed: codes pasted from chat or into the other box import; the preview no longer fails after importing enemy stamina color.
+
+## 3.0.0 (2026-10-17)
+
+- First v3 release: the Escape menu editor with search and live preview, presets per hero, ability conditions, and saves that survive restarts.

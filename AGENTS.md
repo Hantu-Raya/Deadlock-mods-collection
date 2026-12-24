@@ -19,7 +19,7 @@ Read the mod's own `AGENTS.md` before you touch it. For a new mod, or to restruc
 
 | Folder | Pak | Build | Read first |
 | --- | --- | --- | --- |
-| `hp_colors_rewrite_v3/`, `_qollock`, `_showrank` | pak02 | `node hp_colors_rewrite_v3/tools/build.js --project v3\|qollock\|showrank\|all --skip-deploy` | its `AGENTS.md`, `CONTEXT.md` |
+| `hp_colors_rewrite_v3/`, `_qollock`, `_showrank` | pak02 | `node hp_colors_rewrite_v3/tools/build.js --project v3\|qollock\|showrank\|all --skip-deploy` | its `AGENTS.md`, `GLOSSARY.md` |
 | `abilities/` | pak02 to pak05 | `node scripts/build-abilities.js [--only pak03]` | its `AGENTS.md` |
 | `abilities_shiv_fork/` | pak03 | `node abilities_shiv_fork/build.js [stock\|zoom\|swoop]` | its `README.md`; never edits `abilities/` |
 | `old_main_menu/` | pak04 | `build_old_main_menu.ps1 -SkipDeploy` | its `AGENTS.md`, `RESEARCH.md` |

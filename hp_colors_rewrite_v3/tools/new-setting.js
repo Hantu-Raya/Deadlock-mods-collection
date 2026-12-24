@@ -422,9 +422,9 @@ function checklist(result, root, lanes) {
   }
   const doc = name => path.join(root, name);
   add(null, 0, 'implement the setting: renderer/preview read ' + (row.side === 'side-aware' ? 'enemy/ally ' : '') + row.key + ' (tests/renderer.test.js, tests/preview.test.js)');
-  add(doc('MAP.md'), 0, 'changelog: **Added:** under the in-development section (slots ' + slots.join('/') + ', record v' + version + '); `node tools/ticket.js new --map`');
+  add(doc('CHANGELOG.md'), 0, 'changelog: **Added:** under the in-development section (slots ' + slots.join('/') + ', record v' + version + '); `node tools/ticket.js new --changelog`');
   add(doc('issues'), 0, 'ticket: `node tools/ticket.js new --title ...`; SPEC story via `--spec-after <story>`');
-  add(doc('LIVE-VERIFIED.md'), 0, 'record the in-game check once done');
+  add(doc('docs/LIVE-VERIFIED.md'), 0, 'record the in-game check once done');
   add(null, 0, 'run all suites: node --test hp_colors_rewrite_v3/tests/*.test.js, ' + VARIANT_NAMES.map(name => LANES[name].dir + '/tests').join(', '));
   add(null, 0, 'release builds of all three lanes (node hp_colors_rewrite_v3/tools/build.js --project all --skip-deploy)');
   return items;
