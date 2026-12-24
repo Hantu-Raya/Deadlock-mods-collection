@@ -1557,10 +1557,13 @@
     return writes;
   }
   // target = { root, parts, ledger, settle, rediscover }: the world bar or the menu preview.
+  // A native setter may change the panel and then throw, so restore() and claim() forget owner.value before each
+  // call: until the call returns, the lease claims no value and the next paint writes again.
   function restore(owner) {
     if (owner.key === LEASE_PARENT) {
       if (!valid(owner.stockParent)) return false;
       if (owner.owned || owner.value !== owner.stockParent) {
+        owner.value = undefined;
         owner.panel.SetParent(owner.stockParent);
         if (owner.panel.GetParent() !== owner.stockParent) throw new Error("Native parent restoration rejected");
         if (valid(owner.stockNext) && owner.stockNext.GetParent() === owner.stockParent) owner.stockParent.MoveChildBefore(owner.panel, owner.stockNext);
@@ -1569,11 +1572,12 @@
       }
     } else if (owner.key.indexOf(LEASE_CLASS) === 0) {
       if (owner.owned || owner.value !== owner.stockClass) {
+        owner.value = undefined;
         owner.panel.SetHasClass(owner.key.slice(LEASE_CLASS.length), owner.stockClass); owner.value = owner.stockClass;
       }
     } else {
       var value = owner.captured ? owner.stock : "";
-      if (owner.owned || owner.value !== value) { writeStyle(owner.panel, owner.key, value); owner.value = value; }
+      if (owner.owned || owner.value !== value) { owner.value = undefined; writeStyle(owner.panel, owner.key, value); owner.value = value; }
     }
     owner.owned = false;
     return true;
@@ -1677,7 +1681,7 @@
     }
     if (!owner.owned || owner.value !== value || owner.before !== before) {
       // Keep a pending lease even if the native setter mutates and then throws.
-      owner.owned = true;
+      owner.owned = true; owner.value = undefined;
       if (key === LEASE_PARENT) {
         panel.SetParent(value);
         if (panel.GetParent() !== value) throw new Error("Native adoption rejected");

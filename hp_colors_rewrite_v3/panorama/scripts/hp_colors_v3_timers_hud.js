@@ -27,6 +27,8 @@
   // Three uses of the same 24 s: how long a pickup record stays usable (the world republishes every 6 s, so
   // it stays fresh), how much pause history is kept, and how old a record's progress sample may be.
   var RECORD_TTL_MS = 24000, PAUSE_HISTORY_MS = 24000, PROGRESS_AGE_MS = 24000;
+  // A configuration push samples between ticks: a rate over less than one period would divide a native clip step by milliseconds.
+  var ULTIMATE_RATE_MIN_MS = ULTIMATE_SAMPLE_S * 1000;
   var ULT_CORRECTION_DEG = 15; // world extrapolates the same 359.999 ceiling
   // Ultimate snapshot players: [player, angle, rate, hero?]; bounty snapshot players: [player, souls, hero?].
   var ULT_PLAYER = 0, ULT_ANGLE = 1, ULT_RATE = 2, ULT_HERO = 3;
@@ -334,7 +336,8 @@
     paintProgress(row);
   }
   function paintProgress(row) {
-    var now = Date.now(), angles = row.models.map(function (model) { return model ? angleAt(model, now) : null; });
+    // Thousandths of a degree: a float remainder such as -1.1e-16 would be written in exponent notation.
+    var now = Date.now(), angles = row.models.map(function (model) { return model ? Math.round(angleAt(model, now) * 1000) / 1000 : null; });
     if (!paused && row.models.some(function (p, bit) { return p && p.rate > 0 && angles[bit] < 0; })) schedule("progress", PROGRESS_S, progressTick);
     var key = row.mask + ":" + angles.join(":");
     if (row.progressKey === key) return;
@@ -398,8 +401,12 @@
         var unlocked = r.owner.BHasClass("UltimateUnlocked"), ready = unlocked && r.owner.BHasClass("UltimateCooldownReady");
         if (!valid(r.radial)) r.radial = r.ultimate.FindChildTraverse("UltimateStatusBG");
         var angle = !unlocked ? 0 : ready ? 360 : valid(r.radial) ? radial(r.radial.style.clip, 0, 360) : null;
-        var p = r.sample, rate = !paused && unlocked && angle !== null && angle < 360 && p && p.name === n && p.since === since && p.unlocked && p.angle !== null && p.angle < 360 && angle >= p.angle && now > p.at ? Math.round(Math.min(360, (angle - p.angle) * 1000 / (now - p.at)) * 100) / 100 : 0;
-        r.sample = { name: n, angle: angle, at: now, unlocked: unlocked, since: since };
+        var p = r.sample, charging = !paused && unlocked && angle !== null && angle < 360 && p && p.name === n && p.since === since && p.unlocked && p.angle !== null && p.angle < 360 && angle >= p.angle && now >= p.at, rate = 0;
+        if (charging && now - p.at < ULTIMATE_RATE_MIN_MS) rate = p.rate; // Too short to measure: p stays the baseline.
+        else {
+          if (charging) rate = Math.round(Math.min(360, (angle - p.angle) * 1000 / (now - p.at)) * 100) / 100;
+          r.sample = { name: n, angle: angle, at: now, unlocked: unlocked, since: since, rate: rate };
+        }
         if (angle === null) return;
         var state = unlocked ? ready ? 2 : 1 : 0;
         if (heroNames) { players.push([player, angle, rate, hero]); /* [ULT_PLAYER..ULT_HERO] */ states.push([player, hero, state]); }
