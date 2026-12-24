@@ -277,10 +277,9 @@
     if (wire.length) record.c = wire;
   }
   function validateHeroRoutes(bundle, dropMissing) {
-    var ids = Object.create(null), heroes = Object.create(null);
+    var ids = Object.create(null);
     ids[RESERVED_PRESET_ID] = true;
     bundle.presets.forEach(function (preset) { ids[preset.id] = true; });
-    contract().heroes.forEach(function (hero) { heroes[hero.key] = true; });
     var changed = false;
     if (bundle.sourceWasMapped !== undefined && typeof bundle.sourceWasMapped !== "boolean") throw new Error("Invalid preset source");
     if (bundle.sourcePresetId !== undefined && bundle.sourcePresetId !== null) {
@@ -301,9 +300,11 @@
     }
     if (bundle.heroPresets === undefined) return changed;
     if (!bundle.heroPresets || typeof bundle.heroPresets !== "object" || Array.isArray(bundle.heroPresets)) throw new Error("Invalid hero preset map");
+    // Hero keys come from game data, not the record version: a key this build does not know (a newer game's hero,
+    // or one gone from the catalog) is kept as it is. Routing never detects it, so it is never applied.
     Object.keys(bundle.heroPresets).forEach(function (key) {
       var id = bundle.heroPresets[key];
-      if (!heroes[key] || typeof id !== "string") throw new Error("Invalid hero preset reference");
+      if (typeof id !== "string") throw new Error("Invalid hero preset reference");
       if (!ids[id]) {
         if (!dropMissing) throw new Error("Invalid hero preset reference");
         delete bundle.heroPresets[key]; changed = true;

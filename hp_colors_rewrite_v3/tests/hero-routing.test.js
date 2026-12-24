@@ -31,7 +31,10 @@ test('Native hero metadata validates catalog keys and preset references, survive
   assert.equal(next.harness.$.HPColorsV3Store.getBundle().heroDefault, 'baked_default');
   const sharing = m.h.$.HPColorsV3Sharing;
   assert.equal(sharing.importSettingsCode(sharing.exportSettingsCode(m.settings()).code).heroPresets, undefined);
-  for (const metadata of [{ heroPresets: { hero_fake: 'A' } }, { heroPresets: { hero_inferno: 'missing' } }, { heroDefault: 'missing' }, { heroDefault: 1 }, { heroPresets: [] },
+  // A hero key this build does not know (a newer game's hero) is kept, and routing never detects it.
+  const unknown = sharing.exportBundleCode({ settings: m.defaults, presets: m.presets, heroPresets: { hero_fake: 'A' } });
+  assert.deepEqual(copy(sharing.importBundleCode(unknown.code).bundle.heroPresets), { hero_fake: 'A' });
+  for (const metadata of [{ heroPresets: { hero_inferno: 'missing' } }, { heroDefault: 'missing' }, { heroDefault: 1 }, { heroPresets: [] },
     { sourcePresetId: 'missing' }, { sourceWasMapped: 'yes' }, { sourceWasMapped: true }]) {
     const result = sharing.exportBundleCode({ settings: m.defaults, presets: m.presets, ...metadata });
     assert.equal(result.ok, false, JSON.stringify(metadata));

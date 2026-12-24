@@ -599,8 +599,9 @@
     }
     syncAbilitySlots();
   }
-  // Routing waits while a gesture, the colour picker or the condition editor is open; each closer calls resumeHeroRoute().
-  function heroRouteBlocked() { return !!(gesture || picker || conditionDraft); }
+  // Routing waits while a gesture, the colour picker, the condition editor or a confirm dialog is open (a route
+  // would close or retarget it); each closer calls resumeHeroRoute().
+  function heroRouteBlocked() { return !!(gesture || picker || conditionDraft || resetPage !== null || deletePreset || bundleReplacement); }
   function applyHeroRoute(watch, epoch) {
     if (retired || watch !== identity.generation || epoch !== identity.epoch || !publicationResolved) return;
     if (heroRouteBlocked()) { routePending = true; return; }
@@ -1690,14 +1691,18 @@
   function restoreHistory(raw) {
     var state = JSON.parse(raw), bundle = presetBundle(), target = store(), changed = false;
     var ids = bundle.presets.map(function (preset) { return preset.id; }); ids.push(DEFAULT_PRESET_ID);
-    if (state.metadata.heroPresets) Object.keys(state.metadata.heroPresets).forEach(function (hero) {
-      if (ids.indexOf(state.metadata.heroPresets[hero]) < 0) delete state.metadata.heroPresets[hero];
-    });
-    if (state.metadata.heroDefault && ids.indexOf(state.metadata.heroDefault) < 0) state.metadata.heroDefault = null;
-    BUNDLE_UNDO_KEYS.forEach(function (key) {
-      if (JSON.stringify(bundle[key]) !== JSON.stringify(state.metadata[key])) changed = true;
-      if (Object.prototype.hasOwnProperty.call(state.metadata, key)) bundle[key] = state.metadata[key]; else delete bundle[key];
-    });
+    // metadata null (the step across a REPLACE ALL): the current hero routing stays.
+    var routing = state.metadata;
+    if (routing) {
+      if (routing.heroPresets) Object.keys(routing.heroPresets).forEach(function (hero) {
+        if (ids.indexOf(routing.heroPresets[hero]) < 0) delete routing.heroPresets[hero];
+      });
+      if (routing.heroDefault && ids.indexOf(routing.heroDefault) < 0) routing.heroDefault = null;
+      BUNDLE_UNDO_KEYS.forEach(function (key) {
+        if (JSON.stringify(bundle[key]) !== JSON.stringify(routing[key])) changed = true;
+        if (Object.prototype.hasOwnProperty.call(routing, key)) bundle[key] = routing[key]; else delete bundle[key];
+      });
+    }
     if (state.sourcePresetId && ids.indexOf(state.sourcePresetId) < 0) { state.sourcePresetId = ""; state.sourceWasMapped = false; }
     if (state.sourcePresetId || Object.prototype.hasOwnProperty.call(bundle, "sourcePresetId")) {
       if (bundle.sourcePresetId !== (state.sourcePresetId || null) || bundle.sourceWasMapped !== state.sourceWasMapped) changed = true;
@@ -2284,10 +2289,20 @@
         showUpdateWhenIdle(open, result.version, result.downloads);
       });
   }
+  // Every TextEntry of the menu layout carries one of these classes.
+  var TEXT_ENTRY_CLASSES = ["HPC3NumberEntry", "HPC3Hex", "HPC3SearchField", "HPC3PresetName", "HPC3CodeEntry", "HPC3FeedbackEntry"];
+  // A focused field holds typing that is not committed yet: a dialog taking focus would blur and commit it.
+  function textEntryFocused() {
+    return valid(activeRoot) && TEXT_ENTRY_CLASSES.some(function (name) {
+      return activeRoot.FindChildrenWithClassTraverse(name).some(function (entry) {
+        return typeof entry.BHasKeyFocus === "function" && entry.BHasKeyFocus();
+      });
+    });
+  }
   function dialogBusy() {
     if (gesture) return true;
     for (var i = 0; i < DIALOGS.length; i++) if (!DIALOGS[i].quiet && !DIALOGS[i].late && DIALOGS[i].isOpen()) return true;
-    return infoOpen(); // last: its panel lookups run only when no state flag already said busy
+    return infoOpen() || textEntryFocused(); // last: their panel lookups run only when no state flag already said busy
   }
   // Each build opens its own file: the composed QOLLOCK menu keeps QOLLOCK's pinned storage bridge
   // panel and the composed ShowRank menu ShowRank's party bridge. No link for this build: no DOWNLOAD.
@@ -2369,6 +2384,7 @@
     var wasOpen = resetPage !== null;
     resetPage = null;
     leaveDialog("HPColorsResetPageDialog", "HPColorsResetPageButton", wasOpen);
+    resumeHeroRoute();
   }
   function requestReset() {
     closeFor(CLOSES_ON_OPEN.reset);
@@ -2443,6 +2459,8 @@
         valuesFor(next, row)[row.key] = openingColor;
         applySettings(next); notifyStore();
       }
+      // The dropped gesture publish may have held the value that is already back in the menu.
+      else publish();
     },
     done: function () { endGesture(); },
     focusId: function (p) { return p.row.swatchId; }
@@ -2690,6 +2708,7 @@
     var wasOpen = !!deletePreset;
     deletePreset = "";
     leaveDialog("HPColorsPresetDeleteDialog", "HPColorsPresetSelectedDeleteButton", wasOpen);
+    resumeHeroRoute();
   }
   function requestDelete(preset) {
     closeInfo();
@@ -2702,6 +2721,7 @@
     var wasOpen = !!bundleReplacement;
     bundleReplacement = null;
     leaveDialog("HPColorsBundleReplaceDialog", "HPColorsBundleReplaceButton", wasOpen);
+    resumeHeroRoute();
   }
   function requestBundleReplacement() {
     closeInfo();
@@ -2724,6 +2744,8 @@
   }
   function confirmBundleReplacement() {
     if (!bundleReplacement) return;
+    // An edit still open would otherwise record a step naming the replaced library after history is dropped.
+    closeFor(CLOSES_ON_OPEN.editor);
     var next = bundleReplacement, before = historySnapshot(), target = store(), current = presetBundle();
     cancelBundleReplacement();
     // NEW-tab dismissals and the colorblind choice are personal: a replaced bundle keeps this player's.
@@ -2735,7 +2757,12 @@
       if (!target || typeof target.replaceBundle !== "function" || !target.replaceBundle(next)) throw new Error("Bundle replacement refused; nothing changed.");
       sourcePresetId = next.sourcePresetId || ""; sourceWasMapped = next.sourceWasMapped === true;
       syncPresetSelection(presetBundle());
-      record(before);
+      // Steps from before name presets of the replaced library, so they are dropped. The one step left brings
+      // back the previous active settings and rules, attached to no preset, and keeps the new hero routing.
+      var previous = JSON.parse(before);
+      clearHistory();
+      if (JSON.stringify([previous.settings, previous.rules]) !== JSON.stringify([config.settings, config.rules]))
+        record(JSON.stringify({ settings: previous.settings, rules: previous.rules, metadata: null, sourcePresetId: "", sourceWasMapped: false }));
       setCodeStatus("Bundle replaced.", "ok");
     } catch (error) { setCodeStatus(String(error.message || error), "error"); }
   }
@@ -3116,7 +3143,7 @@
       conditionImages = [];
       presetTiles = []; heroTiles = []; librarySignature = ""; selectedName = "";
       bound = Object.create(null);
-      gesture = null; picker = null; conditionDraft = null; resetPage = null; deletePreset = "";
+      gesture = null; picker = null; conditionDraft = null; resetPage = null; deletePreset = ""; bundleReplacement = null;
       nativeHex = null; nativeBound = null;
       ready = false;
       lastMissing = "";

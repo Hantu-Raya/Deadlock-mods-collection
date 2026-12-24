@@ -572,6 +572,8 @@
     var dirtyMetadata = Object.assign(Object.create(null), session.dirtyMetadata || {});
     var orderTouched = session.orderTouched || 0;
     var hydrated = session.hydrated === true;
+    // Ability-condition cells edited before the first load (cell -> edit token); a settings import then supplies all.
+    var preloadRules = Object.assign({}, session.preloadRules || {}), preloadAllRules = session.preloadAllRules || 0;
     var timer = null, inFlight = false, serial = session.serial || 0, retries = 0, retryAt = 0;
     var migrationNotice = session.migrationNotice || "";
     // conflicted: the page refused a commit because the current record changed since load.
@@ -671,6 +673,13 @@
         if (key !== "settings" && key !== "presets" && !same(previousBundle[key], bundle[key])) dirtyMetadata[key] = serial + 1;
       });
       if (!same(order(previousBundle.presets, editedPresets), order(bundle.presets, oldPresets))) orderTouched = serial + 1;
+      if (!hydrated) {
+        var oldRules = previousBundle.rules || {}, newRules = bundle.rules || {};
+        keyUnion(oldRules, newRules).forEach(function (cell) {
+          if (!same(oldRules[cell], newRules[cell])) preloadRules[cell] = serial + 1;
+        });
+        if (mode === "settings") preloadAllRules = serial + 1;
+      }
       var valuesOf = deps.codec.valuesOf;
       deps.settings.slots.forEach(function (slot) {
         var edited = valuesOf(bundle.settings, slot);
@@ -708,11 +717,15 @@
     }
     function mergeDraft(restored) {
       var before = byId(baseline.presets), local = byId(pending.presets), remote = byId(restored.presets), overlaps = [];
+      // Before the first load the baseline is empty, not something the player saw, so conditions merge like
+      // settings: per cell, the player's edit winning on the cells they touched. After it, rules are one
+      // metadata key under the two-writer policy (ADR 0002).
+      var preload = !hydrated;
       Object.keys(dirtyPresets).forEach(function (id) {
         if (!same(remote[id], before[id])) overlaps.push("preset " + id);
       });
       Object.keys(dirtyMetadata).forEach(function (key) {
-        if (!same(restored[key], baseline[key])) overlaps.push("metadata " + key);
+        if (!(preload && key === "rules") && !same(restored[key], baseline[key])) overlaps.push("metadata " + key);
       });
       if (orderTouched && !same(order(baseline.presets, remote), order(restored.presets, before))) overlaps.push("preset order");
       if (overlaps.length) {
@@ -739,13 +752,26 @@
         });
       }
       Object.keys(dirtyMetadata).forEach(function (key) {
+        if (preload && key === "rules") return;
         if (Object.prototype.hasOwnProperty.call(pending, key)) merged[key] = clone(pending[key]);
         else delete merged[key];
       });
+      if (preload && (dirtyMetadata.rules || preloadAllRules)) mergeRuleCells(merged, restored);
       return merged;
+    }
+    function mergeRuleCells(merged, restored) {
+      var local = pending.rules || {}, rules = preloadAllRules ? {} : clone(merged.rules || {});
+      Object.keys(preloadAllRules ? local : preloadRules).forEach(function (cell) {
+        if (local[cell]) rules[cell] = clone(local[cell]); else delete rules[cell];
+      });
+      if (Object.keys(rules).length) merged.rules = rules; else delete merged.rules;
+      // Rules stay an outstanding local edit only while they differ from what was just read.
+      if (same(merged.rules, restored.rules)) delete dirtyMetadata.rules;
+      else dirtyMetadata.rules = dirtyMetadata.rules || preloadAllRules;
     }
     function applyLoaded(bundle, result) {
       hydrated = true;
+      preloadRules = {}; preloadAllRules = 0;
       if (isCallable(opts.onLoad)) opts.onLoad(clone(bundle), result);
     }
     function beginLoad(renew, resetBundle) {
@@ -848,6 +874,7 @@
       snapshot: function () {
         return clone({ pending: pending, serial: serial, touched: touched, baseline: baseline,
           dirtyPresets: dirtyPresets, dirtyMetadata: dirtyMetadata, orderTouched: orderTouched,
+          preloadRules: preloadRules, preloadAllRules: preloadAllRules,
           hydrated: hydrated, resetPending: resetPending, resetMatch: resetMatch, baseMatch: baseMatch, migrationNotice: migrationNotice,
           conflicted: conflicted, conflicts: conflicts, bridge: bridge.snapshot() });
       },
@@ -992,8 +1019,9 @@
     applyPreset: function (preset, automatic, mappedRoute) {
       var bundle = currentBundle(preset.settings);
       bundle.sourcePresetId = preset.id || deps.codec.RECORD.reservedPresetId;
+      // Only heroes this build knows count: a kept unknown key routes nowhere here.
       bundle.sourceWasMapped = automatic === true ? mappedRoute === true :
-        Object.keys(bundle.heroPresets || {}).some(function (hero) { return bundle.heroPresets[hero] === bundle.sourcePresetId; });
+        deps.settings.heroes.some(function (hero) { return (bundle.heroPresets || {})[hero.key] === bundle.sourcePresetId; });
       if (Object.prototype.hasOwnProperty.call(preset,"rules")) bundle.rules = clone(preset.rules); else delete bundle.rules;
       commitBundle(bundle, false);
       menuApi.applyPresetSettings(bundle.settings, bundle.sourcePresetId, automatic === true, bundle.sourceWasMapped, bundle.rules || {});
