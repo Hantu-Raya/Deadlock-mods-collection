@@ -20,7 +20,8 @@ Files are `panorama/scripts/hp_colors_v3_<name>.js`. Each attaches its interface
 | `storage` | Store-page bridge, CAS saving and merge, preset store, update check | `$.HPColorsV3StorageFactory.create`, `$.HPColorsV3Persistence.create`, `$.HPColorsV3Store` (`attach`, `retire`, `commit`, `getBundle`, preset and code actions) |
 | `renderer` | World-bar facts, plan, apply, leases and the paint scheduler | `$.HPColorsV3Renderer` (`facts`, `plan`, `start`, `stop`, `status`, `createPainter`, `onMessage`, `onState`, `refreshPickups`, `barFacts`, `setTimerFacts`) |
 | `preview` | The menu's sample bar, painted by `createPainter` | `$.HPColorsV3Preview` (`attach`, `open`, `close`, `setPage`, `setSide`, `setSettings`, `retire`, `inspect`) |
-| `menu` | The ESC editor, presets, hero routing, ability conditions, own-HUD colour and old shield bar, update notice, config publication | `$.HPColorsMenuBoot`, `$.HPColorsMenuToggle`, `$.HPColorsMenuCancel`, `$.HPColorsMenuIsOpen`, `$.HPColorsMenuPublisher` |
+| `hud` | The player's own bottom-HUD bar: its colour and the old Separate shield bar | `$.HPColorsV3Hud.create({ root, hero })` returns `show(shared)`, `refresh()`, `retire()` |
+| `menu` | The ESC editor, presets, hero routing, ability conditions, update notice, config publication | `$.HPColorsMenuBoot`, `$.HPColorsMenuToggle`, `$.HPColorsMenuCancel`, `$.HPColorsMenuIsOpen`, `$.HPColorsMenuPublisher` |
 | `bridge` | Config relay between world contexts | `$.HPColorsV3Bridge` (`send`, `subscribe`, `emit`, `stop`, `MAGICS`) |
 | `timers_world` | Per-bar pickup and ultimate sampling, facts for the renderer | `$.HPColorsV3Timers.stop` |
 | `timers_hud` | Top-bar discovery, pickup artwork, ultimate and kill-bounty snapshots | Messages only; guards in `$.HPColorsV3TimersAuthority` and `$.HPColorsV3TimerRetirement` |
@@ -34,7 +35,7 @@ Set in `tools/lib/stock-layouts.js` (the relay layout is handwritten).
 
 | Layout | Scripts in order |
 | --- | --- |
-| `hud_escape_menu` | `settings`, `codec`, `storage`, `renderer`, `preview`, `menu` |
+| `hud_escape_menu` | `settings`, `codec`, `storage`, `renderer`, `preview`, `hud`, `menu` |
 | `unit_status_overlay_v2` | `world_settings`, `bridge`, `renderer`, `timers_world`, `world_boot` |
 | `citadel_hud_top_bar` | `world_settings`, `timers_hud` |
 | `hp_colors_v3_relay` | `bridge` |

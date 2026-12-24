@@ -15,6 +15,7 @@
 		<include src="s2r://panorama/scripts/hp_colors_v3_storage.vjs_c" />
 		<include src="s2r://panorama/scripts/hp_colors_v3_renderer.vjs_c" />
 		<include src="s2r://panorama/scripts/hp_colors_v3_preview.vjs_c" />
+		<include src="s2r://panorama/scripts/hp_colors_v3_hud.vjs_c" />
 		<include src="s2r://panorama/scripts/hp_colors_v3_menu.vjs_c" />
 		<include src="s2r://panorama/scripts/showrank_barebones.vjs_c" />
 	</scripts>

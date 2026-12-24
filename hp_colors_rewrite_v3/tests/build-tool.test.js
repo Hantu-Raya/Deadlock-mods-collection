@@ -46,7 +46,7 @@ test('shipped asset list agrees with the include lists of the stock layouts', ()
 
 test('project contracts match the wrappers', () => {
   const root = path.resolve(path.sep, 'r');
-  assert.equal(HPV3_ASSETS.length, 21);
+  assert.equal(HPV3_ASSETS.length, 22);
   const q = projectConfig('qollock', root);
   assert.ok(q.assets.includes('panorama/scripts/hp_colors_v3_qollock_bridge.vjs_c'));
   assert.ok(q.forbidden.includes('ql_') && q.forbidden.includes('panorama/layout/hud.vxml_c'));
