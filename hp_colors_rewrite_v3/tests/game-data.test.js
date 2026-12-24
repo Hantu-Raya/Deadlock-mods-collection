@@ -11,6 +11,8 @@ const vm = require('node:vm');
 const { loadLayout } = require('./boot-layout');
 const { derive, runCommand: gameData } = require('../tools/game-data');
 const { runCommand: generator } = require('../tools/generate');
+const { buildMenu } = require('../tools/menu-layout');
+const { stockLayouts } = require('../tools/lib/stock-layouts');
 const root = path.resolve(__dirname, '..');
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const pin = () => JSON.parse(fs.readFileSync(path.join(root, 'game-data-pin.json'), 'utf8'));
@@ -232,25 +234,34 @@ test('CLI parses top-level KV3 identities only and rejects malformed data, dupli
 });
 
 test('CLI rejects missing or ambiguous stock-layout patch anchors before writing any generated output', t => {
-  const dir = copyData(t);
-  for (const [file, anchors] of [
-    ['vendor/hud_escape_menu.xml', ['citadel_base_styles.vcss', 'hud_escape_menu.vcss', '</styles>',
+  const dir = copyData(t), bad = path.join(dir, 'bad');
+  // Every anchor goes through the patcher the generator runs; only the wiring to the command needs whole runs.
+  const gameData = derive(root), read = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+  const stockIds = new Set([...gameData.menu.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]));
+  const menu = buildMenu(read('settings/schema.json'), null, stockIds, read('settings/record.json').release, read('settings/news.json'));
+  assert.doesNotThrow(() => stockLayouts(gameData, menu));
+  const layouts = [
+    ['vendor/hud_escape_menu.xml', 'menu', ['citadel_base_styles.vcss', 'hud_escape_menu.vcss', '</styles>',
       '<CitadelHudEscapeMenu oncancel="CitadelResumePlaying()">', '<Panel id="EscapeBackground" onactivate="CitadelResumePlaying()" />',
       'id="EscapeButton" action="MenuBack" onactivate="CitadelResumePlaying()"', '<Panel class="SettingsRow">', '</CitadelHudEscapeMenu>']],
-    ['vendor/unit_status_overlay_v2.xml', ['unit_status_v2.vcss', '</styles>']],
-    ['vendor/citadel_hud_top_bar.xml', ['citadel_base_styles.vcss', 'hud_common.vcss', 'citadel_hud_top_bar.vcss', 'unit_status_icons.vcss', '</styles>', '<CitadelHudTopBar hittest="false">']],
-    ['vendor/citadel_status_effect.xml', ['citadel_base_styles.vcss', 'unit_status_icons.vcss', 'citadel_status_effect.vcss', '</styles>']],
-  ]) {
+    ['vendor/unit_status_overlay_v2.xml', 'overlay', ['unit_status_v2.vcss', '</styles>']],
+    ['vendor/citadel_hud_top_bar.xml', 'topbar', ['citadel_base_styles.vcss', 'hud_common.vcss', 'citadel_hud_top_bar.vcss', 'unit_status_icons.vcss', '</styles>', '<CitadelHudTopBar hittest="false">']],
+    ['vendor/citadel_status_effect.xml', 'statusEffect', ['citadel_base_styles.vcss', 'unit_status_icons.vcss', 'citadel_status_effect.vcss', '</styles>']],
+  ];
+  for (const [index, [file, field, anchors]] of layouts.entries()) {
     const original = fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
     for (const anchor of anchors) {
-      for (const text of [original.replace(anchor, 'MISSING_ANCHOR'), original + anchor]) {
-        replacePinned(dir, file, text);
-        const result = generate('--game-data-root', dir, '--output-root', path.join(dir, 'bad'));
-        assert.equal(result.status, 1, file + ' ' + anchor);
-        assert.match(result.stderr, /Stock layout patch anchor/);
-        assert.equal(fs.existsSync(path.join(dir, 'bad')), false);
-      }
+      assert.ok(original.includes(anchor), file + ' has ' + anchor);
+      for (const text of [original.replace(anchor, 'MISSING_ANCHOR'), original + anchor])
+        assert.throws(() => stockLayouts({ ...gameData, [field]: text }, menu), /Stock layout patch anchor/, file + ' ' + anchor);
     }
+    // Whole command, one case per layout: it refuses and writes nothing. The first runs as a real process.
+    replacePinned(dir, file, original + anchors[0]);
+    const args = ['--game-data-root', dir, '--output-root', bad];
+    const result = index ? generate(...args) : spawnSync(process.execPath, [path.join(root, 'tools/generate.js'), ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 1, file);
+    assert.match(result.stderr, /Stock layout patch anchor/);
+    assert.equal(fs.existsSync(bad), false);
     replacePinned(dir, file, original);
   }
 });

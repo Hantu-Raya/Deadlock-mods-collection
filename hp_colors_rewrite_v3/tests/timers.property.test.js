@@ -11,7 +11,7 @@ const test = require('node:test');
 const { latestPublishedConfig } = require('./boot-layout');
 const { setup, evidence } = require('./timers-fixture');
 
-const replay = process.env.HPV3_TIMERS_SEED ? Number(process.env.HPV3_TIMERS_SEED) : null;
+const replay = Number(process.env.PROP_SEED || process.env.HPV3_TIMERS_SEED) || null;
 const seeds = count => replay === null ? Array.from({ length: count }, (_, i) => i + 1) : [replay];
 function random(seed) { // mulberry32
   let state = seed >>> 0;

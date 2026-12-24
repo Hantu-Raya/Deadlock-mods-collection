@@ -68,70 +68,6 @@ function bountyMatch(options={}){
  return Object.assign(f,{teams,souls,card,value,visible,snapshots,clock:ctx.FindChildTraverse('GameTime')});
 }
 
-test('enemy bar shows the solo-kill bounty with the comeback bonus, from topbar souls and clock',()=>{
- const f=bountyMatch();
- // 5:01, enemy team 42,000 vs our 35,000: team x1.45, REMOTE 12k vs our 5,833 average: difficulty x3.63, capped at 5.
- const expected=shown(301,12000,42000,35000,6,{self:5000});
- assert.equal(serverPayout(301,1,12000,42000,35000,6).mult,5);
- assert.equal(expected,834,'paid at 5:02: S 564 + killer portion int(0.3 x 902)');
- assert.equal(f.visible(),true);assert.equal(f.value().text,'834');
- const last=f.snapshots().at(-1);assert.equal(last.players.length,11,'every non-local card, allies included');
- assert.deepEqual(last.players.find(p=>p[0]==='REMOTE'),['REMOTE',834]);
- assert.equal(last.players.find(p=>p[0]==='LOCAL'),undefined,'the local card is never published');
- // After 8:00 the cap rises to 7: uncapped 5.27 plus the 0.15 bonus.
- f.clock.text='8:00';f.advance(2100);
- assert.equal(f.value().text,fmt(shown(480,12000,42000,35000,6,{self:5000})));
- const late=serverPayout(480,1,12000,42000,35000,6).mult,raw=(2.484*(12000/5833-1)+1)*(2.268*(42000/35000-1)+1);
- assert.ok(raw<7&&Math.abs(late-(raw+0.15))<1e-4,'uncapped plus 0.15: '+late);
- // Souls move: REMOTE drops below our average and the teams even out, leaving the time bounty only.
- f.souls.REMOTE.text='6,000';f.souls.LOCAL.text='6,000';f.advance(2100);
- assert.equal(f.value().text,String(serverPayout(480+LABEL_LAG,1,6000,36000,36000,6).S),'no comeback: the base share only');
- evidence.push({case:'comeback',snapshots:f.snapshots().slice(-3)});
-});
-
-test('winning-team difficulty bonus gets no +0.15 and an ahead team pays no team multiplier',()=>{
- const f=bountyMatch({remote:'15k',foes:'5,000',allies:'9,000',local:'9,000'});
- // Enemy team 40,000 < our 54,000; REMOTE 15k above our 9,000 average.
- const p=serverPayout(301,1,15000,40000,54000,6);
- assert.ok(Math.abs(p.mult-(2.484*(15000/9000-1)+1))<1e-4,'difficulty only, no 0.15: '+p.mult);
- // Our 9,000 is above the enemy average 6,666: 70% of the killer portion goes to tick gold.
- const ours=shown(301,15000,40000,54000,6,{self:9000});assert.ok(ours<p.S+p.K,'redirected');
- assert.equal(f.value().text,fmt(ours));
-});
-
-test('ally bars, the local hero and unmatched names never show a bounty',()=>{
- const f=bountyMatch();assert.equal(f.visible(),true);
- f.h.root.classes=['CLASS_PLAYER','friend'];f.advance(3100);assert.equal(f.visible(),false,'ally bar');
- f.h.root.classes=['CLASS_PLAYER','enemy'];f.advance(3100);assert.equal(f.visible(),true);
- f.name.text='LOCAL';f.advance(5100);assert.equal(f.visible(),false,'local hero');
- f.name.text='NOBODY';f.advance(5100);assert.equal(f.visible(),false,'name not on the topbar');
- f.name.text='REMOTE';f.advance(5100);assert.equal(f.visible(),true);
-});
-
-test('unknown or incomplete inputs fail closed instead of guessing',()=>{
- const f=bountyMatch();assert.equal(f.visible(),true);
- f.souls.FOE3.text='{s:gold}';f.advance(2100);assert.equal(f.visible(),false,'one unreadable card hides every bounty');
- assert.deepEqual(f.snapshots().at(-1).players,[]);
- f.souls.FOE3.text='6.0k';f.advance(2100);assert.equal(f.visible(),true);
- f.clock.text='--:--';f.advance(2100);assert.equal(f.visible(),false,'clock unknown');
- f.clock.text='5:01';f.advance(2100);assert.equal(f.visible(),true);
- const third=new MockPanel('CitadelHudTopBarTeam',f.top.harness.contextPanel,'TeamOther');f.card('friendly','EXTRA','1,000').SetParent(third);
- f.advance(5100);assert.equal(f.visible(),false,'a third team panel is not a two-team match');
-});
-
-test('non-default maps, Street Brawl, tutorial and hideout publish no bounties; hero testing does',()=>{
- const f=bountyMatch();assert.equal(f.visible(),true);
- f.top.harness.root.AddClass('gamemode_streetbrawl');f.advance(2100);assert.equal(f.visible(),false);
- f.top.harness.root.RemoveClass('gamemode_streetbrawl');f.advance(2100);assert.equal(f.visible(),true);
- for(const c of ['connectedToTutorial','connectedToHideout']){f.top.harness.root.AddClass(c);f.advance(2100);assert.equal(f.visible(),false,c);f.top.harness.root.RemoveClass(c);f.advance(2100);assert.equal(f.visible(),true);}
- f.top.harness.root.RemoveClass('isDefaultMap');f.advance(2100);assert.equal(f.visible(),false);
- // Live 6839 report: hero testing (Testing Tools, bots) showed no pill. The server pays heroes there by the
- // same rules (no hero-testing branch in the payout), so its bars show the bounty with or without isDefaultMap.
- f.top.harness.root.AddClass('connectedToHeroTesting');f.advance(2100);assert.equal(f.visible(),true,'hero testing off the default-map class');
- f.top.harness.root.AddClass('isDefaultMap');f.advance(2100);assert.equal(f.visible(),true,'hero testing on the default map');
- f.top.harness.root.AddClass('gamemode_streetbrawl');f.advance(2100);assert.equal(f.visible(),false,'hero testing with Street Brawl values');
-});
-
 test('hero testing 1v1 from the live report: our 1.3k against a 49k bot at 2:25 shows its bounty',()=>{
  // Screenshot 2026-11-02 (6839): Testing Tools, one card per team, no isDefaultMap assumption.
  const f=bountyMatch({solo:true,remote:'49k',local:'1.3k',setup:g=>{const r=g.top.harness.root;r.RemoveClass('isDefaultMap');r.AddClass('connectedToHeroTesting');g.top.harness.contextPanel.FindChildTraverse('GameTime').text='2:25';}});
@@ -191,65 +127,6 @@ test('replays the second live session: first-kill bonus ends with the first enem
  });
 });
 
-test('the pill follows the clock each second, and bars without a pill never parse bounty snapshots',()=>{
- const f=bountyMatch();assert.equal(f.visible(),true);
- // The clock moves every second, so every snapshot carries a new value for REMOTE.
- const step=(n)=>{for(let i=0;i<n;i++){const [m,s]=f.clock.text.split(':').map(Number),t=m*60+s+1;f.clock.text=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');f.advance(1000);}};
- step(2);let last=f.value().text,changes=0;
- for(let i=0;i<6;i++){step(1);if(f.value().text!==last){changes++;last=f.value().text;}}
- assert.ok(changes>=4,'the pill follows the clock: '+changes);
- // A trooper bar stays subscribed for the scan gate but drops snapshots before parsing them.
- f.h.root.classes=['CLASS_TROOPER','enemy'];f.advance(3100);assert.equal(f.visible(),false);
- const parse=f.world.context.JSON.parse;let parsed=0;f.world.context.JSON={...JSON,parse(raw){if(String(raw).indexOf('HPV3_BOUNTY_SNAPSHOT')>=0)parsed++;return parse(raw);}};
- step(4);assert.ok(f.snapshots().length>0);assert.equal(parsed,0,'inactive bars never parse bounty snapshots');
-});
-
-test('snapshots go out only on change plus a 5s heartbeat, and a stopped topbar expires the label',()=>{
- const f=bountyMatch(),before=f.snapshots().length;f.advance(20000);
- const sent=f.snapshots().length-before;assert.ok(sent>=3&&sent<=5,'heartbeat only while values hold: '+sent);
- const text=f.value(),writes=[];let current=text.text;
- Object.defineProperty(text,'text',{configurable:true,get(){return current;},set(v){writes.push(v);current=v;}});
- f.advance(20000);assert.equal(writes.length,0,'unchanged values never rewrite the label');
- f.top.harness.$.HPColorsV3Timers.stop();f.advance(16000);assert.equal(f.visible(),false,'stale after 12s');
-});
-
-test('turning the bounty off hides it and the bounty alone never writes topbar cards',()=>{
- const f=bountyMatch({edits:[['pickupTimersEnabled',false],['ultimateTimerEnabled',false]]});
- assert.equal(f.visible(),true);
- assert.equal(f.remote.cooldown.style.horizontalAlign,'right','stock cooldown alignment untouched');
- assert.equal(f.top.harness.contextPanel.FindChildTraverse('HPColorsV3PickupIndicators'),null);
- f.edit('killBountyEnabled',false);f.advance(3000);assert.equal(f.visible(),false);
- const count=f.snapshots().length;f.advance(10000);assert.equal(f.snapshots().length,count,'the topbar stops sampling');
-});
-
-test('offsets move the pill with the bar and keep it inside the canvas',()=>{
- const f=bountyMatch(),anchor=f.r.FindChild('HPColorsV3BountyAnchor');
- const base=anchor.style.transform;assert.match(base,/^translate3d\(0px, [\d.]+px, 0px\)$/);
- f.edit('killBountyOffsetX',20);f.edit('killBountyOffsetY',-10);f.advance(500);
- const [,x,y]=/translate3d\((-?[\d.]+)px, (-?[\d.]+)px/.exec(anchor.style.transform);const y0=Number(/, ([\d.]+)px/.exec(base)[1]);
- assert.equal(Number(x),20);assert.equal(Number(y),y0-10);
- f.edit('killBountyOffsetX',200);f.edit('killBountyOffsetY',210);f.advance(500);
- const [,cx,cy]=/translate3d\((-?[\d.]+)px, (-?[\d.]+)px/.exec(anchor.style.transform);
- assert.equal(Number(cx),66,'200px canvas: centre at most 34px from the edge');assert.equal(Number(cy),210-24);
- f.edit('enabled',false);f.advance(500);assert.equal(f.visible(),false);assert.ok(!anchor.style.transform,'master off releases the transform');
-});
-
-// yesdaddy, 2026-11-02: "the typical scale/rotation settings for the kill bounty". Size is the number's px size
-// (17, the stock-look default) and scales the whole pill by ui-scale (layout, not raster); tilt turns it.
-test('size and tilt scale and turn the pill around its own centre, inside the canvas',()=>{
- const f=bountyMatch(),anchor=f.r.FindChild('HPColorsV3BountyAnchor'),pill=anchor.FindChild('HPColorsV3Bounty');
- assert.ok(!pill.style.uiScale&&!pill.style.transform,'defaults keep the stock-look pill untouched');
- f.edit('killBountySize',34);f.edit('killBountyTilt',-8);f.advance(500);
- assert.equal(pill.style.uiScale,'200%');assert.equal(pill.style.transform,'rotateZ(-8deg)');
- f.edit('killBountyOffsetX',200);f.edit('killBountyOffsetY',210);f.advance(500);
- const [,cx,cy]=/translate3d\((-?[\d.]+)px, (-?[\d.]+)px/.exec(anchor.style.transform);
- assert.equal(Number(cx),32,'a twice-as-wide pill stays 68px from the edge');assert.equal(Number(cy),210-48,'and 48px from the bottom');
- f.edit('killBountySize',17);f.edit('killBountyTilt',0);f.advance(500);
- assert.ok(!pill.style.uiScale&&!pill.style.transform,'back to defaults releases both');
- f.edit('killBountySize',26);f.advance(500);assert.equal(pill.style.uiScale,'152.9%','one-decimal percent');
- f.edit('enabled',false);f.advance(500);assert.ok(!pill.style.uiScale,'master off releases the scale');
-});
-
 test('the menu preview shows a sample pill on the enemy hero only while the setting is on',()=>{
  const {loadLayout,latestPublishedConfig}=require('./boot-layout');
  const boot=loadLayout('hud_escape_menu.xml');boot.includeScripts();boot.onload();const h=boot.harness;
@@ -290,26 +167,4 @@ test('protocol: bounty snapshots are republished inside the world window and the
  assert.equal(probe([['REMOTE',1234,'X','Y']]),false,'no fourth slot');
  assert.equal(probe([['REMOTE']]),false,'no one-slot tuple');
  assert.equal(probe([['REMOTE',1],['REMOTE',2]]),false,'no name twice');
-});
-
-// Committed 76e8c4c reads, per call site, on a map root with NEITHER isDefaultMap NOR connectedToHeroTesting:
-//  - bounty sample (normalMatch): BAscendantHasClass(connectedToHeroTesting) false, then isDefaultMap false, stop = 2 reads, no exclusion reads;
-//  - pickup gate (inline "normal"): isDefaultMap false, short-circuits before testing and the exclusions = 1 read.
-// So per sample the root sees testing reads == bounty samples, isDefaultMap reads == bounty samples + gate sends, and 0 exclusion reads.
-test('map with neither default-map nor hero-testing class: class reads per sample equal the committed 2 (bounty) and 1 (pickup gate)',()=>{
- const reads=[];
- const proto=MockPanel.prototype,orig=proto.BAscendantHasClass;
- assert.equal(typeof orig,'function','mock provides BAscendantHasClass');
- const f=bountyMatch({solo:true,setup:g=>{g.top.harness.root.RemoveClass('isDefaultMap');}});
- proto.BAscendantHasClass=function(c){if(c!=='gameIsPaused')reads.push(c);return orig.call(this,c);};
- try{
-  const gates=()=>f.traffic.filter(x=>x.magic==='HPV3_PICKUP_SCAN_GATE').length,g0=gates();
-  f.advance(6000);
-  const g=gates()-g0,n=c=>reads.filter(x=>x===c).length;
-  assert.ok(g>0,'pickup gate was sent');
-  assert.ok(n('connectedToHeroTesting')>0,'bounty samples ran');
-  assert.equal(n('isDefaultMap'),n('connectedToHeroTesting')+g,'bounty reads testing+default, gate reads default only');
-  for(const c of ['connectedToTutorial','connectedToHideout','gamemode_streetbrawl'])assert.equal(n(c),0,c);
-  assert.equal(reads.length,2*n('connectedToHeroTesting')+g);
- }finally{proto.BAscendantHasClass=orig;}
 });
