@@ -594,7 +594,7 @@ test('live HP alignment: late/unlaid row measurement is retried after readout la
   const row = m.find('HPColorsPreviewReadoutLine');
   const width = Object.getOwnPropertyDescriptor(row, 'actuallayoutwidth').get;
   let rowLaid = false;
-  Object.defineProperty(row, 'actuallayoutwidth', { configurable: true, get: () => rowLaid ? width() : 0 });
+  Object.defineProperty(row, 'actuallayoutwidth', { configurable: true, get: () => rowLaid ? width.call(row) : 0 });
   config.side.enemy.hpTextSize = 22;
   m.h.$.HPColorsV3Preview.setSettings(config);
   assert.equal(m.preview().facts.row.width, 36, 'audit 21: an unlaid row keeps its last laid size (v2) instead of clamping from 0');
@@ -938,12 +938,12 @@ test('unit-kind preview camera stays fixed on the stock bar and fits it with its
 test('regression: slider increases paint HP color, pulse and overlay before native fill layout catches up', () => {
   const m = booted({ previewLayout: true }); m.open(); m.h.scheduler.runFor(1000);
   const fill = m.find('HPColorsPreviewBarFill'), live = Object.getOwnPropertyDescriptor(fill, 'actuallayoutwidth').get;
-  let laidWidth = live();
+  let laidWidth = live.call(fill);
   Object.defineProperty(fill, 'actuallayoutwidth', { configurable: true, get: () => laidWidth });
   const config = m.settings();
   config.side.enemy.pulseColorEnabled = true; config.side.enemy.pulseReadout = true;
   m.h.$.HPColorsV3Preview.setSettings(config);
-  m.slider(20); laidWidth = live();
+  m.slider(20); laidWidth = live.call(fill);
   assert.ok(fill.BHasClass('HPColorsV3Pulse'));
   m.slider(90);
   assert.equal(m.preview().facts.fraction, 0.9);
@@ -958,15 +958,15 @@ test('regression: slider increases paint HP color, pulse and overlay before nati
 for (const stopIndex of [5, 8]) test('regression: heal steps read the held fill immediately and Stop at step ' + stopIndex + ' restores slider HP', () => {
   const m = booted({ previewLayout: true }); m.open(); m.h.scheduler.runFor(1000); m.slider(90);
   const fill = m.find('HPColorsPreviewBarFill'), live = Object.getOwnPropertyDescriptor(fill, 'actuallayoutwidth').get;
-  let laidWidth = live();
+  let laidWidth = live.call(fill);
   Object.defineProperty(fill, 'actuallayoutwidth', { configurable: true, get: () => laidWidth });
-  m.play(); laidWidth = live();
+  m.play(); laidWidth = live.call(fill);
   for (let index = 1; index <= stopIndex; index++) {
     m.h.scheduler.runFor(450);
     const held = index >= 5 ? STEPS[index - 1] : STEPS[index];
     assert.ok(Math.abs(m.preview().facts.fraction - held / 100) < 1e-9, 'fill fraction at step ' + index);
     if (index >= 5) assert.equal(m.fill().clip, 'rect(0%, ' + held + '%, 100%, 0%)');
-    laidWidth = live();
+    laidWidth = live.call(fill);
   }
   m.play();
   assert.equal(m.preview().playing, false);
@@ -1012,7 +1012,7 @@ test('regression: unlaid geometry polls at four paints per second past the old c
   const m = booted({ previewLayout: true });
   const inner = m.find('HPColorsPreviewBarInner'), live = Object.getOwnPropertyDescriptor(inner, 'actuallayoutwidth').get;
   let laid = false;
-  Object.defineProperty(inner, 'actuallayoutwidth', { configurable: true, get: () => laid ? live() : 0 });
+  Object.defineProperty(inner, 'actuallayoutwidth', { configurable: true, get: () => laid ? live.call(inner) : 0 });
   const config = m.settings(); config.side.enemy.killMarkerEnabled = true;
   m.h.$.HPColorsV3Preview.setSettings(config);
   m.open();
@@ -1066,7 +1066,7 @@ for (const badge of ['level', 'ult']) test('regression: first-visible ' + badge 
   let laid = false;
   for (const key of ['actuallayoutwidth', 'actuallayoutheight']) {
     const live = Object.getOwnPropertyDescriptor(panel, key).get;
-    Object.defineProperty(panel, key, { configurable: true, get: () => laid ? live() : 0 });
+    Object.defineProperty(panel, key, { configurable: true, get: () => laid ? live.call(panel) : 0 });
   }
   const config = m.settings();
   config.side.enemy.levelsVisible = false;

@@ -231,7 +231,7 @@ test('finished pickup rings stop the 1s progress loop until another moving model
  f.broadcast(JSON.stringify({...base,seq:base.seq+2,at:f.h.now,record:{...base.record,at:f.h.now,progress:[{angle:-1,rate:10,at:f.h.now},null,null,null]}}));
  f.advance(1100);assert.equal(ring(f).style.clip,'radial(50% 50%, 0deg, 0deg)');
  const text=Object.getOwnPropertyDescriptor(f.remote.label,'text');let reads=0;
- Object.defineProperty(f.remote.label,'text',{...text,get(){reads++;return text.get();}});
+ Object.defineProperty(f.remote.label,'text',{...text,get(){reads++;return text.get.call(f.remote.label);}});
  f.advance(2000);assert.equal(reads,0,'completed rings do not poll rows between 5s discovery ticks');
  f.broadcast(JSON.stringify({...base,seq:base.seq+3,at:f.h.now,record:{...base.record,at:f.h.now,progress:[{angle:-120,rate:10,at:f.h.now},null,null,null]}}));
  const before=ring(f).style.clip;f.advance(1100);assert.notEqual(ring(f).style.clip,before,'new moving progress wakes the loop');

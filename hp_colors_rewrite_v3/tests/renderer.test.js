@@ -101,7 +101,7 @@ function fixture(options = {}) {
   if (options.opacityUnlays) for (const panel of [inner,fill]) {
     const native = Object.getOwnPropertyDescriptor(panel,'actuallayoutwidth');
     Object.defineProperty(panel,'actuallayoutwidth',{...native,get() {
-      const width=native.get(); return primary.style.opacity==='0'?0:width;
+      const width=native.get.call(panel); return primary.style.opacity==='0'?0:width;
     }});
   }
   const duplicate = new MockPanel('Panel',shieldBar.FindChild('UnitHealthbarInner'),'unit_healthbar_lagging'); duplicate.style.washColor='#aabbcc';
@@ -2255,7 +2255,7 @@ test('ticket 19: OLD derives max HP from engine lines and lays out the v2 pip gr
     // Live fact: opacity-0 panels are not laid out. OLD boxes hide the native inner.
     for(const panel of [parts.inner,parts.fill]) {
       const native=Object.getOwnPropertyDescriptor(panel,'actuallayoutwidth');
-      Object.defineProperty(panel,'actuallayoutwidth',{...native,get() { const w=native.get(); return parts.status.GetParent()&&parts.status.GetParent().parent&&parts.status.GetParent().parent.__classes.has('HPColorsV3BarPips')?0:w; }});
+      Object.defineProperty(panel,'actuallayoutwidth',{...native,get() { const w=native.get.call(panel); return parts.status.GetParent()&&parts.status.GetParent().parent&&parts.status.GetParent().parent.__classes.has('HPColorsV3BarPips')?0:w; }});
     }
   }});
   engineLines(fx,1000);fx.advance(600);fx.edit('barStyle','old');fx.advance(1100);
