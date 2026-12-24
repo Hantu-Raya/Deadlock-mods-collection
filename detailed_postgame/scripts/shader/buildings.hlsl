@@ -39,12 +39,12 @@
 //     (the light falls to the walls' tone half a texel under the wall above); a hit is opaque, a miss is discarded;
 //   - colour: by the true height through every layer, the street's colour at the street (layer 11 at half its height)
 //     and darker under it, so a ramp shades down into an underpass, x the teams' tint along the map's north-south
-//     axis (TINTM: sapphire north, amber south). SA, SB, SC (gen-replay-shader.py) are that ramp of colours per layer,
+//     axis (TINTM: sapphire north, amber south). SA, SC (gen-replay-shader.py) are that ramp of colours per layer,
 //     per value and at 0.
 // v1 = wash-color x opacity (linear; opacity 1): one channel holds (layer + 1) / LAYERS, the others 0 (pg_replay.js
 // volWash), so their sum x LAYERS is layer + 1 (rounded: the wash is 8 bits of sRGB).
 // Budget: the stock hue variant is 2,272 bytes and every replaced variant keeps its size (a PRIV pad needs 12 more
-// bytes, so up to 2,260 or exactly 2,272).
+// bytes, so up to 2,260 or exactly 2,272, which it is now).
 // __spirv__ is the Vulkan build (DXC): the slots of the stock Vulkan variant, and guards for what only D3D defines.
 #ifdef __spirv__
 #define SLOT(n) [[vk::binding(n, 1)]]
@@ -60,23 +60,22 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float4 pos : SV_Positi
 #ifdef __spirv__
     float2 dx = ddx(uv), dy = ddy(uv);   // before the first discard: OpKill leaves later derivatives undefined
 #endif
-    // see-through holes: a small map of them (pg_replay.js writeHoles), the whole view squeezed into the top left
+    // see-through holes: a small map of them (pg_replay.js writeHoles), the whole view squeezed into the top right
     // corner, is painted before the city and read back here (t5 is what is painted so far): red 0 inside a hole, 1
-    // outside (dithered against a screen pattern), green the lowest layer it opens. The map is v1.g * 8 rows higher than
-    // the view, so the strip's own pixels read a row under 0: out of range is 0, a hole through every layer, whatever t5
-    // holds. (A painted guard did that before: one wrong read let the city into the strip, every later layer read the
-    // city there, and speckles and old holes stayed, live 2026-12-22.)
+    // outside, green the lowest layer it opens, 1 outside. A layer goes where its number passes green + red x noise, so
+    // it fades in from its own contour. The sampler blends the map's rows (one is 23 pixels of the view; read one by
+    // one they were blocks, user 2026-12-24). The map is v1.g * 8 rows higher than the view, so the strip's own pixels
+    // read a row under 0: always a hole, whatever t5 holds. (A painted guard did that before: one wrong read let the
+    // city into the strip, every later layer read the city there, and speckles and old holes stayed, live 2026-12-22.)
     // The pixel comes from SV_Position: v0.zw drifts by up to 80 px across a tilted panel (live 2026-12-22)
-    float h = frac(dot(pos.xy, float2(0.7548, 0.5698)));
-    float3 c = pos.xyy * float3(HMX, HMY, 0) + h;
-    c.y -= v1.g * 8;
-#ifdef __spirv__
-    int3 ci = int3(c);
-    float2 hm = ci.y < 0 ? 0 : t5.Load(ci).rg;   // a Load out of range is 0 only in D3D
-#else
-    float2 hm = t5.Load(int3(c)).rg;
-#endif
-    if (hm.x < h && v1.r > hm.y) discard;
+    float2 size;
+    t5.GetDimensions(size.x, size.y);
+    float2 c = pos.xy * float2(HMX, HMY);
+    c.y += v1.g * -8.0;
+    float2 at = c / size;
+    at.x += HMO;                                            // the map lies at the right end (pg_replay.js HOLE_X)
+    float2 hm = t5.SampleLevel(s0, at, 0).rg;
+    if (min(frac(dot(pos.xy, float2(0.7548, 0.5698))) * hm.r + hm.g, c.y) < v1.r) discard;
     // down the slab the ray goes away from the eye: along -ddy(uv) (the screen's up, on the map; the camera has no
     // roll), tan(incidence) from the foreshortening |ddy| / |ddx| = 1 / cos. In perspective the ratio is cos(off-axis
     // angle) / cos(incidence): below the screen's centre with the camera nearly top-down it falls under 1, and the root
@@ -88,27 +87,28 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float4 pos : SV_Positi
     float b2 = dot(dy, dy);
     // texels across the slab = tan(incidence) x SPP; the last sample lands on its bottom. No cap: pg_replay.js
     // PITCH_MAX 76 keeps n under 33 at the centre of the view (tan(76) x SPP)
-    float n = sqrt(abs(b2 / dot(dx, dx) * (SPP * SPP) - SPP * SPP));
+    // n, i and the steps are in uv (texels / TEX): a multiplication less
+    float n = sqrt(abs(b2 / dot(dx, dx) * (SPP * SPP / TEX / TEX) - SPP * SPP / TEX / TEX));
 #ifdef __spirv__
-    n = min(n, 1024);                                       // an infinite n (dx 0) would never leave the loop
+    n = min(n, 1024 / TEX);                                 // an infinite n (dx 0) would never leave the loop
 #endif
     float rb = rsqrt(b2);
-    float2 st = dy * (-rb / TEX);                           // one texel along the ray, in uv
-    float k = VSPAN / n;                                    // the threshold's fall per texel
+    float2 st = dy * -rb;                                   // along the ray
+    float k = VSPAN / n;                                    // the threshold's fall
     float i = 0;
     float3 s = t0.SampleLevel(s0, uv, 0).rgb;
     float2 q = s.rg;                                        // the previous sample's coverage and value
     // the threshold at sample i is VTOP - k i, VBASE on the bottom (i = n). Top-down (n 0) the loop does not run
     [loop] while (i < n && (s.r < 0.5 || s.g < VTOP - k * i)) {
         q = s.rg;
-        i = min(i + max((0.5 - s.r) * SD2, HS), n);
+        i = min(i + max(s.r * (-SD2 / TEX) + 0.5 * SD2 / TEX, HS / TEX), n);
         s = t0.SampleLevel(s0, uv + st * i, 0).rgb;
     }
     // a miss: the layers below show
-    if (any(s.rg < float2(0.5, VBASE))) discard;
-        float j = t0.SampleLevel(s0, uv + st * (i + 0.5), 0).g - q.g;
+    if (min(s.r, s.g) < VBASE) discard;                     // VBASE is the outline's 0.5 too
+        float j = t0.SampleLevel(s0, uv + st * (i + 0.5 / TEX), 0).g - q.g;
         // 0 a roof, 1 a wall, a face or a cut solid; all 0 top-down
-        float w = saturate(min(s.g < VCOV && q.r >= 0.5 ? 1 - JB + j * JA : 1, n * WK));
-        float3 col = (s.g * (U * SB) + SC + v1.r * (LAYERS * SA)) * (uv.y * TINTM + TINTM0) * lerp(s.b, 0.5 * W0, w);
+        float w = saturate(min(s.g < VCOV && q.r >= 0.5 ? 1 - JB + j * JA : 1, n * (WK * TEX)));
+        float3 col = ((s.g / (LAYERS * VSPAN) + v1.r) * (LAYERS * SA) + SC) * (uv.y * TINTM + TINTM0) * lerp(s.b, 0.5 * W0, w);
     return float4(col, 1);
 }

@@ -153,7 +153,7 @@ _Avoid_: cut (that is HEIGHT)
 **Dummy**: A hero button the player puts on the map from the DUMMIES panel, in either team's colour, on a floor; apart from the players' own buttons.
 _Avoid_: coach button
 
-**Holes' map (strip)**: The whole view squeezed into the top left corner (`HOLE_MAP`), painted before the city and read back by the building shader; the header's shade hides it.
+**Holes' map (strip)**: The whole view squeezed into the top right corner (`HOLE_MAP`, `HOLE_X`), painted before the city and read back by the building shader; the header's shade hides it.
 
 **Leaf (panel)**: One map-sized panel under `#RPView` with its own 3D transform chain; one per layer.
 _Avoid_: tile, texture, layer (a layer is the volume's world-height band)

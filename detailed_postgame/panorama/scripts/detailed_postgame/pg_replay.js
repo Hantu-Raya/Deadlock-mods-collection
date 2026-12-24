@@ -54,14 +54,18 @@
   // halo: the lane's colour.
   const ZIP_LANE_COL = { 1: "#F4CE31", 4: "#2DB9D6", 6: "#5DB84A" };
   const ZIP_OWN_COL = ["#F0A23A", "#6A98F0", "#E8E2D4"];
-  const HOLE_MAP = [0.35, 0.043]; // the holes' map: the shares of the view it takes at the top left, clear of the title (gen-replay-shader.py HOLE_MAP)
+  const HOLE_MAP = [0.35, 0.043]; // the holes' map: the shares of the view it takes at the top right, clear of the title (gen-replay-shader.py HOLE_MAP)
+  // Not at the left: the game draws a stock panel with a blend of its own (a corrupted item's card) into a small target
+  // first, whose copy lands on the top left of what the shader reads back: the city went missing there (live 2026-12-24).
+  const HOLE_X = 1 - HOLE_MAP[0];
   const PICK_STEP = 57.5; // world units a step of the ray under the mouse looking for a floor (half a layer)
   const PLAY_TOP = 1700; // no hero stands over this (the bases' spawn floors are near 1600): roofs over it are looked through
-  const HOLE_MAX_PX = 300; // a hole's largest radius
+  const HOLE_MAX_PX = 288; // a hole's largest radius
   const HOLE_MAX = 24; // holes at once
-  const HOLE_PX = 62; // a hole's least radius: clear of its button
+  const HOLE_TEX = 128; // rp_hole's side, px
+  const HOLE_PX = 67; // a hole's least radius: clear of its button
   const HOLE_UP = 40; // a hole starts above the layer this far over the button's feet: his floor stays, walls in front go
-  const HOLE_R = 620; // a see-through hole's radius, world units
+  const HOLE_R = 605; // a see-through hole's radius, world units
   const CUT_ABOVE = 230; // following a hero, the map is cut this far above his feet (two layers: his floor shows)
   const CUT_ALL = 0.95; // the HEIGHT track's share before its ALL end
   const ZOOM_MIN = 0.6;
@@ -70,6 +74,7 @@
   const SPEEDS = [1, 2, 4, 8, 16, 32, 64];
   const SPEED_START = 3; // 8x
   const HERO_H = 140; // marker heights above the street, world units
+  const FACE_UP = 3; // a hero button's face is this far over its middle, px (its health bar is under it)
   // A hero more than AIR_H world units over the surface under him (a zipline, a jump, a flight) gets a drop line from
   // his button down to it (user 2026-12-20: "don't make the hero buttons hover on the ground, rather when mid air you
   // should have that line [to the] ground"; the line ends on the roof or deck under him, not the street).
@@ -570,11 +575,24 @@
     log(`map built: ${view.leaves.length} panels, map ${view.M.toFixed(0)} px in ${W.toFixed(0)} x ${H.toFixed(0)}`);
     return true;
   }
-  // See-through holes: a map of them, the whole view squeezed into the top left corner (HOLE_MAP) and
+  // See-through holes: a map of them, the whole view squeezed into the top right corner (HOLE_MAP) and
   // painted before the city. Red is 0 inside a hole and 1 outside, green the lowest layer it opens (more at the rim: a cone);
   // every layer looks itself up there (scripts/shader/buildings.hlsl). It is hole.up rows higher than the view, so the city never
   // paints over the strip itself.
   const hole = { slots: [], panels: [], up: 0, all: (shared() || {}).pgReplayHolesAll !== false };
+  // The game refreshes what the shader reads back (t5) only under the panel it is about to blend, and a layer of the
+  // zoomed out city does not reach the strip: it read an old map there (holes that stayed, half a city, live 2026-12-22).
+  // This one lies on the strip, in the city's blend and before it, so the strip is fresh every frame; its texture is
+  // blank, so it paints nothing.
+  function freshHoles() {
+    const p = mk("Image", UI.view, "", "RPCityImg", { scaling: "stretch" });
+    hole.panels.push(p);
+    p.SetImage(`${IMG}rp_blank.vtex`);
+    p.style.washColor = volWash(VOL.layers - 1);
+    p.style.x = `${(HOLE_X * view.W - 2).toFixed(1)}px`;
+    p.style.width = `${(HOLE_MAP[0] * view.W + 2).toFixed(1)}px`;
+    p.style.height = `${(HOLE_MAP[1] * view.H + 2).toFixed(2)}px`;
+  }
   function buildHoles() {
     const keep = (p) => { hole.panels.push(p); return p; };
     const W = HOLE_MAP[0] * view.W, H = HOLE_MAP[1] * view.H;
@@ -582,23 +600,21 @@
       p.style.width = `${w.toFixed(1)}px`;
       p.style.height = `${h.toFixed(2)}px`;
     };
-    rect(keep(mk("Panel", UI.view, "", "RPHoleNone", {})), W + 2, H + 2);
-    // rows the map is moved up, in screen pixels: the strip's height on the map and one row for the shader's jitter
-    hole.up = HOLE_MAP[1] * HOLE_MAP[1] * UI.view.actuallayoutheight + 2;
+    const none = keep(mk("Panel", UI.view, "", "RPHoleNone", {}));
+    rect(none, W + 2, H + 2);
+    none.style.x = `${(HOLE_X * view.W - 2).toFixed(1)}px`;
+    // rows the map is moved up, in screen pixels: the strip's height on the map and half a row to be clear of it
+    hole.up = HOLE_MAP[1] * HOLE_MAP[1] * UI.view.actuallayoutheight + 0.5;
     for (let i = 0; i < HOLE_MAX; i++) {
       const p = keep(mk("Image", UI.view, "", "", { scaling: "stretch" }));
       p.SetImage(`${IMG}rp_hole.vtex`);
+      // laid out texel for pixel, writeHoles scales it (texK): at its size on the map, 4 px high, the game shrinks the
+      // disc's texture first and its middle moved half a row, 12 px of the view (live 2026-12-24)
+      rect(p, HOLE_TEX / (UI.view.actualuiscale_x || 1), HOLE_TEX / (UI.view.actualuiscale_y || 1));
       p.style.visibility = "collapse";
       hole.slots.push({ panel: p, G: -1, key: "" });
     }
-    // The game refreshes what the shader reads back (t5) only under the panel it is about to blend, and a layer of the
-    // zoomed out city does not reach the strip: it read an old map there (holes that stayed, half a city, live 2026-12-22).
-    // This one lies on the strip, in the city's blend and before it, so the strip is fresh every frame; it paints nothing
-    // (every pixel of the strip is a hole).
-    const fresh = keep(mk("Image", UI.view, "", "RPCityImg", { scaling: "stretch" }));
-    fresh.SetImage(`${IMG}rp_hole.vtex`);
-    fresh.style.washColor = volWash(VOL.layers - 1);
-    rect(fresh, W + 2, H + 2);
+    freshHoles();
   }
   // a hole for the followed hero and every dummy; HOLES ALL adds every living hero
   function holeList() {
@@ -624,9 +640,11 @@
   function writeHoles() {
     if (!view.built) return;
     const cp = Math.cos(cam.pitch * DEG), list = [];
+    const sx = UI.view.actualuiscale_x || 1, sy = UI.view.actualuiscale_y || 1;
     for (const w of cam.hf > 0.001 ? holeList() : []) {
-      const p = project(w.u, w.v, w.z - Z_REF + HERO_H / 2);
+      const p = project(w.u, w.v, w.z - Z_REF + HERO_H); // the button's own point
       if (!p) continue;
+      p[1] -= FACE_UP;
       const rx = clamp(HOLE_R / WORLD * view.M * cam.z * p[2], HOLE_PX, HOLE_MAX_PX), ry = Math.max(HOLE_PX, rx * Math.max(cp, 0.6));
       if (Math.abs(p[0]) - rx > view.W / 2 || Math.abs(p[1]) - ry > view.H / 2) continue;
       list.push({ x: p[0], y: p[1], rx, ry, G: clamp(Math.floor((w.z + HOLE_UP - VOL.z0) / VOL.dz), 0, VOL.layers - 2) });
@@ -639,10 +657,13 @@
       if (key !== s.key) {
         if (!key !== !s.key) s.panel.style.visibility = key ? "visible" : "collapse";
         if (w) {
-          s.panel.style.position = `${(HOLE_MAP[0] * (w.x - w.rx + view.W / 2)).toFixed(2)}px ` +
-            `${(HOLE_MAP[1] * (w.y - w.ry + view.H / 2) - hole.up / (UI.view.actualuiscale_y || 1)).toFixed(2)}px 0px`;
-          s.panel.style.width = `${(2 * w.rx * HOLE_MAP[0]).toFixed(2)}px`;
-          s.panel.style.height = `${(2 * w.ry * HOLE_MAP[1]).toFixed(2)}px`;
+          // scaled about its middle, placed by x and y as the buttons are
+          const x = HOLE_X * view.W + HOLE_MAP[0] * (w.x + view.W / 2) - HOLE_TEX / sx / 2;
+          const y = HOLE_MAP[1] * (w.y + view.H / 2) - hole.up / sy - HOLE_TEX / sy / 2;
+          s.panel.style.x = `${x.toFixed(3)}px`;
+          s.panel.style.y = `${y.toFixed(3)}px`;
+          s.panel.style.transform = `scale3d( ${(2 * w.rx * HOLE_MAP[0] * sx / HOLE_TEX).toFixed(5)}, ` +
+            `${(2 * w.ry * HOLE_MAP[1] * sy / HOLE_TEX).toFixed(5)}, 1 )`;
         }
         s.key = key;
       }
@@ -2224,9 +2245,34 @@
   function active() {
     return ok(UI.page) && ok(UI.screen) && UI.page.BHasClass("PageVisible") && UI.screen.BHasClass("Focused");
   }
+  // The other screens of the page's carousel are only moved aside, at opacity 0: they still take the mouse. While this
+  // one shows they do not, and no item card stays or opens (it has none of its own).
+  let itemCard = null, cardSaid = false;
+  function otherScreens(hit) {
+    const row = ok(UI.screen) ? UI.screen.GetParent() : null;
+    if (!ok(row)) return;
+    for (const s of row.Children()) {
+      if (s === UI.screen || !s.BHasClass("PostGameScreen") || s.hittestchildren === hit) continue;
+      s.hittest = hit;
+      s.hittestchildren = hit;
+    }
+  }
+  function findCard() {
+    if (ok(itemCard) || !ok(UI.page)) return;
+    let p = UI.page;
+    while (ok(p.GetParent())) p = p.GetParent();
+    itemCard = p.FindChildTraverse("CitadelModDetailsTooltip");
+  }
+  function dropCard() {
+    if (!ok(itemCard) || !itemCard.BHasClass("TooltipVisible")) return;
+    itemCard.RemoveClass("TooltipVisible");
+    if (!cardSaid) log("item card closed");
+    cardSaid = true;
+  }
   function frame() {
     if (stopped) return;
     if (!active()) { loopOn = false; input.down = false; input.seeking = false; input.cutting = false; coachDrop(); return; }
+    dropCard();
     const now = Date.now();
     const dt = clamp((now - lastFrame) / 1000, 0, 0.1);
     lastFrame = now;
@@ -2336,8 +2382,14 @@
         // the wheel scrolls the input panel; paused and still, nothing else wakes the loop to read it (live 2026-12-20:
         // the wheel did not zoom a paused replay)
         if (on && !loopOn && ok(UI.input) && input.off !== null && UI.input.scrolloffset_y !== input.off) wakeLoop();
+        if (on || wasActive) {
+          findCard();
+          dropCard();
+          otherScreens(!on);
+        }
         if (on && !wasActive) {
           log("shown");
+          cardSaid = false;
           input.off = null; // the wheel panel may have moved while hidden: read it afresh, then centre it again
           input.centre = null;
           if (!mpJob.state || (mpJob.state === "fail" && Date.now() - mpJob.askedAt > 60000)) load();
@@ -2366,7 +2418,7 @@
   function stop() {
     stopped = true;
     feed.stop();
-    try { dropMap(); clearMarks(); } catch (e) { /* gone */ }
+    try { otherScreens(true); dropMap(); clearMarks(); } catch (e) { /* gone */ }
   }
   ctx.RPStop = stop;
 

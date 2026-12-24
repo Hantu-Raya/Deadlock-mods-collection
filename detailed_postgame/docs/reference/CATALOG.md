@@ -45,7 +45,8 @@ Each image is a `.png` and a `.vtex` that passes it through. The board itself sh
 |---|---|---|
 | `rp_vol_0..46` | `gen-replay-volume.py` | The map: one world-height layer per texture, 1608 x 1608 (1536 texels plus 36 empty ones on each side). The channel format is below. |
 | `rp_nav` | `gen-replay-nav.py` | The navigation icon. |
-| `rp_hole` | no generator in the repo | A see-through hole's soft disc (white, its alpha falls at the rim). |
+| `rp_hole` | `gen-replay-hole.py` | A see-through hole's soft disc (white, its alpha falls from the middle to the rim). |
+| `rp_blank` | `gen-replay-hole.py` | All zero: the holes' map's refresh panel, which paints nothing. |
 
 Channels of `rp_vol_N`:
 
@@ -73,6 +74,7 @@ The 47 PNGs take 11.7 MB.
 | `validate-detailed-postgame.js` | The validator: runs the checks in `tests/`, all or by name. Writes `.tmp/detailed-postgame-validate.json`. |
 | `verify-timeline-live.js` | Checks a live stat timeline against deadlock-api metadata, end to end. |
 | `gen-replay-nav.py` | Writes `rp_nav`. |
+| `gen-replay-hole.py` | Writes `rp_hole` and `rp_blank`. |
 | `gen-replay-volume.py` | Turns `dl_midtown`'s collision mesh into `rp_vol_0..46` and the `REPLAY-VOL` block (`VOL`, `ZIPS`, `GROUND`). `--from-textures` rebuilds only the block from the existing textures, so the layers come back approximate, with a grown facade a texel wider. Needs numpy, scipy, pillow, moderngl, and Source2Viewer-CLI. |
 | `gen-replay-tables.py` | Writes `pg_replay_tables.js` from GameTracking vdata. |
 | `gen-replay-shader.py` | Builds the two raw shader files from the stock shaders and `shader/buildings.hlsl`. Its layer constants (`VOL_TEX`, `VOL_PAD`, `LAYERS`, `PT`, `COV_S`, `V_BASE`, `V_SPAN`) must equal those in `gen-replay-volume.py`. [Requirements](../BUILD.md#gen-replay-shaderpy). |

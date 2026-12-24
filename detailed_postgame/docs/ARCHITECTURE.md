@@ -48,7 +48,7 @@ flowchart LR
 | `scripts/detailed_postgame/pg_replay_model.js` | The replay's match model (`RPModel`): decoders (RP, EV, CD, SP), what is worked out from them (levels, cooldowns, charges, feed, mid-boss, bridge buffs, urn, buildings, cable owners) and the match at any second. No panels, no clock. |
 | `scripts/detailed_postgame/pg_replay.js` | The replay: the 3D map as leaves, lane cables, markers, camera and input, playback, side panels, trails, drawing, the feed. |
 | `scripts/detailed_postgame/pg_replay_tables.js` | Generated `RP_TABLES`: hero abilities, ability and item records and status tiers from GameTracking vdata (`gen-replay-tables.py`). |
-| `images/detailed_postgame/replay/` | 49 textures (`.png` + `.vtex` pairs): `rp_nav` (`gen-replay-nav.py`), `rp_hole` (the soft disc of a hole) and `rp_vol_0..46` (`gen-replay-volume.py`). |
+| `images/detailed_postgame/replay/` | 50 textures (`.png` + `.vtex` pairs): `rp_nav` (`gen-replay-nav.py`), `rp_hole` and `rp_blank` (the soft disc of a hole and a blank, `gen-replay-hole.py`) and `rp_vol_0..46` (`gen-replay-volume.py`). |
 | `raw/shaders/vfx/panorama_pc_50_ps.vcs`, `panorama_vulkan_50_ps.vcs` | The building shader for DirectX 11 and Vulkan: the game's two Panorama pixel shader files with the textured variants of the `hue` blend mode replaced (`gen-replay-shader.py`, `scripts/shader/buildings.hlsl`). The build copies them into the pak as they are. |
 
 ## Data flow: the board
@@ -101,13 +101,13 @@ Details and evidence for each choice: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIO
 - **Lane cables**: `ZIPS`, the three zipline paths from the map's entity lump, drawn at their real height (user 2026-12-20: "make the ziplines also have elevation").
   - They draw on top of the map (user: "the lane should also render on top of the 3d map"). Drawn between the layers, stretches behind taller blocks went missing.
   - The HEIGHT cut and FOLLOW never cut them (user: "lanes should not get cut on the height follow").
-- **Holes**: `writeHoles` paints a small map of the see-through holes at the top left, under the header's shade, before the city; every layer reads it back in the shader ([REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#see-through-holes)).
+- **Holes**: `writeHoles` paints a small map of the see-through holes at the top right, under the header's shade, before the city; every layer reads it back in the shader ([REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#see-through-holes)).
 - **Controls**: TRAILS, HEIGHT, DRAW, HOLES and SNOW are in the settings menu (`#RPMenu`), opened by the burger button at the right end of the control bar. The bar holds play, speed, time, track, 2D, 3D, RESET VIEW and DUMMIES (`#RPDummies`: every hero of `RP_TABLES.picks`, put on the map in either team's colour by `coachAdd`).
 - **Shipping**: pak11 holds one shader file per renderer, `panorama_pc_50_ps.vcs` for DirectX 11 and `panorama_vulkan_50_ps.vcs` for Vulkan, both from `buildings.hlsl`. Each replaces its renderer's stock Panorama pixel shader for every draw while pak11 is installed.
   - Blend mode 0 (every stock panel) is byte-identical to stock.
   - The other variants of modes 1 to 8 are a plain alpha-over stub. Stock CSS uses none of them.
   - Each DXBC blob must keep its stock size, or every Panorama draw breaks: 2,272 bytes for each replaced `hue` variant.
-  - The buildings code is 2,260 B. The pad chunk needs 12 B, so the code may be up to 2,260 B or exactly 2,272. The shader must therefore stay small.
+  - The buildings code is 2,272 B. The pad chunk needs 12 B, so the code may be up to 2,260 B or exactly 2,272. The shader must therefore stay small.
   - Each SPIR-V module of the Vulkan file keeps its stock size too ([the Vulkan file](../../docs/2026-12-19-panorama-custom-shader-research.md#the-vulkan-file)). Its guards in `buildings.hlsl` are in [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#vulkan).
   - Evidence and rules: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#shipping-the-shader) and the repository's `docs/2026-12-19-panorama-custom-shader-research.md`.
 

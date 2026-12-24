@@ -399,3 +399,43 @@ check("board: more than 12 final items push the lead graph down (capped), and te
   assert.ok(/board\.cols = \[\];\s*stockRestore\(\);/.test(js) && /marginTop: `\$\{GRAPH_GAP_PX\}px`/.test(js), "teardown restores the labels and the graph margin");
   assert.ok(noBoardErrors(w));
 });
+
+check("board: the item read opens no card while MATCH REPLAY shows, and finishes once it is left", () => {
+  // How it could fail: the read goes on under the replay (a map drag loses the cards' mouseouts: a card stays over the map, the read
+  // comes out empty and repeats, user 2026-12-24); the tooltip layer stays hidden under the replay; the read never resumes.
+  const NAMES = ["Restorative Shot", "Healbane", "Close Quarters", "Berserker", "Decay", "Extra Stamina", "", "", ""];
+  const { w } = timelineWorld({}, { items: (p) => { p.items = NAMES.slice(); } });
+  const replay = w.page.FindChildTraverse("ReplayScreen");
+  // the world is read once by now; a reload of the board reads it again
+  const from = w.harness.logs.length, before = w.itemTip.shows;
+  const read = () => w.harness.logs.slice(from).filter((l) => /^\[DPS\] slots: \d+ items, /.test(l));
+  // the replay opens at the tenth card
+  const hover = w.itemTip.hover;
+  let cards = 0;
+  w.itemTip.hover = (icon, event) => {
+    if (event === "onmouseover" && ++cards === 10) replay.AddClass("Focused");
+    hover(icon, event);
+  };
+  w.reload();
+  w.advance(20000);
+  assert.ok(cards === 10 && !read().length, `the read stopped at the tenth card: ${cards}`);
+  const shows = w.itemTip.shows;
+  w.advance(20000);
+  assert.equal(w.itemTip.shows, shows, "no card opens under the replay");
+  assert.equal(w.itemTip.layer().style.opacity, "1", "the replay's own tooltips show");
+  assert.equal(read().length, 0, "the read waits");
+  replay.RemoveClass("Focused");
+  w.advance(20000);
+  assert.match(read()[0] || "", /slots: 72 items, 36 empty/, "and is whole afterwards");
+  assert.equal(w.itemTip.frames, 0, "no card was seen on screen");
+  assert.equal(w.itemTip.layer().style.opacity, "1", "the tooltip layer is back");
+});
+
+check("board: an item read that names nothing new is not repeated (Street Brawl: two items of one name)", () => {
+  // How it could fail: a slot that can never be read makes the board read all of them five more times, with every item card hidden
+  // meanwhile (about 50 s in a Street Brawl match, 2026-12-24); or a read that did improve is not tried again.
+  const { w } = timelineWorld({}, { items: (p) => { p.items = ["Healbane", "Healbane", "Decay", "", "", "", "", "", ""]; } });
+  w.advance(60000);
+  const reads = w.harness.logs.filter((l) => /^\[DPS\] slots: \d+ items, /.test(l));
+  assert.equal(reads.length, 2, `read once more, then left: ${reads.length}`);
+});

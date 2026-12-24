@@ -95,7 +95,8 @@ A carousel screen of our own, `#ReplayScreen`, after Graphs, with its own nav it
 - Troopers are circles in their team's colour where the game's minimap has them, moving smoothly between samples (from the second demo job; none without it).
 - Building marks are the size of the stock minimap's buttons and keep their size when zooming.
 - HEIGHT cuts the map at a world height (ALL, at the right end, sets no cut). While HEIGHT is at ALL, following a hero cuts it 230 units above his feet. The ziplines are never cut.
-- See-through holes open the buildings in front of every living hero and every dummy (HOLES: ALL HEROES, the default), or only of the followed hero and the dummies (FOLLOWED). A hole starts above the hero's head, fades at its rim and is gone with him. 3D only.
+- See-through holes open the buildings in front of every living hero and every dummy (HOLES: ALL HEROES, the default), or only of the followed hero and the dummies (FOLLOWED). A hole is centred on the button, starts above the hero's head, fades at its rim and is gone with him. 3D only.
+- No item card shows over the replay. Cards open on the stats page only.
 - The buildings draw on DirectX 11 and Vulkan ([tested hardware](../reference/MAP.md#known-limits)).
 
 ### Camera

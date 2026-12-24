@@ -2,7 +2,8 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { deq, check, findAll, PREFS_URL, PAGE_SCRIPTS, read, cssBody } = require("./harness.js");
+const { deq, check, findAll, PREFS_URL, PAGE_SCRIPTS, read, cssBody, readRaw, REPO } = require("./harness.js");
+const { MockPanel } = require(`${REPO}/scripts/hp-colors-panorama-test-adapter.js`);
 const { noBoardErrors } = require("./board-world.js");
 const { replayMeta, REPLAY_ID, replayWorld, RP_M, rpMarker, RP_VOL_PANELS, RP_VOL_SPAN, replayCdJob, replayDemo,
   rpRow, rpSeek } = require("./replay-world.js");
@@ -70,10 +71,10 @@ check("replay: the page sends the match in chunks, the map is built and the play
   assert.ok(vols.every((l) => Math.abs(zoomOf(l, kVol) - zoomOf(vols[0], kVol)) < 1e-3), "scaled back by k: one zoom for all");
   const imgs = vols;
   // wash-color (linear, as sRGB): red (layer + 1) / layers, green the rows the holes' map is moved up / 8, blue 0
-  assert.equal(imgs[0].style.washColor, "#28bb00", "layer 0: 1 / 47");
-  assert.equal(imgs[11].style.washColor, "#8abb00", "layer 11 (the street): 12 / 47");
-  assert.equal(imgs[12].style.washColor, "#8fbb00", "layer 12: 13 / 47");
-  assert.equal(imgs[imgs.length - 1].style.washColor, "#ffbb00", "layer 46: 47 / 47");
+  assert.equal(imgs[0].style.washColor, "#289800", "layer 0: 1 / 47");
+  assert.equal(imgs[11].style.washColor, "#8a9800", "layer 11 (the street): 12 / 47");
+  assert.equal(imgs[12].style.washColor, "#8f9800", "layer 12: 13 / 47");
+  assert.equal(imgs[imgs.length - 1].style.washColor, "#ff9800", "layer 46: 47 / 47");
   // the shader rounds the wash back to the layer's number: the 8 bits of sRGB must land within half a layer of it
   const washLin = (hex) => { const s = parseInt(hex, 16) / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
   imgs.forEach((l, G) => {
@@ -81,6 +82,9 @@ check("replay: the page sends the match in chunks, the map is built and the play
     assert.equal(ch[2], "00", `layer ${G}: no blue`);
     assert.ok(Math.abs(washLin(ch[0]) * imgs.length - (G + 1)) < 0.25, `layer ${G}: the wash reads back as ${G + 1}`);
   });
+  // the holes' map is moved up by more rows than its own height takes on it, or the city paints over the map
+  const rowsUp = washLin(String(imgs[0].style.washColor).slice(3, 5)) * 8;
+  assert.ok(rowsUp > 0.043 * (0.043 * 1080 + 2.5), `the map's own pixels read a row under 0: moved up ${rowsUp.toFixed(2)} rows`);
   for (const leaf of vols) assert.match(String(leaf.style.transform), /^translate3d\(.*\) scale3d\(.*\) rotateZ\(.*\) rotateX\(.*\)$/);
   // 2D, paused at 30 s: each hero marker sits on its deadlock-api position (top-down, no height)
   w.f("RPMode2D").events.onactivate();
@@ -622,5 +626,66 @@ check("replay: a trail runs through its player's button, at his height (a player
   const hc = [parseFloat(hero.style.x) + 20, parseFloat(hero.style.y) + 23];
   const best = Math.min(...segs.flatMap((sg) => end(sg).map(([x, y]) => Math.hypot(x - hc[0], y - hc[1]))));
   assert.ok(best < 3, `the trail reaches the button (${best.toFixed(1)} px off)`);
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: a see-through hole's middle is its hero button's face, in the holes' map at the right end of the strip", () => {
+  // How it could fail: the hole aims at another height than the button (17 px low, live 2026-12-24); its Image is laid out at its
+  // small size on the map, where the game shrinks the disc first and moves its middle; the script and the shader disagree on where
+  // the map lies; the map is back at the left, where a corrupted item's card erases it (half a city, live 2026-12-24).
+  const w = replayWorld();
+  w.show();
+  const under = w.f("RPView").children.slice(0, -RP_VOL_PANELS);
+  const holes = under.filter((p) => p.paneltype === "Image" && !p.classes.has("RPCityImg") && p.style.visibility === "visible");
+  const faces = findAll(w.f("RPMarks"), "Panel").filter((p) => p.classes.has("RPHero") && p.style.visibility !== "collapse")
+    .map((p) => [parseFloat(p.style.x) + 20, parseFloat(p.style.y) + 20]);
+  assert.ok(holes.length > 3, `holes: ${holes.length}`);
+  const rows = 0.043 * 0.043 * 1080 + 0.5;
+  for (const p of holes) {
+    assert.match(String(p.style.transform), /^scale3d\( [\d.]+, [\d.]+, 1 \)$/, "scaled, not laid out small");
+    deq([parseFloat(p.style.width), parseFloat(p.style.height)], [128, 128], "texel for pixel");
+    const x = (parseFloat(p.style.x) + 64 - 0.65 * 1920) / 0.35, y = (parseFloat(p.style.y) + 64 + rows) / 0.043;
+    const off = Math.min(...faces.map(([fx, fy]) => Math.hypot(fx - x, fy - y)));
+    assert.ok(off < 0.5, `a hole is ${off.toFixed(1)} px off every button's face`);
+  }
+  for (const p of [under[0], under[under.length - 1]]) assert.ok(parseFloat(p.style.x) <= 0.65 * 1920 && parseFloat(p.style.x) + parseFloat(p.style.width) >= 1920,
+    "the map and its refresh panel cover the strip's right end");
+  const gen = readRaw("scripts/gen-replay-shader.py"), hlsl = readRaw("scripts/shader/buildings.hlsl");
+  assert.match(gen, /^HOLE_MAP = \(0\.35, 0\.043\)/m, "the shader's map has the script's size");
+  assert.match(gen, /"HMO": "%\.4f" % \(1 - HOLE_MAP\[0\]\)/, "and its place");
+  assert.match(hlsl, /float2 at = c \/ size;\s+at\.x \+= HMO;/, "the shader looks there");
+});
+
+check("replay: no item card shows over the replay, whatever opened it, and the hidden screens take no mouse until it is left", () => {
+  // How it could fail: the stats board beside the replay (moved aside at opacity 0) still takes the mouse and opens a card; a card
+  // opened on the stats page, or later with no mouseout to come, stays over the map (user 2026-12-24); the stats page stays dead
+  // after the replay; a card on the stats page is closed while the replay is hidden.
+  const w = replayWorld();
+  let page = w.f("RPView");
+  while (page.id !== "PostGamePage") page = page.GetParent();
+  const board = new MockPanel("Panel", page, "ScoreboardScreen");
+  board.AddClass("PostGameScreen");
+  board.hittest = board.hittestchildren = true;
+  let root = page;
+  while (root.GetParent()) root = root.GetParent();
+  const card = new MockPanel("Panel", root, "CitadelModDetailsTooltip");
+  const open = () => card.classes.has("TooltipVisible");
+  card.classes.add("TooltipVisible");
+  w.advance(1000);
+  assert.ok(open() && board.hittestchildren === true, "the stats page: its card stays, its items take the mouse");
+  w.show();
+  assert.ok(!open(), "the replay shows: the card is closed");
+  deq([board.hittest, board.hittestchildren], [false, false], "the hidden board takes no mouse");
+  card.classes.add("TooltipVisible");
+  w.advance(300);
+  assert.ok(!open(), "a card that opens over the replay is closed");
+  card.classes.add("TooltipVisible");
+  page.FindChildTraverse("ReplayScreen").RemoveClass("Focused");
+  w.advance(300);
+  assert.ok(!open(), "left with a card open: closed");
+  deq([board.hittest, board.hittestchildren], [true, true], "the stats page takes the mouse again");
+  card.classes.add("TooltipVisible");
+  w.advance(1000);
+  assert.ok(open(), "and its cards stay open");
   assert.ok(noBoardErrors(w));
 });

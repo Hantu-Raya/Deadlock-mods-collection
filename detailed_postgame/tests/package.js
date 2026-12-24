@@ -12,7 +12,7 @@ const { RP_VOL_SPAN } = require("./replay-world.js");
 // ---------------------------------------------------------------- standalone pak (pak11)
 
 // The MATCH REPLAY page's images (gen-replay-volume.py, gen-replay-nav.py) and its carousel screen in the page override (the last screen).
-const REPLAY_IMAGES = ["rp_nav", "rp_hole"].concat(Array.from({ length: 47 }, (_, t) => `rp_vol_${t}`));
+const REPLAY_IMAGES = ["rp_nav", "rp_hole", "rp_blank"].concat(Array.from({ length: 47 }, (_, t) => `rp_vol_${t}`));
 const REPLAY_SCREEN = '\t\t\t\t\t<Panel id="ReplayScreen" class="PostGameScreen Replay" acceptsfocus="true" navclass="MatchReplay" navtooltip="Match Replay">\n' +
   '\t\t\t\t\t\t<Panel class="ScoreboardBackground" />\n\t\t\t\t\t</Panel>\n';
 
@@ -34,7 +34,7 @@ check("replay shader: pak11 ships the patched Panorama pixel shaders, and the sc
   const build = fs.readFileSync(path.join(REPO, "build_detailed_postgame.ps1"), "utf8");
   assert.match(build, /\$raw = @\('shaders\/vfx\/panorama_pc_50_ps\.vcs', 'shaders\/vfx\/panorama_vulkan_50_ps\.vcs'\)/,
     "build_detailed_postgame.ps1: $raw does not ship both shader files, DX11 and Vulkan");
-  assert.match(build, /\$images = @\('rp_nav', 'rp_hole'\) \+ @\(0\.\.46 \| ForEach-Object \{ "rp_vol_\$_" \}\)/, "the build compiles the layers");
+  assert.match(build, /\$images = @\('rp_nav', 'rp_hole', 'rp_blank'\) \+ @\(0\.\.46 \| ForEach-Object \{ "rp_vol_\$_" \}\)/, "the build compiles the layers");
   const gen = readRaw("scripts/gen-replay-shader.py");
   const [, tex, layers, pt] = gen.match(/^VOL_TEX, LAYERS, PT, GS = (\d+), (\d+), (\d+), \d+$/m) || [];
   assert.ok(tex, "gen-replay-shader.py: VOL_TEX, LAYERS, PT, GS");
@@ -47,16 +47,17 @@ check("replay shader: pak11 ships the patched Panorama pixel shaders, and the sc
   assert.ok(vol.perTex === 1 && vol.textures === vol.layers, "every layer has its own texture: coverage, value, light");
   assert.equal(vol.roof, Math.floor((256 - vol.z0) / vol.dz) + 1, "roof colours start above the street's layer");
   const hlsl = readRaw("scripts/shader/buildings.hlsl");
-  assert.match(hlsl, /v1\.r \* \(LAYERS \* SA\)/, "the layer's number rides in the wash's red, (layer + 1) / LAYERS");
-  assert.match(gen, new RegExp(`"LAYERS": f"\\{LAYERS\\}\\.0", "U": "\\(1\\.0 / LAYERS\\)"`), "the colour ramp's unit");
+  assert.match(hlsl, /\+ v1\.r\) \* \(LAYERS \* SA\)/, "the layer's number rides in the wash's red, (layer + 1) / LAYERS");
+  assert.match(gen, new RegExp(`"LAYERS": f"\\{LAYERS\\}\\.0",`), "the colour ramp's unit");
   // the outline is a distance (red), apart from the height (green): both sampled bilinearly, a sample solid when it
   // is inside the outline and under the surface (to build 7 one value was both: the comb under diagonal roof rims)
   assert.match(hlsl, /float3 s = t0\.SampleLevel\(s0, uv, 0\)\.rgb;\s+float2 q = s\.rg;/, "coverage, value and light in one bilinear sample; the previous sample is kept");
   assert.match(hlsl, /\[loop\] while \(i < n && \(s\.r < 0\.5 \|\| s\.g < VTOP - k \* i\)\) \{/, "the slab is ray-marched (walls solid from any tilt): solid = inside the outline and under the surface");
-  assert.match(hlsl, /q = s\.rg;\s+i = min\(i \+ max\(\(0\.5 - s\.r\) \* SD2, HS\), n\);/, "outside the outline the step is the distance to it, inside HS; the last sample on the slab's bottom");
-  assert.match(hlsl, /if \(any\(s\.rg < float2\(0\.5, VBASE\)\)\) discard;/, "a miss shows the layers below");
-  assert.match(hlsl, /float j = t0\.SampleLevel\(s0, uv \+ st \* \(i \+ 0\.5\), 0\)\.g - q\.g;/, "the value's rise from the previous sample to half a texel ahead");
-  assert.match(hlsl, /float w = saturate\(min\(s\.g < VCOV && q\.r >= 0\.5 \? 1 - JB \+ j \* JA : 1, n \* WK\)\);/,
+  assert.match(hlsl, /q = s\.rg;\s+i = min\(i \+ max\(s\.r \* \(-SD2 \/ TEX\) \+ 0\.5 \* SD2 \/ TEX, HS \/ TEX\), n\);/, "outside the outline the step is the distance to it, inside HS; the last sample on the slab's bottom");
+  assert.match(hlsl, /if \(min\(s\.r, s\.g\) < VBASE\) discard;/, "a miss shows the layers below");
+  assert.match(gen, /"VBASE": "0\.5"/, "one compare for the outline (0.5) and the slab's bottom (VBASE): they must be equal");
+  assert.match(hlsl, /float j = t0\.SampleLevel\(s0, uv \+ st \* \(i \+ 0\.5 \/ TEX\), 0\)\.g - q\.g;/, "the value's rise from the previous sample to half a texel ahead");
+  assert.match(hlsl, /float w = saturate\(min\(s\.g < VCOV && q\.r >= 0\.5 \? 1 - JB \+ j \* JA : 1, n \* \(WK \* TEX\)\)\);/,
     "a wall came in through the outline's side (the previous sample outside), a face inside an outline climbs, a cut solid is over VCOV; else a roof. The walls' tone fades in with the tilt (no dark slivers round the buildings in 2D)");
   assert.match(hlsl, /lerp\(s\.b, 0\.5 \* W0, w\)/, "a roof x the map's hillshade (the texture's blue, 0.5 flat); a wall, a face and a cut solid the walls' tone");
   assert.match(gen, /tuple\(2 \* f\(a, /, "the colours are doubled for the light's 0.5 on flat ground");
@@ -88,7 +89,7 @@ check("replay shader: pak11 ships the patched Panorama pixel shaders, and the sc
     assert.match(readRaw("scripts/gen-replay-volume.py"), /o = vec4\(wz, nz\.z, nz\.x, nz\.y\);/, "the light comes from the mesh's face normals (the peel records each top's)");
     assert.equal(out, 0, "the light stays between the walls' tone and SH_MAX");
   }
-  assert.match(hlsl, /float3 col = \(s\.g \* \(U \* SB\) \+ SC \+ v1\.r \* \(LAYERS \* SA\)\) \* \(uv\.y \* TINTM \+ TINTM0\)/, "the colour by true height through every layer, x the teams' tint");
+  assert.match(hlsl, /float3 col = \(\(s\.g \/ \(LAYERS \* VSPAN\) \+ v1\.r\) \* \(LAYERS \* SA\) \+ SC\) \* \(uv\.y \* TINTM \+ TINTM0\)/, "the colour by true height through every layer, x the teams' tint");
   const volVals = volGen.match(/^V_VIRTUAL, V_BASE, V_SPAN, V_COVER = ([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+)$/m).slice(1).map(Number);
   const look = (k) => +gen.match(new RegExp(`"${k}": "([\\d.]+)"`))[1];
   assert.ok(look("HS") > 0 && look("HS") <= 0.5, "the fine step stays inside a texel");
@@ -123,7 +124,7 @@ check("replay shader: pak11 ships the patched Panorama pixel shaders, and the sc
   // the march length is never the root of a negative number: in perspective |ddy| / |ddx| falls under 1 below the
   // screen's centre with the camera nearly top-down, and NaN missed every layer there (live 2026-12-20: the lower
   // screen black at tilt 1.6, zoom 2; user: "when looking at a certain angle down there doesn't render")
-  assert.match(hlsl, /float n = sqrt\(abs\(b2 \/ dot\(dx, dx\) \* \(SPP \* SPP\) - SPP \* SPP\)\);/, "the march length's root takes abs");
+  assert.match(hlsl, /float n = sqrt\(abs\(b2 \/ dot\(dx, dx\) \* \(SPP \* SPP \/ TEX \/ TEX\) - SPP \* SPP \/ TEX \/ TEX\)\);/, "the march length's root takes abs");
   assert.ok(!/\bsqrt\((?!abs\()/.test(hlsl.replace(/\/\/.*$/gm, "")), "no other root of a possibly negative number");
   assert.match(cssBody(read("panorama/styles/detailed_postgame/pg_replay.css"), ".RPCityImg"), /-s2-mix-blend-mode: hue;/, "the Image runs the hue slot");
   for (let t = 0; t < vol.textures; t++) {
@@ -172,17 +173,18 @@ function spirvSource(hlsl) {
   return out.join("\n");
 }
 
-check("replay shader: buildings.hlsl keeps its three Vulkan guards", () => {
+check("replay shader: buildings.hlsl keeps its Vulkan guards and keeps the city off the holes' map", () => {
   // How it could fail: an edit made and tried on DX11 only drops what D3D does not need. On Vulkan a derivative taken
-  // after a discard is undefined (the march's length and direction), a Load out of range is not 0 (the holes' map read
-  // above its top row: speckles and holes that stay), and without the stock variant's slots nothing is bound.
+  // after a discard is undefined (the march's length and direction), and without the stock variant's slots nothing is bound.
   const vk = spirvSource(readRaw("scripts/shader/buildings.hlsl"));
   const discard = vk.search(/\bdiscard\b/);
   const derivatives = [...vk.matchAll(/\b(?:ddx|ddy|fwidth)\w*\s*\(/g)].map((m) => m.index);
   assert.ok(derivatives.length >= 2 && discard >= 0 && derivatives.every((at) => at < discard),
     "Vulkan guard lost: under __spirv__ ddx / ddy are not all taken before the first discard");
-  assert.ok((vk.match(/\bt5\.Load\(/g) || []).length === 1 && /int3 ci = int3\(c\);\s+float2 hm = ci\.y < 0 \? 0 : t5\.Load\(ci\)\.rg;/.test(vk),
-    "Vulkan guard lost: under __spirv__ t5.Load is not guarded for a negative row");
+  // both renderers: a row under 0 is a hole through every layer (else the city paints over the holes' map: speckles and
+  // holes that stay). The sampler answers it with row 0, so the row itself must be compared.
+  assert.ok(!/\bt5\.Load\(/.test(vk), "a t5.Load out of range is not 0 on Vulkan");
+  assert.match(vk, /if \(min\(.*, c\.y\) < v1\.r\) discard;/, "the holes' map lost its guard: a row under 0 is not a hole");
   assert.match(vk, /^#define SLOT\(n\) \[\[vk::binding\(n, 1\)\]\]$/m, "Vulkan guard lost: under __spirv__ SLOT(n) is not binding n of set 1");
   for (const [slot, name] of [[30, "Texture2D t0"], [14, "SamplerState s0"], [35, "Texture2D t5"]]) {
     assert.match(vk, new RegExp(`\\bSLOT\\(${slot}\\) ${name} : register\\(`), `Vulkan guard lost: ${name} is not declared at slot ${slot} of set 1`);

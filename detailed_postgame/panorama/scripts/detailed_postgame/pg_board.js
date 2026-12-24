@@ -2738,14 +2738,16 @@
   const LOCK_IMG = { width: "55%", height: "55%", horizontalAlign: "center", verticalAlign: "center", opacity: "0.6" };
   const BUY = { gen: -1, state: "", wait: 0, by: new Map(), failed: "", missing: 0, at: 0, names: new Map(), cache: new Map() };
   // A read is bad when no slot named an item or a slot with an item class got no name: the stock rows had not filled in yet (or the tooltip
-  // missed). Bounded retries from the existing check loop (retryItems in step), no polling of its own; a CitadelMatchDetailsUpdated resets them.
+  // missed). A read that names no more items than the one before is final (Street Brawl: two items of one name stay unread, and the cards are
+  // hidden while it reads). Bounded retries from the existing check loop (retryItems in step), no polling of its own; a CitadelMatchDetailsUpdated resets them.
   const ITEM_RETRIES = 5;
   const ITEM_RETRY_MS = 1000;
-  const ITEMS = { gen: -1, tries: 0, at: 0, suspect: false, bad: false, busy: -1 };
-  function itemsCheck(gen, bad) {
-    if (ITEMS.gen !== gen) { ITEMS.gen = gen; ITEMS.tries = 0; }
+  const ITEMS = { gen: -1, tries: 0, at: 0, suspect: false, bad: false, busy: -1, named: 0 };
+  function itemsCheck(gen, bad, named = 0) {
+    if (ITEMS.gen !== gen) { ITEMS.gen = gen; ITEMS.tries = 0; ITEMS.named = 0; }
     ITEMS.bad = bad;
-    ITEMS.suspect = bad && ITEMS.tries < ITEM_RETRIES;
+    ITEMS.suspect = bad && ITEMS.tries < ITEM_RETRIES && !(named > 0 && named === ITEMS.named);
+    ITEMS.named = named;
     ITEMS.at = Date.now() + ITEM_RETRY_MS;
   }
   function retryItems() {
@@ -2781,6 +2783,14 @@
     walk(tip);
     return first;
   }
+  // MATCH REPLAY shows (pg_replay.js): the item read waits. It opens every item's card; a map drag loses their mouseouts, the read
+  // comes out empty and is repeated, and a card could stay over the map (user 2026-12-24, a Street Brawl match).
+  function replayShows() {
+    if (!ok(replayScreen) && ok(UI.page)) replayScreen = UI.page.FindChildTraverse("ReplayScreen");
+    return ok(replayScreen) && replayScreen.BHasClass("Focused");
+  }
+  let replayScreen = null;
+  const REPLAY_WAIT_S = 0.25;
   function scanItemNames(gen) {
     if (stopped || gen !== board.gen || board.namesGen === gen || ITEMS.busy === gen) return;
     const list = [];
@@ -2801,6 +2811,7 @@
     let at = 0;
     let wait = 0;
     let frames = 0;
+    let waiting = false;
     let prev = "";
     let seen = new Set();
     const out = (e) => { try { $.DispatchEvent("DispatchPanelEvent", e.icon, "onmouseout"); } catch (err) { /* the icon is gone */ } };
@@ -2811,7 +2822,11 @@
       try { finish(); } finally {
         if (ITEMS.busy === gen) ITEMS.busy = -1;
         // Back to 1, not null: live, opacity 0 then null leaves a panel hidden (observer_hud validator, stuckHidden).
-        $.Schedule(BUY_TAIL_S, () => { if (LAYER.token === tok) layerBack(); });
+        $.Schedule(BUY_TAIL_S, () => {
+          if (LAYER.token !== tok) return;
+          if (!HOVER.items) closeItemTip(null); // a card whose mouseout was lost would show with the layer
+          layerBack();
+        });
       }
     };
     const finish = () => {
@@ -2824,7 +2839,7 @@
       const named = list.filter((e) => e.name).length;
       log(`slots: ${named} items, ${list.length - named} empty, read in ${Date.now() - t0} ms, ${frames} frames` +
         `${layerAtStart ? "" : ok(layer) ? ", tooltip layer found late" : ", no tooltip layer to hide"}`);
-      itemsCheck(gen, named === 0 || list.some((e) => ok(e.icon) && !e.name && !emptySlot(e.icon)));
+      itemsCheck(gen, named === 0 || list.some((e) => ok(e.icon) && !e.name && !emptySlot(e.icon)), named);
       checkFlex();
       applyBuys();
       paintSlots(board.hoverCol);
@@ -2834,6 +2849,7 @@
     };
     const readStep = () => {
       if (stopped || gen !== board.gen) { out(list[at]); done(); return; }
+      if (replayShows()) { next(); return; }
       frames++;
       wait++;
       if (!ok(layer)) hideLayer();
@@ -2852,6 +2868,14 @@
     };
     const nextStep = () => {
       if (stopped || gen !== board.gen || at >= list.length) { done(); return; }
+      if (replayShows()) {
+        closeItemTip(list[at].icon);
+        layerBack();
+        waiting = true;
+        $.Schedule(REPLAY_WAIT_S, next);
+        return;
+      }
+      if (waiting) { waiting = false; hideLayer(); }
       if (!ok(list[at].icon)) { at++; next(); return; }
       if (list[at].first) seen = new Set();
       if (emptySlot(list[at].icon)) { at++; next(); return; }

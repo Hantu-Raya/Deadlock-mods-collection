@@ -149,11 +149,12 @@ The map is 47 world-height layers of the collision mesh, one bare `Image` each, 
 
 ### Vulkan
 
-Both shader files come from one source; `__spirv__` marks the Vulkan build in `buildings.hlsl`. The Vulkan file's container, sizes and slots are in [the shader research note](../../../docs/2026-12-19-panorama-custom-shader-research.md#the-vulkan-file). D3D guarantees three things that Vulkan does not, and the validator checks that each guard stays:
+Both shader files come from one source; `__spirv__` marks the Vulkan build in `buildings.hlsl`. The Vulkan file's container, sizes and slots are in [the shader research note](../../../docs/2026-12-19-panorama-custom-shader-research.md#the-vulkan-file). D3D guarantees two things that Vulkan does not:
 
 - `dx`, `dy`: the derivatives are taken before the first `discard` (OpKill), which leaves later ones undefined.
-- `t5.Load`: the shader answers a `Load` above the first row with 0 itself, because the holes' map relies on it.
-- `n`: the march's length is capped at 1024, so an infinite value cannot loop forever.
+- `n`: the march's length is capped at 1024 texels, so an infinite value cannot loop forever.
+
+The holes' map is sampled, not loaded, so an out-of-range `Load` (0 only in D3D) no longer matters: the shader compares the row itself, on both renderers. The validator checks the derivatives and the row.
 
 ### Volume layers from the collision mesh
 
@@ -209,7 +210,7 @@ Both shader files come from one source; `__spirv__` marks the Vulkan build in `b
 
 - Slot (DirectX 11): hue slots 17, 26 and 35 are each 2,272 B. Every replaced variant must keep its stock size or every Panorama draw breaks, and a padding entry needs 12 B, so the code is at most 2,260 B or exactly 2,272. Sizes 2,261 to 2,271 do not fit.
 - The [Vulkan slots](../../../docs/2026-12-19-panorama-custom-shader-research.md#the-vulkan-file) have room to spare, so the DXBC slot limits what the shared source can hold.
-- The current code is 2,260 B, the most a padded slot holds: nothing can be added without removing something. The compressed frame must also fit what the engine reads (`frame_budget`).
+- The current code is 2,272 B, exactly the slot: nothing can be added without removing something. The compressed frame must also fit what the engine reads (`frame_budget`).
 - The foot line was paid for by `roof = i < c - 0.5` in place of `i == 0 && above < 0.5` (2,244 B, when the loop still was stepped differently).
 - Savings used: the loop's carried values start from registers, not literals (32 B less each); `abs` costs a 4 B operand token, so the `SPP` scale moved into the root and the rim term's sign into its constant.
 
@@ -271,11 +272,15 @@ Earlier code sizes, for reading old notes: 2,168, 2,244, 2,240 (md5 `7efa2b287eb
 ### See-through holes
 
 - User 2026-12-22: a hero or button behind a wall is hidden, "so that why I have the dithering hole idea"; holes for the followed hero and the dummies, with a setting for all. The FOLLOW cut stays. Later that day: "make sure the hole is set to all heroes as default"; a choice lasts until the game closes.
-- How: `writeHoles` paints the whole view squeezed into `HOLE_MAP` (0.35 x 0.043 of it) at the top left, before the city; each layer reads its pixel there from t5 (what is painted so far) and drops it, dithered. Red is 0 inside a hole and 1 outside, green the lowest layer opened (`HOLE_UP` over the feet; higher at the rim, so a hole is a cone). `HOLE_MAX` 24.
+- How: `writeHoles` paints the whole view squeezed into `HOLE_MAP` (0.35 x 0.043 of it) at the top right (`HOLE_X`), before the city; each layer samples its place there from t5 (what is painted so far) and is dropped, dithered, where its number passes green + red x noise. Red is 0 inside a hole and 1 outside, green the lowest layer opened (`HOLE_UP` over the feet; higher at the rim, so a hole is a cone). `HOLE_MAX` 24.
 - Holes that stayed, speckled walls, half a city (user: "sometimes the hole will remain there for some reason"; live 2026-12-22). Two causes:
   - The game refreshes t5 only under the panel it is about to blend. Zoomed out, no layer reaches the strip, so they read an old copy. Fix: an Image in the city's blend exactly over the strip, made before the layers; it paints nothing.
-  - The strip kept the city out by a painted guard, read from t5 too: one wrong read let the city in, and every later layer read that. Fix: the map is moved up `hole.up` rows, so the strip's own pixels read a row under 0, which is always 0: a hole.
-- The shader's budget is full (2,260 of 2,260 bytes, or exactly 2,272): the roof highlight (EDGE) went for the holes.
+  - The strip kept the city out by a painted guard, read from t5 too: one wrong read let the city in, and every later layer read that. Fix: the map is moved up `hole.up` rows, so the strip's own pixels read a row under 0, which the shader always takes as a hole.
+- Smoother and 15 % bigger (user, 2026-12-24). A row of the strip is 23 pixels of a 900-row view and was read one at a time, so a rim was steps, and each layer began at a hard contour. Now the sampler blends the rows, a layer fades in from its own contour, and the disc climbs from its middle (`gen-replay-hole.py`, power 3): with a flat middle the hole pulsed (69 to 86 px) as its hero moved. `HOLE_PX`, `HOLE_R` and `HOLE_MAX_PX` were set by the visible hole, live: 1.15 x at the reset view, 1.13 x at zoom 10.
+- Off centre (user, 2026-12-24): 17 to 19 px under the button. The game shrinks an Image's texture to the panel's size first, here 4 px high, and the disc's middle moved half a row; the hole also aimed at half the button's height. Now the Image keeps its 128 px and is scaled by its transform (as the layers, `texK`), and aims at the button's face. About 1 px off, still, playing and turning.
+- The city missing left of a vertical line at some angles (user, 2026-12-24, a Street Brawl match): with a corrupted item's card open. The card has a blend of its own and is drawn into a small target first; its copy lands on the top left of t5, where the strip was. Refreshing the strip more often did not help. The strip is at the right end now, which a card does not reach.
+- No item card over the replay (user, 2026-12-24). The other screens of the carousel only move aside at opacity 0 and still take the mouse, so they take none while the replay shows, and a card that is open is closed. What opened the cards was most likely the board's own item read ([SCRIPT-DECISIONS.md](SCRIPT-DECISIONS.md)): it is the only thing that opens one there, and a map drag disturbs it. The user's exact moment was not reproduced.
+- The shader's budget is full (exactly 2,272 bytes): the roof highlight (EDGE) went for the holes.
 - v0.zw is up to 80 px off across a tilted panel: the pixel comes from SV_Position.
 - In one parent plain panels paint first, then blended ones in creation order; `MoveChildAfter` and z-index do not change it. A sibling container's paint is not in t5.
 - Rejected: a tag between the layers, last frame's strip, a strip in the footer, a full-width strip (the title and ziplines leak in).

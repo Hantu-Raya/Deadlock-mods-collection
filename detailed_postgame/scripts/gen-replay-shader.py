@@ -69,7 +69,7 @@ def ramp(f):
     return "float3(%.6f,%.6f,%.6f)" % tuple(2 * f(a, (b - a) / (LAYERS - GS)) for a, b in zip(lo, hi))
 
 
-HOLE_MAP = (0.35, 0.043)  # the holes' map: the shares of the screen it takes at the top left (pg_replay.js HOLE_MAP)
+HOLE_MAP = (0.35, 0.043)  # the holes' map: the shares of the screen it takes at the top right (pg_replay.js HOLE_MAP, HOLE_X)
 LOOK = {
     # grey-brown, not blue (user 2026-12-20: "change the base world to grey brownish dark")
     # the street lifted from (0.135, 0.125, 0.112) and the walls darkened from 0.45 (user 2026-12-21: "the floor is too
@@ -79,8 +79,8 @@ LOOK = {
     # a ramp down to an underpass showed only its outline: user, the ramp "reads as 2 flat steps"): the street's
     # colour at the street, ROOF_HI's at the top of the top layer, the same slope under the street (black from about
     # 10 layers under it). With c = layer + 1 and s = the value / LAYERS (buildings.hlsl), the height in layers is
-    # c - 1 + (s LAYERS - V_BASE) / V_SPAN and the colour SC + c SA + s SB
-    "SA": ramp(lambda a, d: d), "SB": ramp(lambda a, d: d * LAYERS / V_SPAN),
+    # c - 1 + (s LAYERS - V_BASE) / V_SPAN and the colour SC + SA (c + s LAYERS / V_SPAN)
+    "SA": ramp(lambda a, d: d),
     "SC": ramp(lambda a, d: a - d * (1 + V_BASE / V_SPAN + STREET_L)),
     # the rim is added to the roof: about the light cream (0.78, 0.75, 0.70) on a mid roof
     "EDGE": "float3(%.4f,%.4f,%.4f)" % tuple(0.7 * x for x in (0.5711, 0.5225, 0.4480)),
@@ -101,7 +101,7 @@ LOOK = {
     # cover_ramp) x saturate(min(the value's rise along the ray x EJ, screen px per texel x tan(incidence) x EK)):
     # none top-down, none on a wall's foot seen edge-on (the band rises 0.031 over the probe towards the wall: full
     # from 0.02), and it fades with the zoom (under a px a texel a line breaks into dots: 0.24 at the reset view, full
-    # from 2.5 px a texel x tan; no offset EK0 any more: the code is 2,260 B with none to spare)
+    # from 2.5 px a texel x tan; no offset EK0 any more: the code is 2,272 B with none to spare)
     "EK": "0.4", "EJ": "50.0",
     "SPP": f"{DZ / WORLD * MAP_TEX:.4f}",  # samples per unit tan(incidence): one per texel across the slab
     # the layer values (gen-replay-volume.py V_*): solid from VBASE (the slab's bottom) to VTOP (its top); over VCOV
@@ -115,10 +115,10 @@ LOOK = {
     # 1 up to J0 = 0.045 (a ramp's rise is under 0.033, the highlight band's 0.031), 0 from J1 = 0.075 (a face of 0.15
     # or more: 43 world units)
     "JA": f"{1 / (0.075 - 0.045):.2f}", "JB": f"{0.075 / (0.075 - 0.045):.2f}",
-    # v1 carries (layer + 1) / LAYERS in one channel (pg_replay.js volWash); U scales a value to SB's unit
-    "LAYERS": f"{LAYERS}.0", "U": "(1.0 / LAYERS)",
+    # v1 carries (layer + 1) / LAYERS in one channel (pg_replay.js volWash)
+    "LAYERS": f"{LAYERS}.0",
     "TEX": f"{VOL_TEX:.1f}",
-    "HMX": "%.4f" % HOLE_MAP[0], "HMY": "%.4f" % HOLE_MAP[1],
+    "HMX": "%.4f" % HOLE_MAP[0], "HMY": "%.4f" % HOLE_MAP[1], "HMO": "%.4f" % (1 - HOLE_MAP[0]),
 }
 HEAD = """
 #ifdef __spirv__
