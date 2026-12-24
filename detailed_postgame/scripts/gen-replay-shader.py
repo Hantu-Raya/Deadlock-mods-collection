@@ -1,21 +1,27 @@
-"""The MATCH REPLAY's building shader for pak11: the game's Panorama pixel shader file with the `hue` blend mode's
-textured variants replaced by scripts/shader/buildings.hlsl (each wall and roof panel of the replay's 3D stack cut and
-shaded from the layer's rp_vol_L texture: its outline as a distance, its height, its light).
+"""The MATCH REPLAY's building shader for pak11: the game's two Panorama pixel shader files (DX11 and Vulkan) with the
+`hue` blend mode's textured variants replaced by scripts/shader/buildings.hlsl (each wall and roof panel of the replay's
+3D stack cut and shaded from the layer's rp_vol_L texture: its outline as a distance, its height, its light).
 
-Output: detailed_postgame/raw/shaders/vfx/panorama_pc_50_ps.vcs, tracked and shipped as it is by
-build_detailed_postgame.ps1 (the build does not compile shaders).
+Output, in detailed_postgame/raw/shaders/vfx/ (tracked; the build does not compile shaders):
+  panorama_pc_50_ps.vcs      DX11, DXBC (d3dcompiler_47)
+  panorama_vulkan_50_ps.vcs  Vulkan, SPIR-V (DXC; bindings and entry point MainPs as in the stock variants)
 
 Rules (docs/2026-12-19-panorama-custom-shader-research.md, found live on build 6913):
-  - every DXBC blob keeps its stock size (a different size breaks every Panorama draw);
-  - the compressed frame must fit what the engine reads (Vcs.frame_budget);
+  - every DXBC blob and SPIR-V module keeps its stock size (a different size breaks every Panorama draw);
+  - the compressed frame must fit what the engine reads (Vcs.frame_budget, VcsVk.frame_budget);
   - an Image with `-s2-mix-blend-mode: X` uses the (X, D_TEXTURETYPE 1..3) variant.
 The stock game CSS never uses blend modes 1-8, so their other variants become a plain alpha-over stub (frees
 compressed space); blend mode 0 (every stock panel) stays byte-identical.
 
-The patch is tied to one stock file: STOCK_MD5 (core/shaders_pc_dir.vpk, unchanged from build 6913 to 6942). After a
-game update that changes it, this script refuses to run; update STOCK_MD5 and stock_combos.txt (Source2Viewer-CLI
---shader_list_combos of the new file) and rebuild, or the shipped file would replace a newer stock shader.
-Needs the game installed (the stock file and the zstd dictionary in materialsystem2.dll) and d3dcompiler_47.dll.
+Each patch is tied to one stock file: STOCK_MD5 (core/shaders_pc_dir.vpk, unchanged from build 6913 to 6942) and
+STOCK_VK_MD5 (core/shaders_vulkan_dir.vpk, build 6953). After a game update that changes either, this script refuses to
+build that file; update its MD5 constant and stock_combos.txt (Source2Viewer-CLI --shader_list_combos of the new DX11
+file; the Vulkan records are in the same order) and rebuild both, or the shipped file would replace a newer stock shader.
+For a new Vulkan file, also check with spirv-dis that its variants still use set 1 with t0 30, s0 14, t5 35, s1 15 and
+the entry point MainPs, and that its records are still version 6 (vcs_tool.VcsVk).
+Needs the game installed (the stock files and the zstd dictionaries in materialsystem2.dll), d3dcompiler_47.dll, and
+dxc.exe: extract https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/dxc_2026_11_26.zip
+into .tmp/dxc/ under the repository root, or set the environment variable DXC to the path of a dxc.exe.
 Usage: py detailed_postgame/scripts/gen-replay-shader.py
 """
 import hashlib
@@ -28,10 +34,14 @@ import vcs_tool as vt  # noqa: E402
 
 MODULE = os.path.dirname(HERE)
 OUT = os.path.join(MODULE, "raw", "shaders", "vfx", "panorama_pc_50_ps.vcs")
+OUT_VK = os.path.join(MODULE, "raw", "shaders", "vfx", "panorama_vulkan_50_ps.vcs")
 GAME = vt.GAME
 SHADERS_VPK = os.path.join(GAME, "core", "shaders_pc_dir.vpk")
 STOCK_PATH = "shaders/vfx/panorama_pc_50_ps.vcs"
 STOCK_MD5 = "9f68f36bcb6cfe792c50a3de8a9cb59c"   # builds 6913 to 6942
+SHADERS_VK_VPK = os.path.join(GAME, "core", "shaders_vulkan_dir.vpk")
+STOCK_VK_PATH = "shaders/vfx/panorama_vulkan_50_ps.vcs"
+STOCK_VK_MD5 = "20682e2d6d21d9db638d6719a53f63d4"   # build 6953
 
 # The layer textures (gen-replay-volume.py rp_vol_0..46, pg_replay.js VOL): VOL_TEX px, VOL_PAD of them past the map
 # square (21,504 world units) on every side, LAYERS layers of DZ world units, PT = 1 layer a texture (red its coverage,
@@ -111,38 +121,40 @@ LOOK = {
     "HMX": "%.4f" % HOLE_MAP[0], "HMY": "%.4f" % HOLE_MAP[1],
 }
 HEAD = """
-Texture2D t0 : register(t0); SamplerState s0 : register(s0);
-Texture2D t5 : register(t5); SamplerState s1 : register(s1);
+#ifdef __spirv__
+#define SLOT(n) [[vk::binding(n, 1)]]
+#else
+#define SLOT(n)
+#endif
+SLOT(30) Texture2D t0 : register(t0); SLOT(14) SamplerState s0 : register(s0);
+SLOT(35) Texture2D t5 : register(t5); SLOT(15) SamplerState s1 : register(s1);
 """
 # Panorama blends premultiplied (ONE, INV_SRC_ALPHA) and passes v1.rgb = wash-color x opacity (live probe 2026-12-19)
 STUB = HEAD + "float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1) : SV_Target0 { return t0.Sample(s0, v0.xy) * v1 + float4(0, 0, 0, v0.z * 0); }"
 STUB_TT0 = HEAD + "float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1) : SV_Target0 { return v1 + float4(0, 0, 0, v0.z * 0); }"
 
 
-def stock_bytes():
+def open_stock(cls, vpk_path, path, md5, dict_id):
+    """The stock file as a vt.Vcs or vt.VcsVk, refused unless it has the MD5 the patch was made for."""
     import vpk
-    data = vpk.open(SHADERS_VPK).get_file(STOCK_PATH).read()
-    if hashlib.md5(data).hexdigest() != STOCK_MD5:
-        raise SystemExit(f"{STOCK_PATH} in {SHADERS_VPK} is not the stock file this patch was made for "
+    data = vpk.open(vpk_path).get_file(path).read()
+    if hashlib.md5(data).hexdigest() != md5:
+        raise SystemExit(f"{path} in {vpk_path} is not the stock file this patch was made for "
                          f"(md5 {hashlib.md5(data).hexdigest()}): see the docstring")
-    return data
-
-
-def main():
-    tmp = os.path.join(MODULE, "raw", ".stock_panorama_pc_50_ps.vcs")
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    open(tmp, "wb").write(stock_bytes())
+    tmp = os.path.join(MODULE, "raw", ".stock_" + os.path.basename(path))
+    os.makedirs(os.path.dirname(tmp), exist_ok=True)
+    open(tmp, "wb").write(data)
     try:
-        combos = vt.read_combos(os.path.join(HERE, "shader", "stock_combos.txt"))
-        zd, _ = vt.load_dictionary(os.path.join(GAME, "bin", "win64", "materialsystem2.dll"))
-        v = vt.Vcs(tmp, zd)
+        return cls(tmp, vt.load_dictionary(dict_id=dict_id)[0])
     finally:
         os.remove(tmp)
-    sizes = [s for o, s in v.blobs()]
-    src = open(os.environ.get("DPS_BUILDINGS_HLSL") or os.path.join(HERE, "shader", "buildings.hlsl"), encoding="utf-8").read()
-    bld = vt.strip_to_core(vt.compile_hlsl(src, defines=LOOK)[0])
-    stub = vt.strip_to_core(vt.compile_hlsl(STUB)[0])
-    stub0 = vt.strip_to_core(vt.compile_hlsl(STUB_TT0)[0])
+
+
+def patch(combos, sizes, bld, stub, stub0, pad):
+    """({combo index: code at its stock size}, the hue slots) for both files. Blend mode 0 (every stock panel) is not
+    replaced; bld goes into mode 8's textured, unblurred variants, the stubs into every other variant of modes 1 to 8."""
+    if len(sizes) != len(combos):
+        raise SystemExit(f"{len(sizes)} shaders in the stock file, {len(combos)} in stock_combos.txt: see the docstring")
     rep, slots = {}, []
     for i, c in combos.items():
         if c["mode"] == 0:
@@ -152,13 +164,36 @@ def main():
             slots.append(i)
         else:
             code = stub0 if c["tt"] == 0 else stub
-        if len(code) != sizes[i] and len(code) + 12 > sizes[i]:
-            raise SystemExit(f"variant {i} (mode {c['mode']} tt {c['tt']}): {len(code)} B does not fit {sizes[i]} B")
-        rep[i] = vt.pad_to(code, sizes[i])
+        try:
+            rep[i] = pad(code, sizes[i])
+        except ValueError as e:
+            raise SystemExit(f"variant {i} (mode {c['mode']} tt {c['tt']}): {e}")
+    return rep, slots
+
+
+def main():
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    combos = vt.read_combos(os.path.join(HERE, "shader", "stock_combos.txt"))
+    src = open(os.environ.get("DPS_BUILDINGS_HLSL") or os.path.join(HERE, "shader", "buildings.hlsl"), encoding="utf-8").read()
+
+    v = open_stock(vt.Vcs, SHADERS_VPK, STOCK_PATH, STOCK_MD5, vt.DICT_ID)
+    sizes = [s for o, s in v.blobs()]
+    bld, stub, stub0 = (vt.strip_to_core(vt.compile_hlsl(s, defines=d)[0])
+                        for s, d in ((src, LOOK), (STUB, None), (STUB_TT0, None)))
+    rep, slots = patch(combos, sizes, bld, stub, stub0, vt.pad_to)
     data, frame = v.build(rep)
     open(OUT, "wb").write(data)
     print(f"buildings {len(bld)} B in hue slots {slots} ({sizes[slots[0]]} B each); frame {frame}/{v.frame_budget()} B; "
           f"{len(data)} B, md5 {hashlib.md5(data).hexdigest()} -> {OUT}")
+
+    v = open_stock(vt.VcsVk, SHADERS_VK_VPK, STOCK_VK_PATH, STOCK_VK_MD5, vt.VK_DICT_ID)
+    sizes = [s for o, s in v.records()]
+    bld, stub, stub0 = (vt.compile_spirv(s, defines=d) for s, d in ((src, LOOK), (STUB, None), (STUB_TT0, None)))
+    rep, slots = patch(combos, sizes, bld, stub, stub0, vt.spirv_pad)
+    data, frame = v.build(rep)
+    open(OUT_VK, "wb").write(data)
+    print(f"buildings {len(bld)} B in hue slots {slots} ({', '.join(str(sizes[i]) for i in slots)} B); "
+          f"frame {frame}/{v.frame_budget()} B; {len(data)} B, md5 {hashlib.md5(data).hexdigest()} -> {OUT_VK}")
 
 
 if __name__ == "__main__":

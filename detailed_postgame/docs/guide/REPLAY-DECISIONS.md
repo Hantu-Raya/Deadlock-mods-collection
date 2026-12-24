@@ -141,10 +141,19 @@ The map is 47 world-height layers of the collision mesh, one bare `Image` each, 
 
 - pak11: user 2026-12-20: "pak79 is deprecated and it's a POC so it needs to be in pak11", and "realistically only the pg is there no pak79". The shader ships in pak11 with the post-game page.
 - pak79 is retired (out of the addons folder) and the in-match 3D minimap tilt went with it. Its built POC stays at `test/minimap3d_tilt/pak79_dir.vpk` (`test/` is untracked).
-- `gen-replay-shader.py` makes `raw/shaders/vfx/panorama_pc_50_ps.vcs` from the stock file (md5 `9f68f36bcb6cfe792c50a3de8a9cb59c`, builds 6913 and 6915). It replaces the `hue` blend mode's textured variants (17, 26, 35) with the buildings code; blend mode 0, every stock panel, stays byte-identical.
-- LAYERS (11 height levels as wall and roof images, `gen-replay-map.py`, for Vulkan) and the BUILDINGS switch were removed 2026-12-22 (user: "the shader for layers will be deprecated so no need have holes or pictures or option to pick on buildings"). The shader is DirectX 11 only, so Vulkan has no map.
+- `gen-replay-shader.py` makes the two files of `raw/shaders/vfx/` (DirectX 11 and Vulkan) from the stock ones, whose md5s it pins ([UPDATING.md](UPDATING.md#2b-the-stock-panorama-shader)). In both it replaces the `hue` blend mode's textured variants (17, 26, 35) with the buildings code; blend mode 0, every stock panel, stays byte-identical.
+- LAYERS (11 height levels as wall and roof images, `gen-replay-map.py`, for Vulkan) and the BUILDINGS switch were removed 2026-12-22 (user: "the shader for layers will be deprecated so no need have holes or pictures or option to pick on buildings"). History: from then until 2026-12-24 the shader was DirectX 11 only and Vulkan had no map.
+- Vulkan: user, 2026-12-24: fix the 3D map not working on Vulkan. pak11 ships a second shader file for it, compiled from the same `buildings.hlsl` ([Vulkan](#vulkan)). LAYERS stays removed.
 - `volWash`: red = (layer + 1) / layers, sRGB-encoded (8 bits hold the 47 steps apart); green = `hole.up` / 8, the rows the holes' map is moved up.
 - `OBJ_PX`, `PIT_PX`, `sizeTo`: building marks use the stock minimap's `.map_button` sizes and the stock shrine button ([DESIGN](DESIGN.md#buildings-look-shader)).
+
+### Vulkan
+
+Both shader files come from one source; `__spirv__` marks the Vulkan build in `buildings.hlsl`. The Vulkan file's container, sizes and slots are in [the shader research note](../../../docs/2026-12-19-panorama-custom-shader-research.md#the-vulkan-file). D3D guarantees three things that Vulkan does not, and the validator checks that each guard stays:
+
+- `dx`, `dy`: the derivatives are taken before the first `discard` (OpKill), which leaves later ones undefined.
+- `t5.Load`: the shader answers a `Load` above the first row with 0 itself, because the holes' map relies on it.
+- `n`: the march's length is capped at 1024, so an infinite value cannot loop forever.
 
 ### Volume layers from the collision mesh
 
@@ -198,7 +207,8 @@ The map is 47 world-height layers of the collision mesh, one bare `Image` each, 
 
 ### Shader budget
 
-- Slot: hue slots 17, 26 and 35 are each 2,272 B. Every replaced variant must keep its stock size or every Panorama draw breaks, and a padding entry needs 12 B, so the code is at most 2,260 B or exactly 2,272. Sizes 2,261 to 2,271 do not fit.
+- Slot (DirectX 11): hue slots 17, 26 and 35 are each 2,272 B. Every replaced variant must keep its stock size or every Panorama draw breaks, and a padding entry needs 12 B, so the code is at most 2,260 B or exactly 2,272. Sizes 2,261 to 2,271 do not fit.
+- The [Vulkan slots](../../../docs/2026-12-19-panorama-custom-shader-research.md#the-vulkan-file) have room to spare, so the DXBC slot limits what the shared source can hold.
 - The current code is 2,260 B, the most a padded slot holds: nothing can be added without removing something. The compressed frame must also fit what the engine reads (`frame_budget`).
 - The foot line was paid for by `roof = i < c - 0.5` in place of `i == 0 && above < 0.5` (2,244 B, when the loop still was stepped differently).
 - Savings used: the loop's carried values start from registers, not literals (32 B less each); `abs` costs a 4 B operand token, so the `SPP` scale moved into the root and the rim term's sign into its constant.

@@ -42,9 +42,10 @@ $styles = @('detailed_postgame/pg_tokens', 'detailed_postgame/pg_board', 'detail
 # (rp_hole): gen-replay-volume.py's rp_vol_0..46 (dl_midtown's layers with interiors, one a texture:
 # its outline as a distance, its heights and a hillshade). The board's paper surfaces mask with the stock post_game/commend_bg (already in the game).
 $images = @('rp_nav', 'rp_hole') + @(0..46 | ForEach-Object { "rp_vol_$_" })
-# raw/ ships as it is: the game's Panorama pixel shader with the replay's building shader in its `hue` slots
-# (scripts/gen-replay-shader.py; replaces the stock file for every Panorama draw, so it must match the game's build).
-$raw = @('shaders/vfx/panorama_pc_50_ps.vcs')
+# raw/ ships as it is: the game's Panorama pixel shader with the replay's building shader in its `hue` slots, for two
+# renderers, one file each: DX11 (panorama_pc) and Vulkan (panorama_vulkan). scripts/gen-replay-shader.py writes both;
+# each replaces the stock file for every Panorama draw of its renderer, so both must match the game's build.
+$raw = @('shaders/vfx/panorama_pc_50_ps.vcs', 'shaders/vfx/panorama_vulkan_50_ps.vcs')
 $assets = @(
     @($layouts | ForEach-Object { "panorama/layout/$_.vxml_c" }) +
     @($scripts | ForEach-Object { "panorama/scripts/$_.vjs_c" }) +

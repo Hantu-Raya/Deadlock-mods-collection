@@ -38,7 +38,7 @@ The build finds these tools through `scripts/source2_package_pipeline.ps1` and i
    node detailed_postgame/scripts/validate-detailed-postgame.js
    ```
 
-A pass ends with `78 checks passed; artifact .tmp\detailed-postgame-validate.json` (about 27 s, 2026-12-22).
+A pass ends with `86 checks passed; artifact .tmp\detailed-postgame-validate.json` (about 37 s, 2026-12-24).
 
 While you work, run one part by name. `board`, `replay` and `package` run a whole surface; a file name from [`tests/`](reference/CATALOG.md#checks-tests), such as `board-items`, runs that file:
 
@@ -90,13 +90,13 @@ powershell -ExecutionPolicy Bypass -File build_detailed_postgame.ps1 -Install
 ### What the build does
 
 1. Runs `node --check` on every shipped script, then the validator.
-2. Stages `detailed_postgame/panorama` into `_detailed_postgame_build/` and compiles it with the Source 2 compiler (`DOTNET_ROLL_FORWARD=Major` if unset). Then copies the `$raw` list (`shaders/vfx/panorama_pc_50_ps.vcs`) from `detailed_postgame/raw/` as it is. The build does not compile shaders and stops with "Missing raw/..." if the file is absent.
+2. Stages `detailed_postgame/panorama` into `_detailed_postgame_build/` and compiles it with the Source 2 compiler (`DOTNET_ROLL_FORWARD=Major` if unset). Then copies the `$raw` list (`shaders/vfx/panorama_pc_50_ps.vcs` and `panorama_vulkan_50_ps.vcs`) from `detailed_postgame/raw/` as it is. The files are tracked, so the build needs no shader compiler. It stops with "Missing raw/..." if one is absent.
 3. Packs `dist\detailed_postgame\game\citadel\addons\pak11_dir.vpk` and compares the packed tree with the asset list in the script.
 4. Writes `dist\Detailed_Postgame_v<ver>_<yy.MM.dd>.7z`, which holds only `pak11_dir.vpk`. `<ver>` is `MOD_VERSION` from `pg_board.js`.
 
 ### Pak inventory
 
-- The pak holds 87 assets: 4 layouts, 6 scripts, 4 styles, 72 images and the raw shader. Its size and md5 are in [LIVE-VERIFIED.md](reference/LIVE-VERIFIED.md).
+- The pak holds 88 assets: 4 layouts, 6 scripts, 4 styles, 72 images and the two raw shader files. Its size and md5 are in [LIVE-VERIFIED.md](reference/LIVE-VERIFIED.md).
 - The 49 images (`$images`, each from a `.png` + `.vtex`) are `rp_nav`, `rp_hole` and `rp_vol_0..46`.
 - The script's list, the validator's and CATALOG.md's must be equal. Change all three together.
 
@@ -121,6 +121,7 @@ powershell -ExecutionPolicy Bypass -File build_detailed_postgame.ps1 -Install
 | `DOTNET_ROLL_FORWARD` | build | Set to `Major` if unset (the compiler targets .NET 9) |
 | `DEADLOCK_DIR` | build, generators | The Deadlock install folder, when Steam's library list does not lead to it |
 | `DPS_BUILDINGS_HLSL` | `gen-replay-shader.py` | Another HLSL source in place of `scripts/shader/buildings.hlsl` |
+| `DXC` | `gen-replay-shader.py` | The path of `dxc.exe`. Unset: `.tmp/dxc/bin/x64/dxc.exe` |
 
 The `DPS_REAL_*` modes are diagnoses, not checks. Record a match into the cache with `node .tmp/re/cooldowns/cdcheck/live.js <match>`, and add `DPS_CHECK=none` to skip the checks. Remove a variable you set with `Remove-Item Env:DPS_CHECK`.
 
@@ -132,7 +133,7 @@ All generated files are checked in. Rerun a generator only for the reason given.
 |---|---|---|
 | `py detailed_postgame/scripts/gen-replay-nav.py` | `rp_nav` (`.png` + `.vtex`) | The icon changes |
 | `py detailed_postgame/scripts/gen-replay-volume.py [--deadlock <Deadlock dir>] [--from-textures]` | `rp_vol_0..46` (1608 x 1608, 11.7 MB of PNG), the `REPLAY-VOL` block (with `ZIPS`, the lane cables) in `pg_replay.js`, previews `.tmp/replay_volume/cut_<z>.png`. About 10 minutes, and several GB of memory | The map's geometry changes (a game update that moves `dl_midtown`, `Z0`, the layer height or the cleaning) |
-| `py detailed_postgame/scripts/gen-replay-shader.py` | `raw/shaders/vfx/panorama_pc_50_ps.vcs` (md5 `2dc9c9620ea5a065c9b75c8ce89b1211`, 12,640 B) | The shader changes, or the game's stock file changes ([UPDATING.md](guide/UPDATING.md#2b-the-stock-panorama-shader)) |
+| `py detailed_postgame/scripts/gen-replay-shader.py` | `raw/shaders/vfx/panorama_pc_50_ps.vcs` (md5 `7829030b95d52b1208b6dda62ef7f308`, 12,640 B) and `panorama_vulkan_50_ps.vcs` (md5 `a6eb3d94edeaf208dec41298aafae851`, 15,606 B) | The shader changes, or a stock file of the game changes ([UPDATING.md](guide/UPDATING.md#2b-the-stock-panorama-shader)) |
 | `py detailed_postgame/scripts/gen-replay-tables.py [--fetch] [--gt <dir>] [--out <file>]` | `pg_replay_tables.js` (`RP_TABLES`: hero abilities, ability and item records, `tiers`) | After a game update, with `--fetch` |
 | `node detailed_postgame/scripts/gen-item-names.js [--game <citadel dir>] [--page <index.html>] [--check <metadata.json>]` (repeat `--check` for each file) | The item class names between the `ITEM-NAMES` markers of the relay page | A patch adds items. Pass `--page`: the default is the stale clone |
 
@@ -152,10 +153,11 @@ The icon tables `pg_damage_icons.js` and `pg_item_icons.js` are not generated he
 
 ### gen-replay-shader.py
 
-- It replaces the `hue` blend mode's textured variants (17, 26, 35) of the game's Panorama pixel shader with `scripts/shader/buildings.hlsl`.
-- The buildings code is 2,260 B, padded to the 2,272 B of those slots. A different size breaks every Panorama draw.
-- It needs the installed game (`core/shaders_pc_dir.vpk` and the zstd dictionary in `materialsystem2.dll`), `d3dcompiler_47.dll` and the Python `vpk` and `zstandard` modules.
-- It refuses to run when the stock file's md5 is not the expected one.
+- It replaces the `hue` blend mode's textured variants (17, 26, 35) of the game's two Panorama pixel shader files with `scripts/shader/buildings.hlsl`: `d3dcompiler_47` compiles it for DirectX 11, DXC for Vulkan (SPIR-V, target vulkan1.2).
+- The DirectX 11 code is 2,260 B, padded to the 2,272 B of those slots. A different size breaks every Panorama draw. The Vulkan sizes are in [the Vulkan file](../../docs/2026-12-19-panorama-custom-shader-research.md#the-vulkan-file).
+- It needs the installed game (`core/shaders_pc_dir.vpk`, `core/shaders_vulkan_dir.vpk` and the zstd dictionaries in `materialsystem2.dll`), `d3dcompiler_47.dll`, DXC and the Python `vpk` and `zstandard` modules.
+- DXC is not part of the repository. Extract release [v1.10.2611](https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/dxc_2026_11_26.zip) of microsoft/DirectXShaderCompiler into `.tmp/dxc/`, or set [`DXC`](#environment-variables).
+- It refuses to run when a stock file's md5 is not the expected one ([UPDATING.md](guide/UPDATING.md#2b-the-stock-panorama-shader)).
 
 ### gen-replay-tables.py
 

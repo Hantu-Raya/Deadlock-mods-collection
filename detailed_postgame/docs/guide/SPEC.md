@@ -4,7 +4,7 @@ This file describes what the current source does (`MOD_VERSION` 5). [MAP.md](../
 
 ## Purpose
 
-A standalone post-game stats board on the stock post-game page, for any player: exact stats per player, souls by source, final items, MVP / Key Player slips and the soul lead graph; and a MATCH REPLAY page that replays the whole match on a 3D map. It ships no VData. It overrides two stock files: `post_game/citadel_db_page_post_game_new.xml` and, for the map, the Panorama pixel shader `shaders/vfx/panorama_pc_50_ps.vcs`. Everything the board shows is read from the stock page, except what the [relay](#the-relay) fetches.
+A standalone post-game stats board on the stock post-game page, for any player: exact stats per player, souls by source, final items, MVP / Key Player slips and the soul lead graph; and a MATCH REPLAY page that replays the whole match on a 3D map. It ships no VData. It overrides three stock files: `post_game/citadel_db_page_post_game_new.xml` and, for the map, the Panorama pixel shader of each renderer, `shaders/vfx/panorama_pc_50_ps.vcs` (DirectX 11) and `shaders/vfx/panorama_vulkan_50_ps.vcs` (Vulkan). Everything the board shows is read from the stock page, except what the [relay](#the-relay) fetches.
 
 ## When the board shows
 
@@ -96,7 +96,7 @@ A carousel screen of our own, `#ReplayScreen`, after Graphs, with its own nav it
 - Building marks are the size of the stock minimap's buttons and keep their size when zooming.
 - HEIGHT cuts the map at a world height (ALL, at the right end, sets no cut). While HEIGHT is at ALL, following a hero cuts it 230 units above his feet. The ziplines are never cut.
 - See-through holes open the buildings in front of every living hero and every dummy (HOLES: ALL HEROES, the default), or only of the followed hero and the dummies (FOLLOWED). A hole starts above the hero's head, fades at its rim and is gone with him. 3D only.
-- The buildings need DirectX 11.
+- The buildings draw on DirectX 11 and Vulkan ([tested hardware](../reference/MAP.md#known-limits)).
 
 ### Camera
 

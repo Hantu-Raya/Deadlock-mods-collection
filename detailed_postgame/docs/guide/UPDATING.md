@@ -101,29 +101,34 @@ A patch can also rename things the board reads from the stock page. Check these 
 
 ## 2b. The stock Panorama shader
 
-pak11 ships `raw/shaders/vfx/panorama_pc_50_ps.vcs`, built from the game's own file. It replaces the stock shader for every Panorama draw while pak11 is installed. A shipped file built for an old game build replaces a newer stock shader. Do steps 1 and 2 as soon as the update arrives.
+pak11 ships two shader files in `raw/shaders/vfx/`, each built from the game's own file for one renderer. Each replaces that stock shader for every Panorama draw while pak11 is installed, so a file built for an old game build replaces a newer stock shader. Do steps 1 and 2 as soon as the update arrives.
 
-1. Read the md5 of the game's stock shader:
+| Renderer | File in `shaders/vfx/` | Stock package in `game/core` | Pinned md5 | Constant in `scripts/gen-replay-shader.py` |
+|---|---|---|---|---|
+| DirectX 11 | `panorama_pc_50_ps.vcs` | `shaders_pc_dir.vpk` | `9f68f36bcb6cfe792c50a3de8a9cb59c` (builds 6913 to 6942) | `STOCK_MD5` |
+| Vulkan | `panorama_vulkan_50_ps.vcs` | `shaders_vulkan_dir.vpk` | `20682e2d6d21d9db638d6719a53f63d4` (build 6953) | `STOCK_VK_MD5` |
 
+1. Read the md5 of both stock shaders:
    ```powershell
-   py -c "import hashlib,vpk; print(hashlib.md5(vpk.open(r'F:\SteamLibrary\steamapps\common\Deadlock\game\core\shaders_pc_dir.vpk')['shaders/vfx/panorama_pc_50_ps.vcs'].read()).hexdigest())"
+   py -c "import hashlib,vpk; [print(n, hashlib.md5(vpk.open(rf'F:\SteamLibrary\steamapps\common\Deadlock\game\core\shaders_{n}_dir.vpk')[f'shaders/vfx/panorama_{n}_50_ps.vcs'].read()).hexdigest()) for n in ('pc', 'vulkan')]"
    ```
 
-2. If it is not `9f68f36bcb6cfe792c50a3de8a9cb59c` (builds 6913 to 6942), tell users to take pak11 out of `addons` until the update is out. Then do steps 3 to 6.
-3. Put the new md5 in `STOCK_MD5` in `scripts/gen-replay-shader.py`.
-4. Extract the new stock file:
+2. If either differs from the table, tell users to take pak11 out of `addons` until the update is out. Then do steps 3 to 7.
+3. Put each new md5 in its constant and in the table. For Vulkan, also update `VK_STOCK_MD5` in `tests/package.js`, and the file sizes that check reads if they changed.
+4. Extract the new DirectX 11 stock file:
 
    ```powershell
    .tmp/source2viewer-cli/Source2Viewer-CLI.exe -i F:/SteamLibrary/steamapps/common/Deadlock/game/core/shaders_pc_dir.vpk -f shaders/vfx/panorama_pc_50_ps.vcs -o .tmp/shader_stock
    ```
 
-5. List its combos, and replace `scripts/shader/stock_combos.txt` with the table:
+5. List its combos, and replace `scripts/shader/stock_combos.txt` with the table. The Vulkan records are in the same order.
 
    ```powershell
    .tmp/source2viewer-cli/Source2Viewer-CLI.exe -i .tmp/shader_stock/shaders/vfx/panorama_pc_50_ps.vcs --shader_list_combos
    ```
 
-6. Regenerate the shader:
+6. If the Vulkan stock file changed, check with `spirv-dis` (SPIRV-Tools, not in the repository) that its variants still have the [slots and entry point](../../../docs/2026-12-19-panorama-custom-shader-research.md#the-vulkan-file) the generator uses. A new record version shows as an error from `vcs_tool.py`.
+7. Regenerate both files (this needs [DXC](../BUILD.md#gen-replay-shaderpy)):
 
    ```powershell
    py detailed_postgame/scripts/gen-replay-shader.py

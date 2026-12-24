@@ -132,7 +132,7 @@ _Avoid_: replay mod, minimap, the stock REPLAY button (that one watches the matc
 **Map**: The dl_midtown blockout, drawn from its collision mesh.
 _Avoid_: minimap
 
-**Building shader**: The Panorama pixel shader replaced in pak11 to draw the map's layers; DirectX 11 only.
+**Building shader**: The Panorama pixel shader replaced in pak11 to draw the map's layers, one file for DirectX 11 and one for Vulkan.
 _Avoid_: custom shader, pak79 shader (pak79 is retired)
 
 **`rp_vol_0..46`**: The 47 textures that hold the map's volume, one layer each.

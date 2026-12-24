@@ -4,7 +4,7 @@ Paths are relative to `detailed_postgame/`. [MAP.md](MAP.md) has the status, and
 
 ## What ships in pak11
 
-The pak holds 87 assets: 4 layouts, 6 scripts, 4 styles, 72 images, and 1 raw shader file. `../build_detailed_postgame.ps1` and the validator's `standalone:` check each hold the list. When you add or remove an asset, change both.
+The pak holds 88 assets: 4 layouts, 6 scripts, 4 styles, 72 images, and 2 raw shader files. `../build_detailed_postgame.ps1` and the validator's `standalone:` check each hold the list. When you add or remove an asset, change both.
 
 ### Layouts (`panorama/layout/`)
 
@@ -57,9 +57,14 @@ Channels of `rp_vol_N`:
 
 The 47 PNGs take 11.7 MB.
 
-### Raw file
+### Raw files (`raw/shaders/vfx/`)
 
-`raw/shaders/vfx/panorama_pc_50_ps.vcs` is the game's Panorama pixel shader with the replay's building shader in the `hue` slots. `gen-replay-shader.py` writes it, and the build copies it as it is. It must match the game's build ([UPDATING.md](../guide/UPDATING.md)).
+| File | What it is |
+|---|---|
+| `panorama_pc_50_ps.vcs` | The game's DirectX 11 Panorama pixel shader with the replay's building shader in the `hue` slots. |
+| `panorama_vulkan_50_ps.vcs` | The same for Vulkan. |
+
+`gen-replay-shader.py` writes them, and the build copies them as they are. They must match the game's build ([UPDATING.md](../guide/UPDATING.md)).
 
 ## Tools (`scripts/`)
 
@@ -70,9 +75,9 @@ The 47 PNGs take 11.7 MB.
 | `gen-replay-nav.py` | Writes `rp_nav`. |
 | `gen-replay-volume.py` | Turns `dl_midtown`'s collision mesh into `rp_vol_0..46` and the `REPLAY-VOL` block (`VOL`, `ZIPS`, `GROUND`). `--from-textures` rebuilds only the block from the existing textures, so the layers come back approximate, with a grown facade a texel wider. Needs numpy, scipy, pillow, moderngl, and Source2Viewer-CLI. |
 | `gen-replay-tables.py` | Writes `pg_replay_tables.js` from GameTracking vdata. |
-| `gen-replay-shader.py` | Builds the raw shader file from the stock shader and `shader/buildings.hlsl`. Its layer constants (`VOL_TEX`, `VOL_PAD`, `LAYERS`, `PT`, `COV_S`, `V_BASE`, `V_SPAN`) must equal those in `gen-replay-volume.py`. Needs the game, `d3dcompiler_47.dll`, and the python `vpk` module. |
-| `shader/buildings.hlsl` | The building shader. It replaces the textured variants of the `hue` blend mode. |
-| `shader/vcs_tool.py` | Reads and writes VCS files, and calls D3DCompile. |
+| `gen-replay-shader.py` | Builds the two raw shader files from the stock shaders and `shader/buildings.hlsl`. Its layer constants (`VOL_TEX`, `VOL_PAD`, `LAYERS`, `PT`, `COV_S`, `V_BASE`, `V_SPAN`) must equal those in `gen-replay-volume.py`. [Requirements](../BUILD.md#gen-replay-shaderpy). |
+| `shader/buildings.hlsl` | The building shader, for both renderers. It replaces the textured variants of the `hue` blend mode. |
+| `shader/vcs_tool.py` | Reads and writes both VCS containers, and calls D3DCompile and DXC. |
 | `shader/stock_combos.txt` | The stock file's combo list (Source2Viewer-CLI `--shader_list_combos`). |
 | `gen-item-names.js` | Writes item class names into the relay page. |
 | `../build_detailed_postgame.ps1` | The build, in the repository root. |

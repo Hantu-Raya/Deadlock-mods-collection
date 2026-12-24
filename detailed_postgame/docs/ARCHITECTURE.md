@@ -29,7 +29,7 @@ flowchart LR
 - The mod ships exactly one stock path: `layout/post_game/citadel_db_page_post_game_new.xml`.
 - That file is the pinned stock page plus the `pg_loader.vjs_c` include and our own `#ReplayScreen` (after `#GraphsScreen`), minus the Play Again flame `src`. The loader sets the flame video again with `SetMovie`.
 - The validator checks the page against the pin in `observer_hud/stock-pin.json` (SHA-256 of the page with our additions taken out). When the pin moves, port the stock change by hand ([UPDATING.md](guide/UPDATING.md)).
-- Every other pak path is under `detailed_postgame/` (layouts, scripts, styles, images), so pak10's files are never mixed in. The one exception is the raw shader below.
+- Every other pak path is under `detailed_postgame/` (layouts, scripts, styles, images), so pak10's files are never mixed in. The exception is the raw shader files below.
 - Only one pak can own the page ([INSTALL.md](INSTALL.md#pak-numbering)).
 - Notes: [SCRIPT-DECISIONS.md](guide/SCRIPT-DECISIONS.md#citadel_db_page_post_game_newxml-the-page-override).
 
@@ -49,7 +49,7 @@ flowchart LR
 | `scripts/detailed_postgame/pg_replay.js` | The replay: the 3D map as leaves, lane cables, markers, camera and input, playback, side panels, trails, drawing, the feed. |
 | `scripts/detailed_postgame/pg_replay_tables.js` | Generated `RP_TABLES`: hero abilities, ability and item records and status tiers from GameTracking vdata (`gen-replay-tables.py`). |
 | `images/detailed_postgame/replay/` | 49 textures (`.png` + `.vtex` pairs): `rp_nav` (`gen-replay-nav.py`), `rp_hole` (the soft disc of a hole) and `rp_vol_0..46` (`gen-replay-volume.py`). |
-| `raw/shaders/vfx/panorama_pc_50_ps.vcs` | The building shader: the game's Panorama pixel shader with the textured variants of the `hue` blend mode replaced (`gen-replay-shader.py`, `scripts/shader/buildings.hlsl`). The build copies it into the pak as it is. |
+| `raw/shaders/vfx/panorama_pc_50_ps.vcs`, `panorama_vulkan_50_ps.vcs` | The building shader for DirectX 11 and Vulkan: the game's two Panorama pixel shader files with the textured variants of the `hue` blend mode replaced (`gen-replay-shader.py`, `scripts/shader/buildings.hlsl`). The build copies them into the pak as they are. |
 
 ## Data flow: the board
 
@@ -98,18 +98,18 @@ Details and evidence for each choice: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIO
   - The layers are 47 leaves painted bottom to top, one per `Image` (`volPanel`).
   - Every layer is a bare `Image` of its own `rp_vol_L.vtex` with `-s2-mix-blend-mode: hue` (`.RPCityImg`), which makes Panorama use the building shader in `raw/`.
   - The Image must stay bare. A bare transformed Image is drawn straight to the screen per pixel. A transformed Panel with children is rasterised into its own render target at layout size and then stretched: blurred when zoomed, and 3x layout on 239 panels also lost the device. Evidence: `.tmp/re/panorama/FINDINGS.md`.
-- Only DirectX 11 reads the shader file. There is no version for Vulkan (LAYERS, the level images, was removed 2026-12-22).
 - **Lane cables**: `ZIPS`, the three zipline paths from the map's entity lump, drawn at their real height (user 2026-12-20: "make the ziplines also have elevation").
   - They draw on top of the map (user: "the lane should also render on top of the 3d map"). Drawn between the layers, stretches behind taller blocks went missing.
   - The HEIGHT cut and FOLLOW never cut them (user: "lanes should not get cut on the height follow").
 - **Holes**: `writeHoles` paints a small map of the see-through holes at the top left, under the header's shade, before the city; every layer reads it back in the shader ([REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#see-through-holes)).
 - **Controls**: TRAILS, HEIGHT, DRAW, HOLES and SNOW are in the settings menu (`#RPMenu`), opened by the burger button at the right end of the control bar. The bar holds play, speed, time, track, 2D, 3D, RESET VIEW and DUMMIES (`#RPDummies`: every hero of `RP_TABLES.picks`, put on the map in either team's colour by `coachAdd`).
-- **Shipping**: the shader file replaces the stock Panorama pixel shader for every draw while pak11 is installed.
+- **Shipping**: pak11 holds one shader file per renderer, `panorama_pc_50_ps.vcs` for DirectX 11 and `panorama_vulkan_50_ps.vcs` for Vulkan, both from `buildings.hlsl`. Each replaces its renderer's stock Panorama pixel shader for every draw while pak11 is installed.
   - Blend mode 0 (every stock panel) is byte-identical to stock.
   - The other variants of modes 1 to 8 are a plain alpha-over stub. Stock CSS uses none of them.
   - Each DXBC blob must keep its stock size, or every Panorama draw breaks: 2,272 bytes for each replaced `hue` variant.
   - The buildings code is 2,260 B. The pad chunk needs 12 B, so the code may be up to 2,260 B or exactly 2,272. The shader must therefore stay small.
-  - Evidence and rules: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#shipping-the-shader-and-the-two-modes) and the repository's `docs/2026-12-19-panorama-custom-shader-research.md`.
+  - Each SPIR-V module of the Vulkan file keeps its stock size too ([the Vulkan file](../../docs/2026-12-19-panorama-custom-shader-research.md#the-vulkan-file)). Its guards in `buildings.hlsl` are in [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#vulkan).
+  - Evidence and rules: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#shipping-the-shader) and the repository's `docs/2026-12-19-panorama-custom-shader-research.md`.
 
 ### Data flow: the map's volume (shader)
 
@@ -118,7 +118,7 @@ flowchart LR
   W[world_physics.vmdl_c] -- Source2Viewer-CLI --> G[glb in .tmp/dlm/phys]
   G -- gen-replay-volume.py --> T[rp_vol_0..46 + VOL block in pg_replay.js]
   T --> J[pg_replay.js: one Image per layer, wash = layer number]
-  H[buildings.hlsl] -- gen-replay-shader.py --> V[raw/.../panorama_pc_50_ps.vcs]
+  H[buildings.hlsl] -- gen-replay-shader.py --> V[raw/shaders/vfx: one file per renderer]
   J --> D[screen: the shader marches each pixel]
   V --> D
 ```
@@ -150,7 +150,7 @@ flowchart LR
 6. Panorama decodes RGB as sRGB and premultiplies it by alpha, so every byte is the sRGB encoding of the value the shader should read.
 7. The generator writes the `REPLAY-VOL` block in `pg_replay.js` (`VOL`: `z0`, `dz`, `layers`, `perTex`, `textures`, `tex`, `pad`, `roof`). `--from-textures` reads the layers back from the coverage and the value (approximately: a grown facade comes back a texel wider).
 8. `pg_replay.js` builds the layer Images from `VOL` and gives each the wash colour below.
-9. `scripts/shader/buildings.hlsl` (compiled into the pak's shader by `gen-replay-shader.py`, whose constants must equal `VOL`) marches each screen pixel through the layer's slab and shades the hit. The validator compares `VOL`, the generators' constants and the shader.
+9. `scripts/shader/buildings.hlsl` (compiled into the pak's two shader files by `gen-replay-shader.py`, whose constants must equal `VOL`) marches each screen pixel through the layer's slab and shades the hit. The validator compares `VOL`, the generators' constants and the shader.
 
 Earlier packings (one bit per layer in the alpha of seven textures, three layers a texture, two layers a texture with one value for outline and height) failed: [REPLAY-DECISIONS.md](guide/REPLAY-DECISIONS.md#rejected-and-superseded-approaches).
 

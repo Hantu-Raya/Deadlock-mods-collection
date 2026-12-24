@@ -42,8 +42,8 @@
   // pixel, solid from any side, while a slab's march (at most NMAX 48 texels, gen-replay-shader.py) reaches the next
   // layer: tan(tilt) x 10.95 texels <= 48 up to 77 degrees (at 81 the layers came apart in stripes, live 2026-12-20)
   const PITCH_MAX = 76;
-  // The city: each world-height layer through pak11's building shader (panorama_pc_50_ps.vcs,
-  // scripts/shader/buildings.hlsl), which ray-marches the layer's slab under every pixel. DirectX 11 only.
+  // The city: each world-height layer through pak11's building shader (scripts/shader/buildings.hlsl; one .vcs each
+  // for DirectX 11 and Vulkan), which ray-marches the layer's slab under every pixel.
   const Z_REF = 256; // world z drawn at the map's base plane: the street (the median ground on walkable floor)
   // The ziplines at their real height, about 1000 (deadlock-api zipline_paths: medians 1008, 1024, 1248), after
   // the layers under it (layer 17's top, 1004). Over the street (100) the buildings hid 70-88% of them; a hero on a

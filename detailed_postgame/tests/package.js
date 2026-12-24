@@ -16,10 +16,10 @@ const REPLAY_IMAGES = ["rp_nav", "rp_hole"].concat(Array.from({ length: 47 }, (_
 const REPLAY_SCREEN = '\t\t\t\t\t<Panel id="ReplayScreen" class="PostGameScreen Replay" acceptsfocus="true" navclass="MatchReplay" navtooltip="Match Replay">\n' +
   '\t\t\t\t\t\t<Panel class="ScoreboardBackground" />\n\t\t\t\t\t</Panel>\n';
 
-check("replay shader: pak11 ships the patched Panorama pixel shader, and the script, the layer textures and the shader agree on their layout", () => {
-  // How it could fail: the build forgets raw/ (the SHADER switch draws the stock `hue` blend: grey squares); the layer
-  // packing, the texture size or the layer count change on one side only (a panel reads another layer's bit: floors
-  // in the air); the Image loses its `hue` blend mode (no shader runs).
+check("replay shader: pak11 ships the patched Panorama pixel shaders, and the script, the layer textures and the shader agree on their layout", () => {
+  // How it could fail: the build forgets raw/ or one renderer's file in it (the SHADER switch draws the stock `hue`
+  // blend: grey squares); the layer packing, the texture size or the layer count change on one side only (a panel reads
+  // another layer's bit: floors in the air); the Image loses its `hue` blend mode (no shader runs).
   const files = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -29,10 +29,11 @@ check("replay shader: pak11 ships the patched Panorama pixel shader, and the scr
     }
   };
   walk(path.join(MODULE, "raw"));
-  deq(files, ["shaders/vfx/panorama_pc_50_ps.vcs"], "raw/ is the shader file only");
-  assert.ok(fs.statSync(path.join(MODULE, "raw", files[0])).size > 10000, "a whole shader file");
+  deq(files.sort(), ["shaders/vfx/panorama_pc_50_ps.vcs", "shaders/vfx/panorama_vulkan_50_ps.vcs"], "raw/ is the two shader files only, DX11 and Vulkan");
+  for (const file of files) assert.ok(fs.statSync(path.join(MODULE, "raw", file)).size > 10000, `raw/${file}: not a whole shader file`);
   const build = fs.readFileSync(path.join(REPO, "build_detailed_postgame.ps1"), "utf8");
-  assert.match(build, /\$raw = @\('shaders\/vfx\/panorama_pc_50_ps\.vcs'\)/, "the build ships it");
+  assert.match(build, /\$raw = @\('shaders\/vfx\/panorama_pc_50_ps\.vcs', 'shaders\/vfx\/panorama_vulkan_50_ps\.vcs'\)/,
+    "build_detailed_postgame.ps1: $raw does not ship both shader files, DX11 and Vulkan");
   assert.match(build, /\$images = @\('rp_nav', 'rp_hole'\) \+ @\(0\.\.46 \| ForEach-Object \{ "rp_vol_\$_" \}\)/, "the build compiles the layers");
   const gen = readRaw("scripts/gen-replay-shader.py");
   const [, tex, layers, pt] = gen.match(/^VOL_TEX, LAYERS, PT, GS = (\d+), (\d+), (\d+), \d+$/m) || [];
@@ -129,6 +130,62 @@ check("replay shader: pak11 ships the patched Panorama pixel shader, and the scr
     assert.match(readRaw(`panorama/images/detailed_postgame/replay/rp_vol_${t}.vtex`), /"m_colorSpace" "string" "srgb"/, "tagged as the engine reads it");
     const png = fs.readFileSync(path.join(MODULE, `panorama/images/detailed_postgame/replay/rp_vol_${t}.png`));
     assert.equal(png.readUInt32BE(16), vol.tex, `rp_vol_${t} is ${vol.tex} px`);
+  }
+});
+
+// The game's own shaders/vfx/panorama_vulkan_50_ps.vcs (core/shaders_vulkan_dir.vpk, build 6953), which ours replaces.
+const VK_STOCK_MD5 = "20682e2d6d21d9db638d6719a53f63d4";
+
+check("replay shader: the Vulkan file is a patched one, not a stock or a DX11 copy", () => {
+  // How it could fail: the DX11 file is copied to the Vulkan name, or the stock Vulkan file ships unpatched (on Vulkan
+  // the SHADER switch draws grey squares, or Panorama does not draw at all); the file is rebuilt with another size or a
+  // header that no longer fits its frame (the engine reads a broken file). Node has no game and no zstd here, so only
+  // the container round the compressed frame is read.
+  const file = path.join(MODULE, "raw", "shaders", "vfx", "panorama_vulkan_50_ps.vcs");
+  assert.ok(fs.existsSync(file), "Vulkan shader: raw/shaders/vfx/panorama_vulkan_50_ps.vcs is missing");
+  const vcs = fs.readFileSync(file);
+  assert.equal(vcs.length, 15606, "Vulkan shader: not the stock file's 15,606 bytes (a DX11 copy, or a cut or regrown file)");
+  assert.equal(vcs.readUInt32LE(0), 6162, "Vulkan shader: the resource header's size (uint32 at 0) is not 6162");
+  assert.equal(vcs.readInt32LE(6162), -5, "Vulkan shader: the compression marker (int32 at 6162) is not -5");
+  assert.equal(vcs.readUInt32LE(6166), 675085, "Vulkan shader: the payload's size (at 6166) is not the stock 675085");
+  const frame = vcs.readUInt32LE(6170);
+  assert.ok(frame > 0 && frame <= 9432, `Vulkan shader: a compressed frame of ${frame} bytes (at 6170), it must be 1 to 9432`);
+  assert.ok(vcs.subarray(6174 + frame).every((b) => b === 0), "Vulkan shader: bytes after the compressed frame are not zero");
+  assert.notEqual(crypto.createHash("md5").update(vcs).digest("hex"), VK_STOCK_MD5, "Vulkan shader: this is the stock file, not patched");
+});
+
+// What DXC sees of an HLSL file for Vulkan: its __spirv__ conditionals resolved with __spirv__ defined, no comments.
+function spirvSource(hlsl) {
+  const on = [];
+  const out = [];
+  for (const line of hlsl.replace(/\/\/.*$/gm, "").split("\n")) {
+    const [, word, name] = line.match(/^\s*#\s*(ifdef|ifndef|if|elif|else|endif)\b\s*(\w*)/) || [];
+    if (!word) {
+      if (on.every(Boolean)) out.push(line);
+    } else if (word === "else") on.push(!on.pop());
+    else if (word === "endif") on.pop();
+    else {
+      assert.ok((word === "ifdef" || word === "ifndef") && name === "__spirv__", `buildings.hlsl: this test cannot read the conditional ${line.trim()}`);
+      on.push(word === "ifdef");
+    }
+  }
+  return out.join("\n");
+}
+
+check("replay shader: buildings.hlsl keeps its three Vulkan guards", () => {
+  // How it could fail: an edit made and tried on DX11 only drops what D3D does not need. On Vulkan a derivative taken
+  // after a discard is undefined (the march's length and direction), a Load out of range is not 0 (the holes' map read
+  // above its top row: speckles and holes that stay), and without the stock variant's slots nothing is bound.
+  const vk = spirvSource(readRaw("scripts/shader/buildings.hlsl"));
+  const discard = vk.search(/\bdiscard\b/);
+  const derivatives = [...vk.matchAll(/\b(?:ddx|ddy|fwidth)\w*\s*\(/g)].map((m) => m.index);
+  assert.ok(derivatives.length >= 2 && discard >= 0 && derivatives.every((at) => at < discard),
+    "Vulkan guard lost: under __spirv__ ddx / ddy are not all taken before the first discard");
+  assert.ok((vk.match(/\bt5\.Load\(/g) || []).length === 1 && /int3 ci = int3\(c\);\s+float2 hm = ci\.y < 0 \? 0 : t5\.Load\(ci\)\.rg;/.test(vk),
+    "Vulkan guard lost: under __spirv__ t5.Load is not guarded for a negative row");
+  assert.match(vk, /^#define SLOT\(n\) \[\[vk::binding\(n, 1\)\]\]$/m, "Vulkan guard lost: under __spirv__ SLOT(n) is not binding n of set 1");
+  for (const [slot, name] of [[30, "Texture2D t0"], [14, "SamplerState s0"], [35, "Texture2D t5"]]) {
+    assert.match(vk, new RegExp(`\\bSLOT\\(${slot}\\) ${name} : register\\(`), `Vulkan guard lost: ${name} is not declared at slot ${slot} of set 1`);
   }
 });
 

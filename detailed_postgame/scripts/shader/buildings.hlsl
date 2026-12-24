@@ -45,12 +45,21 @@
 // volWash), so their sum x LAYERS is layer + 1 (rounded: the wash is 8 bits of sRGB).
 // Budget: the stock hue variant is 2,272 bytes and every replaced variant keeps its size (a PRIV pad needs 12 more
 // bytes, so up to 2,260 or exactly 2,272).
-Texture2D t0 : register(t0); SamplerState s0 : register(s0);
-Texture2D t5 : register(t5);   // what is painted behind the panel (at v0.zw)
+// __spirv__ is the Vulkan build (DXC): the slots of the stock Vulkan variant, and guards for what only D3D defines.
+#ifdef __spirv__
+#define SLOT(n) [[vk::binding(n, 1)]]
+#else
+#define SLOT(n)
+#endif
+SLOT(30) Texture2D t0 : register(t0); SLOT(14) SamplerState s0 : register(s0);
+SLOT(35) Texture2D t5 : register(t5);   // what is painted behind the panel (at v0.zw)
 
 float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float4 pos : SV_Position) : SV_Target0
 {
     float2 uv = v0.xy;
+#ifdef __spirv__
+    float2 dx = ddx(uv), dy = ddy(uv);   // before the first discard: OpKill leaves later derivatives undefined
+#endif
     // see-through holes: a small map of them (pg_replay.js writeHoles), the whole view squeezed into the top left
     // corner, is painted before the city and read back here (t5 is what is painted so far): red 0 inside a hole, 1
     // outside (dithered against a screen pattern), green the lowest layer it opens. The map is v1.g * 8 rows higher than
@@ -61,18 +70,28 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float4 pos : SV_Positi
     float h = frac(dot(pos.xy, float2(0.7548, 0.5698)));
     float3 c = pos.xyy * float3(HMX, HMY, 0) + h;
     c.y -= v1.g * 8;
+#ifdef __spirv__
+    int3 ci = int3(c);
+    float2 hm = ci.y < 0 ? 0 : t5.Load(ci).rg;   // a Load out of range is 0 only in D3D
+#else
     float2 hm = t5.Load(int3(c)).rg;
+#endif
     if (hm.x < h && v1.r > hm.y) discard;
     // down the slab the ray goes away from the eye: along -ddy(uv) (the screen's up, on the map; the camera has no
     // roll), tan(incidence) from the foreshortening |ddy| / |ddx| = 1 / cos. In perspective the ratio is cos(off-axis
     // angle) / cos(incidence): below the screen's centre with the camera nearly top-down it falls under 1, and the root
     // of a negative number (NaN) missed every layer there (user 2026-12-20: "when looking at a certain angle down there
     // doesn't render"; live at tilt 1.6, zoom 2). abs gives a small march there instead, about the true one.
+#ifndef __spirv__
     float2 dx = ddx(uv), dy = ddy(uv);
+#endif
     float b2 = dot(dy, dy);
     // texels across the slab = tan(incidence) x SPP; the last sample lands on its bottom. No cap: pg_replay.js
     // PITCH_MAX 76 keeps n under 33 at the centre of the view (tan(76) x SPP)
     float n = sqrt(abs(b2 / dot(dx, dx) * (SPP * SPP) - SPP * SPP));
+#ifdef __spirv__
+    n = min(n, 1024);                                       // an infinite n (dx 0) would never leave the loop
+#endif
     float rb = rsqrt(b2);
     float2 st = dy * (-rb / TEX);                           // one texel along the ray, in uv
     float k = VSPAN / n;                                    // the threshold's fall per texel

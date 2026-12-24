@@ -13,7 +13,7 @@
 
 **Notes**
 - Only one mod can own the post-game page. With Observer HUD or DLF installed, their board shows instead.
-- The replay's buildings need DirectX 11 (they do not draw on Vulkan). Cooldowns, statuses, troopers, the urn and the full kill feed need the match's demo, which Valve only keeps for a while.
+- The replay's 3D map works on DirectX 11 and Vulkan. Cooldowns, statuses, troopers, the urn and the full kill feed need the match's demo, which Valve only keeps for a while.
 - Works alongside ShowRank.
 - Row choices are saved by a small page from the mod's GitHub (kept on your PC). Buy times and the replay's data come from deadlock-api.com.
 

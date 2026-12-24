@@ -23,16 +23,16 @@ To open a match by id, enter `citadel_match_details <id>` in VConsole.
 1. Close Deadlock.
 2. Delete `pak11_dir.vpk` from `<Deadlock>\game\citadel\addons`.
 
-## DirectX 11 and the building shader
+## Renderers and the building shader
 
-The MATCH REPLAY buildings are drawn by a shader inside the pak that only the DirectX 11 renderer reads. On Vulkan the buildings do not draw as designed; start the game with DirectX 11 (`-dx11`) for the replay.
+The MATCH REPLAY buildings are drawn by a shader inside the pak, with one file for DirectX 11 and one for Vulkan. The 3D map works on both, with no launch option. The replay runs much slower on Vulkan than on DirectX 11. For the tested hardware, see [Known limits](reference/MAP.md#known-limits).
 
-The shader file replaces the game's Panorama pixel shader for every draw while pak11 is installed (stock draws are byte-identical). After a game update the shipped file may be for an older build. Remove the pak until an updated one is out ([why](guide/UPDATING.md#2b-the-stock-panorama-shader)). The old 3D minimap test pak, pak79, is retired and not needed.
+Each file replaces its renderer's Panorama pixel shader for every draw while pak11 is installed (stock draws are byte-identical). After a game update the shipped files may be for an older build. Remove the pak until an updated one is out ([why](guide/UPDATING.md#2b-the-stock-panorama-shader)). The old 3D minimap test pak, pak79, is retired and not needed.
 
 ## Pak numbering
 
 - Deadlock reads every `pakNN_dir.vpk` in `addons`. When two paks hold the same file, the one with the lower number wins.
-- This mod is `pak11`. It replaces one stock layout, `post_game/citadel_db_page_post_game_new.xml`, and the Panorama pixel shader above.
+- This mod is `pak11`. It replaces one stock layout, `post_game/citadel_db_page_post_game_new.xml`, and the Panorama pixel shader files above.
 - Only one pak can own the post-game page. With pak01 (DLF) or pak10 (Observer HUD) installed, their board shows and this one does not (`-Install` warns).
 - ShowRank's `citadel_db_post_game_scoreboard_new.xml` does not clash with it.
 - Keep one Detailed Postgame pak in `addons`.

@@ -5,7 +5,7 @@
 - `MOD_VERSION` is `5` (`pg_board.js`). The credit strip and the archive name read it.
 - The v5 archive is `dist/Detailed_Postgame_v5_26.12.22.7z`. This repository does not record whether it has been uploaded. The last recorded release is v4, 2026-12-10, client build 6899, hash `2166464d`.
 - The newest pak seen in the game is `31f13364` (14,821,653 B, client build 6916, 2026-12-22).
-- The validator passes with 78 checks.
+- The validator passes with 86 checks.
 - The relay page is hpv2-store `f6887a3`. `PAGE_URL` asks for `?ev=11`.
 
 [LIVE-VERIFIED.md](LIVE-VERIFIED.md) holds the evidence for everything seen in the game.
@@ -46,8 +46,9 @@ The validator covers these cases, but no live run has shown them:
 - The metadata has no bridge pickup times. Without the demo's, a buff counts as taken when a path passes within 260 units.
 - deadlock-api's `objective_positions` are about 0.05 map sides off, so building positions come from the demo's entities.
 - The map's textures take memory while it is open. The old figure of 70 MB predates the 47-texture volume. Uncompressed BGRA would now be about 486 MB, which is computed, not measured.
-- The building shader is DirectX 11 only: Vulkan does not read the `.vcs`, and there is no other version of the map.
-- pak11 replaces the game's Panorama pixel shader file for every draw. Blend mode 0 is byte-identical. After a game update the shipped file may belong to the old build ([UPDATING.md](../guide/UPDATING.md)).
+- The building shader, for DirectX 11 and Vulkan, is tested here on one GPU (AMD RX 9070, Windows, 2026-12-24). Users report that the map works on Vulkan with Intel graphics (models not recorded). NVIDIA and Linux are untested.
+- MATCH REPLAY is slow on Vulkan: 10-14 frames a second where DirectX 11 runs at 60 (RX 9070). The game's own Scoreboard screen already falls to 24-28 there without the mod, and each of the 47 layers adds about 0.9 ms, with our shader or the stock one ([LIVE-VERIFIED.md](LIVE-VERIFIED.md), 2026-12-24). A lower HEIGHT draws fewer layers.
+- pak11 replaces the game's Panorama pixel shader file of each renderer for every draw. Blend mode 0 is byte-identical. After a game update the shipped files may belong to the old build ([UPDATING.md](../guide/UPDATING.md)).
 - One-pixel hairs under roof rims are not fixed.
 
 The engine's own constraints are in [REPLAY-DECISIONS.md](../guide/REPLAY-DECISIONS.md).

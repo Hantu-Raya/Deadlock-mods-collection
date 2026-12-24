@@ -1,17 +1,28 @@
-"""Read, patch and write Source 2 Panorama pixel-shader files (panorama_pc_50_ps.vcs, build 6913, DX11).
+"""Read, patch and write the two Source 2 Panorama pixel-shader files: panorama_pc_50_ps.vcs (DX11, core/shaders_pc) and
+panorama_vulkan_50_ps.vcs (Vulkan, core/shaders_vulkan).
 
-Container (see docs/2026-12-19-panorama-custom-shader-research.md, "Build recipe"): a resource header (DATA + RED2),
-then int32 -3, uint32 uncompressed size, uint32 compressed size and one zstd frame compressed with Valve's dictionary
-(DID 0x2bc2fa87, inside game/bin/win64/materialsystem2.dll). The decompressed payload holds the DXBC blobs of the
-dynamic combos. This module finds the dictionary, unpacks the payload, lists the blobs, compiles HLSL with
-d3dcompiler_47 (ctypes), strips it, pads it with a PRIV chunk to a target size, fixes the DXBC checksum and repacks.
+Both (see docs/2026-12-19-panorama-custom-shader-research.md, "Build recipe"): a resource header (DATA + RED2), then an
+int32 marker, uint32 uncompressed size, uint32 compressed size and one zstd frame compressed with one of Valve's
+dictionaries, both inside game/bin/win64/materialsystem2.dll.
+  DX11 (Vcs): marker -3, dictionary DID 0x2bc2fa87. The payload holds the DXBC blobs of the dynamic combos. Compiled
+    with d3dcompiler_47 (ctypes), stripped, padded with a PRIV chunk to the stock size, DXBC checksum fixed.
+  Vulkan (VcsVk): marker -5, dictionary DID 0x255df362; uint32 at offset 0 is the resource header's length. The payload
+    is one record a dynamic combo, in the order of the DX11 blobs: uint32 version 6, uint32 SPIR-V size, the SPIR-V,
+    binding metadata up to the next record. Compiled with DXC, padded with an OpSourceExtension to the stock size.
+
+The Vulkan build needs dxc.exe (the DirectX Shader Compiler; d3dcompiler_47 writes no SPIR-V): extract DXC_URL below
+into .tmp/dxc/ under the repository root, or set the environment variable DXC to the path of a dxc.exe.
+
+After a game update that changes either stock file, see gen-replay-shader.py's docstring; a changed container shows
+here as a missing dictionary, a wrong marker or record version, or a payload of another size.
 """
-import ctypes, os, struct, subprocess, hashlib
+import ctypes, os, struct, subprocess, hashlib, tempfile
 import zstandard
 
 GAME = subprocess.run(["node", os.path.dirname(os.path.abspath(__file__)) + "/../../.." + "/tools/source2/where.js", "game"], capture_output=True, text=True, check=True).stdout.strip()
 DLL = os.path.join(GAME, "bin", "win64", "materialsystem2.dll")
-DICT_ID = 0x2BC2FA87
+DICT_ID = 0x2BC2FA87        # DX11
+VK_DICT_ID = 0x255DF362     # Vulkan
 
 
 def read_combos(path=None):
@@ -32,12 +43,12 @@ def read_combos(path=None):
     return out
 
 
-def load_dictionary(dll=DLL):
+def load_dictionary(dll=DLL, dict_id=DICT_ID):
     data = open(dll, "rb").read()
-    magic = b"\x37\xa4\x30\xec" + struct.pack("<I", DICT_ID)
+    magic = b"\x37\xa4\x30\xec" + struct.pack("<I", dict_id)
     i = data.find(magic)
     if i < 0:
-        raise RuntimeError("zstd dictionary not found in " + dll)
+        raise RuntimeError(f"zstd dictionary 0x{dict_id:08x} not found in {dll}")
     return zstandard.ZstdCompressionDict(data[i:i + 65536]), i
 
 
@@ -100,6 +111,103 @@ class Vcs:
         if len(body) <= len(self.raw):
             body += b"\0" * (len(self.raw) - len(body))
         return body
+
+
+class VcsVk:
+    """The Vulkan file, the counterpart of Vcs: records instead of DXBC blobs, and only their SPIR-V is replaced."""
+
+    def __init__(self, path, zdict):
+        raw = open(path, "rb").read()
+        self.path, self.raw, self.zdict = path, raw, zdict
+        self.hdr_len = struct.unpack_from("<I", raw, 0)[0]
+        marker, self.usize, self.csize = struct.unpack_from("<iII", raw, self.hdr_len)
+        if marker != -5:
+            raise ValueError(f"marker {marker} after the {self.hdr_len} B header, not -5: {path}")
+        frame = raw[self.hdr_len + 12:self.hdr_len + 12 + self.csize]
+        self.payload = zstandard.ZstdDecompressor(dict_data=zdict).decompress(frame, max_output_size=self.usize)
+        assert len(self.payload) == self.usize, (len(self.payload), self.usize)
+
+    def records(self):
+        """[(offset, size)] of every record's SPIR-V in the payload, in order."""
+        out, i, p = [], 0, self.payload
+        while True:
+            i = p.find(b"\x03\x02\x23\x07", i)      # the SPIR-V magic, at record + 8
+            if i < 0:
+                return out
+            version, size = struct.unpack_from("<II", p, i - 8)
+            if version != 6:
+                raise ValueError(f"record at {i - 8}: version {version}, not 6")
+            out.append((i, size))
+            i += size
+
+    def frame_budget(self):
+        """The stock frame's size: a larger one is not what the unchanged resource header describes."""
+        return self.csize
+
+    def build(self, replace):
+        """(file bytes, frame size) with record i's SPIR-V replaced by replace[i], which must have the stock size
+        (spirv_pad). Metadata, header and file size stay as in stock (zero padded)."""
+        payload, records = bytearray(self.payload), self.records()
+        for i, spv in replace.items():
+            o, size = records[i]
+            if len(spv) != size:
+                raise ValueError(f"record {i}: SPIR-V of {len(spv)} B, stock {size} B")
+            payload[o:o + size] = spv
+        frame = zstandard.ZstdCompressor(level=22, dict_data=self.zdict, write_content_size=True,
+                                         write_dict_id=True, write_checksum=False).compress(bytes(payload))
+        if len(frame) > self.frame_budget():
+            raise ValueError(f"compressed frame {len(frame)} B exceeds the stock frame's {self.frame_budget()} B")
+        body = self.raw[:self.hdr_len] + struct.pack("<iII", -5, len(payload), len(frame)) + frame
+        return body + b"\0" * (len(self.raw) - len(body)), len(frame)
+
+
+# ---- SPIR-V -------------------------------------------------------------------------------------------------------
+def spirv_pad(spv, size):
+    """The module padded to `size` bytes with one OpSourceExtension of spaces (OpNop is not legal there), after the
+    leading capability, extension, import, memory model, entry point and execution mode instructions."""
+    extra = size - len(spv)
+    if extra == 0:
+        return spv
+    if extra < 0:
+        raise ValueError(f"SPIR-V {len(spv)} B does not fit in {size} B")
+    words = extra // 4
+    if extra % 4 or not 2 <= words <= 0xFFFF:       # an instruction of one word has no room for the string
+        raise ValueError(f"cannot pad SPIR-V {len(spv)} B to {size} B with one instruction")
+    at = 20                                         # past the module header
+    while at < len(spv):
+        first = struct.unpack_from("<I", spv, at)[0]
+        if first & 0xFFFF not in (17, 10, 11, 14, 15, 16, 331):
+            break
+        at += 4 * (first >> 16)
+    ins = struct.pack("<I", words << 16 | 4) + b" " * (4 * words - 5) + b"\0"
+    return spv[:at] + ins + spv[at:]
+
+
+# ---- DXC ----------------------------------------------------------------------------------------------------------
+DXC_URL = "https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/dxc_2026_11_26.zip"
+
+
+def compile_spirv(src, defines=None):
+    """SPIR-V of the HLSL pixel shader `src` (function main; the module's entry point is MainPs, as in the stock file:
+    the engine may look it up by name)."""
+    root = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+    dxc = os.environ.get("DXC") or os.path.join(root, ".tmp", "dxc", "bin", "x64", "dxc.exe")
+    if not os.path.isfile(dxc):
+        raise SystemExit(f"dxc.exe not found at {dxc}: extract {DXC_URL} into {os.path.join(root, '.tmp', 'dxc')} "
+                         "or set the environment variable DXC to the path of dxc.exe")
+    with tempfile.TemporaryDirectory() as tmp:
+        hlsl, out = os.path.join(tmp, "s.hlsl"), os.path.join(tmp, "s.spv")
+        with open(hlsl, "w", encoding="utf-8") as f:
+            f.write(src)
+        args = [dxc, "-spirv", "-T", "ps_6_0", "-E", "main", "-fspv-entrypoint-name=MainPs",
+                "-fspv-target-env=vulkan1.2", "-O3"]
+        for name, val in (defines or {}).items():
+            args += ["-D", f"{name}={val}"]
+        run = subprocess.run(args + ["-Fo", out, hlsl], capture_output=True, encoding="utf-8", errors="replace")
+        if run.returncode:
+            raise RuntimeError(f"dxc failed ({run.returncode})\n{run.stderr}{run.stdout}")
+        with open(out, "rb") as f:
+            return f.read()
 
 
 # ---- DXBC ---------------------------------------------------------------------------------------------------------

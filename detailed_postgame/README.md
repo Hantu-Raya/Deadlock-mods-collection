@@ -66,7 +66,7 @@ The menu button at the right end of the play bar opens these settings:
 - **HEIGHT.** Cuts the map at a chosen height.
 - **HOLES.** See-through holes in the buildings round the followed hero and the dummies, or round every hero.
 
-DUMMIES in the play bar opens every hero, to put on the map in either team's colour. The buildings need DirectX 11.
+DUMMIES in the play bar opens every hero, to put on the map in either team's colour. The 3D map works on DirectX 11 and Vulkan.
 - **DRAW.** Sketch on the map.
 - **SNOW.** Turns the winter snow on or off until you close the game.
 
@@ -76,7 +76,7 @@ DUMMIES in the play bar opens every hero, to put on the map in either team's col
 2. Restart Deadlock.
 
 - Observer HUD (pak10) and DLF (pak01) change the same page. If you have either one, its board shows instead of this one. ShowRank works alongside this mod.
-- While pak11 is installed, it replaces the game's Panorama pixel shader file. The game's own menus look the same.
+- While pak11 is installed, it replaces the game's Panorama pixel shader files. The game's own menus look the same.
 
 [docs/INSTALL.md](docs/INSTALL.md) has the details.
 
