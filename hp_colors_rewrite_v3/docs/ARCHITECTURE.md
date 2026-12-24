@@ -51,7 +51,7 @@ Scripts read each other at call time, except `codec`, which reads the settings c
 | `stage-scripts.js` | Debug or release scripts (`HPV3_DEBUG` removal, Closure) |
 | `game-data.js` | Pinned inputs: parsing, hash checks, upstream drift check |
 | `doctor.js` | Build preflight |
-| `test.js` | Changed file to test mapping (`RULES`) |
+| `test.js` | Which suites a changed file affects, worked out from what each suite loads |
 | `dev.js` | Watch loop |
 | `budgets.js` | Operation budgets, read from the tests |
 | `engine-facts.js` | Checks used engine names against `lib/engine-facts.json` |

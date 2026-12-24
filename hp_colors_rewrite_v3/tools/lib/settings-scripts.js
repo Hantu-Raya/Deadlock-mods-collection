@@ -29,7 +29,6 @@ const validationSource = validateValueSource + validateSource;
 // (numbers only, else 0), options ("a|b|c" for enums, else ""). Read by index, never by property name.
 const WORLD_SIDES = ['shared', 'enemy', 'ally'];
 const WORLD_TYPES = ['boolean', 'color', 'enum', 'number'];
-const WORLD_STRIDE = 7;
 
 function worldRows(controls) {
   return controls.map(control => {
@@ -103,4 +102,4 @@ function settingsScript(contract) {
     '  contract.validate = validate;\n  contract.validateValue = validateValue;\n  $.HPColorsV3Settings = contract;\n})();\n';
 }
 
-module.exports = { WIRE_VERSION, WORLD_STRIDE, validationSource, validateValueSource, worldRows, worldSettingsScript, settingsScript };
+module.exports = { WIRE_VERSION, validationSource, validateValueSource, worldRows, worldSettingsScript, settingsScript };

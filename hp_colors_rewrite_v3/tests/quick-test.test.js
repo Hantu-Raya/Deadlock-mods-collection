@@ -17,22 +17,49 @@ const names = tests => tests.map(file => file.replace(/^hp_colors_rewrite_v3(?:_
 const variantTests = [...ctx.projects.qollock.tests, ...ctx.projects.showrank.tests];
 const map = file => quick.mapFile(file, ctx);
 
-test('every suite the maintained RULES name exists', () => {
-  assert.deepEqual(quick.missingRuleTests(ctx), []);
+test('every v3 panorama script and tool is loaded by some suite, so none needs the unsure fallback', () => {
   assert.ok(ctx.projects.v3.tests.length > 30 && ctx.projects.qollock.tests.length && ctx.projects.showrank.tests.length, 'all three lanes discovered');
+  for (const dir of ['panorama/scripts', 'tools', 'tools/lib'])
+    for (const name of fs.readdirSync(path.join(__dirname, '..', dir)).filter(name => /\.js(?:on)?$/.test(name)))
+      assert.ok(quick.readers(ctx, V3 + '/' + dir + '/' + name).length, dir + '/' + name);
 });
 
-test('renderer source selects renderer, preview and audit-performance plus the variant lanes', () => {
+test('renderer source selects the suites that boot a layout with it, plus the variant lanes', () => {
   const { tests } = map(V3 + '/panorama/scripts/hp_colors_v3_renderer.js');
-  for (const name of ['renderer', 'preview', 'audit-performance']) assert.ok(tests.includes(suite(name)), name);
+  for (const name of ['renderer', 'preview', 'audit-performance', 'gameui-regression', 'logging']) assert.ok(tests.includes(suite(name)), name);
   for (const variant of variantTests) assert.ok(tests.includes(variant), variant);
-  assert.ok(!tests.includes(suite('codec')) && !tests.includes(suite('storage')), 'unrelated suites stay out');
+  assert.ok(!tests.includes(suite('store-page')), 'a suite that boots no layout stays out');
 });
 
-test('schema, record and news select codec, nav, news, migration and generator', () => {
+test('a suite loads what its helpers, layouts and named files load; anything else selects the full suites', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hpv3-quick-loads-'));
+  try {
+    const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
+    put(V3 + '/tests/a.test.js', "require('./boot');");
+    put(V3 + '/tests/b.test.js', "spawn(path.join(dir, 'tools/run.js'));");
+    put(V3 + '/tests/boot.js', "load('hud.xml'); read('fixtures/contract.js');");
+    put(V3 + '/panorama/layout/hud.xml', '<include src="s2r://panorama/scripts/menu.vjs_c" />');
+    put(V3 + '/panorama/scripts/menu.js', '');
+    put(V3 + '/panorama/scripts/orphan.js', '');
+    put(V3 + '/tools/run.js', "require('./lib/dep');");
+    put(V3 + '/tools/lib/dep.js', '');
+    put('scripts/fixtures/contract.js', '');
+    const scan = quick.scanTests(root);
+    const selected = rel => names(quick.mapFile(rel, scan).tests);
+    for (const rel of [V3 + '/panorama/scripts/menu.js', V3 + '/panorama/layout/hud.xml', 'scripts/fixtures/contract.js']) assert.deepEqual(selected(rel), ['a'], rel);
+    assert.deepEqual(selected(V3 + '/tools/lib/dep.js'), ['b'], 'through a tool a suite names');
+    for (const rel of [V3 + '/panorama/scripts/orphan.js', V3 + '/panorama/scripts/deleted.js', 'scripts/fixtures/deleted.js', 'tools/source2/new.js']) {
+      assert.equal(quick.mapFile(rel, scan).full, true, rel);
+      assert.deepEqual(selected(rel), ['a', 'b'], rel);
+    }
+    assert.deepEqual(quick.unmappedScripts(scan), [V3 + '/panorama/scripts/orphan.js']);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('schema, record and news select the suites that generate from them', () => {
   for (const file of ['schema.json', 'record.json', 'news.json']) {
     const { tests } = map(V3 + '/settings/' + file);
-    for (const name of ['codec', 'nav', 'news', 'migration', 'generator']) assert.ok(tests.includes(suite(name)), file + ' -> ' + name);
+    for (const name of ['generator', 'game-data', 'news', 'preview-chrome']) assert.ok(tests.includes(suite(name)), file + ' -> ' + name);
     assert.ok(variantTests.every(variant => tests.includes(variant)), file + ' is shared with the variants');
     assert.ok(!tests.includes(suite('timers')), file + ' does not select timers');
   }
@@ -47,31 +74,26 @@ test('stylesheets select the suites that load CSS', () => {
 });
 
 test('variant, helper, script and tool files map to the suites that use them', () => {
-  assert.deepEqual(map(QOL + '/tools/qollock.js').tests, ctx.projects.qollock.tests, 'QOLLOCK files -> QOLLOCK suites only');
-  assert.deepEqual(map(SR + '/panorama/layout/hud_escape_menu.xml').tests, ctx.projects.showrank.tests);
+  const lane = (file, key) => { const { tests } = map(file); for (const own of ctx.projects[key].tests) assert.ok(tests.includes(own), file + ' -> ' + own); };
+  lane(QOL + '/tools/qollock.js', 'qollock');
+  lane(SR + '/panorama/layout/hud_escape_menu.xml', 'showrank');
   assert.deepEqual(map(V3 + '/tests/codec.test.js').tests, [suite('codec')]);
   const helper = map(V3 + '/tests/boot-layout.js').tests;
   assert.ok(helper.includes(suite('renderer')) && variantTests.every(variant => helper.includes(variant)), 'boot-layout is required by the variants too');
   const buildTool = names(map(V3 + '/tools/build.js').tests);
-  for (const name of ['audit-tooling', 'build-tool']) assert.ok(buildTool.includes(name), 'tools/build.js -> ' + name);
+  for (const name of ['audit-tooling', 'build-tool', 'timing']) assert.ok(buildTool.includes(name), 'tools/build.js -> ' + name);
   const adapter = map('scripts/hp-colors-panorama-test-adapter.js').tests;
   assert.ok(adapter.includes(suite('renderer')) && variantTests.every(variant => adapter.includes(variant)), 'the shared adapter reaches every lane');
-  assert.deepEqual(map(V3 + '/tools/budgets.js').tests, [suite('budgets')]);
-  assert.deepEqual(map(V3 + '/tools/test.js').tests, [suite('quick-test')], 'budgets.js and its suite read the runner and TAP parser from tools/lib, not tools/test.js');
-  assert.deepEqual(names(map(V3 + '/tools/suite-cache.js').tests), ['audit-tooling']);
+  assert.ok(map(V3 + '/tools/suite-cache.js').tests.includes(suite('audit-tooling')));
   const generator = map(V3 + '/tools/generate.js').tests;
-  for (const file of fs.readdirSync(path.join(__dirname, '../tools/lib')).filter(name => name.endsWith('.js') && name !== 'stylesheets.js' && !quick.BUILD_TOOL_LIBS.includes(name.replace(/\.js$/, ''))))
+  for (const file of fs.readdirSync(path.join(__dirname, '../tools/lib')).filter(name => name.endsWith('.js') && !quick.BUILD_TOOL_LIBS.includes(name.replace(/\.js$/, ''))))
   {
-    // A suite that require()s the module is added on top (logging and preview-chrome read WIRE_VERSION).
     const mapped = map(V3 + '/tools/lib/' + file).tests;
     assert.deepEqual(generator.filter(test => !mapped.includes(test)), [], 'tools/lib/' + file + ' reaches every suite generate.js does');
   }
-  // The shared tool modules (cli, tap, run) map to the suites of the tools that read them.
-  for (const file of ['cli.js', 'tap.js', 'run.js'])
-    for (const name of ['quick-test', 'budgets', 'timing', 'logscan', 'ticket', 'engine-facts']) assert.ok(map(V3 + '/tools/lib/' + file).tests.includes(suite(name)), 'tools/lib/' + file + ' -> ' + name);
-  // stylesheets.js also backs the engine-facts gate, so it adds that suite to the generator's.
-  assert.deepEqual(map(V3 + '/tools/lib/stylesheets.js').tests.filter(test => test !== suite('engine-facts')), generator, 'tools/lib/stylesheets.js maps like generate.js');
-  assert.ok(map(V3 + '/tools/lib/stylesheets.js').tests.includes(suite('engine-facts')), 'tools/lib/stylesheets.js -> engine-facts');
+  const users = { 'cli.js': ['budgets', 'timing', 'logscan', 'ticket', 'engine-facts'], 'tap.js': ['quick-test', 'budgets', 'timing'], 'run.js': ['quick-test', 'budgets', 'timing'] };
+  for (const [file, suites] of Object.entries(users))
+    for (const name of suites) assert.ok(map(V3 + '/tools/lib/' + file).tests.includes(suite(name)), 'tools/lib/' + file + ' -> ' + name);
   assert.ok(map(V3 + '/tests/fixtures/console-sample.log').tests.includes(suite('logscan')));
 });
 
@@ -287,20 +309,21 @@ test('--grep is forwarded as --test-name-pattern', async () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('each tool maps to its own suite, never the full suites', () => {
+test('each tool maps to the suites that load it, never the full suites', () => {
   const own = { 'dev.js': 'dev-loop', 'logscan.js': 'logscan', 'timing.js': 'timing', 'budgets.js': 'budgets', 'vpk-check.js': 'vpk-check',
-    'new-setting.js': 'new-setting', 'ticket.js': 'ticket', 'doctor.js': 'doctor', 'build.js': 'build-tool' };
+    'new-setting.js': 'new-setting', 'ticket.js': 'ticket', 'doctor.js': 'doctor', 'build.js': 'build-tool', 'test.js': 'quick-test', 'engine-facts.js': 'engine-facts' };
   for (const [tool, name] of Object.entries(own)) {
     const entry = map(V3 + '/tools/' + tool);
     assert.ok(!entry.full, tool + ' is not an unsure fallback');
     assert.ok(entry.tests.includes(suite(name)), tool + ' -> ' + name);
-    assert.ok(entry.tests.length <= 4, tool + ' selects only its suites: ' + names(entry.tests).join(', '));
+    assert.ok(entry.tests.length <= 8, tool + ' selects only its suites: ' + names(entry.tests).join(', '));
   }
   assert.deepEqual(names(map(V3 + '/tools/lib/showrank-carrier.js').tests).filter(n => n === 'build-tool' || n === 'doctor').sort(), ['build-tool', 'doctor']);
   assert.ok(names(map('tools/closure.js').tests).includes('stage-scripts'), 'tools/closure.js');
   for (const name of ['build-tool', 'doctor', 'logscan']) assert.ok(names(map('tools/source2/compiler.js').tests).includes(name), 'tools/source2 -> ' + name);
-  assert.deepEqual(quick.RULES.find(rule => rule.match.test(V3 + '/tools/engine-facts.js')).tests, ['engine-facts']);
-  assert.deepEqual(quick.RULES.find(rule => rule.match.test(V3 + '/tools/lib/engine-facts.json')).tests, ['engine-facts', 'generator']);
+  // Audit cases the old hand-written table missed.
+  for (const name of ['codec', 'nav', 'logging']) assert.ok(map(V3 + '/tools/lib/engine-facts.json').tests.includes(suite(name)), 'engine-facts.json -> ' + name);
+  assert.ok(map('scripts/fixtures/hp-colors-rewrite-contract.js').tests.includes(suite('ability-conditions')));
 });
 
 test('generator modules: any tools/lib file but the build tools, whatever its name; menu.js also reaches legacy-shield', () => {
@@ -310,10 +333,8 @@ test('generator modules: any tools/lib file but the build tools, whatever its na
   assert.ok(quick.mapFile(V3 + '/panorama/scripts/hp_colors_v3_menu.js', ctx).tests.includes(suite('legacy-shield')));
 });
 
-test('--list-unmapped reports only scripts no RULES entry names', () => {
-  const unmapped = quick.unmappedScripts();
-  for (const file of unmapped) assert.ok(!quick.RULES.some(rule => rule.match.test(file)), file);
-  assert.ok(!unmapped.includes(V3 + '/panorama/scripts/hp_colors_v3_menu.js'));
+test('--list-unmapped reports only scripts no suite loads', () => {
+  assert.deepEqual(quick.unmappedScripts(ctx), []);
 });
 
 test('the --project lists in the tools\' header comments (their help text) equal the lane table', () => {

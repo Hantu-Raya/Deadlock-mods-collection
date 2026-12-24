@@ -15,7 +15,7 @@ const cli = require('./lib/cli');
 const { REPO, repoPaths, projectConfig, stagePaths, expandProjects } = require('./lib/projects');
 const { spawnNode } = require('./lib/run');
 const { showrankCandidates, findShowrankCarrier } = require('./lib/showrank-carrier');
-const { cacheEnabled, passDir: suitePassDir, isoLocal, passLine } = require('./suite-cache');
+const { cacheEnabled, passDir: suitePassDir } = require('./suite-cache');
 
 // The one spelling of the stage mode folders (stagePaths names the folder after the mode).
 const modeOf = debug => (debug ? 'debug' : 'release');
@@ -57,11 +57,6 @@ function runNode(deps, script, args, { env = deps.env, capture = false } = {}) {
   const result = spawnNode(deps, script, args, { env, stdio: capture ? ['inherit', 'pipe', 'inherit'] : 'inherit', maxBuffer: 256 * 1024 * 1024 });
   const status = checkSpawn(result, `node ${path.basename(script)}`);
   return { status, lines: capture ? outputLines(result.stdout) : [] };
-}
-
-// Set-Content (Windows PowerShell 5.1): CRLF after every line; -Encoding UTF8 adds a BOM.
-function setContent(fsx, file, lines, { bom = false } = {}) {
-  fsx.writeFileSync(file, (bom ? '\ufeff' : '') + lines.map(l => l + '\r\n').join(''), 'utf8');
 }
 
 function sortByName(files) {
@@ -116,7 +111,7 @@ function runV3Suite(deps, paths, stageSource, mode, env) {
   const result = deps.spawnSync(deps.execPath, ['--test', ...tapReporters(path.join(path.dirname(stageSource), 'suite.tap')), ...testFiles(deps.fs, path.join(paths.v3, 'tests'))], { env, stdio: 'inherit' });
   if (checkSpawn(result, 'node --test') !== 0) throw new Error('Staged v3 VM tests failed');
   deps.fs.mkdirSync(passDir, { recursive: true });
-  setContent(deps.fs, marker, [passLine(deps.now(), mode, stageSource)], { bom: true });
+  deps.fs.writeFileSync(marker, ''); // only its existence is read
   return 'ran';
 }
 
@@ -160,8 +155,8 @@ function createStepTimer(now) {
 // <stage>/timing.json: beside the pak, outside the compiled tree, so the packed VPK is unchanged.
 function writeTiming(fsx, file, { project, mode, timer, now, status, error = null, suite = null }) {
   timer.mark(null);
-  const steps = timer.steps.map(step => ({ name: step.name, start: isoLocal(step.startMs), offsetMs: step.startMs - timer.startedAt, ms: step.ms, ...(step.note ? { note: step.note } : {}) }));
-  const data = { version: 1, project, mode, status, ...(error ? { error } : {}), startedAt: isoLocal(timer.startedAt), totalMs: now() - timer.startedAt, suite, steps };
+  const steps = timer.steps.map(step => ({ name: step.name, start: new Date(step.startMs).toISOString(), offsetMs: step.startMs - timer.startedAt, ms: step.ms, ...(step.note ? { note: step.note } : {}) }));
+  const data = { version: 1, project, mode, status, ...(error ? { error } : {}), startedAt: new Date(timer.startedAt).toISOString(), totalMs: now() - timer.startedAt, suite, steps };
   fsx.writeFileSync(file, JSON.stringify(data, null, 2) + '\n', 'utf8');
 }
 
