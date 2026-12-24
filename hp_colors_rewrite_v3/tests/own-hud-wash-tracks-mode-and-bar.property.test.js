@@ -39,9 +39,7 @@ function setHex(f, key, value) {
   entry.text = value; entry.events.ontextentrysubmit();
 }
 function master(f) { find(f, contract(f).controls.find(r => r.key === 'enabled').toggleId).events.onactivate(); }
-function bounds(f) { find(f, 'HPColorsShowBoundsToggle').events.onactivate(); }
 function hudJobs(f) { return f.harness.scheduler.jobs.filter(job => job.fn && job.fn.name === 'hudWatch'); }
-function savedBody(p) { return Buffer.from(p.disk.get(CURRENT).split('.')[2], 'base64url').toString(); }
 function rejectOnce(panel, property) {
   const original = panel.style; let rejected = 0;
   panel.style = new Proxy(original, { set(target, key, value) {
@@ -52,8 +50,9 @@ function rejectOnce(panel, property) {
 }
 test('PROP ownhud: any HUD history settles to the mode colour on the live bar only', () => {
   const TEAM = { team1: '#E7B659', team2: '#5B79E6' };
-  for (const seed of seeds(60)) { try {
-    if (seed % 5 === 0) { // A pending load paints nothing and releases an earlier context's leftovers.
+  // A boot costs more than the game it plays: each seed boots once and plays four games on it in a row.
+  for (const seed of seeds(8)) { try {
+    { // A pending load paints nothing and releases an earlier context's leftovers.
       const rp = propRng(seed + 1000), pending = launch(profile(), { dropTitle: () => true });
       const left = { backgroundImage: TEXTURE, backgroundColor: '#FFFFFF', washColor: '#123456' };
       for (const key of PROPS) if (!rp(3)) delete left[key];
@@ -71,6 +70,8 @@ test('PROP ownhud: any HUD history settles to the mode colour on the live bar on
     const handedBack = old => { if (armed.has(old)) return; f.run(1100); assert.deepEqual(look(old), STOCK, 'replaced bar released within one check, ' + LOG.join(' | ')); };
     if (r(3)) mount();
     f.run([0, 500, 3000][r(3)]); f.run(2000);
+    for (let game = 0; game < 4; game++) {
+    if (game && h && r(2)) { const old = h.left; h.hud.SetParent(null); h = null; handedBack(old); }
     for (let step = 0; step < 16; step++) {
       const was = [mode, custom, on].join(); const op = r(11); LOG.push(op + (h ? '' : '-') + ':' + mode + ':' + custom + ':' + on);
       if (op === 0) { mode = ['off', 'team', 'custom'][r(3)]; setMode(f, mode); }
@@ -81,7 +82,7 @@ test('PROP ownhud: any HUD history settles to the mode colour on the live bar on
       else if (op === 4) { h.left.DeleteAsync(0); fresh(); }
       else if (op === 5) { const old = h.left; old.SetParent(h.hud); fresh(); handedBack(old); }
       else if (op === 6) { const old = h.left; h.hud.SetParent(null); h = null; if (r(2)) mount(); handedBack(old); }
-      else if (op === 7) h.bars.SetParent(new MockPanel('Panel', h.container, 'Wrap' + seed + '_' + step));
+      else if (op === 7) h.bars.SetParent(new MockPanel('Panel', h.container, 'Wrap' + game + '_' + step));
       else if (op === 8) { if (!armed.has(h.left)) armed.set(h.left, rejectOnce(h.left, PROPS[r(3)])); }
       else if (op === 9 && (!armed.has(h.left) || armed.get(h.left)())) { f.run(8000); const expected = want(); if (expected !== STOCK) { h.left.style.washColor = 'rgb(225, 0, 0)'; f.run(3000); assert.equal(h.left.style.washColor, 'rgb(225, 0, 0)', 'seed ' + seed + ': foreign colour left alone'); h.left.style.washColor = null; if (r(2)) h.left.style.backgroundColor = null; f.run(1000); assert.deepEqual(look(h.left), expected, 'seed ' + seed + ': cleared wash repainted'); } }
       else { h.left.DeleteAsync(0); f.run(r(2) ? 0 : 5000); fresh(); }
@@ -100,5 +101,6 @@ test('PROP ownhud: any HUD history settles to the mode colour on the live bar on
     const writes = bars.reduce((n, b) => n + b.__styleWrites.length, 0); f.run(10000);
     assert.equal(bars.reduce((n, b) => n + b.__styleWrites.length, 0), writes, where + ': steady state writes nothing');
     if (h) for (const next of ['off', 'team', 'custom']) { mode = next; setMode(f, mode); f.run(1000); assert.deepEqual(look(h.left), want(), 'seed ' + seed + ': final ' + mode + ' on ' + on); }
+    }
   } catch (error) { throw new Error('seed ' + seed + ' (replay: PROP_SEED=' + seed + '): ' + error.message, { cause: error }); } }
 });

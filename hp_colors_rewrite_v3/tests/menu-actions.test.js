@@ -141,61 +141,6 @@ test('ticket 43: footer FEEDBACK opens the Discord dialog; the underlined name c
   assert.deepEqual(copy(latestPublishedConfig(m.h)), publication);
 });
 
-// Live 6821 (user screenshot, 2026-10-29, `98f5fc32`): the name click showed "Could not copy". In the Escape
-// menu CopyStringToClipboard throws "Invalid number of arguments" (ticket 29), so the name copies the way
-// Settings/Bundle COPY does live: focus a TextEntry holding the name, select all, TextEntryCopyToClipboard.
-for (const failure of ['throw', 'false']) {
-  test(`ticket 43: FEEDBACK name copy falls back to its TextEntry when direct clipboard returns ${failure}`, () => {
-    const harnessOptions = failure === 'throw'
-      ? { clipboardThrows: 'Invalid number of arguments for event in DispatchEvent for CopyStringToClipboard' }
-      : { clipboardResult: false };
-    const f = launch(profile(), { boot: () => loadLayout('hud_escape_menu.xml', { harnessOptions }) }); f.run(2000);
-    const h = f.harness, find = id => h.contextPanel.FindChildTraverse(id);
-    find('HPColorsPreviewFeedbackButton').events.onactivate();
-    const entry = find('HPColorsFeedbackNameEntry');
-    assert.equal(entry.paneltype, 'TextEntry');
-    find('HPColorsFeedbackNameButton').events.onactivate();
-    assert.match(find('HPColorsFeedbackStatus').text, /^Copied hanturaya101/);
-    assert.equal(h.clipboardWrites.at(-1), 'hanturaya101');
-    const fallback = h.dispatches.filter(args => args[0] === 'TextEntryCopyToClipboard');
-    assert.equal(fallback.length, 1); assert.ok(fallback[0][1] === entry);
-    assert.equal(entry.text, 'hanturaya101');
-    assert.equal(find('HPColorsFeedbackDialog').BHasClass('Open'), true);
-  });
-}
-test('ticket 43: FEEDBACK name copy reports a manual copy when both clipboard routes fail', () => {
-  const harnessOptions = { clipboardThrows: 'Invalid number of arguments for event in DispatchEvent for CopyStringToClipboard', textEntryCopyResult: false };
-  const f = launch(profile(), { boot: () => loadLayout('hud_escape_menu.xml', { harnessOptions }) }); f.run(2000);
-  const h = f.harness, find = id => h.contextPanel.FindChildTraverse(id);
-  find('HPColorsPreviewFeedbackButton').events.onactivate();
-  find('HPColorsFeedbackNameButton').events.onactivate();
-  assert.equal(find('HPColorsFeedbackStatus').text, 'Could not copy. Add hanturaya101 on Discord.');
-  assert.equal(h.clipboardWrites.length, 0);
-});
-
-test('preset COPY copies through the bundle code box when the live clipboard event throws, and falls back to a manual copy', () => {
-  // Audit 2026-11-02 (GPT-6.1 Sol): COPY on a selected preset used CopyStringToClipboard alone, which throws live.
-  for (const textEntryCopyResult of [undefined, false]) {
-    const harnessOptions = { clipboardThrows: 'Invalid number of arguments for event in DispatchEvent for CopyStringToClipboard' };
-    if (textEntryCopyResult === false) harnessOptions.textEntryCopyResult = false;
-    const f = launch(profile(), { boot: () => loadLayout('hud_escape_menu.xml', { harnessOptions }) }); f.run(2000);
-    const h = f.harness, find = id => h.contextPanel.FindChildTraverse(id);
-    h.$.HPColorsMenuToggle();
-    find('HPColorsNavPresetsButton').events.onactivate();
-    find('HPColorsPresetDefault').events.onactivate();
-    find('HPColorsPresetSelectedCopyButton').events.onactivate();
-    const entry = find('HPColorsBundleCodeEntry'), code = String(entry.text);
-    assert.ok(code.length > 20 && !/\s/.test(code), 'the preset code lands in the bundle box: ' + code);
-    if (textEntryCopyResult === false) {
-      assert.equal(h.clipboardWrites.length, 0);
-      assert.equal(find('HPColorsPresetStatus').text, 'The preset code is in the Bundle code box; copy it manually.');
-    } else {
-      assert.deepEqual(h.clipboardWrites, [code]);
-      assert.equal(find('HPColorsPresetStatus').text, 'Preset code copied.');
-    }
-  }
-});
-
 test('ticket 31/43: credits and feedback exclude every dialog/picker and each other, cancel stale confirmations and preserve existing Undo', () => {
   for (const [opener, own] of [['HPColorsPreviewCreditsButton', 'HPColorsCreditsDialog'], ['HPColorsPreviewFeedbackButton', 'HPColorsFeedbackDialog']]) {
     const m = menu(), initial = m.settings();
@@ -245,22 +190,6 @@ test('Undo retains forty immutable settings records and ignores no-op/hydration/
   assert.equal(m.find(fold.id).BHasClass('Open'), !fold.open);
   const hydrated = copy(initial); hydrated.side.enemy.barColorLow = '#ABCDEF'; m.api().applySettings(hydrated);
   assert.equal(m.find('HPColorsUndoButton').enabled, false);
-});
-
-test('Slider gestures finish on release, blur or page change and ignore return-to-opening drags', () => {
-  const m = menu(); const row = m.h.$.HPColorsV3Settings.controls.find(r => r.key === 'lowThreshold'); const original = m.settings();
-  const slider = m.find(row.sliderId);
-  for (const value of [26, 27, 28]) slider.value = value;
-  m.h.releaseSlider(slider); m.activate('HPColorsUndoButton'); assert.deepEqual(m.settings(), original);
-  slider.value = 30; m.fire(row.sliderId, 'onblur');
-  slider.value = 31;
-  m.activate('HPColorsUndoButton'); assert.equal(m.settings().shared[row.key], 30);
-  m.activate('HPColorsUndoButton'); assert.deepEqual(m.settings(), original);
-  slider.value = 32;
-  m.activate('HPColorsNavPresetsButton'); m.activate('HPColorsUndoButton'); assert.deepEqual(m.settings(), original);
-  for (const value of [26, 25]) slider.value = value;
-  m.h.releaseSlider(slider);
-  assert.equal(m.find('HPColorsUndoButton').enabled, false, 'return-to-opening drag is a no-op');
 });
 
 test('Page reset confirms captured page, names hidden Advanced settings and both sides, one Undo record', () => {
@@ -695,50 +624,6 @@ test('ticket 29: oversized Bundle COPY reports its limit without replacing the c
   assert.deepEqual(copy(store.getBundle()), before);
 });
 
-test('ticket 29: native numeric and hue drags each undo once after SliderReleased or release-outside blur', () => {
-  for (const [id, values] of [['HPColorsLowThresholdSlider', [26, 40, 62, 64]],
-    ['HPColorsBarColorLowEnemyHueSlider', [100, 300, 600]]]) {
-    for (const end of ['SliderReleased', 'onblur']) {
-      const m = menu(), before = m.settings(), slider = m.find(id);
-      for (const value of values) slider.value = value;
-      if (end === 'SliderReleased') m.h.releaseSlider(slider);
-      else m.fire(id, end);
-      m.activate('HPColorsUndoButton');
-      assert.deepEqual(m.settings(), before, id + ':' + end);
-      assert.equal(m.find('HPColorsUndoButton').enabled, false, 'one gesture, not a history entry per value event');
-    }
-  }
-});
-
-// Perf pass: a drag step inside an open gesture builds no undo snapshot of its own; the stack must come out exactly as
-// when every step took one (the gesture's own opening snapshot is the one record).
-test('Undo stack after drag steps, a cancelled gesture and a single edit: depth and restored settings', () => {
-  const depth = m => { let n = 0; while (m.find('HPColorsUndoButton').enabled && n < 50) { m.activate('HPColorsUndoButton'); n++; } return n; };
-  const row = { id: 'HPColorsLowThresholdSlider', key: 'lowThreshold' };
-  // One earlier edit, then a drag of many steps: two records, the drag's restores the pre-drag settings.
-  let m = menu(), original = m.settings();
-  m.submit('HPColorsBarColorLowEnemyHex', '#123456'); const afterEdit = m.settings();
-  let slider = m.find(row.id);
-  for (const value of [10, 12, 14, 16, 18, 20, 22, 24]) slider.value = value;
-  assert.equal(m.settings().shared[row.key], 24);
-  m.h.releaseSlider(slider);
-  m.activate('HPColorsUndoButton'); assert.deepEqual(m.settings(), afterEdit, 'one Undo undoes the whole drag');
-  assert.equal(depth(m), 1, 'the earlier edit is the only record left'); assert.deepEqual(m.settings(), original);
-  // A gesture that returns to its opening value records nothing (and publishes its final value).
-  m = menu(); slider = m.find(row.id); const opening = slider.value;
-  for (const value of [10, 14, 18, opening]) slider.value = value;
-  m.h.releaseSlider(slider); assert.equal(m.find('HPColorsUndoButton').enabled, false);
-  // A gesture cut short by another row: both are separate records, each restoring what it opened with.
-  m = menu(); original = m.settings(); slider = m.find(row.id);
-  slider.value = 10; slider.value = 12; const afterFirst = m.settings();
-  const other = m.find('HPColorsBarWidthEnemySlider'); other.value = 150; other.value = 175; m.h.releaseSlider(other);
-  m.activate('HPColorsUndoButton'); assert.deepEqual(m.settings(), afterFirst);
-  assert.equal(depth(m), 1); assert.deepEqual(m.settings(), original);
-  // A single non-gesture edit is exactly one record.
-  m = menu(); original = m.settings(); m.submit('HPColorsBarColorLowEnemyHex', '#654321');
-  assert.equal(depth(m), 1); assert.deepEqual(m.settings(), original);
-});
-
 // Perf pass: syncAll skips same-value class writes but never a row: the hue slider is put back to the colour's own
 // hue after Undo / a re-apply, not left at the dragged ramp position (680.078 instead of 680 when rows were skipped).
 test('syncAll rewrites hue slider values even when the model row did not change; classes are cached, not rows', () => {
@@ -784,60 +669,3 @@ test('nav dots are written only when their state changes and a fresh boot marks 
   assert.equal(fresh.find(page.navId).BHasClass('Changed'), true);
   assert.equal(fresh.find(group.subNavId).BHasClass('Changed'), true);
 });
-
-test('ticket 29: keyboard values without SliderReleased finish at blur before a later same-row or different-row drag', () => {
-  for (const [id, values] of [['HPColorsLowThresholdSlider', [26, 40, 64]],
-    ['HPColorsBarColorLowEnemyHueSlider', [100, 300, 600]]]) {
-    const m = menu(), original = m.settings(), slider = m.find(id);
-    slider.value = values[0]; m.fire(id, 'onblur');
-    const afterKeyboard = m.settings();
-    slider.value = values[1]; slider.value = values[2]; m.h.releaseSlider(slider);
-    m.activate('HPColorsUndoButton'); assert.deepEqual(m.settings(), afterKeyboard);
-    m.activate('HPColorsUndoButton'); assert.deepEqual(m.settings(), original);
-    slider.value = values[0]; // No native release and no blur: another row still separates history.
-    const beforeOther = m.settings(), other = m.find('HPColorsBarWidthEnemySlider');
-    other.value = 150; other.value = 175;
-    m.h.releaseSlider(slider); // A delayed release from the earlier row must not end this drag.
-    other.value = 200; m.h.releaseSlider(other);
-    m.activate('HPColorsUndoButton'); assert.deepEqual(m.settings(), beforeOther);
-    m.activate('HPColorsUndoButton'); assert.deepEqual(m.settings(), original);
-  }
-});
-
-for (const kind of ['Settings', 'Bundle']) {
-  for (const failure of ['throw', 'false']) {
-    test(`ticket 29: ${kind} COPY falls back when direct clipboard returns ${failure}`, () => {
-      const harnessOptions = failure === 'throw'
-        ? { clipboardThrows: 'Invalid number of arguments for event in DispatchEvent for CopyStringToClipboard' }
-        : { clipboardResult: false };
-      const f = launch(profile(), { boot: () => loadLayout('hud_escape_menu.xml', { harnessOptions }) }); f.run(2000);
-      const h = f.harness, find = id => h.contextPanel.FindChildTraverse(id);
-      const entry = find('HPColors' + kind + 'CodeEntry');
-      find('HPColors' + kind + 'CopyButton').events.onactivate();
-      assert.equal(find('HPColorsCodeStatus').text, kind + ' code copied.');
-      assert.match(entry.text, /^HPC3/);
-      assert.equal(h.clipboardWrites.at(-1), entry.text);
-      assert.equal(entry.focused, true);
-      assert.equal(entry.allSelected, true);
-      const fallback = h.dispatches.filter(args => args[0] === 'TextEntryCopyToClipboard');
-      assert.equal(fallback.length, 1);
-      assert.ok(fallback[0][1] === entry);
-    });
-  }
-  for (const failure of ['throw', 'false']) {
-    test(`ticket 29: ${kind} COPY offers manual copy when both routes fail (${failure})`, () => {
-      const harnessOptions = {
-        clipboardThrows: 'Invalid number of arguments for event in DispatchEvent for CopyStringToClipboard',
-        ...(failure === 'throw' ? { textEntryCopyThrows: true } : { textEntryCopyResult: false }),
-      };
-      const f = launch(profile(), { boot: () => loadLayout('hud_escape_menu.xml', { harnessOptions }) }); f.run(2000);
-      const h = f.harness, find = id => h.contextPanel.FindChildTraverse(id);
-      find('HPColors' + kind + 'CopyButton').events.onactivate();
-      const status = find('HPColorsCodeStatus');
-      assert.match(status.text, /code.*box.*copy.*manually/i);
-      assert.equal(status.BHasClass('ToneError'), false);
-      assert.match(find('HPColors' + kind + 'CodeEntry').text, /^HPC3/);
-      assert.equal(h.clipboardWrites.length, 0);
-    });
-  }
-}

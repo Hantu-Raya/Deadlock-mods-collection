@@ -22,8 +22,6 @@ const OLD_COUNTERS = {
   RecentHealContainer: { marginLeft: '35px', marginTop: '30px' },
   RecentDamageContainer: { marginLeft: '35px', marginTop: '160px' },
 };
-const expectOnlyOldHealMargins = h => assert.deepEqual([...new Set(h.healCounters.__styleWrites.map(w => w.property + '=' + w.value))].sort(),
-  ['marginLeft=35px', 'marginTop=30px'], 'heal gets only the 6710 margins');
 
 // Stock 6796 HUD: hud_health_container.xml hosting hud_health.xml (CitadelHudHealth #hud_health_bars).
 function hudTree(f, options = {}) {
@@ -148,7 +146,7 @@ function released(h, where) {
 }
 
 // What the separate (old) look must show for one settled game state.
-function settled(h, s, peak, where, inexact) {
+function settled(h, s, peak, where) {
   const { H, M, S, B, cap } = s;
   assert.ok(fills(h, s), where + ': fill ' + fill(h) + ' want ' + H / M);
   for (const bar of [h.damage, h.heal]) assert.equal(bar.max, h.health.max, where + ': ' + bar.id + ' shares the scale');
@@ -185,7 +183,7 @@ function settled(h, s, peak, where, inexact) {
   if (B > 0) {
     assert.equal(shown(bar), true, where + ': barrier bar');
     assert.deepEqual({ ...bar.__props }, { vertical: 'true', class: 'small_progress_bar' }, where);
-    if (!inexact) assert.ok(near(bar.lowervalue, B / peak), where + ': barrier fill ' + bar.lowervalue + ' want ' + B / peak + ' peak ' + peak + ' ' + JSON.stringify(s));
+    assert.ok(near(bar.lowervalue, B / peak), where + ': barrier fill ' + bar.lowervalue + ' want ' + B / peak + ' peak ' + peak + ' ' + JSON.stringify(s));
     assert.equal(bar.style.marginRight, cap > 0 ? '12px' : '29px', where);
     assert.equal(bar.FindChildrenWithClassTraverse('ProgressBarLeft')[0].style.backgroundColor, RAT_KING, where);
     assert.equal(h.tech.style.visibility, 'visible', where); assert.equal(shown(h.techCurrent), false, where);
@@ -200,7 +198,7 @@ function settled(h, s, peak, where, inexact) {
 test('PROP shield: separate shows health over max HP whatever the shield, barrier and HUD do', () => {
   for (const seed of seeds(30)) { try {
     const r = propRng(seed), f = launch(profile()), LOG = [], noCounters = seed % 7 === 0;
-    let h = hudTree(f, { noCounters }), separate = false, on = true, peak = 0, inexact = false;
+    let h = hudTree(f, { noCounters }), separate = false, on = true, peak = 0;
     let s = { H: 1020, M: 1020, S: 0, B: 0, cap: 0 };
     f.run(2000);
     const where = () => 'seed ' + seed + ' ops ' + LOG.map(x => x.split(':')[0]).join(',');
@@ -212,15 +210,11 @@ test('PROP shield: separate shows health over max HP whatever the shield, barrie
       return out;
     };
     const engine = (state, extra) => { h.engine({ ...state, ...extra }); };
-    // KNOWN GAP (found by this property): with a barrier and no shield, the health estimate from the HP text is cached
-    // per 50 ms sample while the bars move; a health or max HP change then inflates the barrier peak until the barrier
-    // ends, so the barrier bar stays short. Barrier fill is not checked from such a change until the barrier is gone.
-    let lastM = 0, lastH = 0;
-    const track = () => { const live = s.B > 0 && separate && on; if (live && peak > 0 && (s.M !== lastM || s.H !== lastH)) inexact = true; peak = live ? Math.max(peak, s.B) : 0; if (!live) inexact = false; lastM = s.M; lastH = s.H; };
+    const track = () => { peak = s.B > 0 && separate && on ? Math.max(peak, s.B) : 0; };
     const check = () => {
-      if (separate && on) { assert.equal(legacyJobs(f).length, 1, where() + ': one watch'); h.watchDelay = legacyJobs(f)[0].delay; settled(h, s, peak, where(), inexact);
+      if (separate && on) { assert.equal(legacyJobs(f).length, 1, where() + ': one watch'); h.watchDelay = legacyJobs(f)[0].delay; settled(h, s, peak, where());
         if (s.cap > 0 && !s.S && !s.B) { // The game's number changes while no bar moves.
-          s = { ...s, bulletText: s.bulletText === '' ? '0' : '' }; engine(s); f.run(300); settled(h, s, peak, where() + ' number only', inexact); } }
+          s = { ...s, bulletText: s.bulletText === '' ? '0' : '' }; engine(s); f.run(300); settled(h, s, peak, where() + ' number only'); } }
       else { released(h, where()); assert.equal(legacyJobs(f).length, 0, where() + ': nothing scheduled'); }
     };
     setStyle(f, 'separate'); separate = true; f.run(500);

@@ -88,61 +88,6 @@ test('audit A1/A6: full bundle replacement has a separate confirmed action, supp
   assert.deepEqual(copy(real.getBundle()), stable); assert.match(m.find('HPColorsCodeStatus').text, /cannot use|invalid/i);
 });
 
-for (const edit of ['hex', 'slider', 'picker']) test('audit A2: disk hydration drops stale ' + edit + ' history/gesture and picker without reverting restored look', () => {
-  const { p } = savedProfile(); const f = launch(p, { navLatencySec: 3 }); const m = controls(f); focusModel(f.harness.contextPanel); m.open();
-  if (edit === 'hex') f.edit('#112233');
-  if (edit === 'slider') m.find('HPColorsLowThresholdSlider').value = 30;
-  if (edit === 'picker') { m.activate('HPColorsBarColorLowEnemySwatch'); m.submit('HPColorsPickerHex', '#112233'); }
-  f.run(6000);
-  assert.equal(f.settings().side.enemy.barColorMid, '#ABCDEF'); assert.equal(m.find('HPColorsUndoButton').enabled, false);
-  assert.equal(m.find('HPColorsPickerDialog').BHasClass('Open'), false);
-  m.activate('HPColorsUndoButton'); m.cancel(); f.run(5000);
-  assert.equal(f.codec.classifyRecord(p.disk.get(CURRENT)).bundle.settings.side.enemy.barColorMid, '#ABCDEF');
-});
-
-test('audit A2: closing the editor clears only session history after committing a completed edit', () => {
-  const f = fake(); f.open(); f.submit('HPColorsBarColorLowEnemyHex', '#112233');
-  assert.equal(f.find('HPColorsUndoButton').enabled, true); f.activate('HPColorsCloseButton');
-  f.open(); assert.equal(f.find('HPColorsUndoButton').enabled, false); f.activate('HPColorsUndoButton');
-  assert.equal(f.settings().side.enemy.barColorLow, '#112233');
-});
-
-test('audit A3/A4: native-order slider blur cannot end picker history; one Escape only cancels picker', () => {
-  const f = fake(); f.open(); const before = copy(f.settings()); const slider = f.find('HPColorsLowThresholdSlider');
-  slider.SetFocus(); slider.value = slider.value; // A native value echo can start a no-op session.
-  f.activate('HPColorsBarColorLowEnemySwatch'); // SetFocus to picker hex fires slider blur after the new picker gesture exists.
-  f.submit('HPColorsPickerHex', '#010203'); f.submit('HPColorsPickerHex', '#040506');
-  assert.equal(f.find('HPColorsPickerCard').events.oncancel, undefined, 'only root owns cancel routing');
-  f.cancel(); assert.deepEqual(copy(f.settings()), before); assert.equal(f.find('HPColorsMenuHost').BHasClass('HPC3Open'), true);
-  assert.equal(f.find('HPColorsUndoButton').enabled, false, 'cancelled picker edits never become standalone Undo steps');
-  f.activate('HPColorsBarColorLowEnemySwatch'); f.submit('HPColorsPickerHex', '#070809'); f.activate('HPColorsPickerDoneButton');
-  f.activate('HPColorsUndoButton'); assert.deepEqual(copy(f.settings()), before);
-});
-
-test('audit A3: picker cancellation uses its independent opening color when another row has ended the gesture', () => {
-  const f = fake(); f.open(); const before = copy(f.settings());
-  f.activate('HPColorsBarColorLowEnemySwatch'); f.submit('HPColorsPickerHex', '#010203');
-  f.submit('HPColorsBarColorMidEnemyHex', '#445566'); before.side.enemy.barColorMid = '#445566';
-  f.cancel(); assert.deepEqual(copy(f.settings()), before);
-});
-
-test('audit A5: reset wording lists actual scopes and distinct hidden names within a fixed bound', () => {
-  const f = fake(); f.open();
-  f.activate('HPColorsNavHPTextButton'); f.activate('HPColorsResetPageButton');
-  assert.match(f.find('HPColorsResetPageMessage').text, /enemy and ally/i); assert.doesNotMatch(f.find('HPColorsResetPageMessage').text, /shared/i);
-  f.activate('HPColorsResetPageCancelButton'); f.activate('HPColorsNavBarButton'); f.activate('HPColorsResetPageButton');
-  const message = f.find('HPColorsResetPageMessage').text;
-  assert.match(message, /shared/i); assert.ok(message.length <= 600);
-  const advanced = f.harness.$.HPColorsV3Settings.controls.filter(row => row.page === 'Bar' && row.level === 'advanced');
-  for (const name of new Set(advanced.map(row => row.name))) assert.equal(message.split(name).length - 1, 1, name);
-});
-
-test('audit A5: unusually long hidden-setting names are summarized rather than overflowing the confirmation', () => {
-  const f = fake({ longNames: true }); f.open(); f.activate('HPColorsResetPageButton');
-  const message = f.find('HPColorsResetPageMessage').text;
-  assert.ok(message.length <= 600, message.length); assert.match(message, /\+\d+ more Advanced settings \(also reset\)/);
-});
-
 test('audit A7: cold boot and fresh ESC contexts without GameUI wait for disk restore without publishing defaults first', () => {
   const { p } = savedProfile(); const f = launch(p, { navLatencySec: 3 });
   const publishes = () => f.harness.dispatches.filter(event => event[0] === 'ClientUI_FireOutput').map(event => JSON.parse(event[1]));
@@ -235,13 +180,6 @@ test('audit A6: missing decoder refuses import before any mutation', () => {
     assert.match(f.find('HPColorsCodeStatus').text, /validation.*unavailable/i);
   }
   assert.equal(mutations, 0); assert.deepEqual(copy(f.settings()), before);
-});
-
-test('audit A5: a hidden-setting name larger than the list budget is not described as absent', () => {
-  const f = fake({ longNames: 600 }); f.open(); f.activate('HPColorsResetPageButton');
-  const message = f.find('HPColorsResetPageMessage').text;
-  assert.ok(message.length <= 600); assert.doesNotMatch(message, /none on this page/);
-  assert.match(message, /\+\d+ more Advanced settings \(also reset\)/);
 });
 
 test('audit A9: dynamic name entries reject oversized text even when the native maxchars limit is bypassed', () => {

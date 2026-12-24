@@ -1041,7 +1041,7 @@
     return r.pending === true;
   }
   function legacyApply(p, r, full) {
-    var shieldUp = r.capacity && r.shieldValue > 0, scale = NaN;
+    var shieldUp = r.capacity && r.shieldValue > 0, scale = NaN, fresh = true;
     r.health = NaN; r.k = 1;
     if (r.max > 0 && (r.capacity || r.barrier || legacy.scale !== 1)) {
       if (shieldUp && r.shieldMax === undefined) r.shieldMax = legacyInt(p.bulletMax.text);
@@ -1049,7 +1049,8 @@
       if (!(scale > 0)) {
         // The HP text is read only when the bars cannot give D, once per sample, with that tick's bars.
         // Without shield points or a barrier the top (h+S+B)/D is h/D, the health lower.
-        if (r.textHealth === undefined) {
+        fresh = r.textHealth === undefined;
+        if (fresh) {
           if (!r.barrier) r.top = shieldUp ? Number(p.armor.uppervalue) : r.lower;
           r.textHealth = legacyTextHealth(legacyInt(p.current.text), r.lower, r.top);
         }
@@ -1063,14 +1064,17 @@
     writeLegacy("lines", "visibility", corrected ? "collapse" : "visible");
     showLegacy("ownLines", corrected ? legacyLines(r.max) : legacy.lines, corrected);
     legacyNumber(p, (shieldUp || r.barrier) && r.health >= 0, r.health, r.max);
-    legacyBarrier(p, r, r.barrier && r.health >= 0 ? Math.round((r.top - r.upper) * scale) : NaN);
+    legacyBarrier(p, r, r.barrier && r.health >= 0 ? Math.round((r.top - r.upper) * scale) : NaN, fresh);
   }
   // The Rat King barrier B (ratking top - shield_bar_2 top, times D) goes in the old spirit-shield pair: bar = B over
   // its peak (no barrier max reaches the HUD), number = B.
-  function legacyBarrier(p, r, points) {
+  // Only an estimate made from this callback's bars raises the peak: between samples the cached HP-text
+  // health is older than the bars, and a health drop would leave the peak inflated until the barrier ends.
+  function legacyBarrier(p, r, points, fresh) {
     var shown = points >= 0;
     if (shown) {
-      var bar = legacyBarrierBar(p), fill = (legacy.barrierPeak = Math.max(legacy.barrierPeak, points)) > 0 ? points / legacy.barrierPeak : 0;
+      if (fresh) legacy.barrierPeak = Math.max(legacy.barrierPeak, points);
+      var bar = legacyBarrierBar(p), fill = legacy.barrierPeak > 0 ? Math.min(1, points / legacy.barrierPeak) : 0;
       if (legacy.barrierFill !== fill) { bar.lowervalue = fill; bar.uppervalue = fill; legacy.barrierFill = fill; }
       legacyStyle(bar, "ownBarrier.marginRight", "marginRight", r.capacity ? "12px" : "29px");
     } else legacy.barrierPeak = 0;
