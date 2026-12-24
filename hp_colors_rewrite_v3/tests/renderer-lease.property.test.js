@@ -4,14 +4,14 @@
 // after it changed the panel. After every step the lease never claims a value the panel does not have:
 // owner.value is undefined (unknown, so the next paint writes) or what the panel reads back. Once the faults stop,
 // turning the mod off gives every leased property its stock value again.
-// A failure prints its seed. HPV3_LEASE_SEED=<seed> replays that one sequence.
+// A failure prints its seed. PROP_SEED=<seed> replays that one sequence.
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { latestPublishedConfig } = require('./boot-layout');
 const { setup, evidence } = require('./timers-fixture');
 
 const FAULT_RATE = 0.03;
-const replay = process.env.HPV3_LEASE_SEED ? Number(process.env.HPV3_LEASE_SEED) : null;
+const replay = process.env.PROP_SEED ? Number(process.env.PROP_SEED) : null;
 const seeds = count => replay === null ? Array.from({ length: count }, (_, i) => i + 1) : [replay];
 function random(seed) { // mulberry32
   let state = seed >>> 0;
@@ -125,8 +125,8 @@ test('the stock lease never claims a value the panel does not have when native s
   for (const seed of seeds(16)) {
     try { thrown += leaseCase(seed); }
     catch (error) {
-      console.error(`renderer lease property failed: replay with HPV3_LEASE_SEED=${seed}`);
-      error.message = `seed ${seed} (HPV3_LEASE_SEED=${seed}): ${error.message}`;
+      console.error(`renderer lease property failed: replay with PROP_SEED=${seed}`);
+      error.message = `seed ${seed} (PROP_SEED=${seed}): ${error.message}`;
       throw error;
     } finally { evidence.length = 0; }
   }
