@@ -66,6 +66,7 @@
   const HOLE_PX = 67; // a hole's least radius: clear of its button
   const HOLE_UP = 40; // a hole starts above the layer this far over the button's feet: his floor stays, walls in front go
   const HOLE_R = 605; // a see-through hole's radius, world units
+  const HOLE_FAR = 0.25, HOLE_FAR_Z = 2.5; // holes grow by up to this share zoomed out, from this zoom on
   const CUT_ABOVE = 230; // following a hero, the map is cut this far above his feet (two layers: his floor shows)
   const CUT_ALL = 0.95; // the HEIGHT track's share before its ALL end
   const ZOOM_MIN = 0.6;
@@ -637,15 +638,21 @@
     if (ok(UI.holesAll)) UI.holesAll.SetHasClass("RPOn", hole.all);
     wakeLoop();
   }
+  // a hole's growth at a zoom: 1 + HOLE_FAR at the farthest, eased to 1 at HOLE_FAR_Z and closer
+  function holeGrow(z) {
+    const k = clamp((HOLE_FAR_Z - z) / (HOLE_FAR_Z - ZOOM_MIN), 0, 1);
+    return 1 + HOLE_FAR * k * k * (3 - 2 * k);
+  }
   function writeHoles() {
     if (!view.built) return;
-    const cp = Math.cos(cam.pitch * DEG), list = [];
+    const cp = Math.cos(cam.pitch * DEG), grow = holeGrow(cam.z), list = [];
     const sx = UI.view.actualuiscale_x || 1, sy = UI.view.actualuiscale_y || 1;
     for (const w of cam.hf > 0.001 ? holeList() : []) {
       const p = project(w.u, w.v, w.z - Z_REF + HERO_H); // the button's own point
       if (!p) continue;
       p[1] -= FACE_UP;
-      const rx = clamp(HOLE_R / WORLD * view.M * cam.z * p[2], HOLE_PX, HOLE_MAX_PX), ry = Math.max(HOLE_PX, rx * Math.max(cp, 0.6));
+      const r = clamp(HOLE_R / WORLD * view.M * cam.z * p[2], HOLE_PX, HOLE_MAX_PX);
+      const rx = r * grow, ry = Math.max(HOLE_PX, r * Math.max(cp, 0.6)) * grow;
       if (Math.abs(p[0]) - rx > view.W / 2 || Math.abs(p[1]) - ry > view.H / 2) continue;
       list.push({ x: p[0], y: p[1], rx, ry, G: clamp(Math.floor((w.z + HOLE_UP - VOL.z0) / VOL.dz), 0, VOL.layers - 2) });
     }
@@ -1454,6 +1461,7 @@
     const key = owned.map(({ it }) => `${it.id}@${it.t}`).join(",");
     if (key !== r.itemKey) {
       r.itemKey = key;
+      r.items.SetHasClass("RPItemsMany", owned.length > 16);
       owned.forEach(({ it }, i) => {
         const tile = itemTile(r, i);
         if (tile.it !== it) {

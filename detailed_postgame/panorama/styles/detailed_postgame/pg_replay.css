@@ -890,7 +890,7 @@
    items owned at that moment (stock shop tile colours by slot). */
 
 .RPTeam {
-	width: 404px;
+	width: 452px;
 	vertical-align: center;
 	flow-children: down;
 	margin-top: 60px;
@@ -1089,9 +1089,9 @@
 .RPTeamRight .RPStN { margin: 0px 3px 0px 0px; }
 .RPStChip.RPStMain .RPStN { font-size: 14px; }
 
-/* an ability: the stock HUD's button (hud_abilities.css): the light frame (.ability_bg, ability_frame_<tier>.vsvg washed
-   keybindBGColor; its notched rim grows with the upgrades), the art washed offBlack at 47 % (.ability_image); no key
-   number and no upgrade pips (the rim shows the upgrades, as in the game) */
+/* an ability: the stock HUD's button (hud_abilities.css) as a clean disc: the light frame (.ability_bg washed keybindBGColor; its
+   notched rim grows with the upgrades) without the tab for the key number under it (rp_ab_<tier>, gen-replay-ability.py), the art
+   washed offBlack at 47 % (.ability_image); no key number and no upgrade pips (the rim shows the upgrades, as in the game) */
 .RPAbil {
 	width: 40px;
 	height: 40px;
@@ -1104,7 +1104,7 @@
 .RPAbilFrame {
 	width: 40px;
 	height: 40px;
-	background-image: url("s2r://panorama/images/hud/core/ability_frame_0.vsvg");
+	background-image: url("s2r://panorama/images/detailed_postgame/replay/rp_ab_0.vtex");
 	background-size: 100% 100%;
 	wash-color: #e8e4ea;
 	opacity: 0.18;
@@ -1114,7 +1114,7 @@
 }
 
 /* the stock .ability_ring: ability_static_frame_border washed keybindBGColor at 0.8, hidden at Tier0, shown from one upgrade and
-   stacked with ability_frame_2's notches and _3's teeth (stock .Tier1 .ability_bg keeps ability_frame_0) */
+   stacked with rp_ab_2's notches and _3's teeth (stock .Tier1 .ability_bg keeps the plain disc) */
 .RPAbilRing {
 	width: 40px;
 	height: 40px;
@@ -1128,8 +1128,8 @@
 }
 
 .RPAbil.RPTier1 .RPAbilRing, .RPAbil.RPTier2 .RPAbilRing, .RPAbil.RPTier3 .RPAbilRing { visibility: visible; }
-.RPAbil.RPTier2 .RPAbilFrame { background-image: url("s2r://panorama/images/hud/core/ability_frame_2.vsvg"); }
-.RPAbil.RPTier3 .RPAbilFrame { background-image: url("s2r://panorama/images/hud/core/ability_frame_3.vsvg"); }
+.RPAbil.RPTier2 .RPAbilFrame { background-image: url("s2r://panorama/images/detailed_postgame/replay/rp_ab_2.vtex"); }
+.RPAbil.RPTier3 .RPAbilFrame { background-image: url("s2r://panorama/images/detailed_postgame/replay/rp_ab_3.vtex"); }
 .RPAbil.RPLearned .RPAbilFrame { opacity: 1; saturation: 1; }
 
 .RPAbilImg {
@@ -1229,6 +1229,16 @@
 	margin: 0px 1px 1px 0px;
 	border-radius: 3px;
 	background-color: #00000060;
+}
+
+/* more than 16 items (a swap can make 17): nine a line instead of eight */
+.RPItemsMany .RPItem {
+	width: 20px;
+	height: 20px;
+}
+.RPItemsMany .RPItemImg {
+	width: 18px;
+	height: 18px;
 }
 
 .RPItem.RPCatWeapon { background-color: #9D620B; }

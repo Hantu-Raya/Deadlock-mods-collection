@@ -2,7 +2,7 @@
 "use strict";
 
 const assert = require("node:assert/strict");
-const { deq, check, findAll, PREFS_URL, PAGE_SCRIPTS, read, cssBody, readRaw, REPO } = require("./harness.js");
+const { script, deq, check, findAll, PREFS_URL, PAGE_SCRIPTS, read, cssBody, readRaw, REPO } = require("./harness.js");
 const { MockPanel } = require(`${REPO}/scripts/hp-colors-panorama-test-adapter.js`);
 const { noBoardErrors } = require("./board-world.js");
 const { replayMeta, REPLAY_ID, replayWorld, RP_M, rpMarker, RP_VOL_PANELS, RP_VOL_SPAN, replayCdJob, replayDemo,
@@ -654,6 +654,23 @@ check("replay: a see-through hole's middle is its hero button's face, in the hol
   assert.match(gen, /^HOLE_MAP = \(0\.35, 0\.043\)/m, "the shader's map has the script's size");
   assert.match(gen, /"HMO": "%\.4f" % \(1 - HOLE_MAP\[0\]\)/, "and its place");
   assert.match(hlsl, /float2 at = c \/ size;\s+at\.x \+= HMO;/, "the shader looks there");
+});
+
+check("replay: the see-through holes are 25 % bigger zoomed far out, and as before close up", () => {
+  // How it could fail (user 2026-12-24: bigger zoomed out, about 25 %): they grow close up too, jump at some zoom, shrink again
+  // farther out, or grow in one direction only (a hole must stay on its button: the check above).
+  const js = script("pg_replay.js"), get = (re) => re.exec(js)[0];
+  const grow = require("node:vm").runInNewContext(`const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+    ${get(/const HOLE_FAR = .*;/)} ${get(/const ZOOM_MIN = .*;/)} ${get(/function holeGrow[\s\S]*?\n  \}/)}; holeGrow`);
+  assert.ok(Math.abs(grow(0.6) - 1.25) < 1e-9, "the farthest zoom");
+  assert.ok(grow(1) > 1.2 && grow(1) < 1.25, `the reset view: ${grow(1)}`);
+  deq([2.5, 3, 10].map(grow), [1, 1, 1], "unchanged close up");
+  for (let z = 0.6; z < 2.6; z += 0.05) assert.ok(grow(z) >= grow(z + 0.05) && grow(z) - grow(z + 0.05) < 0.02, `smooth at ${z}`);
+  const w = replayWorld();
+  w.show();
+  const sizes = w.f("RPView").children.slice(0, -RP_VOL_PANELS).filter((p) => p.paneltype === "Image" && !p.classes.has("RPCityImg") && p.style.visibility === "visible")
+    .map((p) => /scale3d\( ([\d.]+), ([\d.]+)/.exec(p.style.transform)).map((m) => [m[1] * 64 / 0.35, m[2] * 64 / 0.043]);
+  assert.ok(sizes.length > 3 && sizes.every(([rx, ry]) => Math.abs(rx - 67 * grow(1)) < 0.5 && Math.abs(ry - 67 * grow(1)) < 0.5), `at the reset view: ${sizes[0]}`);
 });
 
 check("replay: no item card shows over the replay, whatever opened it, and the hidden screens take no mouse until it is left", () => {

@@ -3,7 +3,7 @@
 
 const assert = require("node:assert/strict");
 const vm = require("node:vm");
-const { isStJob, read, cssBody, check, findAll, PREFS_URL, PAGE_SCRIPTS, isCdJob, deq, isTrQuery, realKey, realRead } = require("./harness.js");
+const { isStJob, readRaw, script, itemId, read, cssBody, check, findAll, PREFS_URL, PAGE_SCRIPTS, isCdJob, deq, isTrQuery, realKey, realRead } = require("./harness.js");
 const { noBoardErrors } = require("./board-world.js");
 const { replayMeta, replayCdJob, replayDemo, replayStJob, replayWorld, rpRow, rpLabels, rpPanels, rpSeek,
   replaySt2Job, ST2_IDS, onlyEstimateNote, REPLAY_ID, rpRows } = require("./replay-world.js");
@@ -491,6 +491,58 @@ check("replay: an ability the game counts stacks for shows them on hover (Vindic
   assert.ok(noBoardErrors(w));
 });
 
+check("replay: each ability that grows for good shows its stacks: Hunger, Guided Arrow, Combo, Bat Swarm and the rest", () => {
+  // How it could fail (user 2026-12-24: "Drifter's passive gains stacks from killing isolated players"): the page or the mod has
+  // no such ability in its hero table, or in another place, and drops the count. The eight the game counted in demos of all 44 heroes.
+  const grows = [[3, 3, 775377419], [15, 1, 2521902222], [17, 3, "ability_guided_arrow"], [18, 3, "ability_ult_combo"],
+    [63, 3, "ability_vampirebat_batswarm"], [64, 2, "ability_drifter_hunger"], [86, -1, 3612874202], [87, 0, 267712790]];
+  const page = JSON.parse(/CD_HEROES = (\{.*?\});/.exec(PAGE_SCRIPTS[PREFS_URL])[1]);
+  const mod = vm.runInNewContext(`${script("pg_replay_tables.js")}; RP_TABLES`).heroes;
+  const meta = replayMeta(), cdJob = replayCdJob(), places = [];
+  const hex = (id) => { const b = Buffer.alloc(4); b.writeUInt32LE(id); return `${b.toString("hex")}00000000`; };
+  cdJob.sk = [];
+  grows.forEach(([hero, place, ability], i) => {
+    const id = typeof ability === "number" ? ability : itemId(ability), at = page[hero].indexOf(id), slot = i + 1;
+    assert.ok(at >= 0 && (place < 0 || at === place), `hero ${hero}: ${ability} is in the page's table (${at})`);
+    assert.equal(Number(mod[hero][at]), id, `hero ${hero}: the mod has it in the same place`);
+    const p = meta.match_info.players.find((x) => x.player_slot === slot);
+    p.hero_id = hero;
+    p.items = [{ game_time_s: 10, item_id: id, upgrade_id: 0, sold_time_s: 0, flags: 0, imbued_ability_id: 0, upgrade_info: 1 << 16 }];
+    cdJob.sk.push({ tick: 60 * 64, e: 20 + slot, a: [hex(id)], v: [3] }, { tick: 120 * 64, e: 20 + slot, a: [hex(id)], v: [492 + slot] });
+    places.push([slot, at]);
+  });
+  const w = replayWorld({ api: { [REPLAY_ID]: meta }, demo: replayDemo(), cdJob });
+  w.show();
+  w.advance(12000);
+  w.f("RPPlay").events.onactivate(); // pause
+  const seen = (t) => { rpSeek(w, t); return places.map(([slot, at]) => rpLabels(rpPanels(rpRow(w, slot), "RPAbil")[at], "RPAbilStk")[0].text); };
+  deq(seen(80), places.map(() => "3"), "at 80 s");
+  deq(seen(140), places.map(([slot]) => String(492 + slot)), "at 140 s");
+  assert.ok(noBoardErrors(w));
+});
+
+check("replay: every item a player owns fits his row's two lines, 16 and the odd 17th too", () => {
+  // How it could fail (user 2026-12-24: "some items are being burry at the bottom"): a third line of items goes under the status
+  // strip. Heroes hold up to 16 items, 17 for a moment (match 159367097).
+  const css = read("panorama/styles/detailed_postgame/pg_replay.css");
+  const px = (sel, prop) => Number(new RegExp(`(?:^|[\\s;])${prop}: (\\d+)px`).exec(cssBody(css, sel))[1]);
+  const sides = (sel, prop) => { const v = new RegExp(`${prop}: (\\d+)px (\\d+)px (\\d+)px (\\d+)px`).exec(cssBody(css, sel)); return Number(v[2]) + Number(v[4]); };
+  const room = px(".RPTeam", "width") - px(".RPRowBar", "width") - px(".RPRowFace", "width") - sides(".RPRowFace", "margin") - sides(".RPRowBody", "padding") -
+    4 * (px(".RPAbil", "width") + px(".RPAbil", "margin-right")) - sides(".RPItems", "margin");
+  const lines = Math.floor(px(".RPRowKit", "height") / (px(".RPItem", "height") + 1));
+  assert.ok(Math.floor(room / (px(".RPItem", "width") + 1)) * lines >= 16, `16 items in ${lines} lines of ${room} px`);
+  assert.ok(Math.floor(room / (px(".RPItemsMany .RPItem", "width") + 1)) * lines >= 18, "18 smaller ones");
+  assert.ok(px(".RPTeam", "width") + 16 <= 495, "beside the map (929 px in the middle of 1920)");
+  const meta = replayMeta(), ids = Object.keys(vm.runInNewContext(`${script("pg_replay_tables.js")}; RP_TABLES`).items).slice(0, 17);
+  meta.match_info.players.find((p) => p.player_slot === 3).items = ids.map((id, i) => ({ game_time_s: i === 16 ? 130 : 20 + 5 * i, item_id: Number(id),
+    upgrade_id: 0, sold_time_s: i === 0 ? 170 : 0, flags: 0, imbued_ability_id: 0, upgrade_info: 0 }));
+  const w = replayWorld({ api: { [REPLAY_ID]: meta } });
+  w.show();
+  w.advance(2000);
+  const many = () => rpPanels(rpRow(w, 3), "RPItems")[0].classes.has("RPItemsMany");
+  deq([110, 150, 200].map((t) => { rpSeek(w, t); return many(); }), [false, true, false], "smaller only with more than 16");
+});
+
 check("replay: side panels show learned abilities with their upgrades, the items owned, low health, and the trail colour bar", () => {
   // How it could fail: an ability shows learned before its buy or keeps the wrong level (upgrade_info is a mask, not
   // a count); a sold item stays; the low-health flash misses the map icon or the face; a trail draws for a player who
@@ -519,7 +571,11 @@ check("replay: side panels show learned abilities with their upgrades, the items
   const css = read("panorama/styles/detailed_postgame/pg_replay.css");
   for (const sel of [".RPAbil", ".RPAbilFrame", ".RPAbilRing", ".RPAbilCd", ".RPAbilCdN"]) assert.match(cssBody(css, sel), /width: 40px;\s+height: 40px;/, `${sel} is 40 px`);
   assert.ok(!css.includes("RPAbilKey"), "no key number styles left");
-  assert.match(cssBody(css, ".RPAbilFrame"), /ability_frame_0\.vsvg[\s\S]*wash-color: #e8e4ea;/, "the stock frame in keybindBGColor");
+  assert.match(cssBody(css, ".RPAbilFrame"), /rp_ab_0\.vtex[\s\S]*wash-color: #e8e4ea;/, "the frame in keybindBGColor");
+  // round, no tab for the key number under the disc (user 2026-12-24): no stock frame at any tier
+  assert.ok(!/ability_frame_\d/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "the stock frames have the tab");
+  for (const tier of [2, 3]) assert.ok(css.includes(`.RPAbil.RPTier${tier} .RPAbilFrame { background-image: url("s2r://panorama/images/detailed_postgame/replay/rp_ab_${tier}.vtex"); }`), `tier ${tier}`);
+  assert.ok(!/L145 |C145 |H145|223\.731|229\.731/.test(readRaw("scripts/gen-replay-ability.py")), "the tab is not in the generator's shapes");
   assert.match(cssBody(css, ".RPAbil.RPLearned .RPAbilImg"), /wash-color: #10130D;/, "the art in offBlack");
   assert.ok(!abil[0].classes.has("RPTier1") && !abil[0].classes.has("RPTier2") && !abil[0].classes.has("RPTier3"), "plain rim before the upgrades");
   // one upgrade shows the first notch, ability_frame_1 (user 2026-12-22: "where's the t1 level ability ring?")

@@ -41,7 +41,7 @@ $styles = @('detailed_postgame/pg_tokens', 'detailed_postgame/pg_board', 'detail
 # Images: only the MATCH REPLAY page's map, its nav icon (gen-replay-nav.py) and the soft disc of its see-through holes
 # (rp_hole) with a blank one (rp_blank), gen-replay-hole.py: gen-replay-volume.py's rp_vol_0..46 (dl_midtown's layers with interiors, one a texture:
 # its outline as a distance, its heights and a hillshade). The board's paper surfaces mask with the stock post_game/commend_bg (already in the game).
-$images = @('rp_nav', 'rp_hole', 'rp_blank') + @(0..46 | ForEach-Object { "rp_vol_$_" })
+$images = @('rp_nav', 'rp_hole', 'rp_blank', 'rp_ab_0', 'rp_ab_2', 'rp_ab_3') + @(0..46 | ForEach-Object { "rp_vol_$_" })
 # raw/ ships as it is: the game's Panorama pixel shader with the replay's building shader in its `hue` slots, for two
 # renderers, one file each: DX11 (panorama_pc) and Vulkan (panorama_vulkan). scripts/gen-replay-shader.py writes both;
 # each replaces the stock file for every Panorama draw of its renderer, so both must match the game's build.

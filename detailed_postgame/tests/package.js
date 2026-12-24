@@ -12,7 +12,7 @@ const { RP_VOL_SPAN } = require("./replay-world.js");
 // ---------------------------------------------------------------- standalone pak (pak11)
 
 // The MATCH REPLAY page's images (gen-replay-volume.py, gen-replay-nav.py) and its carousel screen in the page override (the last screen).
-const REPLAY_IMAGES = ["rp_nav", "rp_hole", "rp_blank"].concat(Array.from({ length: 47 }, (_, t) => `rp_vol_${t}`));
+const REPLAY_IMAGES = ["rp_nav", "rp_hole", "rp_blank", "rp_ab_0", "rp_ab_2", "rp_ab_3"].concat(Array.from({ length: 47 }, (_, t) => `rp_vol_${t}`));
 const REPLAY_SCREEN = '\t\t\t\t\t<Panel id="ReplayScreen" class="PostGameScreen Replay" acceptsfocus="true" navclass="MatchReplay" navtooltip="Match Replay">\n' +
   '\t\t\t\t\t\t<Panel class="ScoreboardBackground" />\n\t\t\t\t\t</Panel>\n';
 
@@ -34,7 +34,7 @@ check("replay shader: pak11 ships the patched Panorama pixel shaders, and the sc
   const build = fs.readFileSync(path.join(REPO, "build_detailed_postgame.ps1"), "utf8");
   assert.match(build, /\$raw = @\('shaders\/vfx\/panorama_pc_50_ps\.vcs', 'shaders\/vfx\/panorama_vulkan_50_ps\.vcs'\)/,
     "build_detailed_postgame.ps1: $raw does not ship both shader files, DX11 and Vulkan");
-  assert.match(build, /\$images = @\('rp_nav', 'rp_hole', 'rp_blank'\) \+ @\(0\.\.46 \| ForEach-Object \{ "rp_vol_\$_" \}\)/, "the build compiles the layers");
+  assert.match(build, /\$images = @\('rp_nav', 'rp_hole', 'rp_blank', 'rp_ab_0', 'rp_ab_2', 'rp_ab_3'\) \+ @\(0\.\.46 \| ForEach-Object \{ "rp_vol_\$_" \}\)/, "the build compiles the layers");
   const gen = readRaw("scripts/gen-replay-shader.py");
   const [, tex, layers, pt] = gen.match(/^VOL_TEX, LAYERS, PT, GS = (\d+), (\d+), (\d+), \d+$/m) || [];
   assert.ok(tex, "gen-replay-shader.py: VOL_TEX, LAYERS, PT, GS");

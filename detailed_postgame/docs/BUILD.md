@@ -96,8 +96,8 @@ powershell -ExecutionPolicy Bypass -File build_detailed_postgame.ps1 -Install
 
 ### Pak inventory
 
-- The pak holds 88 assets: 4 layouts, 6 scripts, 4 styles, 72 images and the two raw shader files. Its size and md5 are in [LIVE-VERIFIED.md](reference/LIVE-VERIFIED.md).
-- The 50 images (`$images`, each from a `.png` + `.vtex`) are `rp_nav`, `rp_hole`, `rp_blank` and `rp_vol_0..46`.
+- The pak holds 91 assets: 4 layouts, 6 scripts, 4 styles, 75 images and the two raw shader files. Its size and md5 are in [LIVE-VERIFIED.md](reference/LIVE-VERIFIED.md).
+- The 53 images (`$images`, each from a `.png` + `.vtex`) are `rp_nav`, `rp_hole`, `rp_blank`, `rp_ab_0`, `rp_ab_2`, `rp_ab_3` and `rp_vol_0..46`.
 - The script's list, the validator's and CATALOG.md's must be equal. Change all three together.
 
 ### What `-Install` does
@@ -133,6 +133,7 @@ All generated files are checked in. Rerun a generator only for the reason given.
 |---|---|---|
 | `py detailed_postgame/scripts/gen-replay-nav.py` | `rp_nav` (`.png` + `.vtex`) | The icon changes |
 | `py detailed_postgame/scripts/gen-replay-hole.py` | `rp_hole.png`, `rp_blank.png` | The holes' rim changes (`POWER`) |
+| `py detailed_postgame/scripts/gen-replay-ability.py` | `rp_ab_0.png`, `rp_ab_2.png`, `rp_ab_3.png` | The ability buttons' shape changes |
 | `py detailed_postgame/scripts/gen-replay-volume.py [--deadlock <Deadlock dir>] [--from-textures]` | `rp_vol_0..46` (1608 x 1608, 11.7 MB of PNG), the `REPLAY-VOL` block (with `ZIPS`, the lane cables) in `pg_replay.js`, previews `.tmp/replay_volume/cut_<z>.png`. About 10 minutes, and several GB of memory | The map's geometry changes (a game update that moves `dl_midtown`, `Z0`, the layer height or the cleaning) |
 | `py detailed_postgame/scripts/gen-replay-shader.py` | `raw/shaders/vfx/panorama_pc_50_ps.vcs` (md5 `52eab53503e1c968a5cea022278c4037`, 12,640 B) and `panorama_vulkan_50_ps.vcs` (md5 `e1b3b293b51bdd506c624c2857f1ed94`, 15,606 B) | The shader changes, or a stock file of the game changes ([UPDATING.md](guide/UPDATING.md#2b-the-stock-panorama-shader)) |
 | `py detailed_postgame/scripts/gen-replay-tables.py [--fetch] [--gt <dir>] [--out <file>]` | `pg_replay_tables.js` (`RP_TABLES`: hero abilities, ability and item records, `tiers`) | After a game update, with `--fetch` |
