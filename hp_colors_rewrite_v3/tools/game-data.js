@@ -57,15 +57,15 @@ function clientVersion(text, label) {
   return Number(values[0][1]);
 }
 
-function checkInstalled(root, file, allowMismatch) {
+function checkInstalled(root, file, allowMismatch, out, warn) {
   const { pin } = readPinned(root);
-  if (!fs.existsSync(file)) { console.log('Installed steam.inf absent; offline pin ClientVersion=' + pin.clientVersion); return; }
+  if (!fs.existsSync(file)) { out('Installed steam.inf absent; offline pin ClientVersion=' + pin.clientVersion); return; }
   const installed = clientVersion(fs.readFileSync(file, 'utf8'), file);
-  console.log('HPV3 installed ClientVersion=' + installed + ' pinned=' + pin.clientVersion);
+  out('HPV3 installed ClientVersion=' + installed + ' pinned=' + pin.clientVersion);
   if (installed === pin.clientVersion) return;
   const message = pinMismatchMessage({ installed, pinned: pin.clientVersion, steamInf: file });
   if (!allowMismatch) throw new Error(message);
-  console.warn('WARNING ' + message + ' Building anyway: explicit --allow-pin-mismatch override.');
+  warn('WARNING ' + message + ' Building anyway: explicit --allow-pin-mismatch override.');
 }
 
 function readPinned(root = ROOT) {
@@ -81,22 +81,58 @@ function readPinned(root = ROOT) {
   return { pin, texts };
 }
 
+// The tokenizer's character classes: whitespace is JavaScript's `\s`; a bare word runs to whitespace or one of
+// { } [ ] = , : " /  (the punctuation characters are tokens of their own).
+const PUNCTUATION = new Uint8Array(128), WORD_END = new Uint8Array(128);
+for (const ch of '{}[]=,:') PUNCTUATION[ch.charCodeAt(0)] = 1;
+for (const ch of '{}[]=,:"/\t\n\v\f\r ') WORD_END[ch.charCodeAt(0)] = 1;
+const UNICODE_SPACE = /\s/;
+const isSpace = code => code < 128 ? code === 32 || (code >= 9 && code <= 13) : UNICODE_SPACE.test(String.fromCharCode(code));
+const endsWord = code => code < 128 ? WORD_END[code] === 1 : UNICODE_SPACE.test(String.fromCharCode(code));
+
 // Parse the pinned text grammars, including comments, nested containers and KV3 typed strings.
 // No include stripping or hero-key substring extraction: identity is read only from root objects.
 function parse(text, kv3) {
   if (kv3 && !/^<!-- kv3 [^>]+-->/.test(text)) throw new Error('KV3 header missing');
-  const tokens = /\s+|<!--[\s\S]*?-->|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|[{}\[\]=,:]|[^\s{}\[\]=,:"\/]+/y;
+  const length = text.length;
   let offset = text.charCodeAt(0) === 0xfeff ? 1 : 0;
   let token;
   function fail(message) { throw new Error((kv3 ? 'KV3' : 'Localization') + ': ' + message + ' near byte ' + offset); }
+  // The next token, whitespace and comments skipped. Scanned by character code: the pinned ability data is 9 MB and
+  // a sticky regex (a match array per token) took most of a generator run. `offset` stays at the start of a token
+  // that cannot be read and moves past one that can, which is the byte the error messages name.
   function next() {
-    while (offset < text.length) {
-      tokens.lastIndex = offset;
-      const match = tokens.exec(text);
-      if (!match) fail('Invalid token');
-      offset = tokens.lastIndex;
-      if (/^(\s|<!--|\/\/|\/\*)/.test(match[0])) continue;
-      token = match[0]; return;
+    while (offset < length) {
+      const code = text.charCodeAt(offset);
+      if (isSpace(code)) { offset++; continue; }
+      let end = offset + 1;
+      if (code === 47) { // `//` to the line end, or `/* */`; a lone `/` or an unclosed block is no token
+        const second = text.charCodeAt(end);
+        if (second === 47) {
+          while (end < length && text.charCodeAt(end) !== 10 && text.charCodeAt(end) !== 13) end++;
+          offset = end; continue;
+        }
+        const close = second === 42 ? text.indexOf('*/', offset + 2) : -1;
+        if (close < 0) fail('Invalid token');
+        offset = close + 2; continue;
+      }
+      if (code === 34) {
+        for (;;) {
+          if (end >= length) fail('Invalid token');
+          const inner = text.charCodeAt(end++);
+          if (inner === 34) break;
+          if (inner !== 92) continue;
+          const escaped = text.charCodeAt(end++); // a backslash escapes anything but a line terminator
+          if (end > length || escaped === 10 || escaped === 13 || escaped === 0x2028 || escaped === 0x2029) fail('Invalid token');
+        }
+      } else if (code >= 128 || PUNCTUATION[code] === 0) {
+        while (end < length && !endsWord(text.charCodeAt(end))) end++;
+        if (code === 60 && text.startsWith('<!--', offset)) { // an unclosed comment is skipped as far as its first word
+          const close = text.indexOf('-->', offset + 4);
+          offset = close < 0 ? end : close + 3; continue;
+        }
+      }
+      token = text.slice(offset, end); offset = end; return;
     }
     token = undefined;
   }
@@ -194,7 +230,7 @@ function derive(root = ROOT) {
   return { pin, catalog, stylesheet, menu: texts['vendor/hud_escape_menu.xml'], overlay: texts['vendor/unit_status_overlay_v2.xml'], topbar: texts['vendor/citadel_hud_top_bar.xml'], statusEffect: texts['vendor/citadel_status_effect.xml'] };
 }
 
-async function checkUpstream(root = ROOT, base) {
+async function checkUpstream(root, base, out) {
   const { pin } = readPinned(root);
   async function fetchBytes(url) {
     try {
@@ -206,37 +242,37 @@ async function checkUpstream(root = ROOT, base) {
   const headURL = base ? base + '/commits/HEAD' : 'https://api.github.com/repos/' + pin.repository + '/commits/HEAD';
   const head = JSON.parse((await fetchBytes(headURL)).toString('utf8')).sha;
   if (!/^[0-9a-f]{40}$/.test(head)) throw new Error('Invalid upstream HEAD commit');
-  console.log('HPV3 upstream HEAD=' + head + ' pinned=' + pin.commit);
+  out('HPV3 upstream HEAD=' + head + ' pinned=' + pin.commit);
   const drift = [];
   const steamURL = base ? base + '/raw/' + head + '/game/citadel/steam.inf' : 'https://raw.githubusercontent.com/' + pin.repository + '/' + head + '/game/citadel/steam.inf';
   const upstreamVersion = clientVersion((await fetchBytes(steamURL)).toString('utf8'), steamURL);
-  console.log('HPV3 upstream ClientVersion=' + upstreamVersion + ' pinned=' + pin.clientVersion);
+  out('HPV3 upstream ClientVersion=' + upstreamVersion + ' pinned=' + pin.clientVersion);
   if (upstreamVersion !== pin.clientVersion) drift.push('steam.inf ClientVersion');
   for (const file of pin.files) {
     const url = base ? base + '/raw/' + head + '/' + file.upstream : 'https://raw.githubusercontent.com/' + pin.repository + '/' + head + '/' + file.upstream;
     const actual = sha256(await fetchBytes(url));
     const changed = actual !== file.sha256;
-    console.log((changed ? 'DRIFT ' : 'MATCH ') + file.upstream + ' expected=' + file.sha256 + ' actual=' + actual);
+    out((changed ? 'DRIFT ' : 'MATCH ') + file.upstream + ' expected=' + file.sha256 + ' actual=' + actual);
     if (changed) drift.push(file.path);
   }
   if (drift.length) throw new Error('Upstream game-data drift: ' + drift.join(', ') + '; review/rebase explicitly. Vendored inputs and pin unchanged.');
-  console.log('No upstream drift; vendored inputs and pin unchanged.');
+  out('No upstream drift; vendored inputs and pin unchanged.');
 }
 
-async function main(args) {
-  let root = ROOT, base, check = false, installed, allowMismatch = false;
+// The work behind the command line, for the lane in `root`: lines go to `out` and `warn`; a refusal rejects with the
+// message the command line prints. It never writes. Tests call it in process.
+async function runCommand(root, args, out = console.log, warn = console.warn) {
+  let base, check = false, installed, allowMismatch = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--check-upstream') check = true;
     else if (args[i] === '--allow-pin-mismatch') allowMismatch = true;
     else if (args[i] === '--check-installed' && args[i + 1] && !args[i + 1].startsWith('--')) installed = path.resolve(args[++i]);
-    else if (['--game-data-root', '--upstream-base'].includes(args[i]) && args[i + 1] && !args[i + 1].startsWith('--')) {
-      if (args[i] === '--game-data-root') root = path.resolve(args[++i]);
-      else base = args[++i].replace(/\/$/, '');
-    } else throw new Error('Unknown or incomplete argument: ' + args[i]);
+    else if (args[i] === '--upstream-base' && args[i + 1] && !args[i + 1].startsWith('--')) base = args[++i].replace(/\/$/, '');
+    else throw new Error('Unknown or incomplete argument: ' + args[i]);
   }
-  if (installed && !check && !base) return checkInstalled(root, installed, allowMismatch);
+  if (installed && !check && !base) return checkInstalled(root, installed, allowMismatch, out, warn);
   if (!check || installed || allowMismatch) throw new Error('Pass --check-upstream for the explicit network check, or --check-installed <steam.inf> for the offline installed-version check.');
-  await checkUpstream(root, base);
+  await checkUpstream(root, base, out);
 }
-if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });
-module.exports = { derive };
+if (require.main === module) runCommand(ROOT, process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });
+module.exports = { derive, runCommand };

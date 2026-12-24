@@ -7,8 +7,6 @@
 //   --files a.js,b.css  that cycle for these files instead of git (implies --once)
 //   --build             after a green cycle, a debug build per project: tools/build.js --skip-deploy --debug
 //   --no-write          never run the generator or composers in write mode; stale outputs fail the cycle
-//   --no-tests          skip the mapped tests
-//   --debounce <ms>     quiet time before a watch cycle starts (default 300)
 //
 // A cycle: (1) generator inputs changed -> tools/generate.js (only when --check reports stale outputs), then
 // the variant composers (qollock.js, showrank.js) the same way; (2) cheap checks: generate.js --check, the
@@ -32,7 +30,7 @@ const quick = require('./test');
 const { parseTap } = require('./lib/tap');
 const { runNodeTest, gitChanged, normalizeFile } = require('./lib/run');
 
-const USAGE = `Usage: node hp_colors_rewrite_v3/tools/dev.js [--project ${cli.projectChoices()}] [--once] [--files a,b] [--build] [--no-write] [--no-tests] [--debounce <ms>]`;
+const USAGE = `Usage: node hp_colors_rewrite_v3/tools/dev.js [--project ${cli.projectChoices()}] [--once] [--files a,b] [--build] [--no-write]`;
 const V3 = V3_DIR;
 const LANE_DIRS = Object.values(LANES).map(lane => lane.dir);
 const TOOLS = {
@@ -405,7 +403,7 @@ function watchRoots(projects) {
 
 function watch(opts, deps) {
   let index = 0;
-  const debouncer = createDebouncer(opts.debounce, async files => {
+  const debouncer = createDebouncer(300, async files => { // ms of quiet before a watch cycle starts
     index++;
     const result = await runCycle(files, opts, deps);
     deps.log(formatCycle(result, { index }));
@@ -427,7 +425,7 @@ function watch(opts, deps) {
 }
 
 function parseArgs(argv) {
-  const opts = { project: 'all', projects: null, once: false, files: null, build: false, write: true, tests: true, debounce: 300, help: false };
+  const opts = { project: 'all', projects: null, once: false, files: null, build: false, write: true, help: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i], eq = arg.indexOf('='), name = eq > 0 && arg.startsWith('--') ? arg.slice(0, eq) : arg;
     const value = () => {
@@ -442,11 +440,7 @@ function parseArgs(argv) {
     else if (name === '--files') opts.files = [...(opts.files || []), ...value().split(',').map(file => file.trim()).filter(Boolean)];
     else if (name === '--build') opts.build = true;
     else if (name === '--no-write') opts.write = false;
-    else if (name === '--no-tests') opts.tests = false;
-    else if (name === '--debounce') {
-      opts.debounce = Number(value());
-      if (!Number.isFinite(opts.debounce) || opts.debounce < 0) throw new Error('--debounce needs milliseconds. ' + USAGE);
-    } else if (name === '--help' || name === '-h') opts.help = true;
+    else if (name === '--help' || name === '-h') opts.help = true;
     else throw new Error('Unknown argument \'' + arg + '\'. ' + USAGE);
   }
   if (opts.files) opts.once = true;
@@ -457,7 +451,7 @@ function parseArgs(argv) {
 async function main(argv = process.argv.slice(2), deps = defaultDeps()) {
   let opts;
   try { opts = parseArgs(argv); } catch (error) { console.error('dev.js: ' + error.message); return 2; }
-  if (opts.help) { deps.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(2, 20).map(line => line.replace(/^\/\/ ?/, '')).join('\n')); return 0; }
+  if (opts.help) { deps.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(2, 18).map(line => line.replace(/^\/\/ ?/, '')).join('\n')); return 0; }
   if (opts.once) {
     let files;
     try { files = opts.files ? opts.files.map(file => normalizeFile(file)) : deps.gitChanged(); } catch (error) { console.error('dev.js: git failed (' + error.message.split('\n')[0] + '); pass --files.'); return 2; }

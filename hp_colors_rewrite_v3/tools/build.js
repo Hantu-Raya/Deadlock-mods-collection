@@ -8,7 +8,6 @@
 //        [--debug] [--allow-pin-mismatch] [--installed-steam-inf <steam.inf>] [--check-upstream (v3 only)]
 //
 // All three lanes are build-only: a build without --skip-deploy is refused.
-const fs = require('node:fs');
 const path = require('node:path');
 const { buildVpk, nodeDeps, findTools, findDeadlock, list, checkSpawn, outputLines } = require('../../tools/source2');
 const cli = require('./lib/cli');

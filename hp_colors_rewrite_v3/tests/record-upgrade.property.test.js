@@ -9,28 +9,36 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
-const { createPanoramaHarness, createVmContext, runInVm, sourceRoot } = require('./boot-layout');
-const { profile, launch, CURRENT } = require('./storage-fixture');
+const vm = require('node:vm');
+const { Worker, isMainThread, workerData } = require('node:worker_threads');
+const { createPanoramaHarness, createVmContext, sourceRoot } = require('./boot-layout');
 
 const FIRST_VERSION = 14;
 const CASES_PER_VERSION = 60;
 const SEED_STEP = 100000; // seed = version * SEED_STEP + case number
 const V2_KEYS = ['v2pending', 'v2scopes', 'v2conditions'];
+const WORKERS = 6;
 
+// The adapter's globals on a context whose global is an ordinary object (older Node: a contextified one). On a
+// contextified global every Math, JSON or $ access goes through an interceptor, which doubled the codec's time.
 const harness = createPanoramaHarness();
-const context = createVmContext(harness);
-for (const file of ['settings', 'codec']) runInVm(fs.readFileSync(path.join(sourceRoot, `panorama/scripts/hp_colors_v3_${file}.js`), 'utf8'), context);
+const context = vm.createContext(vm.constants?.DONT_CONTEXTIFY);
+Object.assign(context, createVmContext(harness));
+for (const file of ['settings', 'codec']) vm.runInContext(fs.readFileSync(path.join(sourceRoot, `panorama/scripts/hp_colors_v3_${file}.js`), 'utf8'), context, { filename: `hp_colors_v3_${file}.js` });
 const codec = harness.$.HPColorsV3Codec, sharing = harness.$.HPColorsV3Sharing, contract = harness.$.HPColorsV3Settings;
 const plain = value => JSON.parse(JSON.stringify(value));
 const controls = new Map(contract.controls.map(row => [row.side + '/' + row.key, row]));
 const rowOf = slot => controls.get(slot.side + '/' + slot.setting);
-const slotsOf = version => {
+const DEFAULTS = JSON.stringify(contract.defaults);
+// Worked out once per version, not for every settings block of every case.
+const perVersion = work => { const seen = new Map(); return version => seen.get(version) || seen.set(version, work(version)).get(version); };
+const slotsOf = perVersion(version => {
   const later = new Set(contract.slotAdditions.filter(change => change.version > version).flatMap(change => Array.from(change.slots)));
   return Array.from(contract.slots).filter(slot => !later.has(slot.slot));
-};
+});
 // Removed settings that a save of this version may still hold; every reader skips them.
-const retiredOf = version => Array.from(contract.retiredSlots).filter(id =>
-  contract.slotAdditions.some(change => change.version <= version && Array.from(change.slots).includes(id)));
+const retiredOf = perVersion(version => Array.from(contract.retiredSlots).filter(id =>
+  contract.slotAdditions.some(change => change.version <= version && Array.from(change.slots).includes(id))));
 
 function random(seed) { // mulberry32
   let state = seed >>> 0;
@@ -59,7 +67,7 @@ function value(rng, row) {
 // One settings block: its wire pairs, and the settings a load must give.
 function block(rng, version) {
   for (;;) {
-    const wire = [], settings = plain(contract.defaults), density = rng();
+    const wire = [], settings = JSON.parse(DEFAULTS), density = rng();
     for (const slot of slotsOf(version)) {
       if (!rng.chance(density)) continue;
       const chosen = value(rng, rowOf(slot));
@@ -127,17 +135,19 @@ const withoutV2 = bundle => {
   for (const item of [copy, ...copy.presets]) for (const key of V2_KEYS) delete item[key];
   return copy;
 };
-function frame(record, tag) {
+// A record's checksum and payload. The store's HPV2S1 and the share code's HPC3 differ only in the tag in front,
+// so each record is framed once for both readers.
+function frame(record) {
   const payload = Buffer.from(JSON.stringify(record)).toString('base64url');
-  return `${tag}.${codec.checksum(payload)}.${payload}`;
+  return `${codec.checksum(payload)}.${payload}`;
 }
-function load(record) {
-  const result = codec.classifyRecord(frame(record, 'HPV2S1'));
+function load(framed) {
+  const result = codec.classifyRecord('HPV2S1.' + framed);
   assert.equal(result.kind, 'valid', result.message);
   return plain({ settings: result.settings, rules: result.rules, bundle: result.bundle });
 }
-function share(record) {
-  const result = sharing.importBundleCode(frame(record, 'HPC3'));
+function share(framed) {
+  const result = sharing.importBundleCode('HPC3.' + framed);
   assert.equal(result.ok, true, result.message);
   return plain(result.bundle);
 }
@@ -154,14 +164,14 @@ function check(seed) {
   const version = Math.floor(seed / SEED_STEP), rng = random(seed);
   const { record, bundle } = generate(rng, version);
   // (a)
-  const clean = load(record);
+  const framed = frame(record), clean = load(framed);
   assert.deepEqual(clean.settings, bundle.settings);
   assert.deepEqual(clean.rules, bundle.rules || {});
   assert.deepEqual(clean.bundle, bundle);
-  const shared = share(record);
+  const shared = share(framed);
   assert.deepEqual(shared, bundle);
   // (b)
-  const dirty = withV2(rng, record), loaded = load(dirty);
+  const dirty = frame(withV2(rng, record)), loaded = load(dirty);
   assert.deepEqual(loaded.settings, clean.settings);
   assert.deepEqual(loaded.rules, clean.rules);
   assert.deepEqual(withoutV2(loaded.bundle), clean.bundle);
@@ -193,28 +203,54 @@ const versions = replay === null
   ? Array.from({ length: contract.recordVersion - FIRST_VERSION + 1 }, (_, i) => FIRST_VERSION + i)
   : [Math.floor(replay / SEED_STEP)];
 const seedsOf = version => replay === null ? Array.from({ length: CASES_PER_VERSION }, (_, i) => version * SEED_STEP + i) : [replay];
+const checkVersion = version => { for (const seed of seedsOf(version)) replayable(seed, () => check(seed)); };
 
-for (const version of versions) {
-  test(`v${version} records load their values, ignore v2 fields and re-encode stably`, () => {
-    for (const seed of seedsOf(version)) replayable(seed, () => check(seed));
-  });
-  // The same through the real menu, store page and restart.
-  test(`a v${version} save with v2 fields loads in the menu and survives an edit and restart`, () => {
-    const seed = seedsOf(version)[0];
-    replayable(seed, () => {
-      const rng = random(seed), { record, bundle } = generate(rng, version);
-      const input = frame(withV2(rng, record), 'HPV2S1');
-      const disk = profile({ [CURRENT]: input });
-      const first = launch(disk); first.run(5000);
-      const loaded = first.harness.$.HPColorsV3Store.getBundle();
-      assert.deepEqual(withoutV2(loaded), bundle);
-      // Through the store: the menu's own colour field is disabled in some of these random states.
-      loaded.settings.side.enemy.barColorLow = '#123456';
-      first.harness.$.HPColorsV3Store.replaceBundle(loaded); first.run(5000);
-      assert.equal(first.status(), 'Saved');
-      const again = launch(disk); again.run(5000);
-      const want = plain(bundle); want.settings.side.enemy.barColorLow = '#123456';
-      assert.deepEqual(withoutV2(again.harness.$.HPColorsV3Store.getBundle()), want);
-    });
-  });
+// This file again as a worker: one version's cases; a failed case is the worker's error. Its stdout is dropped (only
+// an empty test summary, because boot-layout loads node:test); the replay line of a failed case is on stderr.
+const inWorker = version => new Promise((resolve, reject) => {
+  const worker = new Worker(__filename, { workerData: version, stdout: true })
+    .once('error', reject)
+    .once('exit', code => code ? reject(new Error(`v${version} worker exited with ${code}`)) : resolve());
+  worker.stdout.resume();
+});
+// The first records test starts every version, at most WORKERS at a time; each test awaits its own.
+let jobs = null;
+function checked(version) {
+  if (!jobs) {
+    const lanes = Array.from({ length: WORKERS }, () => Promise.resolve());
+    jobs = new Map(versions.map((each, index) => {
+      const job = lanes[index % WORKERS].then(() => inWorker(each));
+      lanes[index % WORKERS] = job.catch(() => {}); // the version's own test reports it
+      return [each, job];
+    }));
+  }
+  return jobs.get(version);
 }
+
+function register() {
+  const { profile, launch, CURRENT } = require('./storage-fixture');
+  for (const version of versions) {
+    test(`v${version} records load their values, ignore v2 fields and re-encode stably`, () => checked(version));
+    // The same through the real menu, store page and restart.
+    test(`a v${version} save with v2 fields loads in the menu and survives an edit and restart`, () => {
+      const seed = seedsOf(version)[0];
+      replayable(seed, () => {
+        const rng = random(seed), { record, bundle } = generate(rng, version);
+        const input = 'HPV2S1.' + frame(withV2(rng, record));
+        const disk = profile({ [CURRENT]: input });
+        const first = launch(disk); first.run(5000);
+        const loaded = first.harness.$.HPColorsV3Store.getBundle();
+        assert.deepEqual(withoutV2(loaded), bundle);
+        // Through the store: the menu's own colour field is disabled in some of these random states.
+        loaded.settings.side.enemy.barColorLow = '#123456';
+        first.harness.$.HPColorsV3Store.replaceBundle(loaded); first.run(5000);
+        assert.equal(first.status(), 'Saved');
+        const again = launch(disk); again.run(5000);
+        const want = plain(bundle); want.settings.side.enemy.barColorLow = '#123456';
+        assert.deepEqual(withoutV2(again.harness.$.HPColorsV3Store.getBundle()), want);
+      });
+    });
+  }
+}
+
+if (isMainThread) register(); else checkVersion(workerData);

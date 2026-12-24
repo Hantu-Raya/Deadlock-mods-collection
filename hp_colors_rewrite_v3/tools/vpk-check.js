@@ -23,7 +23,6 @@
 // MD5 of the tree, of the archive-MD5 section and of everything before the whole-file checksum itself.
 
 const fs = require('node:fs');
-const path = require('node:path');
 const { REPO, PROJECT_NAMES, projectConfig, stagePaths, expandProjects } = require('./lib/projects');
 const crypto = require('node:crypto');
 

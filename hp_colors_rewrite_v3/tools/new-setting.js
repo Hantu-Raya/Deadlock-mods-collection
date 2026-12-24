@@ -30,7 +30,7 @@ const COMPOSER_NAMES = VARIANT_NAMES.map(name => path.basename(LANES[name].compo
 const PAGE_NAMES = PAGES.filter(page => page.hasRows).map(page => page.name);
 // Every flag the tool reads: value flags, then switches. The same table drives the argument parser.
 const VALUE_FLAGS = ['key', 'name', 'type', 'side', 'page', 'group', 'after', 'default', 'bounds', 'step', 'options', 'level', 'unit',
-  'help-text', 'keywords', 'requires', 'news', 'news-id', 'date', 'root', ...VARIANT_NAMES.map(name => name + '-root')];
+  'help-text', 'keywords', 'requires', 'news', 'news-id', 'date', 'root'];
 const BOOL_FLAGS = ['dry-run', 'no-generate', 'same-version', 'help'];
 const ARG_SPEC = {
   options: Object.fromEntries([...VALUE_FLAGS.map(name => ['--' + name, { key: name, value: true }]), ...BOOL_FLAGS.map(name => ['--' + name, { key: name }])]),
@@ -47,7 +47,7 @@ const USAGE = `Usage: node tools/new-setting.js --key <camelKey> --name <label> 
   [--options value:Label,...] [--unit ${UNITS.filter(Boolean).join('|')}] [--keywords a,b,c]
   [--requires key|key=opt/opt|key>n, conditions joined by "," (all), alternatives by "|" (either), or raw JSON]
   [--news "title|description" [--news-id id] [--date YYYY-MM-DD]]
-  [--dry-run] [--no-generate] [--same-version] [--root <v3 tree>] ${VARIANT_NAMES.map(name => `[--${name}-root <dir>]`).join(' ')}
+  [--dry-run] [--no-generate] [--same-version] [--root <v3 tree>]
 --group defaults to the --after row's group (none = the page's lead card); --after defaults to the
 last row of that page and card. --default is required except for booleans (false).`;
 
@@ -334,8 +334,8 @@ function diff(before, after, name) {
   return out.join('\n') + '\n';
 }
 
-function laneRoots(opts, root) {
-  return Object.fromEntries(VARIANT_NAMES.map(name => [name, path.resolve(opts[name + '-root'] || path.join(path.dirname(root), LANES[name].dir))]));
+function laneRoots(root) {
+  return Object.fromEntries(VARIANT_NAMES.map(name => [name, path.resolve(path.join(path.dirname(root), LANES[name].dir))]));
 }
 
 // Checklist: every test pin and doc the new setting touches, by file:line, from the three tests/ folders.
@@ -474,7 +474,7 @@ function main(argv, out = console.log) {
   const opts = parseArgs(argv);
   if (opts.help) { out(USAGE); return 0; }
   const root = path.resolve(opts.root || V3_ROOT);
-  const lanes = laneRoots(opts, root);
+  const lanes = laneRoots(root);
   const result = plan(opts, root);
   validateWithGenerator(result, root);
   const where = 'after ' + result.after.key + (result.row.group ? ' (card ' + result.row.group + ')' : '');
