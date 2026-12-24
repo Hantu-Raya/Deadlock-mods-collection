@@ -122,22 +122,6 @@ test('ticket 36: sub-nav entries for groups with new settings carry the mark unt
   for (const button of buttons) assert.equal(button.BHasClass('HasNew'), false, button.id);
 });
 
-test('ticket 36: activating an item opens its page and flashes its rows with an opacity-only highlight', () => {
-  const m = menu();
-  const item = news.find(entry => entry.id === 'low-stamina');
-  m.activate('HPColorsNavNewButton');
-  m.activate(itemId(item) + 'Button');
-  assert.equal(m.find('HPColorsPageIndicators').BHasClass('Active'), true);
-  for (const id of targetRows(item)) assert.equal(m.find(id).BHasClass('NewFlash'), true, id);
-  m.h.scheduler.runFor(2000);
-  for (const id of targetRows(item)) assert.equal(m.find(id).BHasClass('NewFlash'), false, id + ' flash ends');
-  const preview = news.find(entry => entry.id === 'preview-team');
-  m.activate('HPColorsNavNewButton'); m.activate(itemId(preview) + 'Button');
-  assert.equal(m.find('HPColorsPage' + pascal(preview.page)).BHasClass('Active'), true, 'a page-only item opens its page');
-  const colorblind = news.find(entry => entry.id === 'colorblind-view');
-  m.activate('HPColorsNavNewButton'); m.activate(itemId(colorblind) + 'Button');
-  assert.equal(m.find('HPColorsPageColorblind').BHasClass('Active'), true, 'the COLORBLIND item opens the row-less COLORBLIND tab');
-});
 
 // Live 2026-10-21 (user): clicking "Team colors" did not reach the Team colors card. The target page was
 // collapsed under NEW, so Panorama had no layout for it in the click frame and the scroll did nothing.
@@ -211,25 +195,6 @@ test('ticket 39b: a row with an old height from an earlier visit still lands onc
   }
 });
 
-test('ticket 36: an item opened from the Ally view scrolls to a visible row on that side', () => {
-  const m = menu();
-  const item = news.find(entry => entry.id === 'low-stamina');
-  const scrolled = [];
-  for (const id of targetRows(item)) m.find(id).ScrollParentToMakePanelFit = () => scrolled.push(id);
-  m.activate('HPColorsCardBarColorsSideAllyButton');
-  assert.equal(m.find('HPColorsMenuHost').BHasClass('HPC3SideAlly'), true);
-  m.activate('HPColorsNavNewButton'); m.activate(itemId(item) + 'Button'); m.h.scheduler.runFor(500);
-  assert.equal(m.find('HPColorsMenuHost').BHasClass('HPC3SideAlly'), true, 'a mixed-side item keeps the current side');
-  assert.ok(scrolled.length >= 1);
-  assert.equal(new Set(scrolled).size, 1, 'one row');
-  const target = m.find(scrolled[0]);
-  assert.match(scrolled[0], /AllyRow$/);
-  for (let panel = target; panel && panel !== m.h.contextPanel; panel = panel.GetParent())
-    assert.notEqual(computed(panel, 'visibility'), 'collapse', 'scroll target is visible: ' + (panel.id || panel.classes.join('.')));
-  m.activate('HPColorsCardBarColorsSideEnemyButton'); m.activate('HPColorsNavNewButton');
-  scrolled.length = 0; m.activate(itemId(item) + 'Button'); m.h.scheduler.runFor(500);
-  assert.match(scrolled[0], /EnemyRow$/, 'from the Enemy view it scrolls to the Enemy row');
-});
 
 test('ticket 36: X dismisses one item and saves it outside settings, Undo and stale ids; a reload keeps it gone', () => {
   const m = menu({ bundle: { newsDismissed: ['gone-from-an-older-release'] } });

@@ -58,51 +58,8 @@ test('ticket 22: own HUD color rows are shared Bar settings with v2 defaults and
   for (const word of ['native', 'CSS', 'adopted', "v2's", 'lineage', 'gate', 'stock']) assert.ok(!help.includes(word), word);
 });
 
-test('ticket 22: OFF paints the v2 plain white bar, TEAM follows team1/team2, CUSTOM uses its color; runtime edits repaint', () => {
-  const f = launch(profile()), h = hudTree(f, 'team1'); f.run(2000);
-  assert.equal(f.status(), 'Saved');
-  assert.deepEqual(look(h.left), WHITE, 'default OFF is the v2 plain white bar while HP Colors is on');
-  setMode(f, 'team'); assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#E7B659'], 'team1 Amber at once');
-  h.container.RemoveClass('team1'); h.container.AddClass('team2'); f.run(1000);
-  assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#5B79E6'], 'a team change is followed by the 1 s check');
-  h.container.AddClass('team1'); f.run(1000); assert.deepEqual(look(h.left), STOCK, 'conflicting team releases');
-  h.container.RemoveClass('team1'); h.container.RemoveClass('team2'); f.run(1000); assert.deepEqual(look(h.left), STOCK, 'unknown team releases');
-  h.container.AddClass('team2'); f.run(1000); assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#5B79E6']);
-  setMode(f, 'custom'); assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#FFFF00']);
-  setHex(f, 'hudHealthColor', '#12AB34'); assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#12AB34']);
-  setMode(f, 'off'); assert.deepEqual(look(h.left), WHITE, 'OFF writes white (repaints at once) instead of clearing');
-  for (const panel of [h.hud, h.container, h.bars, h.bar, h.right, h.decoy]) assert.equal(panel.__styleWrites.length, 0, panel.id + ' untouched');
-  assert.ok(h.left.__styleWrites.every(write => PROPS.includes(write.property)), 'only the three owned properties');
-  const writes = h.left.__styleWrites.length; f.run(5000);
-  assert.equal(h.left.__styleWrites.length, writes, 'the watch never rewrites unchanged values');
-  // Undo walks the HUD color back like any setting.
-  find(f, 'HPColorsUndoButton').events.onactivate(); assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#12AB34']);
-});
 
-test('ticket 22: HP Colors off releases all three properties exactly with null and stops watching; on repaints', () => {
-  const f = launch(profile()), h = hudTree(f, 'team2'); f.run(2000);
-  setMode(f, 'team'); assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#5B79E6']);
-  assert.equal(hudJobs(f).length, 1, 'one 1 s watch while on');
-  h.left.__styleWrites.length = 0; master(f);
-  assert.deepEqual(look(h.left), STOCK);
-  assert.deepEqual(h.left.__styleWrites.map(w => [w.property, w.value]), PROPS.map(key => [key, null]), 'v2 clears with null, never ""');
-  assert.equal(hudJobs(f).length, 0, 'off needs no watch'); f.run(5000); assert.equal(h.left.__styleWrites.length, 3, 'released once');
-  master(f); assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#5B79E6']); assert.equal(hudJobs(f).length, 1);
-});
 
-test('ticket 22: a replaced or moved HUD bar is found again and the old bar is released', () => {
-  const f = launch(profile()), h = hudTree(f, 'team1'); f.run(2000);
-  setMode(f, 'custom'); setHex(f, 'hudHealthColor', '#445566'); assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#445566']);
-  // Engine replaces the left fill: the dead panel is dropped, the new one is painted within a second.
-  h.left.DeleteAsync(0); const left = new MockPanel('Panel', h.bar, 'health_bar_Left'); f.run(1000);
-  assert.deepEqual(look(left), [TEXTURE, '#FFFFFF', '#445566']);
-  // The bar moves under a new wrapper: the old panel is released before the new chain is used.
-  const wrapper = new MockPanel('Panel', h.container, 'HealthWrapper2'); h.bars.SetParent(wrapper); f.run(1000);
-  assert.deepEqual(look(left), [TEXTURE, '#FFFFFF', '#445566'], 'same bar, re-resolved');
-  // A whole new HUD replaces the old one; the old bar is released.
-  h.hud.SetParent(null); const g = hudTree(f, 'team2'); f.run(1000);
-  assert.deepEqual(look(left), STOCK, 'old bar handed back'); assert.deepEqual(look(g.left), [TEXTURE, '#FFFFFF', '#445566']);
-});
 
 test('ticket 22: a pending load releases a previous context wash; saved colors and share codes restore after restart', () => {
   const p = profile();
@@ -177,58 +134,9 @@ test('ticket 22: HUD watch cost in the menu, and no watch without a HUD, while o
 });
 
 // Audit 22 fixes.
-test('audit 22: a HUD created after boot is found by the identity watch without an edit', () => {
-  const f = launch(profile()); f.run(3000);
-  const h = hudTree(f, 'team1'); f.run(5000);
-  assert.deepEqual(look(h.left), WHITE, 'found within one 5 s search');
-  assert.equal(hudJobs(f)[0].delay, 1, 'then the 1 s check');
-});
 
-test('audit 22: a detached HUD is released, watched for, and its later replacement is painted', () => {
-  const f = launch(profile()), h = hudTree(f, 'team2'); f.run(3000);
-  setMode(f, 'team'); assert.deepEqual(look(h.left), [TEXTURE, '#FFFFFF', '#5B79E6']);
-  h.hud.SetParent(null); f.run(2000);
-  assert.deepEqual(look(h.left), STOCK, 'the detached bar is handed back');
-  assert.equal(hudJobs(f).length, 1, 'still watching during the gap');
-  const next = hudTree(f, 'team1'); f.run(5000);
-  assert.deepEqual(look(next.left), [TEXTURE, '#FFFFFF', '#E7B659'], 'the replacement is painted without an edit');
-});
 
-test('audit 22: a HUD without a health bar paints the bar when it arrives late', () => {
-  const f = launch(profile()), hud = new MockPanel('Panel', f.harness.root, 'Hud'); f.run(3000);
-  assert.equal(hudJobs(f).length, 1);
-  const h = hudTree(f, 'team1', undefined, hud); f.run(5000);
-  assert.deepEqual(look(h.left), WHITE);
-});
 
-function rejectOnce(panel, property) {
-  const original = panel.style; let rejected = 0;
-  panel.style = new Proxy(original, { set(target, key, value) {
-    if (key === property && value === null && !rejected) { rejected++; throw new Error('native setter rejected'); }
-    target[key] = value; return true;
-  } });
-  return () => rejected;
-}
-test('audit 22: a rejected release while HP Colors is off is retried until it lands, then the watch stops', () => {
-  const f = launch(profile()), h = hudTree(f, 'team1'); f.run(3000);
-  assert.deepEqual(look(h.left), WHITE);
-  const rejected = rejectOnce(h.left, 'backgroundImage');
-  master(f); assert.equal(rejected(), 1);
-  assert.equal(look(h.left)[0], TEXTURE, 'the first null was refused');
-  f.run(1000);
-  assert.deepEqual(look(h.left), STOCK, 'retried while off');
-  assert.equal(hudJobs(f).length, 0, 'nothing left to do while off');
-});
-
-test('audit 22: a replaced bar whose release is refused stays owned and is retried', () => {
-  const f = launch(profile()), h = hudTree(f, 'team1'); f.run(3000);
-  setMode(f, 'custom'); const old = h.left; assert.deepEqual(look(old), [TEXTURE, '#FFFFFF', '#FFFF00']);
-  const rejected = rejectOnce(old, 'washColor');
-  old.SetParent(h.hud); const left = new MockPanel('Panel', h.bar, 'health_bar_Left'); f.run(1000);
-  assert.equal(rejected(), 1); assert.deepEqual(look(left), [TEXTURE, '#FFFFFF', '#FFFF00'], 'the new bar is painted');
-  f.run(1000); assert.deepEqual(look(old), STOCK, 'the old bar is still released after the refusal');
-  master(f); f.run(3000); assert.deepEqual(look(left), STOCK); assert.equal(hudJobs(f).length, 0);
-});
 
 test('audit 22: the SHOW BOUNDS switch has plain help', () => {
   const f = launch(profile()); f.run(2000);

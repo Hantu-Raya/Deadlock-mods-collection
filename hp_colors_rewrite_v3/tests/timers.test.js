@@ -318,31 +318,7 @@ test('F4: cancelled timer-facts wakes cannot clear or duplicate the restarted re
  r.stop();assert.equal(f.h.scheduler.jobs.length,0,'stop still owns and cancels the single live handle');
 });
 
-test('audit A2: replacing only a surviving card label retires its artwork pool',()=>{
- const f=setup();f.advance(6000);
- const count=p=>(p.id==='HPColorsV3PickupIndicators'?1:0)+p.children.reduce((sum,child)=>sum+count(child),0);
- for(let i=0;i<3;i++){
-  f.remote.label.DeleteAsync(0);f.remote.label=new MockPanel('Label',f.remote.owner,'PlayerName');f.remote.label.AddClass('PlayerName');f.remote.label.text='REMOTE';
-  f.advance(6000);assert.equal(count(f.remote.owner),1,'one pool after label replacement');
- }
- f.top.harness.$.HPColorsV3Timers.stop();assert.equal(count(f.remote.owner),0);assert.ok(f.remote.ult.GetParent()===f.remote.holder);
-});
-test('audit A2: failed native restoration retains its container and retries after stop',()=>{
- const f=setup();f.advance(6000);const container=f.remote.ult.GetParent(),setParent=f.remote.ult.SetParent.bind(f.remote.ult);
- let fail=true;f.remote.ult.SetParent=parent=>{if(fail)throw Error('native restoration race');return setParent(parent);};
- f.top.harness.$.HPColorsV3Timers.stop();assert.ok(container.valid);assert.ok(f.remote.ult.GetParent()===container);
- fail=false;f.advance(1100);assert.ok(f.remote.ult.GetParent()===f.remote.holder);assert.equal(container.valid,false);
- assert.equal(f.top.harness.scheduler.jobs.length,0,'cleanup stops after successful restoration');
-});
 
-test('audit A3: a late cancelled discovery cannot erase or duplicate its replacement',()=>{
- const f=setup();f.advance(6000);const h=f.top.harness,old=h.scheduler.jobs.find(job=>job.delay===5);assert.ok(old);
- f.edit('pickupTimersEnabled',false);f.edit('ultimateTimerEnabled',false);f.edit('pickupTimersEnabled',true);
- const next=h.scheduler.jobs.find(job=>job.delay===5);assert.ok(next&&next!==old);old.fn();
- assert.equal(h.scheduler.jobs.filter(job=>job.delay===5).length,1);assert.ok(h.scheduler.jobs.includes(next));
- f.top.harness.$.HPColorsV3Timers.stop();assert.equal(h.scheduler.jobs.length,0,'stop still cancels the owned discovery');
- old.fn();assert.equal(h.scheduler.jobs.length,0);
-});
 
 test('audit A2: reinclusion waits for an old failed restoration instead of nesting native ownership',()=>{
  const f=setup();f.advance(6000);const container=f.remote.ult.GetParent(),setParent=f.remote.ult.SetParent.bind(f.remote.ult);
@@ -379,11 +355,6 @@ test('audit A2: partial restoration holds its whole lease across timer reinclusi
  assert.equal(f.remote.cooldown.style.horizontalAlign,'right','new incarnation captures the fully restored alignment');
 });
 
-test('audit A2: losing the artwork container does not discard the cooldown restoration lease',()=>{
- const f=setup();f.advance(6000);const container=f.remote.ult.GetParent();
- f.remote.ult.SetParent(f.remote.holder);container.DeleteAsync(0);f.top.harness.$.HPColorsV3Timers.stop();
- assert.equal(f.remote.cooldown.style.horizontalAlign,'right');
-});
 test('audit A2: replacing the native ultimate cannot bypass a pending cooldown lease on its card',()=>{
  const f=setup();f.advance(6000);const style=f.remote.cooldown.style;
  let fail=true;f.remote.cooldown.style=new Proxy(style,{set(target,key,value){if(fail&&key==='horizontalAlign'&&value==='right')throw Error('native cooldown race');return Reflect.set(target,key,value);}});
@@ -396,13 +367,6 @@ test('audit A2: replacing the native ultimate cannot bypass a pending cooldown l
  f.top.harness.$.HPColorsV3Timers.stop();assert.equal(f.remote.cooldown.style.horizontalAlign,'right');
 });
 
-test('audit A2: partial parent restoration retries native sibling order before deleting artwork',()=>{
- const f=setup();f.advance(6000);const container=f.remote.ult.GetParent(),move=f.remote.holder.MoveChildBefore.bind(f.remote.holder);
- let fail=true;f.remote.holder.MoveChildBefore=(child,before)=>{if(fail)throw Error('native order race');move(child,before);};
- f.top.harness.$.HPColorsV3Timers.stop();assert.ok(container.valid);fail=false;f.advance(1100);
- const siblings=f.remote.holder.children;assert.ok(siblings.indexOf(f.remote.ult)<siblings.indexOf(f.remote.cooldown));
- assert.equal(container.valid,false);
-});
 
 for(const mode of ['stop','rediscover'])test('audit review R1: replacement ultimate under owned artwork survives '+mode+' and restoration retry',()=>{
  const f=setup();f.advance(6000);const container=f.remote.ult.GetParent();

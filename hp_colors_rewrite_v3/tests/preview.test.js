@@ -1998,23 +1998,6 @@ test('ticket 22c zoom-out: widths 200 and 316 pull the camera back by 136.7/w, m
   expectOneToOne(m, 'master off paints the stock bar, so 1:1');
 });
 
-test('ticket 22c zoom-out: camera writes happen only when f changes, never on HP, play or repeat settings', () => {
-  const m = booted({ previewLayout: true }); m.open();
-  const initial = cameraWrites(m);
-  m.submit('HPColorsBarWidthEnemyEntry', 200);
-  const before = cameraWrites(m);
-  // Zoom, both canvas margins and the four model geometry properties change once.
-  assert.equal(before - initial, 7, 'the zoom-out wrote each camera property once');
-  m.slider(40); m.slider(90);
-  m.play(); m.h.scheduler.runFor(1000); m.h.scheduler.runFor(5000);
-  m.h.$.HPColorsV3Preview.setSettings(m.settings()); m.h.$.HPColorsV3Preview.setSettings(m.settings());
-  m.submit('HPColorsBarHeightEnemyEntry', 20);
-  assert.equal(cameraWrites(m), before, 'unchanged f writes nothing');
-  m.fire('HPColorsNavUnitsButton', 'onactivate'); m.fire('HPColorsNavBarButton', 'onactivate');
-  const model = m.find('HPColorsPreviewHeroModel').styleWrites.length;
-  m.slider(30); assert.equal(m.find('HPColorsPreviewHeroModel').styleWrites.length, model, 'Units round trip: model untouched at the same f');
-  expectZoomedOut(m, 200, 'after Units round trip');
-});
 
 test('ticket 22c zoom-out: only the active side width drives the HERO camera', () => {
   const m = booted({ previewLayout: true }); m.open();

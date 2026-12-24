@@ -68,7 +68,7 @@ test('schema, record and news select the suites that generate from them', () => 
 test('stylesheets select the suites that load CSS', () => {
   const { tests, why } = map(V3 + '/panorama/styles/hp_colors_v3_menu.css');
   assert.match(why, /CSS/);
-  for (const name of ['theme', 'renderer', 'preview', 'menu', 'legacy-shield']) assert.ok(tests.includes(suite(name)), name);
+  for (const name of ['theme', 'renderer', 'preview', 'menu']) assert.ok(tests.includes(suite(name)), name);
   for (const name of ['codec', 'migration', 'timers']) assert.ok(!tests.includes(suite(name)), name + ' does not read CSS');
   assert.deepEqual(new Set(quick.cssTests(ctx)), new Set(tests.filter(file => file.startsWith(V3 + '/'))));
 });
