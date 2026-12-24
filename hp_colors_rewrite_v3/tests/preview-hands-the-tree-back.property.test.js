@@ -95,7 +95,7 @@ test('PROP preview attach: without a painter or with any sample part gone, the p
   assert.equal(noPainter.find('HPColorsMenuHost').GetAttributeString('hpv3_boot', ''), 'ready', 'the menu still boots');
 
   // Every part the script's two id tables name.
-  const parts = [...new Set([...PREVIEW_SCRIPT.matchAll(/: "(HPColorsPreview[A-Za-z]+)"/g)].map(match => match[1]))];
+  const parts = [...new Set([...PREVIEW_SCRIPT.matchAll(/:\s*"(HPColorsPreview[A-Za-z]+)"/g)].map(match => match[1]))];
   assert.ok(parts.length > 50, String(parts.length));
   for (const seed of seeds(8)) {
     const r = propRng(seed), m = booted();
