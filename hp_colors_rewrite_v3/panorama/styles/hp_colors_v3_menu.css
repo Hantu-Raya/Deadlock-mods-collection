@@ -850,3 +850,41 @@
 .HPC3NewEmpty { width: 100%; padding: 18px 16px; font-family: sans; font-size: 15px; color: #FFEFD799; visibility: collapse; }
 .HPC3NewPage.NoNews .HPC3NewEmpty { visibility: visible; }
 .HPC3NewPage.NoNews .HPC3NewHeader { visibility: collapse; }
+
+/* Window edition preview: the sample's frames span the drawn quad like the world overlay's (world.css), so parts the
+   window edition draws outside the stock canvas are not cut here. preview.js gives the padding back in the camera. */
+#HPColorsPreviewCanvas.HPColorsV3Window,
+#HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewCriticalAnchor,
+#HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewAssassinateAnchor,
+#HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewUnkillableAnchor,
+#HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewRejuvenatorAnchor,
+#HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewBountyAnchor,
+#HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewMotion,
+#HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewReadout,
+#HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewReadoutAnchor
+{
+	width: 800px;
+	height: 630px;
+	horizontal-align: left;
+	vertical-align: top;
+	margin: -210px 0px 0px -300px;
+	padding: 210px 300px 210px 300px;
+}
+
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewUnitStatus,
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewInfo
+{
+	width: 600px;
+	height: 630px;
+	horizontal-align: left;
+	vertical-align: top;
+	margin: -210px 0px 0px -200px;
+	padding: 210px 200px 210px 200px;
+}
+
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewBars,
+#HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewCanvasBounds
+{
+	width: 200px;
+	height: 210px;
+}

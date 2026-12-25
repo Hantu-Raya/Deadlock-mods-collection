@@ -48,8 +48,9 @@ const SLOTS = [
   [22, [216, 'enemyHpTextFormat', 'number'], [217, 'allyHpTextFormat', 'number']],
   [23, ...['Fixation', 'Malice', 'Screwjab', 'DjinnsMark', 'SerratedKnives', 'Barrage', 'PulseGrenade', 'ArcticBeam']
     .map((name, i) => [218 + i, 'statusScale' + name, 100])],
+  [24, [226, 'enemyHpPositionX', 0], [227, 'allyHpPositionX', 0], [228, 'enemyHpPositionY', 0], [229, 'allyHpPositionY', 0]],
 ];
-test('record v13 to v23: each pinned slot keeps its id, key and default', () => {
+test('record v13 to v24: each pinned slot keeps its id, key and default', () => {
   const { codec, contract } = boot();
   for (const [version, ...slots] of SLOTS) {
     assert.ok(contract.recordVersion >= version);

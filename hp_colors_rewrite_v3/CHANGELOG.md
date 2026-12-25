@@ -4,6 +4,10 @@ Player-facing notes, newest first. The version is `settings/record.json` `releas
 
 ## Next release (in development)
 
+- **Added:** *Whole HP horizontal position* and *Whole HP vertical position* (Bar, Size and position; slots 226-229, record v24) move a hero's whole HP. Parts pushed past the HP canvas are cut, except in the separate DX11 window edition. Camps and objectives have the same two settings on the Units page (slots 230-233). See [ticket 53](issues/53-canvas-window-and-whole-hp-position.md).
+- Fixed: a custom HP number spot on an objective or camp no longer drops the number when it leaves the game's small unit box.
+- Fixed: a tilted name or HP percent row with a large offset now stops at the edge instead of leaving the HP canvas.
+- Fixed: a new health bar no longer shows the game's own style for a moment before your settings apply.
 - Rebuilt for Deadlock 6959.
 - **Removed:** HP Colors v2 saves are no longer brought over. Pasting a v2 code (HPCR2 or HPCRP1) shows "This is an HP Colors v2 code; v3 cannot read it." Codes from the web preset builder are v2 codes, so they no longer import.
 

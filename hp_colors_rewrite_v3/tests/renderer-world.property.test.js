@@ -10,7 +10,7 @@ const { replay, seeded, publisher, randomSettings, randomFacts, applyFacts, addC
 const { net: world, config, controls, publish, stock, change } = publisher();
 const OFTEN = ['barColorEnabled', 'barColorTeamHigh', 'barStyle', 'barVisible', 'pulseEnabled', 'pulseThreshold', 'pulseColorEnabled', 'pulseColorMode',
   'pulseHideBar', 'pulseReadout', 'hpTextVisible', 'hpTextColorMode', 'nameVisible', 'nameColorEnabled', 'linesVisible', 'killMarkerEnabled',
-  'barOutlineEnabled', 'barOffsetX', 'barOffsetY', 'neutralEnabled', 'objectiveEnabled', 'staminaColorEnabled', 'staminaShape', 'staminaLowThreshold',
+  'barOutlineEnabled', 'barOffsetX', 'barOffsetY', 'hpPositionX', 'hpPositionY', 'neutralEnabled', 'objectiveEnabled', 'staminaColorEnabled', 'staminaShape', 'staminaLowThreshold',
   'pickupTimersEnabled', 'pickupOffsetX', 'pickupOffsetY', 'levelsVisible', 'ultMode', 'accessoryAnchorEnabled', 'damageShakeEnabled', 'damageShakeStrength',
   'lineColorEnabled', 'lineOpacity', 'killMarkerWidth', 'killMarkerThreshold', 'barOutlineThickness', 'barOutlineOpacity', 'hpTextOutline', 'hpTextFont', 'hpTextTilt',
   'nameOutline', 'nameSize', 'criticalIndicatorVisible', 'criticalOffsetX', 'assassinateOffsetY', 'unkillableOffsetX', 'rejuvTilt', 'rejuvSize', 'rejuvOffsetX', 'pickupBackgroundDarkness', 'ultSize', 'ultimateTimerEnabled',
@@ -53,7 +53,7 @@ function expectModel(fx, facts, settings, note) {
     flag(fx.root, 'HPColorsV3Core', false);
     assert.ok(!fx.root.HPColorsV3StockLedger.some(owner => owner.owned), `nothing owned (${note})`);
     for (const key of ['fill', 'delta', 'healing']) is(fx[key].style.washColor, '', key + ' stock');
-    assert.ok(fx.status.GetParent() === fx.root && fx.value.GetParent() === fx.info && fx.name.GetParent() === fx.root, `stock tree (${note})`);
+    assert.ok(fx.status.GetParent() === fx.stage && fx.value.GetParent() === fx.info && fx.name.GetParent() === fx.stage, `stock tree (${note})`);
     return 'stock';
   }
   const s = settings.side[c.neutral ? 'enemy' : c.side], player = c.player, colors = !player || s.barColorEnabled;
@@ -108,7 +108,9 @@ function expectModel(fx, facts, settings, note) {
   }
   is(computed(fx.name, 'visibility'), player && !s.nameVisible ? 'collapse' : computed(stock.name, 'visibility'), 'name shown');
   if (!player) { // unit bars keep the game's layout: colours only
-    assert.ok(fx.status.GetParent() === fx.root && fx.value.GetParent() === fx.info, `unit bar keeps the stock tree (${note})`);
+    // A custom unit HP number spot moves only the number, into the readout row.
+    const spot = shared[(c.neutral ? 'neutral' : 'objective') + 'HpPositionEnabled'];
+    assert.ok(fx.status.GetParent() === fx.stage && fx.value.GetParent() === (spot ? fx.row : fx.info), `unit bar keeps the stock tree (${note})`);
     is(fx.stack.style.preTransformScale2d, '', 'unit scale');
     is(fx.value.style.washColor, '', 'unit HP number colour');
     // Camps and objectives have their own HP number: a custom spot and Always show.
@@ -144,7 +146,7 @@ function expectModel(fx, facts, settings, note) {
     const label = fx.root.FindChildTraverse(id), x = shared[key + 'OffsetX'], y = shared[key + 'OffsetY'];
     is(label.style.visibility, shared[key + 'IndicatorVisible'] ? '' : 'collapse', key + ' label');
     if (x || y) is(label.GetParent().style.transform, `translate3d(${px(s.barOffsetX + x)}, ${px(s.barOffsetY + y)}, 0px)`, key + ' label spot');
-    else assert.ok(label.GetParent() === fx.root, `${key} label stays native (${note})`);
+    else assert.ok(label.GetParent() === fx.stage, `${key} label stays native (${note})`);
   }
   const rejuv = fx.root.FindChildTraverse('RejuvenatorActive');
   is(rejuv.style.transform, `rotateZ(${shared.rejuvTilt}deg)`, 'rejuvenator tilt');

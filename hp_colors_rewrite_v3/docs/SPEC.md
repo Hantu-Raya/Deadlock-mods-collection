@@ -90,6 +90,7 @@ Maintainer
 50. As the maintainer, I want a per-bar operations ceiling enforced by tests, so that performance cannot regress unnoticed.
 51. As the maintainer, I want a short agent guide, a glossary, an engine-facts file and a live-verified ledger, so that docs stay readable and never claim untested behavior.
 52. As the maintainer, I want the QOLLOCK and ShowRank builds to inject the same generated menu, so that no menu is ever copied by hand ([ARCHITECTURE](ARCHITECTURE.md#variants)).
+52a. As a player, I want to move a hero's whole HP with one pair of sliders, so that bar, name, numbers and icons stay together, and, in the window edition, stay whole outside the stock canvas ([ticket 53](../issues/53-canvas-window-and-whole-hp-position.md)).
 
 ## Implementation Decisions
 
@@ -140,6 +141,22 @@ Modules (deep modules, small interfaces):
 - Restore captured nonempty inline values exactly. With no captured inline value, clear absent styles with `null`; clear shorthand-backed margin/font/animation longhands and `borderColor` through their base shorthand.
 - Explicit stock-alignment exceptions when no inline value was captured: restore the hero name's `horizontalAlign` and `textAlign` to `center`, and the HP readout row's `horizontalAlign` to `right`. Do not replace these explicit restoration values with `null`. The topbar cooldown label independently restores captured alignment, or `left` when absent.
 - Release owned root classes so dynamic native presentation returns to CSS rather than a polled stock snapshot. [ENGINE](ENGINE.md#css-and-compilation) records the native failures behind these rules.
+
+### Canvas window contract
+
+- Logical css is the stock canvas (x 0..200, y 0..210). No setting changes meaning between editions.
+- Neutral and objective bars are never re-laid. Their custom HP number is held inside the canvas (default edition) or the reach (window edition, which windows it when it leaves the stock canvas).
+- A name, or a percent HP row, shares one transform between offset and tilt, so the tilt turns the offset: where that would draw it past the area, the drawn place is held and the offset written is its inverse. Within the area the saved values are written as they are.
+- The game's status row is one centred line that never wraps; with more than six children the window edition scales it about its centre into the room of six icons of the largest set size, by its own width (read every active tick, on waking, and every tenth idle tick).
+- A moved hero overlay that loses its relation or hero class (another side, a neutral, another kind) is re-classified in the next tick.
+- The 0.5 s grace for missing classes is granted once; not again until the overlay has been classified.
+- The window edition holds every part a setting can move whole inside the reach (x -187..387, y -190..401, inside the quad and no wider than the largest window).
+- A custom HP number spot on an objective or camp moves the stock label into the readout row, which rebuilds the unit's 100 x 40 box at the unit's scale above the bar (the motion frame gets `z-index: 30`): a child wholly outside its parent is not drawn. The bar is not touched.
+- `hpPositionX`/`hpPositionY` (hero bars, side-aware) move the whole HP: the default edition moves `#HPColorsV3Stage` (cut at the canvas); the window edition moves only the drawn window.
+- The window { s, x, y } shows logical x..x+200s, y..y+206s, with `s = 1 + n/16`, n = 0..30. It depends on settings and side only, never on measured sizes, live classes or counts. Stock-canvas content keeps s = 1, x = y = 0 and no marker.
+- Marker: `#HPColorsV3CanvasMarker`, eleven 2 x 2 canvas-px blocks at x = 89 + 2i, y = 208, channels 0 or 255: white; n bits 0-2; n bits 3-4 and parity of n, X, Y; X bits 0-8 in three blocks; X bit 9 and Y bit 9 (third channel 0); Y bits 0-8 in three blocks (10-bit two's complement, low bits first); magenta. X = round(x + px), Y = round(y + py) in -512..511. The move px, py is limited so the parts stay in the quad (-300..500, -210..420); empty parts of the window may hang out of it. n = 31 draws nothing.
+- Every release, recycle, ineligible unit and disable writes stock ui-scale and stage margins and removes the marker.
+- An overlay whose classes are not complete yet is re-checked every 0.1 s for 0.5 s; if a side's window has a marker it draws nothing (code 31) for that time, then the stock picture.
 
 ### Storage contract
 

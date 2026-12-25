@@ -69,11 +69,12 @@ function world(m, side) {
   root.type = root.paneltype = 'ClientUIDialogPanel';
   h.root.classes = ['player', side === 'enemy' ? 'enemy' : 'friend', 'health_critical'];
   root.AddClass('ShowCriticalState');
-  const unit = root.FindChild('UnitStatus'), info = unit.FindChild('InfoHealthContainer');
+  const stage = root.FindChild('HPColorsV3Stage');
+  const unit = stage.FindChild('UnitStatus'), info = unit.FindChild('InfoHealthContainer');
   const stack = info.FindChild('UnitHealthbarsContainer');
   const primary = stack.FindChild('UnitHealthbar'), inner = primary.FindChild('UnitHealthbarInner');
   const fill = inner.FindChild('unit_healthbar_lagging');
-  const motion = root.FindChild('HPColorsV3MotionFrame');
+  const motion = stage.FindChild('HPColorsV3MotionFrame');
   const row = motion.FindChild('HPColorsV3Readout').FindChild('HPColorsV3ReadoutAnchor').FindChild('HPColorsV3ReadoutRow');
   const measure = (panel, width, height, x = 0, y = 0, sx = 2, sy = 2) => {
     panel.actualuiscale_x = sx; panel.actualuiscale_y = sy;
@@ -88,7 +89,7 @@ function world(m, side) {
   };
   measure(root, 200, 210); nativeLayout(false); measure(inner, 69, 12, 6, 3.5);
   measure(motion, 200, 210); measure(row.GetParent(), 200, 210); measure(row, 28, 23);
-  measure(info.FindChild('UnitHealthbarValue'), 20, 15); measure(root.FindChild('name'), 50, 16);
+  measure(info.FindChild('UnitHealthbarValue'), 20, 15); measure(stage.FindChild('name'), 50, 16);
   for (const id of ['unit_healthbar_bullet_shield', 'unit_healthbar_ratking_armor', 'unit_healthbar_healing', 'unit_healthbar_delta'])
     measure(inner.FindChild(id), 69, 12);
   const level = info.FindChild('HPColorsV3Level'); measure(level, 21, 21, 27, 67.5, 1.25, 3);
@@ -104,7 +105,7 @@ function world(m, side) {
   for (const id of ['unit_healthbar_bullet_shield', 'unit_healthbar_ratking_armor']) {
     const panel = inner.FindChild(id); panel.AddClass('HasHealth'); panel.style.clip = 'rect(0%, 90%, 100%, 85%)';
   }
-  const stamina = root.FindChild('StaminaContainer');
+  const stamina = stage.FindChild('StaminaContainer');
   assert.ok(stamina);
   for (let i = 0; i < 4; i++) {
     const pip = new MockPanel('Panel', stamina, 'FuzzStamina' + i); pip.AddClass('StaminaPip');

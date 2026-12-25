@@ -14,7 +14,7 @@ test('v2 core defaults convert native 79×18 percentages and raw offsets into ex
   assert.equal(settings.barWidth,116.92); assert.equal(settings.barHeight,14.4); assert.equal(settings.barOffsetY,-3.8);
   assert.equal(fx.stack.style.preTransformScale2d,'1.48, 0.8');
   assert.deepEqual(position(fx.stack.style.transform),[-3.12,-10]);
-  assert.equal(fx.status.GetParent(),fx.motion); assert.equal(fx.name.GetParent(),fx.motion);
+  assert.ok(fx.status.GetParent()===fx.motion); assert.ok(fx.name.GetParent()===fx.motion);
   assert.equal(computed(fx.status,'width'),'100%'); assert.equal(computed(fx.status,'height'),'100%'); assert.equal(computed(fx.status,'marginTop'),'0px');
   assert.equal(computed(fx.primary,'marginTop'),'65px'); assert.equal(computed(fx.primary,'opacityMask'),undefined);
   assert.equal(computed(fx.primary,'backgroundColor'),'#00000000'); assert.equal(computed(fx.inner,'opacityMask'),undefined); assert.equal(computed(fx.lines,'opacityMask'),undefined);
@@ -54,7 +54,7 @@ test('deferred damage (Shiv Bloodletting, Nurse Vapors) takes its own color per 
 test('engine-bound HP label is adopted without new labels and updates while primary stays near-transparent',()=>{
   let original, originalLabels;
   const fx=fixture({opacityUnlays:true,prepare(parts){original=parts.value;originalLabels=labels(parts.motion.GetParent());}});fx.advance(600);
-  assert.equal(fx.value,original);assert.equal(fx.value.GetParent(),fx.row);
+  assert.ok(fx.value===original);assert.ok(fx.value.GetParent()===fx.row);
   assert.deepEqual(new Set(labels(fx.root)),new Set(originalLabels));
   fx.edit('barVisible',false);assert.equal(computed(fx.primary,'opacity'),'0.01');assert.equal(computed(fx.value,'visibility'),'visible');
   fx.edit('levelsVisible',false); // Isolate HP binding reads from the engine-bound level feature.
@@ -62,14 +62,14 @@ test('engine-bound HP label is adopted without new labels and updates while prim
   fx.value.text='4321';fx.setHealth(10);fx.advance(1500);
   assert.equal(fx.value.style.washColor,'#FD4949');assert.equal(fx.api.facts().fraction,0.1);
   assert.equal(fx.h.operationCounts.textReads,0);assert.equal(fx.h.operationCounts.textWrites,1,'only the simulated engine binding writes text');
-  assert.equal(fx.value.text,'4321');assert.equal(fx.value,original);
+  assert.equal(fx.value.text,'4321');assert.ok(fx.value===original);
   fx.edit('barVisible',true);assert.equal(computed(fx.primary,'opacity'),'1');assert.notEqual(fx.api.status.state,'dormant');
-  fx.edit('hpTextVisible',false);assert.equal(fx.value.GetParent(),fx.info);
+  fx.edit('hpTextVisible',false);assert.ok(fx.value.GetParent()===fx.info);
   assert.equal(computed(fx.value,'fontSize'),'18px');assert.equal(computed(fx.value,'washColor'),'rgb(255, 160, 160)');assert.equal(computed(fx.value,'transform'),'rotateZ(-3deg)');
   assert.equal(fx.value.style.marginTop,'66px');assert.equal(fx.value.style.marginRight,'60px','stock compact-frame origin is preserved in full canvas');
   fx.h.root.AddClass('ShowHealthValue');fx.h.root.AddClass('active_damage_by_local_player');fx.advance(1100);
   assert.equal(computed(fx.value,'visibility'),'collapse');assert.equal(computed(fx.value,'opacity'),'1');
-  fx.edit('hpTextVisible',true);assert.equal(fx.value.GetParent(),fx.row);assert.equal(fx.value.text,'4321');
+  fx.edit('hpTextVisible',true);assert.ok(fx.value.GetParent()===fx.row);assert.equal(fx.value.text,'4321');
 });
 test('HP offsets scale per axis, row growth clamps and viewport changes invalidate measured facts',()=>{
   const fx=fixture();fx.advance(600);fx.advance(1000);
@@ -113,31 +113,31 @@ test('cold native class-read failures back off for a second instead of an overdu
 test('deeper plain ancestry remains supported without claiming representative-depth operation ceilings',()=>{
   const fx=fixture({prepare(parts,h){let child=h.root;for(let i=0;i<6;i++){const parent=new MockPanel('Plain'+i,{operationCounts:h.operationCounts});parent.add(child);child=parent;}}});
   fx.advance(600);assert.equal(fx.fill.style.washColor,'#fe681b');fx.advance(6000);assert.equal(fx.h.scheduler.jobs.filter(job=>job.fn.name==='rendererTick').length,1);
-  fx.h.root.classes=['player','friend'];fx.advance(1100);assert.equal(fx.value.GetParent(),fx.info);assert.equal(fx.api.status.state,'idle');
+  fx.h.root.classes=['player','friend'];fx.advance(1100);assert.ok(fx.value.GetParent()===fx.info);assert.equal(fx.api.status.state,'idle');
 });
 test('missing owned frame fails closed; zero layout keeps ownership and recovers without duplicate labels or NaN styles',()=>{
   const missing=fixture({prepare(parts){parts.row.valid=false;}});missing.advance(600);
-  assert.equal(missing.api.status.state,'dormant');assert.equal(missing.fill.style.washColor,undefined);assert.equal(missing.value.GetParent(),missing.info);
-  missing.row.valid=true;missing.advance(1100);assert.equal(missing.value.GetParent(),missing.row);
-  const fx=fixture();fx.advance(600);fx.inner.actuallayoutwidth=0;fx.advance();assert.notEqual(fx.api.status.state,'dormant');assert.equal(fx.value.GetParent(),fx.row);
-  fx.inner.actuallayoutwidth=138;fx.advance(150);assert.equal(fx.value.GetParent(),fx.row);
+  assert.equal(missing.api.status.state,'dormant');assert.equal(missing.fill.style.washColor,undefined);assert.ok(missing.value.GetParent()===missing.info);
+  missing.row.valid=true;missing.advance(1100);assert.ok(missing.value.GetParent()===missing.row);
+  const fx=fixture();fx.advance(600);fx.inner.actuallayoutwidth=0;fx.advance();assert.notEqual(fx.api.status.state,'dormant');assert.ok(fx.value.GetParent()===fx.row);
+  fx.inner.actuallayoutwidth=138;fx.advance(150);assert.ok(fx.value.GetParent()===fx.row);
   for(const owner of fx.root.HPColorsV3StockLedger) if(owner.key!=='@parent') assert.doesNotMatch(String(owner.value),/NaN|Infinity/);
   fx.info.valid=false;fx.advance(1100);assert.equal(fx.api.status.state,'dormant');assert.equal(fx.value.IsValid(),true);
-  fx.info.valid=true;fx.advance(1100);assert.equal(fx.value.GetParent(),fx.row);
-  fx.edit('enabled',false);assert.equal(fx.value.GetParent(),fx.info);
+  fx.info.valid=true;fx.advance(1100);assert.ok(fx.value.GetParent()===fx.row);
+  fx.edit('enabled',false);assert.ok(fx.value.GetParent()===fx.info);
 });
 for(const afterMutation of [false,true]) test('native adoption failure rolls back parents and retains binding for retry: '+afterMutation,()=>{
   let fail=true,original;
   const fx=fixture({prepare(parts){original=parts.value;const set=parts.value.SetParent.bind(parts.value);
     parts.value.SetParent=parent=>{if(fail){fail=false;if(afterMutation)set(parent);throw new Error('Native adoption race');}set(parent);};}});
-  fx.advance(600);assert.equal(fx.api.status.state,'dormant');assert.equal(fx.value,original);assert.equal(fx.value.GetParent(),fx.info);
-  assert.equal(fx.status.GetParent(),fx.root);assert.equal(fx.name.GetParent(),fx.root);assert.equal(fx.fill.style.washColor,undefined);
-  fx.advance(1100);assert.equal(fx.value,original);assert.equal(fx.value.GetParent(),fx.row);assert.equal(fx.fill.style.washColor,'#fe681b');
+  fx.advance(600);assert.equal(fx.api.status.state,'dormant');assert.ok(fx.value===original);assert.ok(fx.value.GetParent()===fx.info);
+  assert.ok(fx.status.GetParent()===fx.stage);assert.ok(fx.name.GetParent()===fx.stage);assert.equal(fx.fill.style.washColor,undefined);
+  fx.advance(1100);assert.ok(fx.value===original);assert.ok(fx.value.GetParent()===fx.row);assert.equal(fx.fill.style.washColor,'#fe681b');
 });
 test('menu edit publishes settings-only config, sibling requests deliver to isolated world, off restores stock', () => {
   const fx = fixture(); fx.advance(600);
   assert.ok(fx.relayContexts.length); assert.equal(fx.fill.style.washColor,'#fe681b');
-  assert.equal(fx.h.dispatches[0][3],fx.root.GetParent());
+  assert.ok(fx.h.dispatches[0][3]===fx.root.GetParent());
   const wire = latestPublishedConfig(fx.menu.harness);
   assert.deepEqual(Object.keys(wire).sort(),['epoch','magic','revision','settings']);
   assert.equal(typeof wire.epoch,'string');
@@ -177,7 +177,9 @@ test('N-world broadcast requests are coalesced; duplicate configs and requests c
   for (const fx of bars) assert.equal(fx.h.$.HPColorsV3Bridge.send({magic:fx.h.$.HPColorsV3Bridge.MAGICS.CONFIG_REQUEST,epoch:'',revision:-1}),true);
   net.advance(500);
   const answers = net.broadcasts.filter(raw => raw.includes(MAGIC)).length - before;
-  assert.ok(answers<=1,'one coalesced answer per half second');
+  // The first request may be answered at once; the rest wait for one coalesced answer, at most one per 100 ms (a new
+  // unit draws the stock look until it is answered).
+  assert.ok(answers<=2,'requests coalesce to one answer per 100 ms');
   for (let i=0;i<bars.length;i++) {
     assert.equal(bars[i].h.operationCounts.jsonParses,parses[i],'raw compare precedes JSON parse');
     assert.equal(bars[i].fill.style.washColor,'#fe681b');
@@ -382,7 +384,7 @@ test('ultimate badge follows shared offsets, colors and size without owning engi
   fx.edit('enabled',false);fx.advance(150);
   assert.equal(fx.ult.style.marginLeft,'9px');assert.equal(fx.ult.style.marginTop,'4px');
   assert.equal(computed(fx.ultReady,'visibility'),'visible');
-  assert.ok(fx.ult.GetParent()===fx.info);assert.ok(fx.status.GetParent()===fx.root);
+  assert.ok(fx.ult.GetParent()===fx.info);assert.ok(fx.status.GetParent()===fx.stage);
 });
 test('stock-equal accessory geometry and ally follow mode leave native badge properties unowned',()=>{
   const fx=fixture({classes:['player','friend']});fx.advance(2000);
@@ -481,7 +483,7 @@ test('stamina replacement, native depletion classes and recycled unit gates rest
   }
   fx.h.root.classes=['player','enemy'];fx.advance(1200);assert.equal(computed(replacement,'backgroundColor'),'#FFFFFF');
   stamina.DeleteAsync(0);fx.advance(1200);assert.notEqual(fx.api.status.state,'dormant','missing optional stamina never blocks bar');
-  const late=new MockPanel('Panel',fx.root,'StaminaContainer'),pip=new MockPanel('Panel',late,'LatePip'),icon=new MockPanel('Panel',pip,'LateIcon');
+  const late=new MockPanel('Panel',fx.stage,'StaminaContainer'),pip=new MockPanel('Panel',late,'LatePip'),icon=new MockPanel('Panel',pip,'LateIcon');
   pip.AddClass('StaminaPip');icon.AddClass('StaminaPipIcon');fx.advance(1200);
   assert.equal(computed(icon,'backgroundColor'),'#FFFFFF');
   fx.boot.includeScripts();fx.advance(600);fx.edit('enabled',false);
@@ -612,32 +614,32 @@ test('native pickup replacement/visibility and hero-local/recycled gates release
   old.icon.visible=true;fx.advance(3300);assert.equal(old.border.style.washColor,'#FFEFD7');
   old.icon.SetParent(new MockPanel('Retired'));fx.advance(3300);assert.equal(old.border.style.washColor,'#ABCDEF');
   const oldFlame=fx.parts.flame;oldFlame.SetParent(new MockPanel('RetiredFlame'));
-  const next=new MockPanel('Panel',fx.root,'KillStreakIndicator');next.style.preTransformScale2d='0.7';fx.advance(1200);
-  assert.ok(next.GetParent()===fx.ult);assert.ok(oldFlame.GetParent()===fx.root,'released old flame restores captured root');
+  const next=new MockPanel('Panel',fx.stage,'KillStreakIndicator');next.style.preTransformScale2d='0.7';fx.advance(1200);
+  assert.ok(next.GetParent()===fx.ult);assert.ok(oldFlame.GetParent()===fx.stage,'released old flame restores captured root');
   oldFlame.DeleteAsync(0); // Engine retires the restored previous generation after replacement.
   for(const classes of [['player','enemy','LocalPlayer'],['boss_tier1','enemy'],['player','enemy','friend'],['player','enemy','team_neutral']]){
     fx.h.root.classes=classes;fx.advance(1200);
-    assert.ok(next.GetParent()===fx.root);assert.equal(next.style.preTransformScale2d,'0.7');
-    assert.ok(fx.parts.rejuv.GetParent()===fx.root);
+    assert.ok(next.GetParent()===fx.stage);assert.equal(next.style.preTransformScale2d,'0.7');
+    assert.ok(fx.parts.rejuv.GetParent()===fx.stage);
   }
   fx.h.root.classes=['player','friend'];fx.advance(1200);assert.ok(next.GetParent()===fx.ult,'remote ally also qualifies without custom bar colors');
-  fx.boot.includeScripts();fx.advance(600);fx.edit('enabled',false);assert.ok(next.GetParent()===fx.root);
+  fx.boot.includeScripts();fx.advance(600);fx.edit('enabled',false);assert.ok(next.GetParent()===fx.stage);
 });
 test('replacement rejuvenator anchor re-adopts the same native leaf and restores it on master-off',()=>{
   const fx=fixture({prepare:enginePickups});fx.advance(1800);fx.edit('rejuvOffsetX',42);
-  const old=fx.root.FindChild('HPColorsV3RejuvenatorAnchor');old.SetParent(new MockPanel('RetiredAnchor'));
-  const next=new MockPanel('Panel',fx.root,'HPColorsV3RejuvenatorAnchor');next.style.transform='rotateZ(2deg)';
+  const old=fx.stage.FindChild('HPColorsV3RejuvenatorAnchor');old.SetParent(new MockPanel('RetiredAnchor'));
+  const next=new MockPanel('Panel',fx.stage,'HPColorsV3RejuvenatorAnchor');next.style.transform='rotateZ(2deg)';
   fx.advance(1200);assert.ok(fx.parts.rejuv.GetParent()===next);assert.equal(next.style.transform,'translate3d(42px, 0px, 0px)');
   assert.ok(!old.style.transform);fx.edit('enabled',false);
-  assert.ok(fx.parts.rejuv.GetParent()===fx.root);assert.equal(next.style.transform,'rotateZ(2deg)');
+  assert.ok(fx.parts.rejuv.GetParent()===fx.stage);assert.equal(next.style.transform,'rotateZ(2deg)');
 });
 test('native self-moves preserve sibling order before renderer adoption and after release',()=>{
   const fx=fixture({prepare(parts,h){
-    const flame=h.contextPanel.FindChild('KillStreakIndicator'),ids=h.contextPanel.Children().map(p=>p.id);
-    h.contextPanel.MoveChildBefore(flame,flame);assert.deepEqual(h.contextPanel.Children().map(p=>p.id),ids);
-    h.contextPanel.MoveChildAfter(flame,flame);assert.deepEqual(h.contextPanel.Children().map(p=>p.id),ids);
+    const stage=h.contextPanel.FindChild('HPColorsV3Stage'),flame=stage.FindChild('KillStreakIndicator'),ids=stage.Children().map(p=>p.id);
+    stage.MoveChildBefore(flame,flame);assert.deepEqual(stage.Children().map(p=>p.id),ids);
+    stage.MoveChildAfter(flame,flame);assert.deepEqual(stage.Children().map(p=>p.id),ids);
   }});
-  fx.advance(1800);fx.edit('enabled',false);assert.ok(fx.root.FindChild('KillStreakIndicator'));
+  fx.advance(1800);fx.edit('enabled',false);assert.ok(fx.stage.FindChild('KillStreakIndicator'));
 });
 test('rejuvenator sub-stock step size renders a clean exact scale string',()=>{
   const fx=fixture({prepare:enginePickups});fx.advance(1800);fx.edit('rejuvSize',8.4);
@@ -835,7 +837,7 @@ test('a lease-less before panel that dies releases the kill-streak parent lease 
   assert.equal(lease().owned, false, 'released by the full paint that saw the dead panel');
 });
 test('flame follows ultimate placement/scale and rejuvenator controls preserve native state, parent/order/classes on release',()=>{
-  const fx=fixture({prepare:enginePickups});const {flame,rejuv}=fx.parts,stockOrder=fx.root.Children().map(p=>p.id);
+  const fx=fixture({prepare:enginePickups});const {flame,rejuv}=fx.parts,stockOrder=fx.stage.Children().map(p=>p.id);
   // Config arrives after startup; native binding/state remains authoritative.
   fx.advance(1800);
   assert.ok(flame.GetParent()===fx.ult,'native flame adopted into ultimate group');
@@ -849,13 +851,13 @@ test('flame follows ultimate placement/scale and rejuvenator controls preserve n
   fx.edit('ultSize',40);fx.edit('ultOffsetX',23.4);fx.edit('ultOffsetY',-12.3);
   assert.equal(flame.style.preTransformScale2d,'2');assert.equal(fx.ultBackground.style.preTransformScale2d,'2');
   for(const [key,value] of Object.entries({rejuvOffsetX:200,rejuvOffsetY:-210,rejuvTilt:-360,rejuvSize:48}))fx.edit(key,value);
-  const anchor=fx.root.FindChild('HPColorsV3RejuvenatorAnchor');
+  const anchor=fx.stage.FindChild('HPColorsV3RejuvenatorAnchor');
   assert.ok(rejuv.GetParent()===anchor);assert.equal(anchor.style.transform,'translate3d(200px, -210px, 0px)');
   assert.equal(rejuv.style.transform,'rotateZ(-360deg)');assert.equal(rejuv.style.preTransformScale2d,'2');
   assert.equal(computed(rejuv,'visibility'),'collapse');fx.h.root.AddClass('has_rejuv');assert.equal(computed(rejuv,'visibility'),'visible');
   fx.edit('enabled',false);
-  assert.ok(flame.GetParent()===fx.root);assert.ok(rejuv.GetParent()===fx.root);
-  assert.deepEqual(fx.root.Children().filter(p=>p.id!=='HPColorsV3ConfigRelay').map(p=>p.id),stockOrder.filter(id=>id!=='HPColorsV3ConfigRelay'));
+  assert.ok(flame.GetParent()===fx.stage);assert.ok(rejuv.GetParent()===fx.stage);
+  assert.deepEqual(fx.stage.Children().filter(p=>p.id!=='HPColorsV3ConfigRelay').map(p=>p.id),stockOrder.filter(id=>id!=='HPColorsV3ConfigRelay'));
   assert.equal(flame.style.preTransformScale2d,'0.8');assert.equal(rejuv.style.transform,'rotateZ(11deg)');assert.equal(rejuv.style.preTransformScale2d,'0.9');
   assert.equal(flame.BHasClass('HPColorsV3KillStreakAdopted'),false);assert.equal(fx.ult.BHasClass('HPColorsV3KillStreakOwner'),false);
   assert.equal(fx.h.root.BHasClass('has_killstreak'),true);assert.equal(fx.h.root.BHasClass('has_rejuv'),true);

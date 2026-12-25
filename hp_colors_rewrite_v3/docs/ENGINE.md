@@ -134,6 +134,16 @@ These paths are inherited from v2, implemented and VM-tested against **pinned v3
 - **Live 6861 (user screenshot, ShowRank `21f6f0a0`):** with the rule in a sheet the status layout includes, `ui-scale: 170%` on `.sand_phantom_passive_victim` enlarged the icon and its stack number, so the class is on the icon panel and `ui-scale` applies there. The icon was cut to a wide ellipse: the 32 px row clips its icons.
 - Ticket 52 keeps that route and adds `height: fit-children; min-height: 32px` on `#StatusEffects` and `#StatusEffectContainer` from the same sheet. **Live 6861 (self-test, ShowRank `f07ef53a`, Haze on a target dummy, Fixation 170 %, 40 stacks):** the icon is a full circle with its stack number, directly above the name; the row fits it.
 
+## Canvas window (window edition, DX11)
+
+Proven with a prototype only (2026-12-25, builds 6959 and 6960; [research](../../docs/2026-12-19-panorama-custom-shader-research.md), "Movable window"); the shipped form in the renderer has no live check yet.
+
+- The private `hpv3_canvas` shader grows the world panel quad (logical -300..500 by -210..420) and reads the marker from the canvas; no valid marker gives the stock picture.
+- A child wholly outside its parent's box is not drawn, even with `overflow: noclip`. Every frame between the stage and a movable part therefore spans the whole quad.
+- Measured 2026-12-25 (lab pack): a panel's own margins and `translate3d` are applied in its parent's scale, its width, height and padding in its own `ui-scale`; a `rotateZ` in the same transform turns the translation.
+- Padded frames on a unit bar's stock `#UnitStatus` and `#InfoHealthContainer` moved and squashed the bar in game (2026-12-25, walker, guardian, shrine): never re-lay a stock unit bar.
+- A new overlay needs its settings from the Escape menu: the renderer asks at script load. Whether the relay round trip finishes inside that call in game is not proven.
+
 ## Event-driven class watching (evaluated, not adopted, 2026-11-02)
 
 - Panorama has a `StyleClassesChanged` event (client.dll event table, `docs/2026-06-01-client-dll-panorama-ui-research.md` (untracked notes at the repository root)); HUD++ (CompLock, `addons/hud.vpk` `ea1b4135`) uses `$.RegisterEventHandler("StyleClassesChanged", panel, cb)` on the top bar's `#RejuvenatorTimer`. Not verified here for world unit-status panels or ancestor carriers.

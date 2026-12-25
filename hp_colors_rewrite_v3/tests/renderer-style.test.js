@@ -65,7 +65,7 @@ test('ticket 19: OLD derives max HP from engine lines and lays out the v2 pip gr
     // Live fact: opacity-0 panels are not laid out. OLD boxes hide the native inner.
     for(const panel of [parts.inner,parts.fill]) {
       const native=Object.getOwnPropertyDescriptor(panel,'actuallayoutwidth');
-      Object.defineProperty(panel,'actuallayoutwidth',{...native,get() { const w=native.get.call(panel); return parts.status.GetParent()&&parts.status.GetParent().parent&&parts.status.GetParent().parent.__classes.has('HPColorsV3BarPips')?0:w; }});
+      Object.defineProperty(panel,'actuallayoutwidth',{...native,get() { const w=native.get.call(panel); return parts.status.GetParent()&&parts.status.GetParent().parent&&parts.status.GetParent().parent.parent&&parts.status.GetParent().parent.parent.__classes.has('HPColorsV3BarPips')?0:w; }});
     }
   }});
   engineLines(fx,1000);fx.advance(600);fx.edit('barStyle','old');fx.advance(1100);
@@ -421,14 +421,23 @@ test('ticket 21: name LEFT/CENTER/RIGHT on both sides grows from canvas centre p
       const anchor=Math.min(Math.max(100+offsets[side][0]+(2*q-1)*5,q*50),200-(1-q)*50);
       const lift=old?3*6*config.barHeight/18:0;
       const [x,y]=position(bar.name.style.transform);
-      assert.ok(Math.abs(x-(anchor-q*200))<1e-6,at+' x='+x);assert.ok(Math.abs(y-(offsets[side][1]-lift))<1e-6,at+' y='+y);
+      // The tilt turns the offset with it: the saved offset is written as it is, unless that draws the name past the
+      // canvas, then the drawn place is held at the edge (50 x 16 name, stock place at 45).
+      const spin=(a,b)=>{const c=Math.cos(Math.PI/12),s=Math.sin(Math.PI/12);return [a*c-b*s,a*s+b*c];};
+      const spun=spin(anchor-q*200,offsets[side][1]-lift),hold=(v,low,high)=>Math.min(Math.max(v,low),high);
+      const drawn=[hold(q*200+spun[0],q*50,200-(1-q)*50)-q*200,hold(45+spun[1],0,210-16)-45],got=spin(x,y);
+      assert.ok(Math.abs(got[0]-drawn[0])<1e-3&&Math.abs(got[1]-drawn[1])<1e-3,at+' drawn='+got+' want='+drawn);
+      if(Math.abs(drawn[0]-spun[0])<1e-9&&Math.abs(drawn[1]-spun[1])<1e-9){
+        assert.ok(Math.abs(x-(anchor-q*200))<1e-6,at+' x='+x);assert.ok(Math.abs(y-(offsets[side][1]-lift))<1e-6,at+' y='+y);
+      }
       assert.match(bar.name.style.transform,/\) rotateZ\(15deg\)$/,at);
       assert.equal(bar.name.style.horizontalAlign,panelAlign,at);assert.equal(bar.name.style.textAlign,panelAlign,at+' text grows the same way');
       assert.equal(computed(bar.name,'textAlign'),panelAlign,at);
     }
   }
   enemy.edit('nameAlign','right');enemy.measure(enemy.name,90,16);enemy.edit('nameOffsetX',200);net.advance(1600);
-  assert.equal(position(enemy.name.style.transform)[0],110,'grow-right names clamp their far edge to the canvas');
+  const far=position(enemy.name.style.transform),turn=Math.PI/12; // drawn x: the offset turns with the 15 degree tilt
+  assert.ok(Math.abs(far[0]*Math.cos(turn)-far[1]*Math.sin(turn)-110)<1e-3,'grow-right names clamp their far edge to the canvas, where drawn: '+far);
   enemy.edit('enabled',false);net.advance(150);
   for(const [side,bar] of bars) {
     assert.ok(!bar.name.style.transform,side);assert.equal(computed(bar.name,'transform'),'rotateZ(-4deg)',side);
@@ -507,7 +516,7 @@ test('audit 21: a fading, unlaid or replaced name keeps its last laid clamp and 
   fx.h.root.RemoveClass('NameFaded');fx.measure(fx.name,90,16);fx.advance(1600);
   assert.equal(position(fx.name.style.transform)[0],110,'recovery re-measures');
   const old=fx.name,parent=old.GetParent();old.DeleteAsync(0);
-  const fresh=new MockPanel('Label',fx.root,'name');fx.measure(fresh,0,0);fx.advance(1100);fx.advance(1600);
+  const fresh=new MockPanel('Label',fx.stage,'name');fx.measure(fresh,0,0);fx.advance(1100);fx.advance(1600);
   assert.ok(fresh.GetParent()===parent,'replacement name adopted');
   assert.doesNotMatch(String(fresh.style.transform||''),/translate3d/,'an unmeasured replacement defers placement instead of reusing the old size');
   fx.measure(fresh,40,16);fx.advance(1600);
@@ -600,7 +609,7 @@ test('ticket 28: toggling labels releases visibility to native state classes, in
   const fx=fixture({prepare(parts,h){h.contextPanel.AddClass('ShowCriticalState');}});
   fx.advance(1600);
   for(const [label,state] of [['Critical','health_critical'],['Assassinate','health_assassinate'],['Unkillable','unkillable']]){
-    const panel=fx.root.FindChild(label+'Indicator'),key=label.toLowerCase();
+    const panel=fx.stage.FindChild(label+'Indicator'),key=label.toLowerCase();
     assert.equal(computed(panel,'visibility'),'collapse');
     fx.edit(key+'IndicatorVisible',false);fx.advance();
     fx.h.root.AddClass(state);

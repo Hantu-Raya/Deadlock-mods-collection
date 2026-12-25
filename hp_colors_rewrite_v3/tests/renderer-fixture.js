@@ -24,9 +24,9 @@ function network() {
   };
   return net;
 }
-function mountMenu(net) {
+function mountMenu(net, options = {}) {
   if (net.menu) net.menu.harness.contextPanel.valid = false;
-  const menu = loadLayout('hud_escape_menu.xml');
+  const menu = loadLayout('hud_escape_menu.xml', { transformScript: options.transformScript });
   net.menu = menu;
   menu.harness.$.DispatchEvent = (event,raw) => {
     menu.harness.dispatches.push([event,raw]);
@@ -55,8 +55,8 @@ function editMenu(menu,key,value,side = 'enemy') {
 }
 function fixture(options = {}) {
   const net = options.network || network();
-  if (!net.menu) mountMenu(net);
-  const boot = loadLayout('unit_status_overlay_v2.xml');
+  if (!net.menu) mountMenu(net, options);
+  const boot = loadLayout('unit_status_overlay_v2.xml', { transformScript: options.transformScript });
   const h = boot.harness, root = h.contextPanel;
   root.type = root.paneltype = 'ClientUIDialogPanel';
   h.root.classes = options.classes || ['player','enemy'];
@@ -64,12 +64,13 @@ function fixture(options = {}) {
     h.root.classes = ['CLASS_PLAYER'];
     new MockPanel('Higher', { classes: ['enemy'] }).add(h.root);
   }
-  const unit = root.FindChild('UnitStatus'), info = unit.FindChild('InfoHealthContainer'), stack = info.FindChild('UnitHealthbarsContainer');
+  const stage = root.FindChild('HPColorsV3Stage');
+  const unit = stage.FindChild('UnitStatus'), info = unit.FindChild('InfoHealthContainer'), stack = info.FindChild('UnitHealthbarsContainer');
   const primary = stack.FindChild('UnitHealthbar'), inner = primary.FindChild('UnitHealthbarInner');
   const fill = inner.FindChild('unit_healthbar_lagging'), shieldBar = stack.FindChild('UnitShieldbar');
-  const motion = root.FindChild('HPColorsV3MotionFrame'), row = motion.FindChild('HPColorsV3Readout').FindChild('HPColorsV3ReadoutAnchor').FindChild('HPColorsV3ReadoutRow');
+  const motion = stage.FindChild('HPColorsV3MotionFrame'), row = motion.FindChild('HPColorsV3Readout').FindChild('HPColorsV3ReadoutAnchor').FindChild('HPColorsV3ReadoutRow');
   const parts = {status:unit,info,stack,primary,inner,fill,motion,row,anchor:row.GetParent(),
-    value:info.FindChild('UnitHealthbarValue'),name:root.FindChild('name'),lines:primary.FindChild('UnitHealthbarLines'),
+    value:info.FindChild('UnitHealthbarValue'),name:stage.FindChild('name'),lines:primary.FindChild('UnitHealthbarLines'),
     outline:primary.FindChild('HPColorsV3BarOutline'),healing:inner.FindChild('unit_healthbar_healing'),delta:inner.FindChild('unit_healthbar_delta'),
     shield:inner.FindChild('unit_healthbar_bullet_shield'),armor:inner.FindChild('unit_healthbar_ratking_armor'),
     deferred:inner.FindChild('unit_healthbar_deferred'),level:info.FindChild('HPColorsV3Level'),levelLabel:info.FindChildTraverse('unit_level_label'),
@@ -84,7 +85,7 @@ function fixture(options = {}) {
     measure(info,full?canvasWidth:100,full?canvasHeight:40); measure(stack,full?canvasWidth:100,full?canvasHeight:40);
     measure(primary,79,18,((full?canvasWidth:100)-79+13)/2,full?65:0);
   }
-  measure(root,canvasWidth,canvasHeight); nativeLayout(false); measure(inner,69,12,6,3.5);
+  measure(root,canvasWidth,canvasHeight); measure(stage,canvasWidth,canvasHeight); nativeLayout(false); measure(inner,69,12,6,3.5);
   for (const key of ['motion','anchor']) measure(parts[key],canvasWidth,canvasHeight);
   measure(parts.row,28,23); measure(parts.value,20,15); measure(parts.name,50,16);
   for (const key of ['shield','armor','healing','delta']) measure(parts[key],69,12);
@@ -94,7 +95,7 @@ function fixture(options = {}) {
   measure(fill,69,12,0,0,1,1); fill.style.clip='rect(0%, 50%, 100%, 0%)';
   const nativeParent = unit.SetParent.bind(unit);
   unit.SetParent = parent => {nativeParent(parent); nativeLayout(parent===motion);};
-  const resize = (width,height) => {canvasWidth=width;canvasHeight=height;measure(root,width,height);nativeLayout(unit.parent===motion);};
+  const resize = (width,height) => {canvasWidth=width;canvasHeight=height;measure(root,width,height);measure(stage,width,height);nativeLayout(unit.parent===motion);};
   if (options.inline) fill.style.washColor=options.inline;
   for (const [part,styles] of Object.entries(options.nativeStyles||{})) Object.assign(parts[part].style,styles);
   if (options.opacityUnlays) for (const panel of [inner,fill]) {
@@ -160,7 +161,7 @@ function fixture(options = {}) {
   const edit = (key,value,side) => editMenu(net.menu,key,value,side);
   // Exact live 6779 format (console probe 2026-10-14): padded, with a trailing space.
   const setHealth = percent => { fill.style.clip = `rect( 0.0%, ${percent}%, 100.0%, 0.0%) `; };
-  return {boot,net,get menu() { return net.menu; },h,root,fill,inner,shield,armor,duplicate,api,advance,edit,setHealth,relayContexts,parts,...parts,resize,measure};
+  return {boot,net,get menu() { return net.menu; },h,root,stage,fill,inner,shield,armor,duplicate,api,advance,edit,setHealth,relayContexts,parts,...parts,resize,measure};
 }
 function allCoreFeatures(fx) {
   for (const side of ['enemy','ally']) {
@@ -205,8 +206,10 @@ function barrierFixture() {
   };
   return {fx,look,custom,gainBarrier};
 }
+// The stock root's children live in the owned stage; a caller may pass the stage itself.
+function staged(panel) { return panel.FindChild('HPColorsV3Stage') || panel; }
 function engineStamina(parts,h) {
-  parts.stamina=h.contextPanel.FindChild('StaminaContainer');
+  parts.stamina=staged(h.contextPanel).FindChild('StaminaContainer');
   parts.staminaPips=Array.from({length:4},(_,i)=>{
     const pip=new MockPanel('Panel',parts.stamina,'EngineStamina'+i);pip.AddClass('StaminaPip');pip.AddClass('StaminaRecentlyUsed');
     const icon=new MockPanel('Panel',pip,'EngineStaminaIcon'+i);icon.AddClass('StaminaPipIcon');
@@ -218,7 +221,7 @@ function engineStamina(parts,h) {
   parts.staminaPips[0].pip.RemoveClass('StaminaRecentlyUsed');
 }
 function enginePickups(parts,h) {
-  const container=new MockPanel('Panel',h.contextPanel.FindChild('StatusEffects'),'StatusEffectContainer');
+  const container=new MockPanel('Panel',staged(h.contextPanel).FindChild('StatusEffects'),'StatusEffectContainer');
   parts.pickups=['gunpower_pickup','movement_pickup','casting_pickup','survival_pickup'].map((name,i)=>{
     const icon=new MockPanel('Panel',container,'Pickup'+i);icon.AddClass(name);
     const inner=new MockPanel('Panel',icon,'StatusEffectInner'),border=new MockPanel('Panel',icon,'StatusEffectsBorder');
@@ -230,9 +233,9 @@ function enginePickups(parts,h) {
     inner.style.washColor='#AABBCC';border.style.washColor='#ABCDEF';border.style.clip='radial(50% 50%, 0deg, 123deg)';
     glyph.style.washColor='#112233';return {icon,inner,border,track,glyph};
   });
-  parts.flame=h.contextPanel.FindChild('KillStreakIndicator');
+  parts.flame=staged(h.contextPanel).FindChild('KillStreakIndicator');
   parts.flame.style.preTransformScale2d='0.8';
-  parts.rejuv=h.contextPanel.FindChild('RejuvenatorActive');
+  parts.rejuv=staged(h.contextPanel).FindChild('RejuvenatorActive');
   Object.assign(parts.rejuv.style,{transform:'rotateZ(11deg)',preTransformScale2d:'0.9'});
 }
 function openUnitGates(fx) {

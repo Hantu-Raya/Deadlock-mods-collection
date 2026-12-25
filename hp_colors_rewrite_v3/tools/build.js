@@ -5,7 +5,7 @@
 // checks. It replaced the retired PowerShell build wrappers and produces the same pak.
 //
 //   node hp_colors_rewrite_v3/tools/build.js --project v3|qollock|showrank|all --skip-deploy
-//        [--debug] [--allow-pin-mismatch] [--installed-steam-inf <steam.inf>] [--check-upstream (v3 only)]
+//        [--debug] [--allow-pin-mismatch] [--installed-steam-inf <steam.inf>] [--check-upstream (v3 only)] [--canvas-window (v3 only)]
 //
 // All three lanes are build-only: a build without --skip-deploy is refused.
 const path = require('node:path');
@@ -14,12 +14,13 @@ const cli = require('./lib/cli');
 const { REPO, repoPaths, projectConfig, stagePaths, expandProjects } = require('./lib/projects');
 const { spawnNode } = require('./lib/run');
 const { showrankCandidates, findShowrankCarrier } = require('./lib/showrank-carrier');
+const { canvasShaderFiles, checkCanvasShaderInputs } = require('./lib/canvas-shader');
 const { cacheEnabled, passDir: suitePassDir } = require('./suite-cache');
 
 // The one spelling of the stage mode folders (stagePaths names the folder after the mode).
 const modeOf = debug => (debug ? 'debug' : 'release');
 
-const USAGE = `Usage: node hp_colors_rewrite_v3/tools/build.js --project ${cli.projectChoices()} --skip-deploy [--debug] [--allow-pin-mismatch] [--installed-steam-inf <steam.inf>] [--check-upstream]`;
+const USAGE = `Usage: node hp_colors_rewrite_v3/tools/build.js --project ${cli.projectChoices()} --skip-deploy [--debug] [--allow-pin-mismatch] [--installed-steam-inf <steam.inf>] [--check-upstream] [--canvas-window]`;
 
 function parseArgs(argv) {
   const opts = { project: null, debug: false, skipDeploy: false, allowPinMismatch: false, checkUpstream: false, installedSteamInf: null, help: false };
@@ -37,6 +38,7 @@ function parseArgs(argv) {
     else if (arg === '--skip-deploy') opts.skipDeploy = true;
     else if (arg === '--allow-pin-mismatch') opts.allowPinMismatch = true;
     else if (arg === '--check-upstream') opts.checkUpstream = true;
+    else if (arg === '--canvas-window') opts.canvasWindow = true;
     else if (arg === '--installed-steam-inf') opts.installedSteamInf = value();
     else if (arg === '--help' || arg === '-h') opts.help = true;
     else throw new Error(`Unknown argument '${arg}'. ${USAGE}`);
@@ -46,6 +48,7 @@ function parseArgs(argv) {
   opts.projects = expandProjects(opts.project);
   // --check-upstream is a v3 (canonical) step; with 'all' it applies to the v3 build.
   if (opts.checkUpstream && !opts.projects.includes('v3')) throw new Error('--check-upstream applies to the v3 project only.');
+  if (opts.canvasWindow && opts.projects.join() !== 'v3') throw new Error('--canvas-window (the window edition) builds --project v3 only.');
   return opts;
 }
 
@@ -127,8 +130,27 @@ function runLaneTests(deps, lane, env, tapFile = null) {
 
 // ---- lane builds -----------------------------------------------------------------------------
 
-function stageScripts(deps, paths, scriptsDir, debug, error) {
-  if (runNode(deps, paths.tools.stageScripts, [scriptsDir, debug ? '--debug' : '--minify']).status !== 0) throw new Error(error);
+function stageScripts(deps, paths, scriptsDir, debug, error, extra = []) {
+  if (runNode(deps, paths.tools.stageScripts, [scriptsDir, debug ? '--debug' : '--minify', ...extra]).status !== 0) throw new Error(error);
+}
+
+// The window edition (docs/BUILD.md): after the default suite has passed on this stage, the scripts are staged again
+// with the renderer's window switch on and checked by tests/canvas-window.test.js. Returns the folder of shader files
+// that ship as they are beside the compiled ones.
+function stageCanvasWindow(deps, paths, s, debug, env) {
+  const scripts = path.join(s.stageSource, 'panorama', 'scripts');
+  deps.fs.cpSync(path.join(paths.v3, 'panorama', 'scripts'), scripts, { recursive: true, force: true });
+  stageScripts(deps, paths, scripts, debug, V3_SCRIPTS_ERROR, ['--canvas-window']);
+  const test = path.join(paths.v3, 'tests', 'canvas-window.test.js');
+  const result = deps.spawnSync(deps.execPath, ['--test', test], { env: { ...env, HPV3_CANVAS_WINDOW: '1' }, stdio: 'inherit' });
+  if (checkSpawn(result, 'node --test') !== 0) throw new Error('Window edition staged tests failed');
+  const raw = path.join(s.stage, 'raw');
+  for (const file of canvasShaderFiles(paths.v3)) {
+    const target = path.join(raw, ...file.path.split('/'));
+    deps.fs.mkdirSync(path.dirname(target), { recursive: true });
+    deps.fs.writeFileSync(target, file.bytes);
+  }
+  return raw;
 }
 
 function viewerDecompile(deps, viewer, input, output, error) {
@@ -221,16 +243,17 @@ async function buildProject(name, opts, deps = nodeDeps(), root = REPO) {
   if (!opts.skipDeploy) throw new Error(config.skipDeployError);
   const now = deps.now || Date.now;
   const timer = createStepTimer(now);
-  const mode = modeOf(opts.debug);
+  // The window edition builds beside the default one, so both paks stay.
+  const mode = modeOf(opts.debug), folder = opts.canvasWindow ? mode + '-window' : mode;
   const state = { staged: false, suite: null };
   try {
     const vpk = await buildProjectSteps(name, opts, deps, root, config, timer.mark, state);
-    writeTiming(deps.fs, path.join(stagePaths(config, mode).stage, 'timing.json'), { project: name, mode, timer, now, status: 'ok', suite: state.suite });
+    writeTiming(deps.fs, path.join(stagePaths(config, folder).stage, 'timing.json'), { project: name, mode, timer, now, status: 'ok', suite: state.suite });
     return vpk;
   } catch (error) {
     // A build that failed before staging left the previous stage untouched: no timing file there.
     if (state.staged) {
-      try { writeTiming(deps.fs, path.join(stagePaths(config, mode).stage, 'timing.json'), { project: name, mode, timer, now, status: 'failed', error: error.message.split('\n')[0], suite: state.suite }); } catch { /* keep the build error */ }
+      try { writeTiming(deps.fs, path.join(stagePaths(config, folder).stage, 'timing.json'), { project: name, mode, timer, now, status: 'failed', error: error.message.split('\n')[0], suite: state.suite }); } catch { /* keep the build error */ }
     }
     throw error;
   }
@@ -250,8 +273,12 @@ async function buildProjectSteps(name, opts, deps, root, config, mark, state) {
   } else {
     deps.log(`Deadlock install not found (checked ${install.tried.length} path(s)); installed-version check skipped, the offline pin is used. Pass --installed-steam-inf or set HPV3_STEAM_INF.`);
   }
-  const mode = modeOf(opts.debug);
-  const s = stagePaths(config, mode);
+  const mode = modeOf(opts.debug), folder = opts.canvasWindow ? mode + '-window' : mode;
+  const s = stagePaths(config, folder);
+  if (opts.canvasWindow) {
+    // The private shader is made from stock files: a game update that changed them fails the build.
+    deps.log(checkCanvasShaderInputs({ citadel: install.citadel, root: paths.v3 }).message);
+  }
   const hooks = LANE_HOOKS[name];
   const tools = findTools(deps, root), { viewer } = tools;
 
@@ -267,7 +294,7 @@ async function buildProjectSteps(name, opts, deps, root, config, mark, state) {
 
   // Clean only this mode before compilation: stale outputs cannot count as success.
   mark('staging');
-  removeTreeUnderRoot(fsx, s.stage, config.buildRoot, mode, deps.platform);
+  removeTreeUnderRoot(fsx, s.stage, config.buildRoot, folder, deps.platform);
   fsx.mkdirSync(s.stageSource, { recursive: true });
   state.staged = true;
   if (s.stageLane) fsx.mkdirSync(s.stageLane, { recursive: true });
@@ -292,10 +319,15 @@ async function buildProjectSteps(name, opts, deps, root, config, mark, state) {
 
   // Compile input: the staged v3 tree with the lane's layouts laid over it.
   if (s.stageLane) fsx.cpSync(path.join(s.stageLane, 'panorama'), path.join(s.stageSource, 'panorama'), { recursive: true, force: true });
-  await buildVpk(deps, { source: s.stageSource, vpk: s.vpk, logs: s.stage, outputs: config.assets, forbidden: config.forbidden, label: config.label, tools, mark });
+  let raw = null;
+  if (opts.canvasWindow) {
+    mark('window edition');
+    raw = stageCanvasWindow(deps, paths, s, opts.debug, env);
+  }
+  await buildVpk(deps, { source: s.stageSource, vpk: s.vpk, logs: s.stage, outputs: config.assets, forbidden: config.forbidden, raw, label: config.label, tools, mark });
 
   if (hooks.checkPacked) hooks.checkPacked({ deps, config, viewer, s });
-  deps.log(config.complete(mode, s.vpk));
+  deps.log(config.complete(opts.canvasWindow ? mode + ' window edition (DX11 only: no HP bars under -vulkan)' : mode, s.vpk));
   deps.log(config.deployMessage);
   return s.vpk;
 }

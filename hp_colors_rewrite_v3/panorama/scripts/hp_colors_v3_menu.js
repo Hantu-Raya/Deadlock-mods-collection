@@ -13,7 +13,8 @@
   var rowCells = new Map();
   var effectiveSettings = null, lastPublishedRevision = -1;
   var ABILITY_SLOTS = 4, MAX_TIER = 3, SIDES = ["enemy", "ally"], UNDO_LIMIT = 40, THRESHOLD_GAP = 1;
-  var GESTURE_PUBLISH_MS = 50, ANSWER_THROTTLE_MS = 500;
+  // A new world bar draws the stock look until its request is answered, so answers wait at most 100 ms.
+  var GESTURE_PUBLISH_MS = 50, ANSWER_THROTTLE_MS = 100;
   // One value per ability slot: ABILITY_SLOTS and MAX_TIER must equal codec RECORD slotRange[1] and tierRange[1].
   function slotArray(value) { var slots = []; for (var i = 0; i < ABILITY_SLOTS; i++) slots.push(value); return slots; }
   var tiers = slotArray(-1), requiredSlots = slotArray(false), ruleRows = {};
@@ -253,15 +254,23 @@
 
   function publish(force) {
     if (!config || retired || !publicationResolved || !force && lastPublishedRevision === config.revision) return;
-    // The Escape-menu context has no GameUI global, so publishing is event-only. showBounds is added only while on, so the
-    // default message is exactly the settings envelope.
+    send();
+    if (ready) previewSetSettings(false);
+    hudPainter.show(effectiveSettings.shared);
+  }
+  // The Escape-menu context has no GameUI global, so publishing is event-only. showBounds is added only while on, so the
+  // default message is exactly the settings envelope.
+  function send() {
     var message = { magic: config.magic, epoch: config.epoch, revision: config.revision, settings: effectiveSettings };
     if (showBounds) message.showBounds = true;
     $.DispatchEvent("ClientUI_FireOutput", JSON.stringify(message));
     lastPublishedRevision = config.revision;
     lastPublishedAt = Date.now();
-    if (ready) previewSetSettings(false);
-    hudPainter.show(effectiveSettings.shared);
+  }
+  // Answers to a world request: the same revision again needs no preview or HUD repaint.
+  function resend() {
+    if (lastPublishedRevision === config.revision) send();
+    else publish();
   }
   function resolvePublication() {
     if (retired || !config) return;
@@ -295,12 +304,12 @@
       if (remaining <= 0) {
         if (answerJob) $.CancelScheduled(answerJob);
         answerJob = null;
-        publish(true);
+        resend();
       } else if (!answerJob) {
         var token = generation;
         answerJob = $.Schedule(remaining / 1000, function () {
           answerJob = null;
-          if (!retired && token === generation && valid(activeRoot)) publish(true);
+          if (!retired && token === generation && valid(activeRoot)) resend();
         });
       }
     } catch (error) { /* Unrelated or malformed world event. */ }

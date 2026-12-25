@@ -113,7 +113,7 @@ function applyFacts(fx, facts) {
 }
 function engine(parts, h) {
   engineStamina(parts, h); enginePickups(parts, h);
-  parts.effects = h.contextPanel.FindChild('StatusEffects');
+  parts.effects = h.contextPanel.FindChild('HPColorsV3Stage').FindChild('StatusEffects');
   parts.engineLines = [1, 2, 3, 4].map(i => {
     const line = new MockPanel('Panel', parts.lines, 'EngineLine' + i); line.AddClass(i % 4 ? 'line_small' : 'line_large'); return line;
   });

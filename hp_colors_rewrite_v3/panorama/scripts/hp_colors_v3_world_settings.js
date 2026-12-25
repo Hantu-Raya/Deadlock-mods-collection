@@ -33,9 +33,13 @@
     "barArmorColor",2,1,0,0,0,"",
     "barDeferredColor",2,1,0,0,0,"",
     "damageShakeStrength",0,3,1,10,1,"",
+    "hpPositionX",1,3,-200,200,1,"",
+    "hpPositionY",1,3,-210,210,1,"",
     "barVisible",1,0,0,0,0,"",
     "barWidth",1,3,47.4,316,0.01,"",
     "barHeight",1,3,10.8,72,0.01,"",
+    "hpPositionX",2,3,-200,200,1,"",
+    "hpPositionY",2,3,-210,210,1,"",
     "barVisible",2,0,0,0,0,"",
     "barWidth",2,3,47.4,316,0.01,"",
     "barHeight",2,3,10.8,72,0.01,"",
@@ -217,6 +221,8 @@
     "objectiveHpOffsetX",0,3,-200,200,1,"",
     "objectiveHpOffsetY",0,3,-210,210,1,"",
     "objectiveHpTilt",0,3,-360,360,1,"",
+    "objectivePositionX",0,3,-200,200,1,"",
+    "objectivePositionY",0,3,-210,210,1,"",
     "neutralEnabled",0,0,0,0,0,"",
     "neutralColor",0,1,0,0,0,"",
     "neutralHpTextMode",0,2,0,0,0,"default|always",
@@ -224,6 +230,8 @@
     "neutralHpOffsetX",0,3,-200,200,1,"",
     "neutralHpOffsetY",0,3,-210,210,1,"",
     "neutralHpTilt",0,3,-360,360,1,"",
+    "neutralPositionX",0,3,-200,200,1,"",
+    "neutralPositionY",0,3,-210,210,1,"",
   ];
   var memory = null, seen = false, colorPattern = null;
   function check(row, value) {

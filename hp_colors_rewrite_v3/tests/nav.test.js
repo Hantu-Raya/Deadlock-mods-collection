@@ -14,7 +14,7 @@ const STRUCTURE = [
     ['Colors', [['barColorEnabled', EA], ['barColorMode', EA], ['barColorLow', EA], ['barColorMid', EA], ['barColorHigh', EA]], [['barColorTeamHigh', EA]]],
     ['Shared colors', [['lowThreshold', S], ['highThreshold', S], ['teamAmberColor', S], ['teamSapphireColor', S]], []],
     ['Feedback', [['damageShakeEnabled', S]], [['barHealingColor', EA], ['barDeltaColor', EA], ['barShieldColor', EA], ['barArmorColor', EA], ['barDeferredColor', EA], ['damageShakeStrength', S]]],
-    ['Size and position', [['barVisible', EA], ['barWidth', EA], ['barHeight', EA]], [['barOffsetX', EA], ['barOffsetY', EA]]],
+    ['Size and position', [['hpPositionX', EA], ['hpPositionY', EA], ['barVisible', EA], ['barWidth', EA], ['barHeight', EA]], [['barOffsetX', EA], ['barOffsetY', EA]]],
     ['Outline', [['barOutlineEnabled', EA]], [['barOutlineCustomColor', EA], ['barOutlineColor', EA], ['barOutlineThickness', EA], ['barOutlineOpacity', EA]]],
     ['Your health bar', [['hudHealthColorMode', S], ['hudHealthColor', S], ['hudShieldStyle', S]], []],
   ]],
@@ -49,7 +49,7 @@ const STRUCTURE = [
       ['statusScaleBarrage', S], ['statusScalePulseGrenade', S], ['statusScaleArcticBeam', S]], []],
   ]],
   ['Units', [
-    ['', [['objectiveEnabled', EA], ['objectiveHpTextMode', S], ['objectiveHpPositionEnabled', S], ['objectiveHpOffsetX', S], ['objectiveHpOffsetY', S], ['objectiveHpTilt', S], ['neutralEnabled', S], ['neutralColor', S], ['neutralHpTextMode', S], ['neutralHpPositionEnabled', S], ['neutralHpOffsetX', S], ['neutralHpOffsetY', S], ['neutralHpTilt', S]], []],
+    ['', [['objectiveEnabled', EA], ['objectiveHpTextMode', S], ['objectiveHpPositionEnabled', S], ['objectiveHpOffsetX', S], ['objectiveHpOffsetY', S], ['objectiveHpTilt', S], ['objectivePositionX', S], ['objectivePositionY', S], ['neutralEnabled', S], ['neutralColor', S], ['neutralHpTextMode', S], ['neutralHpPositionEnabled', S], ['neutralHpOffsetX', S], ['neutralHpOffsetY', S], ['neutralHpTilt', S], ['neutralPositionX', S], ['neutralPositionY', S]], []],
   ]],
 ];
 // Ungrouped rows form the page's lead card: its sub-nav shows the lead name and its id says General.

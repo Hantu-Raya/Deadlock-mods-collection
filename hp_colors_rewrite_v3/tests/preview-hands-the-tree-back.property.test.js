@@ -14,7 +14,7 @@ const PREVIEW_SCRIPT = fs.readFileSync(path.join(sourceRoot, 'panorama/scripts/h
 // Inline styles the preview script writes itself: the sample's own state, rewritten by the next instance.
 const OWN_STYLES = {
   HPColorsPreviewBarFill: ['width', 'clip'], HPColorsPreviewBarDelta: ['width', 'clip'], HPColorsPreviewBarHealing: ['width', 'clip'],
-  HPColorsPreviewBarVisualFill: ['preTransformScale2d', 'transform'], HPColorsPreviewCanvas: ['marginLeft', 'marginTop'],
+  HPColorsPreviewBarVisualFill: ['preTransformScale2d', 'transform'], HPColorsPreviewCanvas: ['marginLeft', 'marginTop'], HPColorsPreviewCanvasBounds: ['marginLeft', 'marginTop'],
   HPColorsPreviewScale: ['uiScale'], HPColorsPreviewHeroModel: ['width', 'height', 'marginLeft', 'marginTop'],
 };
 // The painter releases these with the stock value written out, because Panorama cannot clear them.

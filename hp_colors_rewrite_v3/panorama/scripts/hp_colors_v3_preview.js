@@ -52,8 +52,18 @@
     var left = BAR_CX - 79 / 2 - 32.5, right = BAR_CX + 79 / 2 + 10, top = BAR_CY - 18 / 2 - 57, bottom = BAR_CY + 18 / 2 + 26;
     var zoom = Math.round(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, (STAGE_W - 2 * STAGE_PAD) / (right - left), (STAGE_H - 2 * STAGE_PAD) / (bottom - top))) * 100) / 100;
     // The scale wrapper is top-left aligned; canvas margins centre it (a transformed root would clip noclip children).
-    return { zoom: Math.round(zoom * 100) + "%", left: Math.round((STAGE_W / (2 * zoom) - (left + right) / 2) * 10) / 10 + "px",
-      top: Math.round((STAGE_H / (2 * zoom) - (top + bottom) / 2) * 10) / 10 + "px" };
+    function place(z, cx, cy) {
+      return { zoom: Math.round(z * 100) + "%", left: Math.round((STAGE_W / (2 * z) - cx) * 10) / 10 + "px",
+        top: Math.round((STAGE_H / (2 * z) - cy) * 10) / 10 + "px" };
+    }
+    var cx = (left + right) / 2, cy = (top + bottom) / 2, camera = place(zoom, cx, cy);
+    camera.box = { x0: left, y0: top, x1: right, y1: bottom };
+    // The same centre, pulled back until `box` is in the stage.
+    camera.holding = function (box) {
+      var fit = Math.min(zoom, STAGE_W / 2 / Math.max(1, cx - box.x0, box.x1 - cx), STAGE_H / 2 / Math.max(1, cy - box.y0, box.y1 - cy));
+      return fit < zoom ? place(Math.floor(fit * 100) / 100, cx, cy) : camera;
+    };
+    return camera;
   })();
   // HERO stage = live SHOW BOUNDS box: menu.css's 284x298 inner box is the 200x210 world canvas at k = 284/200.
   // The scene window's white opacity-brush clips the render; icon_mask03 vignettes scene and backdrop together.
@@ -210,7 +220,8 @@
       var nextReadoutKey = JSON.stringify([kind, side, cameraZoom, customRow, parts.value.text,
         valueStyle.fontFamily, valueStyle.fontSize, valueStyle.padding, valueStyle.marginLeft, valueStyle.marginRight,
         nameStyle.fontSize, nameStyle.padding, nameStyle.maxWidth, nameStyle.maxHeight,
-        rootClasses.HPColorsV3Core, rootClasses.HPColorsV3NameHidden, rootClasses.HPColorsV3Level, rootClasses.HPColorsV3UltPlaced]);
+        rootClasses.HPColorsV3Core, rootClasses.HPColorsV3NameHidden, rootClasses.HPColorsV3Level, rootClasses.HPColorsV3UltPlaced,
+        rootClasses.HPColorsV3Window]);
       var readoutChanged = nextReadoutKey !== readoutLayoutKey;
       var rowUnlaid = customRow && !(last.facts.row.width > 0 && last.facts.row.height > 0);
       readoutLayoutKey = nextReadoutKey;
@@ -229,11 +240,35 @@
   function setStyle(panel, key, value) { if (valid(panel) && panel.style[key] !== value) panel.style[key] = value; }
   // Unit kinds zoom out as the bar grows or moves (never past 2x), offsets widening the box symmetrically; HERO
   // keeps the 1:1 mapping up to HERO_ZOOM_WIDTH, then pulls back with the model.
+  // The whole-HP position moves the sample canvas (never the marker or ui-scale); the camera then pulls back until all
+  // the settings can show is in view. Without the shader the game cuts at the canvas, so only what stays on it counts,
+  // and HERO keeps 1:1, where the stage is the canvas. A framed window-edition canvas is padded to the quad, so its
+  // margins give the padding back.
   function camera() {
     var zoomText = HERO_ZOOM, leftText = "0px", topText = "0px";
+    var drawn = last && last.plan.window, moveX = 0, moveY = 0;
+    if (drawn) {
+      moveX = drawn.marker ? drawn.marker.x - drawn.x : drawn.left;
+      moveY = drawn.marker ? drawn.marker.y - drawn.y : drawn.top;
+    }
+    var pad = drawn && drawn.framed ? { x: 300, y: 210 } : { x: 0, y: 0 };
+    // Without the shader the canvas stays put while the stage moves in it.
+    var renderer = $.HPColorsV3Renderer, fixed = !renderer || !renderer.canvasWindow;
+    function shown(box) {
+      var at = { x0: box.x0 + moveX, y0: box.y0 + moveY, x1: box.x1 + moveX, y1: box.y1 + moveY };
+      return fixed ? { x0: Math.max(0, at.x0), y0: Math.max(0, at.y0), x1: Math.min(200, at.x1), y1: Math.min(210, at.y1) } : at;
+    }
     if (kind === "hero") {
       var heroSide = settings && settings.shared && settings.shared.enabled && last && last.facts.eligible ? settings.side[side] : null;
       var f = heroSide ? Math.min(1, HERO_ZOOM_WIDTH / heroSide.barWidth) : 1;
+      if (heroSide && (moveX || moveY)) {
+        if (fixed) f = 1;
+        else {
+          // The stage shows 142 px each side of canvas x 100, 149 above y 105 and 149 below it.
+          var at = shown(renderer.contentBox(settings, side));
+          f = Math.min(f, 142 / HERO_K / Math.max(1, 100 - at.x0, at.x1 - 100), 149 / HERO_K / Math.max(1, 105 - at.y0, at.y1 - 105));
+        }
+      }
       if (f < 1) {
         var k = Math.round(HERO_K * f * 1000) / 1000; // one-decimal percent; geometry follows the written k
         zoomText = Math.round(k * 1000) / 10 + "%";
@@ -242,7 +277,18 @@
       }
       heroCamera(zoomText);
     } else {
-      zoomText = UNIT_CAMERA.zoom; leftText = UNIT_CAMERA.left; topText = UNIT_CAMERA.top;
+      var unit = moveX || moveY ? UNIT_CAMERA.holding(shown(UNIT_CAMERA.box)) : UNIT_CAMERA;
+      zoomText = unit.zoom; leftText = unit.left; topText = unit.top;
+    }
+    if (moveX || pad.x) leftText = Math.round((parseFloat(leftText) + moveX - pad.x) * 10) / 10 + "px";
+    if (moveY || pad.y) topText = Math.round((parseFloat(topText) + moveY - pad.y) * 10) / 10 + "px";
+    // The SHOW BOUNDS rim stays with the canvas the game keeps in place.
+    var rimX = fixed ? -moveX : 0, rimY = fixed ? -moveY : 0, rimAt = rimX + "," + rimY;
+    // Looked up only while moved (or moved back), so an unmoved preview pays no panel call for it.
+    if (rimAt !== (parts.canvas.HPColorsV3Rim || "0,0")) {
+      var rim = parts.canvas.FindChild("HPColorsPreviewCanvasBounds");
+      setStyle(rim, "marginLeft", rimX + "px"); setStyle(rim, "marginTop", rimY + "px");
+      parts.canvas.HPColorsV3Rim = rimAt;
     }
     // Panorama reads uiScale back as "176.0% 176.0% 176.0%", so compare against what we last wrote.
     if (zoomText !== cameraZoom) { ui.scale.style.uiScale = zoomText; cameraZoom = zoomText; }

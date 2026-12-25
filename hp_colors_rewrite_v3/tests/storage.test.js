@@ -258,7 +258,8 @@ test('saving a 30-preset library keeps JSON text work bounded', t => {
   try { f.edit('#123456'); f.run(8000); } finally { JSON.stringify = stringify; JSON.parse = parse; }
   t.diagnostic('save of 30 presets: stringify ' + calls + ' calls / ' + chars + ' chars, parse ' + parses + ' calls / ' + parsed + ' chars');
   assert.ok(calls <= 9, 'stringify calls per save: ' + calls);
-  assert.ok(chars <= 31000, 'stringified characters per save: ' + chars);
+  // Record v24 adds the Whole HP position keys to every published settings message (31429 measured with the unit ones).
+  assert.ok(chars <= 31600, 'stringified characters per save: ' + chars);
   assert.ok(parses <= 5 && parsed <= 5700, 'parse calls / characters per save: ' + parses + ' / ' + parsed);
   assert.equal(saved(f, p).presets.length, 30);
 });

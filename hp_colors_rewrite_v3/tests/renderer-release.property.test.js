@@ -22,7 +22,8 @@ const NATIVE = {
     horizontalAlign: 'left', textAlign: 'left', transform: 'rotateZ(-1deg)' },
 };
 // The mod's own explicit stock values where nothing inline was captured (SPEC, Renderer restoration contract).
-const EXPLICIT = { name: { horizontalAlign: 'center', textAlign: 'center' }, row: { horizontalAlign: 'right' } };
+const EXPLICIT = { name: { horizontalAlign: 'center', textAlign: 'center' }, row: { horizontalAlign: 'right' },
+  HPColorsV3Stage: { marginLeft: '0px', marginTop: '0px' } };
 // Live Panorama: "" fails to parse for textShadow (6779); a null clear leaves a moved #name aligned.
 function live(panel, name) {
   panel.style = new Proxy(panel.style, { set(target, key, value) {
@@ -33,7 +34,7 @@ function live(panel, name) {
 }
 const SHOWN = ['barColorEnabled', 'barVisible', 'hpTextVisible', 'hpTextOutline', 'hpTextAlign', 'nameVisible', 'nameColorEnabled', 'nameOutline',
   'nameAlign', 'nameSize', 'barOutlineEnabled', 'pulseEnabled', 'pulseThreshold', 'linesVisible', 'lineColorEnabled', 'nameTilt', 'barStyle',
-  'staminaColorEnabled', 'staminaShape', 'pickupTimersEnabled', 'barOffsetX', 'levelsVisible'];
+  'staminaColorEnabled', 'staminaShape', 'pickupTimersEnabled', 'barOffsetX', 'levelsVisible', 'hpPositionX', 'hpPositionY'];
 const RELATIONS = [['player', 'enemy'], ['player', 'enemy'], ['player', 'friend'], ['player', 'friend', 'ShowAllyHealthValue'], ['player', 'enemy', 'team1', 'spectating'],
   ['player', 'enemy', 'health_critical'], ['player', 'enemy', 'ShowHealthValue', 'active_damage_by_local_player', 'unkillable'], ['boss_tier1', 'team_neutral'],
   ['neutral_normal', 'team_neutral'], []];

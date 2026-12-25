@@ -316,7 +316,8 @@ test('each tool maps to the suites that load it, never the full suites', () => {
     const entry = map(V3 + '/tools/' + tool);
     assert.ok(!entry.full, tool + ' is not an unsure fallback');
     assert.ok(entry.tests.includes(suite(name)), tool + ' -> ' + name);
-    assert.ok(entry.tests.length <= 8, tool + ' selects only its suites: ' + names(entry.tests).join(', '));
+    // 9: tools/lib/canvas-shader.js reads VPKs, so its suite joins vpk-check.js's.
+    assert.ok(entry.tests.length <= 9, tool + ' selects only its suites: ' + names(entry.tests).join(', '));
   }
   assert.deepEqual(names(map(V3 + '/tools/lib/showrank-carrier.js').tests).filter(n => n === 'build-tool' || n === 'doctor').sort(), ['build-tool', 'doctor']);
   assert.ok(names(map('tools/closure.js').tests).includes('stage-scripts'), 'tools/closure.js');

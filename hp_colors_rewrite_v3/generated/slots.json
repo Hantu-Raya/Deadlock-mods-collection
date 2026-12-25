@@ -1545,5 +1545,61 @@
     "setting": "statusScaleArcticBeam",
     "side": "shared",
     "type": "number"
+  },
+  {
+    "slot": 226,
+    "key": "enemyHpPositionX",
+    "setting": "hpPositionX",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 227,
+    "key": "allyHpPositionX",
+    "setting": "hpPositionX",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 228,
+    "key": "enemyHpPositionY",
+    "setting": "hpPositionY",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 229,
+    "key": "allyHpPositionY",
+    "setting": "hpPositionY",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 230,
+    "key": "objectivePositionX",
+    "setting": "objectivePositionX",
+    "side": "shared",
+    "type": "number"
+  },
+  {
+    "slot": 231,
+    "key": "objectivePositionY",
+    "setting": "objectivePositionY",
+    "side": "shared",
+    "type": "number"
+  },
+  {
+    "slot": 232,
+    "key": "neutralPositionX",
+    "setting": "neutralPositionX",
+    "side": "shared",
+    "type": "number"
+  },
+  {
+    "slot": 233,
+    "key": "neutralPositionY",
+    "setting": "neutralPositionY",
+    "side": "shared",
+    "type": "number"
   }
 ]

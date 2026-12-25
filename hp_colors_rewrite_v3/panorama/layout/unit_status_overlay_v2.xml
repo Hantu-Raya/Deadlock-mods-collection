@@ -40,6 +40,7 @@
 		</snippet>
 	</snippets>
 	<Panel class="WindowRoot" hittest="false">
+		<Panel id="HPColorsV3Stage" hittest="false">
 		<Label id="name" text="{s:name}" />
 		<Panel id="NeutralBounty">
 			<Panel id="TierContainer">
@@ -52,7 +53,6 @@
 		</Panel>
 		<CitadelStatusEffect id="StatusEffects" />
 		<Panel id="TargetableIndicator" />
-		<Panel id="HPColorsV3CanvasBounds" hittest="false" hittestchildren="false" />
 		<Panel id="HPColorsV3MotionFrame" hittest="false" hittestchildren="false">
 			<Panel id="HPColorsV3Readout" hittest="false" hittestchildren="false">
 				<Panel id="HPColorsV3ReadoutAnchor" hittest="false" hittestchildren="false">
@@ -131,6 +131,21 @@
 		<Panel id="HPColorsV3UnkillableAnchor" class="HPColorsV3StatusLabelAnchor" hittest="false" hittestchildren="false" />
 		<Panel id="UnkillableIndicator">
 			<Label text="#Citadel_Hud_Unkillable" />
+		</Panel>
+	</Panel>
+		<Panel id="HPColorsV3CanvasBounds" hittest="false" hittestchildren="false" />
+		<Panel id="HPColorsV3CanvasMarker" hittest="false" hittestchildren="false">
+			<Panel id="HPColorsV3Marker0" class="HPColorsV3MarkerBlock" hittest="false" />
+			<Panel id="HPColorsV3Marker1" class="HPColorsV3MarkerBlock" hittest="false" />
+			<Panel id="HPColorsV3Marker2" class="HPColorsV3MarkerBlock" hittest="false" />
+			<Panel id="HPColorsV3Marker3" class="HPColorsV3MarkerBlock" hittest="false" />
+			<Panel id="HPColorsV3Marker4" class="HPColorsV3MarkerBlock" hittest="false" />
+			<Panel id="HPColorsV3Marker5" class="HPColorsV3MarkerBlock" hittest="false" />
+			<Panel id="HPColorsV3Marker6" class="HPColorsV3MarkerBlock" hittest="false" />
+			<Panel id="HPColorsV3Marker7" class="HPColorsV3MarkerBlock" hittest="false" />
+			<Panel id="HPColorsV3Marker8" class="HPColorsV3MarkerBlock" hittest="false" />
+			<Panel id="HPColorsV3Marker9" class="HPColorsV3MarkerBlock" hittest="false" />
+			<Panel id="HPColorsV3Marker10" class="HPColorsV3MarkerBlock" hittest="false" />
 		</Panel>
 	</Panel>
 </root>

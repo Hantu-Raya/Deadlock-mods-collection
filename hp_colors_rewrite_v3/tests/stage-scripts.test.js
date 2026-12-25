@@ -83,3 +83,19 @@ test('release CLI rejects logging member aliases and bracket notation before the
     assert.throws(() => boot.harness.scheduler.runFor(2000), /Release invoked logging/);
   }
 });
+test('CLI --canvas-window turns the one renderer switch on, and refuses a tree without it', t => {
+  const dir = temporary(t), renderer = path.join(dir, 'hp_colors_v3_renderer.js');
+  const source = '$.edition = (function () { var CANVAS_WINDOW = false; return CANVAS_WINDOW; })();\n';
+  for (const [flags, expected] of [[[], false], [['--canvas-window'], true]]) {
+    fs.writeFileSync(renderer, source);
+    const result = spawnSync(process.execPath, [cli, dir, ...flags], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const { harness: h, context } = harness(false);
+    runInVm(fs.readFileSync(renderer, 'utf8'), context);
+    assert.equal(h.$.edition, expected);
+  }
+  fs.writeFileSync(renderer, '$.edition = 1;\n');
+  assert.notEqual(spawnSync(process.execPath, [cli, dir, '--canvas-window'], { encoding: 'utf8' }).status, 0);
+  fs.rmSync(renderer);
+  assert.notEqual(spawnSync(process.execPath, [cli, dir, '--canvas-window'], { encoding: 'utf8' }).status, 0);
+});

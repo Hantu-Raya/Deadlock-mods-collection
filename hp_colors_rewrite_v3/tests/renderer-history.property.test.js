@@ -10,7 +10,7 @@ const { seeded, publisher, randomSettings, randomClasses, randomFacts, applyFact
 
 const { net: world, config, controls, publish, change } = publisher();
 const OFTEN = ['barColorEnabled', 'barStyle', 'barVisible', 'pulseEnabled', 'hpTextVisible', 'nameVisible', 'barOffsetX', 'barOffsetY', 'neutralEnabled',
-  'objectiveEnabled', 'staminaColorEnabled', 'staminaShape', 'pickupTimersEnabled', 'levelsVisible', 'killBountyEnabled', 'ultimateTimerEnabled'];
+  'objectiveEnabled', 'staminaColorEnabled', 'staminaShape', 'pickupTimersEnabled', 'levelsVisible', 'killBountyEnabled', 'ultimateTimerEnabled', 'hpPositionX', 'hpPositionY'];
 const blank = v => v === undefined || v === null ? '' : String(v);
 
 // Everything the mod can change on one bar, with blank and released values folded together.
@@ -76,8 +76,8 @@ test('PROP world: after any history the bar equals a fresh bar with the final se
         applyFacts(fx, facts);
       } else if (op === 4) { // the engine replaces the status row, which a moved bar takes along
         settings = structuredClone(settings); settings.side.enemy.barOffsetX = settings.side.ally.barOffsetX = 1 + rng.int(30); publish(settings);
-        fx.h.contextPanel.FindChild('StatusEffects').DeleteAsync(0);
-        const row = new MockPanel('Panel', fx.h.contextPanel, 'StatusEffects');
+        fx.stage.FindChild('StatusEffects').DeleteAsync(0);
+        const row = new MockPanel('Panel', fx.stage, 'StatusEffects');
         new MockPanel('Panel', row, 'StatusEffectContainer');
         fx.parts.effects = row;
       } else if (op === 5) { // a restarted or reincluded renderer gets the current settings from the menu again

@@ -43,7 +43,7 @@ function layoutSheets() {
 function world(sheets = layoutSheets()) {
   const f = setup({ noTopBoot: true });
   f.top.includeScripts();
-  const row = f.r.FindChild('StatusEffects');
+  const row = f.r.FindChild('HPColorsV3Stage').FindChild('StatusEffects');
   row.HPColorsV3Sheets = sheets;
   const container = row.FindChildTraverse('StatusEffectContainer');
   const icon = name => { const p = new MockPanel('Panel', container, ''); p.AddClass('statusEffect'); p.AddClass(name); return p; };

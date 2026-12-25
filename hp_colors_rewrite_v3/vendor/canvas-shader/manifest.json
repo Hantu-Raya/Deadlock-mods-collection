@@ -1,0 +1,68 @@
+{
+  "regenerate": "python hp_colors_rewrite_v3/research/canvas-shader/canvas_shader.py export",
+  "clientVersion": 6961,
+  "build": {
+    "shader": "hpv3_canvas",
+    "markerBlocks": 11,
+    "quadGrowth": [
+      4.03,
+      3.02
+    ],
+    "sharpFilterMaxTexels": 2.0,
+    "shrink": true,
+    "platform": "DX11 pc_50"
+  },
+  "files": [
+    {
+      "path": "dev/panorama_world_panel_default.vmat_c",
+      "size": 4444,
+      "sha256": "e29d72d04b9fd9e3e52cd29cc4fc0074ef4b74baa43895816290270d2211875b"
+    },
+    {
+      "path": "shaders/vfx/hpv3_canvas.ini",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "shaders/vfx/hpv3_canvas_pc_50_features.vcs",
+      "size": 10258,
+      "sha256": "679aa978978f539c0221ff95f9a1d48b330f58c1f37ea24b7a653268675c1a30"
+    },
+    {
+      "path": "shaders/vfx/hpv3_canvas_pc_50_ps.vcs",
+      "size": 111828,
+      "sha256": "c1438883d36e723424927dcbaca252d0a9b74be82f78e6439b38223312c9eacd"
+    },
+    {
+      "path": "shaders/vfx/hpv3_canvas_pc_50_vs.vcs",
+      "size": 26310,
+      "sha256": "8150f239f3eceb833c52662ad57a3573448ea2a6e5ca50ba17de50f2d3a7eb45"
+    }
+  ],
+  "stock": [
+    {
+      "vpk": "citadel/pak01_dir.vpk",
+      "path": "dev/panorama_world_panel_default.vmat_c",
+      "size": 4428,
+      "sha256": "c210b6ccac9d822afca7b18cd6c5ce7dcda958f92b50c235f588cdb4f9e739c6"
+    },
+    {
+      "vpk": "citadel/shaders_pc_dir.vpk",
+      "path": "shaders/vfx/pbr_pc_50_features.vcs",
+      "size": 10258,
+      "sha256": "679aa978978f539c0221ff95f9a1d48b330f58c1f37ea24b7a653268675c1a30"
+    },
+    {
+      "vpk": "citadel/shaders_pc_dir.vpk",
+      "path": "shaders/vfx/pbr_pc_50_ps.vcs",
+      "size": 10949214,
+      "sha256": "f7142a089683a10aa064fad2df558e9e325638d0b598b73edd907d86b8182cc9"
+    },
+    {
+      "vpk": "citadel/shaders_pc_dir.vpk",
+      "path": "shaders/vfx/pbr_pc_50_vs.vcs",
+      "size": 909453,
+      "sha256": "efb9dc8b2354e122bdff4bbb172aba9d63b78ea542741969449272fc3863c69a"
+    }
+  ]
+}

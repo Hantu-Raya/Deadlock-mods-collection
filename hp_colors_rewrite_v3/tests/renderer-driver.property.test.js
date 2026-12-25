@@ -19,8 +19,10 @@ test('PROP geometry: unlaid samples keep the last placement and laid ones place 
     s.nameOffsetX = rng.pick([0, rng.int(201) - 100]); s.nameOffsetY = rng.pick([0, rng.int(41) - 20]);
     s.hpTextOffsetX = rng.int(61) - 30; s.hpTextOffsetY = rng.int(41) - 20; s.barOffsetX = rng.pick([0, rng.int(41) - 20]);
     s.hpTextVisible = true; s.nameSize = rng.pick([14, 18]); s.nameOutline = rng.pick([5, 7.5]);
-    const fx = fixture({ network: net }), size = { name: [50, 16], row: [28, 23] }, laid = { name: null, row: null };
+    const size = { name: [50, 16], row: [28, 23] }, laid = { name: null, row: null };
     const unlaid = { name: rng.chance(0.4), row: rng.chance(0.4), inner: false };
+    // The first paint follows the config at script load, so an unlaid panel is unlaid before the scripts run.
+    const fx = fixture({ network: net, prepare: parts => { for (const key of ['name', 'row']) if (unlaid[key]) parts[key].actuallayoutwidth = 0; } });
     const measure = () => {
       for (const key of ['name', 'row']) fx.measure(fx[key], unlaid[key] ? 0 : size[key][0], size[key][1]);
       fx.inner.actuallayoutwidth = unlaid.inner ? 0 : 138;

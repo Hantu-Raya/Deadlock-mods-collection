@@ -159,7 +159,8 @@ test('audit: measured boundary budgets remain bounded',t=>{
   // ticket 51's HP number format rows (enemy, ally) make 213 (964 measured); ticket 52's eight status effect size
   // rows make 221 (997 measured).
   // Perf pass: same-value class writes are cached, so syncAll no longer re-validates a panel to rewrite its class (997 -> 392 measured).
-  assert.ok(ops('syncAll').boundaryValidityCalls<=392);assert.ok(ops('syncAll').boundaryQueries<=1);
+  // Record v24: the two Whole HP position sliders (both sides) add 8 calls (392 -> 400 measured); the four unit ones add 8 more (408).
+  assert.ok(ops('syncAll').boundaryValidityCalls<=408);assert.ok(ops('syncAll').boundaryQueries<=1);
   assert.equal(ops('syncAll').jsCellVisits||0,0);assert.ok(ops('heroRouting').jsHeroNameReads<=10);
   assert.ok(ops('heroSearch').classWrites<=55);
   const panelCalls=['boundaryQueries','boundaryValidityCalls','parentReads','parentWrites','classReads','classWrites','styleReads','styleWrites','textReads','textWrites','layoutWidthReads','moveChildCalls'];

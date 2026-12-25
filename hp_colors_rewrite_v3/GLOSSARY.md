@@ -82,6 +82,16 @@ _Avoid_: Per-preset scope mode.
 
 **Relay**: The intermediary through which world bars ask the editor for configuration.
 
+**Whole HP position**: The two sliders that move a hero's bar, name, numbers and icons together.
+
+**Stage**: `#HPColorsV3Stage`, the owned panel holding the stock world root's children.
+
+**Canvas window**: The part of the logical plane the HP canvas shows, { s, x, y }, chosen from settings and side. Coordinates stay those of the stock 200 x 210 canvas.
+
+**Marker**: Ten small blocks at the bottom of the canvas that tell the window shader the scale and where to draw.
+
+**Window edition**: The DX11-only build with the window shader (`build.js --canvas-window`). The default edition has no shader.
+
 **Status-effect row**: The game's `#StatusEffects` row of effect icons (debuffs and pickups) at the top of a world bar's canvas. The renderer moves the whole row with the bar and pickup offsets; icons keep their native size and place in it.
 _Avoid_: Pickup row, buff row.
 

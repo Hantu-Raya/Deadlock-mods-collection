@@ -202,7 +202,9 @@ function loadLayout(relative, options = {}) {
       // Variant lanes load scripts from several roots; null means the caller supplies it.
       const file = options.resolveScript ? options.resolveScript(relativePath) : path.join(layoutRoot, relativePath);
       if (file === null) continue;
-      runInVm(fs.readFileSync(file, 'utf8'), context, relativePath);
+      const source = fs.readFileSync(file, 'utf8');
+      // Tests may load a build variant of a script (the window edition switches one constant).
+      runInVm(options.transformScript ? options.transformScript(relativePath, source) : source, context, relativePath);
     }
   }
   function onload() {

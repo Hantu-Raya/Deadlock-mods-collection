@@ -26,7 +26,7 @@ const VARIANTS = VARIANT_NAMES;
 // Folders no cycle or test selection cares about (docs, scratch, build output): tools/dev.js reads the same list.
 const NON_SOURCE_DIRS = Object.freeze(['docs', 'issues', 'research', '.build', '.tmp']);
 // tools/lib files generate.js does not read (build and test tooling): every other tools/lib/*.js feeds the generator.
-const BUILD_TOOL_LIBS = Object.freeze(['projects', 'showrank-carrier', 'cli', 'tap', 'run']);
+const BUILD_TOOL_LIBS = Object.freeze(['projects', 'showrank-carrier', 'canvas-shader', 'cli', 'tap', 'run']);
 // tools/-relative generator inputs as a regex source (anchor it yourself): generate.js, menu-layout.js, tools/lib/*.js less the build tools.
 const GENERATOR_MODULE = 'tools\\/(?:generate|menu-layout|lib\\/(?!(?:' + BUILD_TOOL_LIBS.join('|') + ')\\.js$)[^/]+)\\.js$';
 // The lane folders as one regex alternative: a repo-relative path starts with one of them.

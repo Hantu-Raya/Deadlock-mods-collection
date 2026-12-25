@@ -121,10 +121,7 @@ function patchOverlay(stock) {
   overlay = patchStock(overlay, '<Panel id="InfoHealthContainer">',
     '<Panel id="InfoHealthContainer">\n\t\t\t\t<Panel id="HPColorsV3Level" hittest="false" hittestchildren="false">\n' +
     '\t\t\t\t\t<Label id="unit_level_label" text="{i:player_level}" hittest="false" />\n\t\t\t\t</Panel>');
-  // SHOW BOUNDS (ticket 22, v2 HPV2CanvasBounds): a collapsed full-canvas rim outside the motion
-  // frame, so it never shakes; one owned root class shows it.
   overlay = patchStock(overlay, '<Panel id="UnitStatus" hittest="false">',
-    '<Panel id="HPColorsV3CanvasBounds" hittest="false" hittestchildren="false" />\n\t\t' +
     '<Panel id="HPColorsV3MotionFrame" hittest="false" hittestchildren="false">\n' +
     worldMarkup(3, OVERLAY_PARTS.readout, false) + '\t\t</Panel>\n\t\t<Panel id="UnitStatus" hittest="false">');
   // OLD grid order (OVERLAY_PARTS.pipLayers). Boxes are created on first OLD use.
@@ -144,7 +141,23 @@ function patchOverlay(stock) {
   // renderer's root class shows it; drawn above the bar and name, below the CRITICAL/ASSASSINATE/UNKILLABLE tags.
   overlay = patchStock(overlay, '<Panel id="HPColorsV3CriticalAnchor"',
     worldMarkup(2, OVERLAY_PARTS.bounty) + '\t\t<Panel id="HPColorsV3CriticalAnchor"');
-  return overlay;
+  return stagePanels(overlay);
+}
+
+// Canvas window: the stock root's children move into one owned stage (the window and the whole-HP position move it).
+// Outside it, drawn on top: the SHOW BOUNDS rim (the canvas itself) and, last, the marker the window shader reads.
+const MARKER_BLOCKS = 11;
+function stagePanels(overlay) {
+  const rootOpen = '<Panel class="WindowRoot" hittest="false">';
+  const staged = patchStock(overlay, rootOpen, rootOpen + '\n\t\t<Panel id="HPColorsV3Stage" hittest="false">');
+  const end = /<\/Panel>\s*<\/root>\s*$/.exec(staged);
+  if (!end) throw new Error('Stock layout patch anchor missing: the closing tag of .WindowRoot before </root>');
+  const blocks = Array.from({ length: MARKER_BLOCKS }, (_, i) =>
+    '\t\t\t<Panel id="HPColorsV3Marker' + i + '" class="HPColorsV3MarkerBlock" hittest="false" />\n').join('');
+  return staged.slice(0, end.index) + '</Panel>\n' +
+    '\t\t<Panel id="HPColorsV3CanvasBounds" hittest="false" hittestchildren="false" />\n' +
+    '\t\t<Panel id="HPColorsV3CanvasMarker" hittest="false" hittestchildren="false">\n' + blocks + '\t\t</Panel>\n\t' +
+    staged.slice(end.index);
 }
 
 // The ShowRank lane (hp_colors_rewrite_v3_showrank PIECES.notificationAnchor/averageAnchor) anchors inside this stock

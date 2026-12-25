@@ -75,6 +75,25 @@ The v3 suite takes about two minutes. A staged build runs it and records a pass 
 
 Record each pak with `vpk-check.js hash`, and prove a feature reached it with `vpk-check.js has`.
 
+### Window edition
+
+`node hp_colors_rewrite_v3/tools/build.js --project v3 --skip-deploy --canvas-window` builds `.build/release-window/pak02_dir.vpk`, beside the default pak. It adds the private shader and material of `vendor/canvas-shader/` (their stock inputs are compared first) and switches the renderer's `CANVAS_WINDOW` constant on; after the normal suite it runs `tests/canvas-window.test.js` on the re-staged scripts.
+
+**DX11 only: under `-vulkan` this pak shows no HP bars.** The default pak has no shader and no material.
+
+**GPU cost** (measured 2026-12-25 on an RX 9070, extra ms per frame against stock, 12 overlays):
+
+| Resolution | Default settings | Moved HP | 316 bar | Largest scale |
+| --- | --- | --- | --- | --- |
+| 1080p | +0.07 | +0.11 | +0.11 | not listed |
+| 4K | +0.15 | +0.22 | +0.45 | +0.79 |
+
+No weak graphics card was measured.
+
+**Screen edge:** culling still follows the stock quad, so a moved HP vanishes early there.
+
+Only a live test can prove it: the marker decodes and the shader draws the window; default settings look as before; parts past the stock canvas are drawn (position sliders in eight directions, bar width 316, long name); `actualxoffset` includes a frame's padding (a moved, scaled bar keeps its place); neutral and boss bars with a moved HP number keep the game's layout; more than six status icons shrink into the width of six (and six or fewer look as before); level and ultimate badges stay drawn at the ends of their offsets; no frame at an old place when a unit appears, dies or the overlay is reused; the shake is not cut; culling at the screen edges; frame time.
+
 ## Install
 
 The user has standing approval for installing v3 after a successful build (root [AGENTS.md](../../AGENTS.md)). Launching or benchmarking the game still needs consent.

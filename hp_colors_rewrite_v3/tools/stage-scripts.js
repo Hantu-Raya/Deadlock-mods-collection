@@ -19,6 +19,15 @@ const { minifyAll } = require('../../tools/closure');
 //    (message magics, codes) survive. The build then runs the full VM suite on this output.
 const PANORAMA_GLOBALS = ['$', 'GameUI', 'Game', 'GameEvents', 'Players', 'Entities', 'Abilities', 'Items', 'Buffs'];
 
+// The window edition's one switch: the renderer's build-time constant (docs/BUILD.md "Window edition").
+const CANVAS_WINDOW_SCRIPT = 'hp_colors_v3_renderer.js';
+const CANVAS_WINDOW_OFF = 'var CANVAS_WINDOW = false;';
+
+function enableCanvasWindow(text) {
+  if (text.split(CANVAS_WINDOW_OFF).length !== 2) throw new Error('Canvas window switch missing or ambiguous: ' + CANVAS_WINDOW_OFF);
+  return text.replace(CANVAS_WINDOW_OFF, 'var CANVAS_WINDOW = true;');
+}
+
 function closureExterns(text) {
   const names = new Set(text.match(/[A-Za-z_$][A-Za-z0-9_$]*/g) || []);
   return '/** @externs */\n' + PANORAMA_GLOBALS.map(name => 'var ' + name + ';').join('\n') + '\n' +
@@ -90,9 +99,13 @@ async function minifyStage(root, scripts) {
 }
 
 async function main(args) {
-  const flag = args[1];
-  if (!args[0] || args.length > 2 || (flag && flag !== '--debug' && flag !== '--minify')) throw new Error('Usage: stage-scripts.js <staged-script-directory> [--debug|--minify]');
-  const root = path.resolve(args[0]);
+  const canvasWindow = args.includes('--canvas-window');
+  const rest = args.filter(arg => arg !== '--canvas-window');
+  const flag = rest[1];
+  if (!rest[0] || rest.length > 2 || (flag && flag !== '--debug' && flag !== '--minify')) {
+    throw new Error('Usage: stage-scripts.js <staged-script-directory> [--debug|--minify] [--canvas-window]');
+  }
+  const root = path.resolve(rest[0]);
   const debug = flag === '--debug';
   const files = [];
   function walk(dir) {
@@ -103,6 +116,9 @@ async function main(args) {
     }
   }
   walk(root);
+  if (canvasWindow && !files.some(file => path.basename(file) === CANVAS_WINDOW_SCRIPT)) {
+    throw new Error('--canvas-window needs ' + CANVAS_WINDOW_SCRIPT + ' under ' + root);
+  }
   // Validate every candidate first: a malformed marker must not leave a partly transformed stage.
   const transformed = files.map(file => {
     const relative = path.relative(root, file).replace(/\\/g, '/');
@@ -121,8 +137,9 @@ async function main(args) {
     if (!debug && /(?:\$\s*(?:\.\s*(?:Msg|Warning)\b|\[\s*(["'])(?:Msg|Warning)\1\s*\])|console\s*(?:\.\s*(?:log|warn|error)\b|\[\s*(["'])(?:log|warn|error)\2\s*\]))/.test(text)) {
       throw new Error('Release logging call found in ' + relative);
     }
-    new vm.Script(text, { filename: relative });
-    return { file, text };
+    const staged = canvasWindow && path.basename(file) === CANVAS_WINDOW_SCRIPT ? enableCanvasWindow(text) : text;
+    new vm.Script(staged, { filename: relative });
+    return { file, text: staged };
   });
   for (const { file, text } of transformed) fs.writeFileSync(file, text, 'utf8');
   let before = 0, after = 0;
@@ -130,4 +147,5 @@ async function main(args) {
   console.log('HPV3 stage scripts: ' + files.length + ' transformed (' + (debug ? 'debug' : 'release') + ')' +
     (flag === '--minify' ? '; Closure ADVANCED ' + before + ' -> ' + after + ' bytes' : ''));
 }
-main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });
+module.exports = { enableCanvasWindow };
+if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });

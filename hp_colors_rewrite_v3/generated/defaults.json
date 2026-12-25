@@ -12,6 +12,8 @@
       "barShieldColor": "#FFFFFF",
       "barArmorColor": "#C7A674",
       "barDeferredColor": "#E87F3D",
+      "hpPositionX": 0,
+      "hpPositionY": 0,
       "barVisible": true,
       "barWidth": 116.92,
       "barHeight": 14.4,
@@ -94,6 +96,8 @@
       "barShieldColor": "#FFFFFF",
       "barArmorColor": "#C7A674",
       "barDeferredColor": "#E87F3D",
+      "hpPositionX": 0,
+      "hpPositionY": 0,
       "barVisible": true,
       "barWidth": 116.92,
       "barHeight": 14.4,
@@ -161,6 +165,8 @@
     "objectiveHpOffsetX": 0,
     "objectiveHpOffsetY": 0,
     "objectiveHpTilt": -3,
+    "objectivePositionX": 0,
+    "objectivePositionY": 0,
     "lowThreshold": 25,
     "highThreshold": 65,
     "teamAmberColor": "#E7B659",
@@ -226,6 +232,8 @@
     "neutralHpPositionEnabled": false,
     "neutralHpOffsetX": 0,
     "neutralHpOffsetY": 0,
-    "neutralHpTilt": -3
+    "neutralHpTilt": -3,
+    "neutralPositionX": 0,
+    "neutralPositionY": 0
   }
 }
