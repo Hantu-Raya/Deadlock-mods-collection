@@ -4,6 +4,7 @@ Player-facing notes, newest first. The version is `settings/record.json` `releas
 
 ## Next release (in development)
 
+- Rebuilt for Deadlock 6959.
 - **Removed:** HP Colors v2 saves are no longer brought over. Pasting a v2 code (HPCR2 or HPCRP1) shows "This is an HP Colors v2 code; v3 cannot read it." Codes from the web preset builder are v2 codes, so they no longer import.
 
 ## 3.7.4 (2026-12-23)

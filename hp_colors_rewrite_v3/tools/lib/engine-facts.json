@@ -1,14 +1,14 @@
 {
   "build": {
-    "clientVersion": 6942,
-    "sourceRevision": "11364592",
-    "versionDate": "Dec 22 2026",
+    "clientVersion": 6959,
+    "sourceRevision": "11367892",
+    "versionDate": "Dec 24 2026",
     "install": "F:/SteamLibrary/steamapps/common/Deadlock",
-    "extractedBy": "hp_colors_rewrite_v3/tools/research/extract.py + dllx.py (Python 3, pefile, numpy, capstone); 6871, 6889, 6905 and 6942: every recorded name re-found in that build's panorama.dll/client.dll/panoramauiclient.dll strings (extract.py), registration tables not re-disassembled; 6905 dropped the three Corrupted Item Shop events, and the panel type name DualSlider is no longer a string in 6905 while its lowervalue/uppervalue properties still are (client.dll, panoramauiclient.dll); 6942 dropped the panel methods WriteCompositionLayerJPEG and WriteCompositionLayerPNG",
+    "extractedBy": "hp_colors_rewrite_v3/tools/research/extract.py + dllx.py (Python 3, pefile, numpy, capstone); 6871, 6889, 6905, 6942 and 6959: every recorded name re-found in that build's panorama.dll/client.dll/panoramauiclient.dll strings (extract.py), registration tables not re-disassembled; 6905 dropped the three Corrupted Item Shop events, and the panel type name DualSlider is no longer a string in 6905 while its lowervalue/uppervalue properties still are (client.dll, panoramauiclient.dll); 6942 dropped the panel methods WriteCompositionLayerJPEG and WriteCompositionLayerPNG",
     "report": "hp_colors_rewrite_v3/research/dll-tooling-findings.md",
     "sha256": {
-      "panorama.dll": "88c486b15b24780891821abd8349888ff75dbb98065221801f7ca8b4cd3e1af1",
-      "client.dll": "6e6ebc465ca36057ff7e45504c7c263bcd7447b9cf26903c5df4b2f4900d09ec"
+      "panorama.dll": "50283fba567de5032719c4138cbff27d77dbe98298651c9c29392ad42da73383",
+      "client.dll": "8e218d0fcb78c2d56eb684cec53d4cc6938417797e8960dd80f8a8c443660583"
     }
   },
   "css": {

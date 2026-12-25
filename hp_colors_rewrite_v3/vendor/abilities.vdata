@@ -25697,7 +25697,7 @@
 		]
 		m_bStartTrained = true
 		m_eAbilityType = "EAbilityType_Signature"
-		m_bitsInterruptingStates = "MODIFIER_STATE_STUNNED | MODIFIER_STATE_IS_ASLEEP"
+		m_bitsInterruptingStates = "MODIFIER_STATE_STUNNED | MODIFIER_STATE_IS_ASLEEP | MODIFIER_STATE_COMMAND_RESTRICTED"
 		m_eAbilityTargetingLocation = "CITADEL_ABILITY_TARGETING_LOCATION_UNIT"
 		m_eAbilityTargetingShape = "CITADEL_ABILITY_TARGETING_SHAPE_CIRCLE"
 		m_eAbilityActivation = "CITADEL_ABILITY_ACTIVATION_INSTANT_CAST"
@@ -258867,7 +258867,7 @@
 	}
 	upgrade_hand_warmers = 
 	{
-		_class = "citadel_item"
+		_class = "upgrade_hand_warmers"
 		m_mapAbilityProperties = 
 		{
 			AbilityCooldown = 
@@ -259049,6 +259049,7 @@
 		m_eItemSlotType = "EItemSlotType_WeaponMod"
 		m_iItemTier = "EModTier_1"
 		m_eChristmasBrokerTier = "EModTier_1"
+		m_AbilityBehaviorsBits = "CITADEL_ABILITY_BEHAVIOR_REQUIRE_PREDICTION"
 		m_strAbilityImage = panorama:"file://{images}/items/seasonal/christmas/hand_warmers.psd"
 		m_strShopIconLarge = panorama:"file://{images}/items/seasonal/christmas/hand_warmers.psd"
 		m_strCSSClass = "handWarmers"
@@ -259638,6 +259639,7 @@
 			{
 				_class = "modifier_stocking_stuffer"
 				_my_subclass_name = "modifier_stocking_stuffer"
+				m_sLocalizationName = "modifier_stocking_stuffer"
 				m_vecAutoRegisterModifierValueFromAbilityPropertyName = 
 				[
 					"BonusClipSizePercent",
@@ -262661,6 +262663,7 @@
 				m_CrackParticle = resource_name:"particles/event/christmas/upgrades/nutcracker_proc.vpcf"
 				m_strCrackSound = soundevent:"Mods.Nutcracker.Crack"
 				m_strCrackVictimSound = soundevent:"Mods.Nutcracker.Crack.Victim"
+				m_flLingeringDamageGap = 1.5
 				m_bCanProcByOtherObjects = true
 				m_nAbilityTargetTypes = "CITADEL_UNIT_TARGET_ALL_ENEMY"
 				m_vecProcDamageTypes = 
@@ -263165,7 +263168,7 @@
 		m_eGiftTier = "EModTier_3"
 		m_eReturnGiftTier = "EModTier_3"
 		m_flSantaCheckInterval = 1.0
-		m_flBotGiftDelay = 60.0
+		m_flBotGiftDelay = 20.0
 		m_flDebtAnnouncementDuration = 7.0
 		m_DeliveryParticle = resource_name:"particles/event/christmas/christmas_letter_to_santa_buff.vpcf"
 		m_strDebtSound = soundevent:"Mods.Secret.Santa.Debt"
@@ -265446,6 +265449,7 @@
 				m_flZoneNavSearchDistance = 2000.0
 				m_flMaxHidingSpeed = 40.0
 				m_flPresentDropDistance = 60.0
+				m_flTunnelEntranceDistance = 315.0
 				m_flGroundSearchDistance = 2000.0
 				m_flTakenPresentRemoveDelay = 1.0
 				m_flReadyHighlightDuration = 14.0
@@ -268449,7 +268453,7 @@
 				_class = "modifier_ugly_sweater_taunted"
 				_my_subclass_name = "modifier_ugly_sweater_taunted"
 				m_sLocalizationName = "modifier_ugly_sweater_taunted"
-				m_nEnabledStateMask = "MODIFIER_STATE_SHOOTING_FORCED_ON | MODIFIER_STATE_IMMOBILIZED | MODIFIER_STATE_MOVEMENT_INPUT_DISABLED | MODIFIER_STATE_SILENCED | MODIFIER_STATE_MUTED | MODIFIER_STATE_MELEE_DISABLED_DEBUFF | MODIFIER_STATE_DASH_DISABLED_DEBUFF | MODIFIER_STATE_JUMP_DISABLED | MODIFIER_STATE_AIR_JUMPS_DISABLED | MODIFIER_STATE_SLIDING_DISABLED | MODIFIER_STATE_MANTLE_DISABLED | MODIFIER_STATE_ZIPLINE_DISABLED"
+				m_nEnabledStateMask = "MODIFIER_STATE_SHOOTING_FORCED_ON | MODIFIER_STATE_MANUAL_RELOAD_DISABLED | MODIFIER_STATE_IMMOBILIZED | MODIFIER_STATE_MOVEMENT_INPUT_DISABLED | MODIFIER_STATE_SILENCED | MODIFIER_STATE_MUTED | MODIFIER_STATE_MELEE_DISABLED_DEBUFF | MODIFIER_STATE_DASH_DISABLED_DEBUFF | MODIFIER_STATE_JUMP_DISABLED | MODIFIER_STATE_AIR_JUMPS_DISABLED | MODIFIER_STATE_SLIDING_DISABLED | MODIFIER_STATE_MANTLE_DISABLED | MODIFIER_STATE_ZIPLINE_DISABLED"
 				m_sStartSound = soundevent:"Mods.Ugly.Sweater.Taunted"
 				m_strSmallIconCssClass = "fixated"
 				m_strHudMessageText = ""
@@ -274154,6 +274158,7 @@
 		[
 			"ability_fencer_riposte",
 			"citadel_ability_projectmind",
+			"mirage_sand_phantom",
 		]
 		m_strCSSClass = "ghostOfChristmasPresent"
 		m_strAbilityImage = panorama:"file://{images}/items/seasonal/christmas/ghost_of_christmas_present.psd"
@@ -275957,10 +275962,14 @@
 				_my_subclass_name = "modifier_peppermint_proc"
 				m_bIsHidden = true
 				m_bShouldApplyAbilityCooldown = true
+				m_nInvalidatingDamageFlags = ""
 				m_nAbilityTargetTypes = "CITADEL_UNIT_TARGET_HERO_ENEMY"
 				m_vecProcDamageTypes = 
 				[
 					"CITADEL_DAMAGETYPE_ABILITY",
+					"CITADEL_DAMAGETYPE_BULLET",
+					"CITADEL_DAMAGETYPE_MELEE",
+					"CITADEL_DAMAGETYPE_PURE",
 				]
 				m_StaminaStolenModifier = subclass:
 				{
@@ -289742,7 +289751,7 @@
 				_my_subclass_name = "projectile_primary"
 				m_nTargetTypes = "CITADEL_UNIT_TARGET_HERO_FRIENDLY | CITADEL_UNIT_TARGET_TROOPER_FRIENDLY | CITADEL_UNIT_TARGET_NEUTRAL | CITADEL_UNIT_TARGET_BOSS"
 				m_flGravityScale = 0.0
-				m_nBehaviors = ""
+				m_nBehaviors = "PBF_TouchAllEntitiesEachTick"
 				m_particle = resource_name:"particles/abilities/familiar/familiar_tag_along_projectile.vpcf"
 				m_flSpeed = 1100.0
 				m_flUpSpeed = 900.0

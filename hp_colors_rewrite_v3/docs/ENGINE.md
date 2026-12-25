@@ -1,6 +1,6 @@
 # Deadlock engine evidence
 
-Evidence is scoped to the named build and observation. **Live** means observed in the game; **RE** means static binary inspection; **VM** means a synthetic regression or inherited engine assumption, not native verification. The current source pin is ClientVersion **6942** ([pin](../game-data-pin.json)). Check [LIVE-VERIFIED](LIVE-VERIFIED.md) before claiming native acceptance. `.scratch/...` paths name evidence that has been deleted; they are kept as records. v2 sources cited here are in git tag `deprecated-mods-20261223` under `hp_colors_rewrite_v2/`.
+Evidence is scoped to the named build and observation. **Live** means observed in the game; **RE** means static binary inspection; **VM** means a synthetic regression or inherited engine assumption, not native verification. The current source pin is ClientVersion **6959** ([pin](../game-data-pin.json)). Check [LIVE-VERIFIED](LIVE-VERIFIED.md) before claiming native acceptance. `.scratch/...` paths name evidence that has been deleted; they are kept as records. v2 sources cited here are in git tag `deprecated-mods-20261223` under `hp_colors_rewrite_v2/`.
 
 ## World healthbars
 
