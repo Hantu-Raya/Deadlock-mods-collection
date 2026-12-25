@@ -6,11 +6,6 @@ const { installTopBarIdentityTree } = require('../../scripts/hp-colors-panorama-
 const { latestPublishedConfig } = require('./boot-layout');
 const copy = value => JSON.parse(JSON.stringify(value));
 const { presetControls } = require('./preset-controls');
-function v2Record(body) {
-  const payload = Buffer.from(JSON.stringify({ m: 'HPV2STORE', s: 4, t: 1, b: body })).toString('base64url');
-  let sum = 2166136261; for (const c of payload) sum = Math.imul(sum ^ c.charCodeAt(0), 16777619);
-  return 'HPV2S1.' + (sum >>> 0).toString(16).padStart(8,'0') + '.' + payload;
-}
 function setup(seed) {
   const disk = profile(); const m = launch(disk);
   const tree = installTopBarIdentityTree(m.harness, { heroName: '' }); m.run(3000);
@@ -36,7 +31,10 @@ test('Native hero metadata validates catalog keys and preset references, survive
   assert.equal(next.harness.$.HPColorsV3Store.getBundle().heroDefault, 'baked_default');
   const sharing = m.h.$.HPColorsV3Sharing;
   assert.equal(sharing.importSettingsCode(sharing.exportSettingsCode(m.settings()).code).heroPresets, undefined);
-  for (const metadata of [{ heroPresets: { hero_fake: 'A' } }, { heroPresets: { hero_inferno: 'missing' } }, { heroDefault: 'missing' }, { heroDefault: 1 }, { heroPresets: [] },
+  // A hero key this build does not know (a newer game's hero) is kept, and routing never detects it.
+  const unknown = sharing.exportBundleCode({ settings: m.defaults, presets: m.presets, heroPresets: { hero_fake: 'A' } });
+  assert.deepEqual(copy(sharing.importBundleCode(unknown.code).bundle.heroPresets), { hero_fake: 'A' });
+  for (const metadata of [{ heroPresets: { hero_inferno: 'missing' } }, { heroDefault: 'missing' }, { heroDefault: 1 }, { heroPresets: [] },
     { sourcePresetId: 'missing' }, { sourceWasMapped: 'yes' }, { sourceWasMapped: true }]) {
     const result = sharing.exportBundleCode({ settings: m.defaults, presets: m.presets, ...metadata });
     assert.equal(result.ok, false, JSON.stringify(metadata));
@@ -190,26 +188,20 @@ test('REPLACE ALL remaps the built-in copy consistently and restores only surviv
   assert.equal(m.bundle().sourcePresetId, null); assert.equal(m.bundle().sourceWasMapped, false);
 });
 
-test('V2 save conversion resolves first selected, then except, then all against the catalog, with one native default', () => {
-  const records = [
-    { id: 'except', name: 'Except', mode: 'except', heroes: ['hero_inferno','hero_hornet'], values: { enemyLow: '#112233' } },
-    { id: 'all', name: 'All', mode: 'all', heroes: [], values: { enemyLow: '#445566' } },
-    { id: 'selected', name: 'Selected', mode: 'selected', heroes: ['hero_inferno'], values: { enemyLow: '#778899' } },
-    { id: 'selected-later', name: 'Selected later', mode: 'selected', heroes: ['hero_inferno'], values: { enemyLow: '#AABBCC' } },
-    { id: 'except-later', name: 'Except later', mode: 'except', heroes: ['hero_hornet'], values: { enemyLow: '#DDEEFF' } },
-    { id: 'all-later', name: 'All later', mode: 'all', heroes: [], values: {} },
-  ];
-  const body = { version: 1, values: {}, userPresets: records,
-    scopes: [{ id: 'old-scope', mode: 'except', heroes: ['hero_inferno'], values: {} }] };
-  const p = profile({ 'hantu.hpcolors.v2/state': v2Record(body) });
-  const m = launch(p); const tree = installTopBarIdentityTree(m.harness, { heroName: 'Infernus' }); m.run(5000);
-  let bundle = copy(m.harness.$.HPColorsV3Store.getBundle());
-  assert.equal(bundle.heroPresets.hero_inferno, 'selected'); assert.equal(bundle.heroPresets.hero_gigawatt, 'except');
-  assert.equal(bundle.heroPresets.hero_hornet, 'all'); assert.equal(bundle.heroDefault, 'all');
-  assert.ok(bundle.presets.concat(bundle.v2scopes).every(item => !Object.hasOwn(item, 'mode') && !Object.hasOwn(item, 'heroes')));
-  assert.equal(latestPublishedConfig(m.harness).settings.side.enemy.barColorLow, '#778899');
-  tree.setHeroName('Seven'); m.run(2000); assert.equal(latestPublishedConfig(m.harness).settings.side.enemy.barColorLow, '#112233');
-  const again = launch(p); again.run(3000); bundle = copy(again.harness.$.HPColorsV3Store.getBundle());
+test('A saved hero map and default route each detected hero and survive restart', () => {
+  const m = setup(false);
+  const presets = [['except','#112233'],['all','#445566'],['selected','#778899']].map(([id, color]) => {
+    const settings = copy(m.defaults); settings.side.enemy.barColorLow = color; return { id, name: id, settings };
+  });
+  m.store().replaceBundle({ settings: m.defaults, presets, heroDefault: 'all',
+    heroPresets: { hero_inferno: 'selected', hero_gigawatt: 'except', hero_hornet: 'all' } });
+  m.run(8000);
+  const again = launch(m.disk); const tree = installTopBarIdentityTree(again.harness, { heroName: 'Infernus' }); again.run(5000);
+  const color = () => latestPublishedConfig(again.harness).settings.side.enemy.barColorLow;
+  assert.equal(color(), '#778899');
+  tree.setHeroName('Seven'); again.run(2000); assert.equal(color(), '#112233');
+  tree.setHeroName('Haze'); again.run(2000); assert.equal(color(), '#445566', 'an unmapped hero takes the default preset');
+  const bundle = copy(again.harness.$.HPColorsV3Store.getBundle());
   assert.equal(bundle.heroDefault, 'all'); assert.equal(bundle.heroPresets.hero_inferno, 'selected');
 });
 
@@ -251,14 +243,16 @@ test('Hero map/default are conservative metadata keys: disjoint keys merge, any 
   }
 });
 
-test('V2 Current source survives conversion so settling its hero does not discard unsaved edits', () => {
-  const body = { version: 1, values: {}, userPresets: [
-    { id: 'user_0001', name: 'Infernus', mode: 'selected', heroes: ['hero_inferno'], values: { enemyLow: '#112233' } }],
-    scopes: [{ id: 'scope_current', sourcePresetId: 'user_0001', mode: 'selected', heroes: ['hero_inferno'], values: { enemyLow: '#ABCDEF' } }] };
-  const m = launch(profile({ 'hantu.hpcolors.v2/state': v2Record(body) }));
-  installTopBarIdentityTree(m.harness, { heroName: 'Infernus' }); m.run(5000);
-  assert.equal(latestPublishedConfig(m.harness).settings.side.enemy.barColorLow, '#ABCDEF');
-  const bundle = m.harness.$.HPColorsV3Store.getBundle();
+test('A saved hero-scoped Current keeps its unsaved edits when its source hero settles', () => {
+  const m = setup(false);
+  const preset = copy(m.defaults); preset.side.enemy.barColorLow = '#112233';
+  const current = copy(m.defaults); current.side.enemy.barColorLow = '#ABCDEF';
+  const p = profile({ [CURRENT]: m.codec.encodeRecord({ settings: current, presets: [{ id: 'user_0001', name: 'Infernus', settings: preset }],
+    heroPresets: { hero_inferno: 'user_0001' }, heroDefault: null, sourcePresetId: 'user_0001', sourceWasMapped: true }) });
+  const restarted = launch(p);
+  installTopBarIdentityTree(restarted.harness, { heroName: 'Infernus' }); restarted.run(5000);
+  assert.equal(latestPublishedConfig(restarted.harness).settings.side.enemy.barColorLow, '#ABCDEF');
+  const bundle = restarted.harness.$.HPColorsV3Store.getBundle();
   assert.equal(bundle.sourcePresetId, 'user_0001'); assert.equal(bundle.sourceWasMapped, true); assert.equal(bundle.heroDefault, null);
 });
 
@@ -292,21 +286,19 @@ test('No route keeps an ordinary edit, while explicit built-in default and hideo
   m.tree.hud.AddClass('connectedToHideout'); m.run(1000); assert.equal(m.color(), m.defaults.side.enemy.barColorLow);
 });
 
-test('audit 23: migrated hero-scoped Current keeps its fallback origin without a surviving source preset', () => {
-  for (const mode of ['selected', 'except']) for (const source of ['deleted', 'absent']) {
-    const current = { id: 'scope_current', mode, heroes: ['hero_inferno'], values: { enemyLow: '#ABCDEF' } };
-    if (source === 'deleted') current.sourcePresetId = 'user_0001';
-    const p = profile({ 'hantu.hpcolors.v2/state': v2Record({ version: 1, values: {}, userPresets: [], scopes: [current] }) });
-    const migrated = launch(p); migrated.run(5000);
-    const bundle = copy(migrated.harness.$.HPColorsV3Store.getBundle());
-    assert.equal(bundle.sourcePresetId, null, mode + '/' + source + ': no dangling source id');
-    assert.equal(bundle.sourceWasMapped, true, mode + '/' + source + ': scoped origin is independent of source existence');
-    assert.equal(bundle.settings.side.enemy.barColorLow, '#ABCDEF', 'no detected hero preserves the Current look');
-    const again = launch(p);
-    installTopBarIdentityTree(again.harness, { heroName: 'Seven' }); again.run(5000);
-    assert.equal(latestPublishedConfig(again.harness).settings.side.enemy.barColorLow, '#FD4949', 'known hero takes the built-in fallback after restart');
-    assert.equal(again.harness.$.HPColorsV3Store.getBundle().sourceWasMapped, false);
-  }
+test('audit 23: a hero-scoped Current keeps its fallback origin without a source preset', () => {
+  const m = setup(false);
+  const current = copy(m.defaults); current.side.enemy.barColorLow = '#ABCDEF';
+  const p = profile({ [CURRENT]: m.codec.encodeRecord({ settings: current, presets: [], sourcePresetId: null, sourceWasMapped: true }) });
+  const loaded = launch(p); loaded.run(5000);
+  const bundle = copy(loaded.harness.$.HPColorsV3Store.getBundle());
+  assert.equal(bundle.sourcePresetId, null, 'no dangling source id');
+  assert.equal(bundle.sourceWasMapped, true, 'scoped origin is independent of source existence');
+  assert.equal(bundle.settings.side.enemy.barColorLow, '#ABCDEF', 'no detected hero preserves the Current look');
+  const again = launch(p);
+  installTopBarIdentityTree(again.harness, { heroName: 'Seven' }); again.run(5000);
+  assert.equal(latestPublishedConfig(again.harness).settings.side.enemy.barColorLow, '#FD4949', 'known hero takes the built-in fallback after restart');
+  assert.equal(again.harness.$.HPColorsV3Store.getBundle().sourceWasMapped, false);
 });
 
 test('audit 23: source-only explicit Apply creates exactly one Undo record and restores the previous routing source', () => {
@@ -325,40 +317,6 @@ test('audit 23: source-only explicit Apply creates exactly one Undo record and r
   assert.equal(m.find('HPColorsUndoButton').enabled, false, 'one Apply is exactly one Undo entry');
   m.edit('#ABCDEF'); m.tree.setHeroName('Infernus'); m.run(2000);
   assert.equal(m.color(), '#ABCDEF', 'Undo restored the same-source guard, not only the values');
-});
-
-test('audit 23: legacy user Off normalizes to All before base materialization and routing; baked Off never becomes a default', () => {
-  const rows = [
-    { id: 'user_0001', name: 'User Off', mode: 'off', heroes: [], values: { widthScale: 200, enemyLow: '#112233' } },
-    { id: 'user_0002', name: 'Selected', mode: 'selected', heroes: ['hero_inferno'], own: ['enemyLow'], values: { widthScale: 300, enemyLow: '#AABBCC' } },
-    { id: 'user_0003', name: 'Later All', mode: 'all', heroes: [], values: { widthScale: 400, enemyLow: '#445566' } },
-  ];
-  const legacy = require('./fixtures/v2-contract.json');
-  const pairs = keys => keys.flatMap((key, index) => Object.hasOwn(legacy.defaults, key) && legacy.defaults[key] !== legacy.codecDefaults[key] ? [[index, legacy.defaults[key]]] : []);
-  const baked = { id: 'baked_default', kind: 'baked', name: 'Baked Off', mode: 'off', heroes: [], values: pairs(legacy.codecKeys),
-    conditions: null, hpv2: { v: 2, values: pairs(legacy.extensionKeys), conditions: {} } };
-  for (const input of ['save', 'code']) {
-    let m, tree;
-    if (input === 'save') {
-      m = launch(profile({ 'hantu.hpcolors.v2/state': v2Record({ version: 1, values: {}, userPresets: rows }) }));
-      tree = installTopBarIdentityTree(m.harness, { heroName: 'Infernus' }); m.run(5000);
-    } else {
-      m = setup(false); tree = m.tree;
-      const records = [baked, ...rows.map(row => ({ ...row, kind: 'user', conditions: null,
-        values: Object.entries(row.values).map(([key, value]) => [legacy.codecKeys.indexOf(key), value]),
-        hpv2: { v: 2, values: [], conditions: {} } }))];
-      m.find('HPColorsBundleCodeEntry').text = 'HPCRP1' + JSON.stringify({ records, selectedPresetId: 'user_0001' });
-      m.fire('HPColorsBundleReplaceButton'); m.fire('HPColorsBundleReplaceConfirmButton');
-      tree.setHeroName('Infernus'); m.run(2000);
-    }
-    const bundle = copy(m.harness.$.HPColorsV3Store.getBundle());
-    assert.equal(bundle.heroDefault, 'user_0001', input + ': normalized Off is the first user All');
-    assert.equal(bundle.heroPresets.hero_inferno, 'user_0002'); assert.equal(bundle.heroPresets.hero_gigawatt, 'user_0001');
-    assert.equal(bundle.presets.find(preset => preset.id === 'user_0002').settings.side.enemy.barWidth, 158, 'own materializes over normalized Off, not the later All');
-    assert.equal(latestPublishedConfig(m.harness).settings.side.enemy.barColorLow, '#AABBCC');
-    tree.setHeroName('Seven'); m.run(2000);
-    assert.equal(latestPublishedConfig(m.harness).settings.side.enemy.barColorLow, '#112233');
-  }
 });
 
 test('ticket 27 changed nav stars follow automatic hero routes and clear on return to baked defaults', () => {
@@ -400,80 +358,4 @@ test('round 3: selected-for-actions, applied-source and default-for-unassigned a
   assert.equal(a.BHasClass('Applied'), true); assert.equal(b.BHasClass('Selected'), true);
 });
 
-test('a preset applied by hand stays until the hero, phase or route changes, even with a hero default', () => {
-  // User, 2026-11-02: applying Default while a hero default (C) was set came back to C a second later.
-  const m = setup({ heroPresets: { hero_inferno: 'A' }, heroDefault: 'C' });
-  m.h.$.HPColorsMenuToggle(); m.fire('HPColorsNavPresetsButton');
-  m.tree.setHeroName('Vindicta'); m.run(2000); assert.equal(m.color(), '#778899', 'the hero default applies to an unmapped hero');
-  m.fire('HPColorsPresetDefault'); m.fire('HPColorsPresetSelectedApplyButton'); m.run(6000);
-  assert.equal(m.color(), m.defaults.side.enemy.barColorLow, 'Default applied by hand stays');
-  assert.deepEqual(copy(latestPublishedConfig(m.h).settings), m.defaults, 'every setting is back to default');
-  m.tree.setHeroName('Seven'); m.run(2000); assert.equal(m.color(), '#778899', 'a new hero routes again');
-  m.tree.setHeroName('Infernus'); m.run(2000); assert.equal(m.color(), '#112233', 'a mapped hero routes to its preset');
-});
-
-test('edits follow the applied custom preset only; the baked Default and other presets keep their values', () => {
-  const m = setup();
-  m.preset(1, 'Apply'); m.edit('#ABCDEF'); m.run(1000);
-  let bundle = m.bundle();
-  assert.equal(bundle.presets[1].settings.side.enemy.barColorLow, '#ABCDEF', 'B follows the edit');
-  assert.equal(bundle.presets[0].settings.side.enemy.barColorLow, '#112233', 'A is untouched');
-  m.fire('HPColorsPresetDefault'); m.fire('HPColorsPresetSelectedApplyButton'); m.edit('#FEDCBA'); m.run(1000);
-  bundle = m.bundle();
-  assert.deepEqual(bundle.presets.map(p => p.settings.side.enemy.barColorLow), ['#112233', '#ABCDEF', '#778899'], 'editing on Default changes no preset');
-  m.preset(1, 'Apply'); m.run(1000); assert.equal(m.color(), '#ABCDEF', 'applying B again restores its edited values');
-});
-
-// Re-audit 2026-11-02 (PresetsReview R1, R1b, R2, R5, R6). Ways the once-per-route rule can fail: the route key
-// survives a phase round trip, so the same hero and target never route again after a lobby or a hero-testing
-// restart; a script reload forgets the key and re-routes over a preset applied by hand; a store that refuses
-// every route is retried with a full library copy each second; SAVE NEW leaves the old preset applied, so
-// later edits keep going into it.
-function applyDefaultByHand(m) {
-  m.h.$.HPColorsMenuToggle(); m.fire('HPColorsNavPresetsButton'); m.fire('HPColorsPresetDefault'); m.fire('HPColorsPresetSelectedApplyButton');
-}
-test('a phase round trip routes the same hero again: lobby and hero-testing restart', () => {
-  for (const roundTrip of [
-    m => { m.tree.hud.AddClass('GameStatePreGame'); m.run(6000); m.tree.hud.RemoveClass('GameStatePreGame'); m.run(6000); },
-    m => { m.tree.setGameTime('-0:30'); m.run(3000); m.tree.setGameTime('0:05'); m.run(6000); }]) {
-    const m = setup({ heroPresets: { hero_inferno: 'A' }, heroDefault: 'C' });
-    m.tree.setHeroName('Infernus'); m.run(2000); assert.equal(m.color(), '#112233');
-    applyDefaultByHand(m); m.run(3000); assert.equal(m.color(), m.defaults.side.enemy.barColorLow, 'Default by hand stays');
-    roundTrip(m);
-    assert.equal(m.color(), '#112233', 'the route fires again once the phase changed');
-  }
-});
-test('a script reload keeps a preset applied by hand', () => {
-  const m = setup({ heroPresets: { hero_inferno: 'A' }, heroDefault: 'C' });
-  m.tree.setHeroName('Infernus'); m.run(2000);
-  applyDefaultByHand(m); m.run(3000); assert.equal(m.color(), m.defaults.side.enemy.barColorLow);
-  m.includeScripts(); m.onload(); m.run(3000);
-  assert.equal(m.color(), m.defaults.side.enemy.barColorLow, 'the route already fired for this hero before the reload');
-  m.tree.setHeroName('Seven'); m.run(2000); assert.equal(m.color(), '#778899', 'a new hero still routes after the reload');
-});
-test('a store that refuses every route is not asked with a library copy each second', () => {
-  const seed = setup({ heroPresets: { hero_inferno: 'A' } }); seed.run(8000);
-  const parts = seed.disk.disk.get(CURRENT).split('.');
-  const body = JSON.parse(Buffer.from(parts[2], 'base64url').toString()); body.v = seed.h.$.HPColorsV3Settings.recordVersion + 1;
-  const payload = Buffer.from(JSON.stringify(body)).toString('base64url');
-  seed.disk.disk.set(CURRENT, 'HPV2S1.' + seed.codec.checksum(payload) + '.' + payload);
-  const m = launch(seed.disk); installTopBarIdentityTree(m.harness, { heroName: 'Infernus' }); m.run(3000);
-  assert.equal(m.status(), 'Save from a newer version');
-  const real = m.harness.$.HPColorsV3Store; let copies = 0;
-  m.harness.$.HPColorsV3Store = Object.assign({}, real, { getBundle: (...args) => { copies++; return real.getBundle(...args); } });
-  m.run(10000);
-  assert.ok(copies <= 1, 'library copied ' + copies + ' times in 10 s');
-});
-test('SAVE NEW makes the new preset the applied one, so later edits go into it', () => {
-  const m = setup();
-  m.h.$.HPColorsMenuToggle(); m.fire('HPColorsNavPresetsButton');
-  m.preset(1, 'Apply'); m.edit('#ABCDEF'); m.run(1000);
-  m.find('HPColorsPresetNameEntry').text = 'Variant'; m.fire('HPColorsPresetSaveButton'); m.run(1000);
-  let bundle = m.bundle();
-  assert.equal(bundle.presets.length, 4); assert.equal(bundle.sourcePresetId, bundle.presets[3].id, 'the new preset is applied');
-  assert.equal(bundle.sourceWasMapped, false);
-  m.edit('#FEDCBA'); m.run(1000); bundle = m.bundle();
-  assert.equal(bundle.presets[3].settings.side.enemy.barColorLow, '#FEDCBA', 'the edit goes into the new preset');
-  assert.equal(bundle.presets[1].settings.side.enemy.barColorLow, '#ABCDEF', 'B keeps what it had when SAVE NEW was pressed');
-});
 

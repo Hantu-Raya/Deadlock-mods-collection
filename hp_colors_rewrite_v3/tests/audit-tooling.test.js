@@ -180,6 +180,19 @@ test('the staged suite runs once per identical inputs and again after any input 
   fs.rmSync(path.join(dir, 'tools', 'closure.js'));
   fs.writeFileSync(path.join(dir, 'tools', 'source2', 'index.js'), 'two');
   assert.notEqual(key(stage, 'release'), withModule, 'a change in it is a new key');
+  // Folders outside v3 the suite reads: a file added or gone there is a new key.
+  const put = rel => { const file = path.join(dir, rel); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, 'one'); return file; };
+  for (const rel of ['scripts/fixtures/contract.js', 'hp_colors_rewrite_v3_qollock/panorama/layout/a.xml', 'hp_colors_rewrite_v3_showrank/tools/a.js',
+    'showrank_barebones/panorama/layout/hud_escape_menu.xml', '_archive/hp_colors_rewrite_v3/issues/01.md']) {
+    const absent = key(stage, 'release'), file = put(rel), present = key(stage, 'release');
+    assert.notEqual(present, absent, rel + ' is keyed');
+    fs.rmSync(file);
+    assert.notEqual(key(stage, 'release'), present, rel + ' missing');
+  }
+  // What builds and the suite write is not an input.
+  const settled = key(stage, 'release');
+  for (const rel of ['hp_colors_rewrite_v3/.tmp/dev-build-v3.log', 'hp_colors_rewrite_v3/.build/release/x', 'hp_colors_rewrite_v3_qollock/.build/pin/x']) put(rel);
+  assert.equal(key(stage, 'release'), settled, 'scratch and build output are not keyed');
   // Inputs outside the v3 tree that the suite reads: the repo ignore rules (git check-ignore in the
   // build-evidence test) and every HPV3_* variable the suite's sources read.
   const before = key(stage, 'release');

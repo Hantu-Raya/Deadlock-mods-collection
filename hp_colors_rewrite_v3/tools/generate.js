@@ -85,14 +85,16 @@ function menuParts(root = ROOT, lane = {}) {
     } };
 }
 
-function main(args) {
-  let settings = path.join(ROOT, 'settings/schema.json');
-  let output = ROOT;
+// The work behind the command line, for the lane in `root` (every path flag defaults to it): lines go to `out`; a
+// refusal throws the message the command line prints, before anything is written. Tests call it in process.
+function runCommand(root, args = [], out = console.log) {
+  let settings = path.join(root, 'settings/schema.json');
+  let output = root;
   let check = false;
-  let gameDataRoot = ROOT;
-  let recordContract = path.join(ROOT,'settings/record.json');
+  let gameDataRoot = root;
+  let recordContract = path.join(root,'settings/record.json');
   let stylesRoot;
-  let newsFile = path.join(ROOT, 'settings/news.json');
+  let newsFile = path.join(root, 'settings/news.json');
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--check') check = true;
     else if (['--settings', '--output-root', '--game-data-root', '--record-contract', '--styles-root', '--news'].includes(args[i]) && args[i + 1] && !args[i + 1].startsWith('--')) {
@@ -104,13 +106,13 @@ function main(args) {
       else output = path.resolve(args[++i]);
     } else throw new Error('Unknown or incomplete argument: ' + args[i]);
   }
-  const { files, css } = build(readJson(settings), derive(gameDataRoot), readJson(recordContract), readJson(newsFile), { stylesRoot });
+  const { files, css } = build(readJson(settings), derive(gameDataRoot), readJson(recordContract), readJson(newsFile), { root, stylesRoot });
   writeOrCheck(files, output, check);
-  console.log('HPV3 stylesheets: ' + css.files + ' files, ' + css.rules + ' rules, max ' + css.widest + ' selectors per rule');
-  console.log('HPV3 generator: ' + Object.keys(files).length + ' outputs ' + (check ? 'current' : 'written'));
+  out('HPV3 stylesheets: ' + css.files + ' files, ' + css.rules + ' rules, max ' + css.widest + ' selectors per rule');
+  out('HPV3 generator: ' + Object.keys(files).length + ' outputs ' + (check ? 'current' : 'written'));
 }
-module.exports = { OUTPUTS, generate, menuParts };
+module.exports = { OUTPUTS, generate, menuParts, runCommand };
 if (require.main === module) {
-  try { main(process.argv.slice(2)); }
+  try { runCommand(ROOT, process.argv.slice(2)); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }

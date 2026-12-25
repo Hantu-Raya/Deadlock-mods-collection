@@ -1,5 +1,5 @@
 'use strict';
-// tools/ticket.js runs only against temp copies here (issues/ names, MAP.md, SPEC.md, settings/record.json).
+// tools/ticket.js runs only against temp copies here (issues/ names, CHANGELOG.md, docs/SPEC.md, settings/record.json).
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
@@ -9,7 +9,7 @@ const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const tool = path.join(root, 'tools/ticket.js');
-const { nextNumber, slugify, mapStub, specStub, ticketText } = require(tool);
+const { nextNumber, slugify, changelogStub, specStub, ticketText } = require(tool);
 const run = (...args) => spawnSync(process.execPath, [tool, ...args], { encoding: 'utf8' });
 // The planning tickets were archived 2026-11-13; live issues/ holds only tickets made since.
 const archivedIssues = path.join(root, '..', '_archive', 'hp_colors_rewrite_v3', 'issues');
@@ -26,8 +26,9 @@ function tree(t) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(path.join(dir, 'issues'));
   fs.mkdirSync(path.join(dir, 'settings'));
+  fs.mkdirSync(path.join(dir, 'docs'));
   for (const name of fs.readdirSync(archivedIssues)) fs.writeFileSync(path.join(dir, 'issues', name), '');
-  for (const name of ['MAP.md', 'SPEC.md', 'settings/record.json']) fs.copyFileSync(path.join(root, name), path.join(dir, name));
+  for (const name of ['CHANGELOG.md', 'docs/SPEC.md', 'settings/record.json']) fs.copyFileSync(path.join(root, name), path.join(dir, name));
   return dir;
 }
 const added = (before, after) => {
@@ -52,7 +53,7 @@ test('ticket: numbering takes the highest numeric prefix + 1, counting 22b as 22
 
 test('ticket: new writes NN-slug.md from the 50/51 template with the project and one release-build box per lane', t => {
   const dir = tree(t);
-  const before = { map: fs.readFileSync(path.join(dir, 'MAP.md'), 'utf8'), spec: fs.readFileSync(path.join(dir, 'SPEC.md'), 'utf8') };
+  const before = { changelog: fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), spec: fs.readFileSync(path.join(dir, 'docs/SPEC.md'), 'utf8') };
   const expected = String(nextNumber(fs.readdirSync(path.join(dir, 'issues')))).padStart(2, '0');
   const result = run('new', '--root', dir, '--title', 'Kill feed colors', '--request', 'can you color the kill feed?|Discord, someone|2026-11-12', '--project', 'showrank');
   assert.equal(result.status, 0, result.stderr);
@@ -67,8 +68,8 @@ test('ticket: new writes NN-slug.md from the 50/51 template with the project and
     assert.match(text, new RegExp('^- \\[ \\] .*release build \\(`' + build.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '`\\)\\.$', 'm'));
   }
   assert.ok(!text.includes('\r'));
-  assert.equal(fs.readFileSync(path.join(dir, 'MAP.md'), 'utf8'), before.map, 'no --map, MAP untouched');
-  assert.equal(fs.readFileSync(path.join(dir, 'SPEC.md'), 'utf8'), before.spec, 'no --spec-after, SPEC untouched');
+  assert.equal(fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), before.changelog, 'no --changelog, CHANGELOG untouched');
+  assert.equal(fs.readFileSync(path.join(dir, 'docs/SPEC.md'), 'utf8'), before.spec, 'no --spec-after, SPEC untouched');
   const again = run('new', '--root', dir, '--title', 'Second', '--slug', 'second');
   assert.equal(again.status, 0, again.stderr);
   assert.ok(fs.existsSync(path.join(dir, 'issues', String(Number(expected) + 1).padStart(2, '0') + '-second.md')));
@@ -77,61 +78,61 @@ test('ticket: new writes NN-slug.md from the 50/51 template with the project and
   assert.equal(run('new', '--root', dir).status, 1);
 });
 
-test('ticket: --map adds an Added bullet in the top in-development section and --spec-after a lettered sub-story', t => {
+test('ticket: --changelog adds an Added bullet in the top in-development section and --spec-after a lettered sub-story', t => {
   const dir = tree(t);
-  const map = fs.readFileSync(path.join(dir, 'MAP.md'), 'utf8'), spec = fs.readFileSync(path.join(dir, 'SPEC.md'), 'utf8');
+  const changelog = fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), spec = fs.readFileSync(path.join(dir, 'docs/SPEC.md'), 'utf8');
   const number = String(nextNumber(fs.readdirSync(path.join(dir, 'issues')))).padStart(2, '0');
   const preview = run('new', '--root', dir, '--title', 'Kill feed colors', '--map', '--spec-after', '22', '--dry-run');
+  assert.match(preview.stdout, /Would write CHANGELOG\.md:\d+/, '--map is the old name of --changelog');
   assert.equal(preview.status, 0, preview.stderr);
   assert.match(preview.stdout, /Would write issues\/\d+-kill-feed-colors\.md/);
   assert.equal(fs.readdirSync(path.join(dir, 'issues')).length, fs.readdirSync(archivedIssues).length, '--dry-run writes no ticket');
-  assert.equal(fs.readFileSync(path.join(dir, 'MAP.md'), 'utf8'), map);
-  const result = run('new', '--root', dir, '--title', 'Kill feed colors', '--map', '--spec-after', '22', '--date', '2026-11-13');
+  assert.equal(fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8'), changelog);
+  const result = run('new', '--root', dir, '--title', 'Kill feed colors', '--changelog', '--spec-after', '22', '--date', '2026-11-13');
   assert.equal(result.status, 0, result.stderr);
   const link = '[ticket ' + number + '](issues/' + number + '-kill-feed-colors.md)';
-  const mapLines = map.split('\n');
-  const changelog = mapLines.indexOf('## Changelog');
-  const top = mapLines.findIndex((line, index) => index > changelog && line.startsWith('### '));
-  const after = fs.readFileSync(path.join(dir, 'MAP.md'), 'utf8');
-  if (/in development/.test(mapLines[top])) {
-    const bullet = added(map, after);
+  const logLines = changelog.split('\n');
+  const top = logLines.findIndex(line => line.startsWith('## '));
+  const after = fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8');
+  if (/in development/.test(logLines[top])) {
+    const bullet = added(changelog, after);
     assert.ok(bullet.line.startsWith('- **Added:** *Kill feed colors*') && bullet.line.includes(link), bullet.line);
-    const next = mapLines.findIndex((line, index) => index > top && /^#{2,3} /.test(line));
+    const next = logLines.findIndex((line, index) => index > top && /^## /.test(line));
     assert.ok(bullet.index > top && bullet.index < next, 'inside the in-development section');
-    const bullets = mapLines.map((line, index) => index > top && index < next && line.startsWith('- **Added:**') ? index : -1).filter(index => index >= 0);
+    const bullets = logLines.map((line, index) => index > top && index < next && line.startsWith('- **Added:**') ? index : -1).filter(index => index >= 0);
     if (bullets.length) assert.equal(bullet.index, bullets.at(-1) + 1, 'right after the existing Added bullets');
   } else {
     // The top section is a shipped release: the tool opens an in-development section above it (heading, blank, bullet, blank).
-    const afterLines = after.split(/\r?\n/), baseLines = map.split(/\r?\n/);
+    const afterLines = after.split(/\r?\n/), baseLines = changelog.split(/\r?\n/);
     assert.deepEqual([...afterLines.slice(0, top), ...afterLines.slice(top + 4)], baseLines, 'nothing else changed');
-    assert.match(afterLines[top], /^### \d+\.\d+\.\d+ \(in development, 2026-11-13\)$/);
+    assert.match(afterLines[top], /^## \d+\.\d+\.\d+ \(in development, 2026-11-13\)$/);
     assert.deepEqual([afterLines[top + 1], afterLines[top + 3]], ['', '']);
     assert.ok(afterLines[top + 2].startsWith('- **Added:** *Kill feed colors*') && afterLines[top + 2].includes(link), afterLines[top + 2]);
   }
-  const story = added(spec, fs.readFileSync(path.join(dir, 'SPEC.md'), 'utf8'));
+  const story = added(spec, fs.readFileSync(path.join(dir, 'docs/SPEC.md'), 'utf8'));
   const subs = spec.split('\n').filter(line => /^22[a-z]?\. /.test(line));
   const letter = subs.map(line => /^22([a-z]?)\./.exec(line)[1]).sort().at(-1);
   const label = '22' + (letter ? String.fromCharCode(letter.charCodeAt(0) + 1) : 'a');
-  assert.ok(story.line.startsWith(label + '. As a player, I want TODO (Kill feed colors)') && story.line.includes(link), story.line);
+  assert.ok(story.line.startsWith(label + '. As a player, I want TODO (Kill feed colors)') && story.line.includes(link.replace('](', '](../')), story.line);
   assert.equal(spec.split('\n')[story.index - 1], subs.at(-1), 'right after story 22 and its sub-stories');
-  assert.match(result.stdout, new RegExp('Wrote SPEC\\.md:' + (story.index + 1) + ': user story ' + label));
+  assert.match(result.stdout, new RegExp('Wrote docs/SPEC\\.md:' + (story.index + 1) + ': user story ' + label));
   assert.equal(run('new', '--root', dir, '--title', 'x', '--spec-after', '999').status, 1, 'unknown story refused');
 });
 
-test('ticket: MAP and SPEC stubs handle a missing in-development section, a shipped release and a first sub-story', () => {
-  const map = '# Map\n\n## Changelog\n\nIntro.\n\n### 3.6.0 (2026-11-02, released)\n\n- **Added:** old.\n\n## Out of scope\n';
-  const fresh = mapStub(map, { number: '52', file: '52-x.md', title: 'X', release: '3.7.0', date: '2026-11-13' });
-  assert.equal(fresh.text, '# Map\n\n## Changelog\n\nIntro.\n\n### 3.7.0 (in development, 2026-11-13)\n\n- **Added:** *X* (TODO: page, slots, record version; request). See [ticket 52](issues/52-x.md).\n\n### 3.6.0 (2026-11-02, released)\n\n- **Added:** old.\n\n## Out of scope\n');
-  const bumped = mapStub(map, { number: '52', file: '52-x.md', title: 'X', release: '3.6.0', date: '2026-11-13' });
-  assert.match(bumped.text, /### 3\.7\.0 \(in development, 2026-11-13\)/);
+test('ticket: CHANGELOG and SPEC stubs handle a missing in-development section, a shipped release and a first sub-story', () => {
+  const log = '# Changelog\n\nIntro.\n\n## 3.6.0 (2026-11-02, released)\n\n- **Added:** old.\n';
+  const fresh = changelogStub(log, { number: '52', file: '52-x.md', title: 'X', release: '3.7.0', date: '2026-11-13' });
+  assert.equal(fresh.text, '# Changelog\n\nIntro.\n\n## 3.7.0 (in development, 2026-11-13)\n\n- **Added:** *X* (TODO: page, slots, record version; request). See [ticket 52](issues/52-x.md).\n\n## 3.6.0 (2026-11-02, released)\n\n- **Added:** old.\n');
+  const bumped = changelogStub(log, { number: '52', file: '52-x.md', title: 'X', release: '3.6.0', date: '2026-11-13' });
+  assert.match(bumped.text, /## 3\.7\.0 \(in development, 2026-11-13\)/);
   assert.match(bumped.bumped, /release should become 3\.7\.0/);
-  const empty = mapStub('## Changelog\n\n### 3.7.0 (in development)\n\n### 3.6.0\n', { number: '52', file: '52-x.md', title: 'X', release: '3.7.0', date: '2026-11-13' });
-  assert.equal(empty.text, '## Changelog\n\n### 3.7.0 (in development)\n\n- **Added:** *X* (TODO: page, slots, record version; request). See [ticket 52](issues/52-x.md).\n\n### 3.6.0\n');
-  const crlf = mapStub(map.replace(/\n/g, '\r\n'), { number: '52', file: '52-x.md', title: 'X', release: '3.7.0', date: '2026-11-13' });
+  const empty = changelogStub('# Changelog\n\n## 3.7.0 (in development)\n\n## 3.6.0\n', { number: '52', file: '52-x.md', title: 'X', release: '3.7.0', date: '2026-11-13' });
+  assert.equal(empty.text, '# Changelog\n\n## 3.7.0 (in development)\n\n- **Added:** *X* (TODO: page, slots, record version; request). See [ticket 52](issues/52-x.md).\n\n## 3.6.0\n');
+  const crlf = changelogStub(log.replace(/\n/g, '\r\n'), { number: '52', file: '52-x.md', title: 'X', release: '3.7.0', date: '2026-11-13' });
   assert.equal(crlf.text, fresh.text.replace(/\n/g, '\r\n'), 'keeps CRLF files CRLF');
   const spec = '## User Stories\n\n7. Seven.\n8. Eight.\n\n## Implementation Decisions\n';
   assert.equal(specStub(spec, '7', { number: '52', file: '52-x.md', title: 'X' }).text,
-    '## User Stories\n\n7. Seven.\n7a. As a player, I want TODO (X), so that TODO ([ticket 52](issues/52-x.md)).\n8. Eight.\n\n## Implementation Decisions\n');
+    '## User Stories\n\n7. Seven.\n7a. As a player, I want TODO (X), so that TODO ([ticket 52](../issues/52-x.md)).\n8. Eight.\n\n## Implementation Decisions\n');
   assert.throws(() => specStub(spec, 'seven', { number: '52', file: '52-x.md', title: 'X' }), /story number/);
   assert.match(ticketText({ number: '52', title: 'X', project: 'qollock' }), /\*\*Project:\*\* QOLLOCK variant/);
 });
@@ -141,8 +142,9 @@ test('ticket: numbers continue after the highest of live issues/ AND the archive
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const v3 = path.join(dir, 'v3'), archive = path.join(dir, '_archive', 'v3', 'issues');
   fs.mkdirSync(path.join(v3, 'settings'), { recursive: true });
+  fs.mkdirSync(path.join(v3, 'docs'), { recursive: true });
   fs.mkdirSync(archive, { recursive: true });
-  for (const name of ['MAP.md', 'SPEC.md', 'settings/record.json']) fs.copyFileSync(path.join(root, name), path.join(v3, name));
+  for (const name of ['CHANGELOG.md', 'docs/SPEC.md', 'settings/record.json']) fs.copyFileSync(path.join(root, name), path.join(v3, name));
   for (const name of ['07-old.md', '22b-old.md', 'audit-99-x.md']) fs.writeFileSync(path.join(archive, name), '');
   // Only the archive has tickets, and v3/issues does not exist yet: the new ticket is 23, written to a new live folder.
   let result = run('new', '--title', 'First after archive', '--root', v3);

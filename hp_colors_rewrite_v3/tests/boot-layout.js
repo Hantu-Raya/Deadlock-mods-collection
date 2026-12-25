@@ -60,34 +60,38 @@ const STYLE_ALIASES = new Set(['horizontalAlign', 'verticalAlign', 'borderColor'
 // "Invalid value for property 'wash-color': offBlack". Stylesheets may use them, scripts may not.
 const COLOR_PROPERTIES = new Set(['washColor', 'color', 'backgroundColor', 'borderColor']);
 const COLOR_MACRO = /\b(offBlack|offWhite|colorEnemy|colorFriend|brandGreen|team1ColorDark|team2ColorDark|team1Color|team2Color)\b/;
-const aliasGuards = new WeakMap();
+// One stateless handler for every bag.
+const ALIAS_TRAPS = {
+  get(target, property) {
+    const value = target[property];
+    if (property !== 'backgroundImage' || !value || !BACKGROUND_LAYER.some(key => Object.hasOwn(target, key))) return value;
+    return value + '  / ' + BACKGROUND_LAYER.map(key => target[key] || 'unset').join(' ');
+  },
+  set(target, property, value) {
+    const unset = value === '' || value === null || value === undefined;
+    if (STYLE_ALIASES.has(String(property)) && unset)
+      throw new Error('Cannot set a property alias to undefined, only a base property, we don\'t support unset of alias alone (' + String(property) + '=' + JSON.stringify(value === undefined ? '' : value) + ')');
+    if (property === 'backgroundImage' && / \/ /.test(String(value))) throw new Error('Invalid value for property \'background-image\': ' + value);
+    if (COLOR_PROPERTIES.has(String(property)) && COLOR_MACRO.test(String(value)))
+      throw new Error('Invalid value for property \'' + String(property).replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + '\': ' + value);
+    if (property === 'backgroundImage' && unset) for (const key of BACKGROUND_LAYER) if (Object.hasOwn(target, key)) delete target[key];
+    target[property] = value; return true;
+  },
+};
 function aliasGuard(bag) {
-  if (!bag || typeof bag !== 'object') return bag;
-  if (!aliasGuards.has(bag)) aliasGuards.set(bag, new Proxy(bag, {
-    get(target, property) {
-      const value = target[property];
-      if (property !== 'backgroundImage' || !value || !BACKGROUND_LAYER.some(key => Object.hasOwn(target, key))) return value;
-      return value + '  / ' + BACKGROUND_LAYER.map(key => target[key] || 'unset').join(' ');
-    },
-    set(target, property, value) {
-      const unset = value === '' || value === null || value === undefined;
-      if (STYLE_ALIASES.has(String(property)) && unset)
-        throw new Error('Cannot set a property alias to undefined, only a base property, we don\'t support unset of alias alone (' + String(property) + '=' + JSON.stringify(value === undefined ? '' : value) + ')');
-      if (property === 'backgroundImage' && / \/ /.test(String(value))) throw new Error('Invalid value for property \'background-image\': ' + value);
-      if (COLOR_PROPERTIES.has(String(property)) && COLOR_MACRO.test(String(value)))
-        throw new Error('Invalid value for property \'' + String(property).replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + '\': ' + value);
-      if (property === 'backgroundImage' && unset) for (const key of BACKGROUND_LAYER) if (Object.hasOwn(target, key)) delete target[key];
-      target[property] = value; return true;
-    },
-  }));
-  return aliasGuards.get(bag);
+  return bag && typeof bag === 'object' ? new Proxy(bag, ALIAS_TRAPS) : bag;
 }
+// The guarded bag is kept on the panel, not in a WeakMap keyed by panel: with thousands of panels per
+// boot the WeakMap entries were about half of the mount time (garbage collection).
 if (!Object.getOwnPropertyDescriptor(adapter.MockPanel.prototype, 'style')) {
-  const bags = new WeakMap();
+  const BAG = Symbol('style bag');
   Object.defineProperty(adapter.MockPanel.prototype, 'style', {
     configurable: true,
-    get() { return bags.get(this); },
-    set(value) { bags.set(this, aliasGuard(value)); },
+    get() { return this[BAG]; },
+    set(value) {
+      if (Object.hasOwn(this, BAG)) this[BAG] = aliasGuard(value);
+      else Object.defineProperty(this, BAG, { writable: true, value: aliasGuard(value) });
+    },
   });
 }
 

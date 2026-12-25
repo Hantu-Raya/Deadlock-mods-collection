@@ -9,11 +9,35 @@ const http = require('node:http');
 const { spawn, spawnSync } = require('node:child_process');
 const vm = require('node:vm');
 const { loadLayout } = require('./boot-layout');
-const { derive } = require('../tools/game-data');
+const { derive, runCommand: gameData } = require('../tools/game-data');
+const { runCommand: generator } = require('../tools/generate');
+const { buildMenu } = require('../tools/menu-layout');
+const { stockLayouts } = require('../tools/lib/stock-layouts');
 const root = path.resolve(__dirname, '..');
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const pin = () => JSON.parse(fs.readFileSync(path.join(root, 'game-data-pin.json'), 'utf8'));
-const generate = (...args) => spawnSync(process.execPath, [path.join(root, 'tools/generate.js'), ...args], { encoding: 'utf8' });
+// The generator's command-line work, called in process: the status and output a child process would end with.
+function generate(...args) {
+  let stdout = '';
+  try { generator(root, args, line => { stdout += line + '\n'; }); return { status: 0, stdout, stderr: '' }; }
+  catch (error) { return { status: 1, stdout, stderr: error.message + '\n' }; }
+}
+// The same for game-data.js.
+async function checkData(...args) {
+  let stdout = '', stderr = '';
+  const out = line => { stdout += line + '\n'; }, warn = line => { stderr += line + '\n'; };
+  try { await gameData(root, args, out, warn); return { status: 0, stdout, stderr }; }
+  catch (error) { return { status: 1, stdout, stderr: stderr + error.message + '\n' }; }
+}
+// The real game-data.js command line, without blocking: the upstream fixture serves from this process, and
+// independent cases run side by side.
+const spawnData = (...args) => new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, [path.join(root, 'tools/game-data.js'), ...args]);
+  let stdout = '', stderr = '';
+  child.stdout.on('data', chunk => { stdout += chunk; });
+  child.stderr.on('data', chunk => { stderr += chunk; });
+  child.on('error', reject); child.on('close', status => resolve({ status, stdout, stderr }));
+});
 function temporary(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hpv3-data-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -210,25 +234,34 @@ test('CLI parses top-level KV3 identities only and rejects malformed data, dupli
 });
 
 test('CLI rejects missing or ambiguous stock-layout patch anchors before writing any generated output', t => {
-  const dir = copyData(t);
-  for (const [file, anchors] of [
-    ['vendor/hud_escape_menu.xml', ['citadel_base_styles.vcss', 'hud_escape_menu.vcss', '</styles>',
+  const dir = copyData(t), bad = path.join(dir, 'bad');
+  // Every anchor goes through the patcher the generator runs; only the wiring to the command needs whole runs.
+  const gameData = derive(root), read = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+  const stockIds = new Set([...gameData.menu.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]));
+  const menu = buildMenu(read('settings/schema.json'), null, stockIds, read('settings/record.json').release, read('settings/news.json'));
+  assert.doesNotThrow(() => stockLayouts(gameData, menu));
+  const layouts = [
+    ['vendor/hud_escape_menu.xml', 'menu', ['citadel_base_styles.vcss', 'hud_escape_menu.vcss', '</styles>',
       '<CitadelHudEscapeMenu oncancel="CitadelResumePlaying()">', '<Panel id="EscapeBackground" onactivate="CitadelResumePlaying()" />',
       'id="EscapeButton" action="MenuBack" onactivate="CitadelResumePlaying()"', '<Panel class="SettingsRow">', '</CitadelHudEscapeMenu>']],
-    ['vendor/unit_status_overlay_v2.xml', ['unit_status_v2.vcss', '</styles>']],
-    ['vendor/citadel_hud_top_bar.xml', ['citadel_base_styles.vcss', 'hud_common.vcss', 'citadel_hud_top_bar.vcss', 'unit_status_icons.vcss', '</styles>', '<CitadelHudTopBar hittest="false">']],
-    ['vendor/citadel_status_effect.xml', ['citadel_base_styles.vcss', 'unit_status_icons.vcss', 'citadel_status_effect.vcss', '</styles>']],
-  ]) {
+    ['vendor/unit_status_overlay_v2.xml', 'overlay', ['unit_status_v2.vcss', '</styles>']],
+    ['vendor/citadel_hud_top_bar.xml', 'topbar', ['citadel_base_styles.vcss', 'hud_common.vcss', 'citadel_hud_top_bar.vcss', 'unit_status_icons.vcss', '</styles>', '<CitadelHudTopBar hittest="false">']],
+    ['vendor/citadel_status_effect.xml', 'statusEffect', ['citadel_base_styles.vcss', 'unit_status_icons.vcss', 'citadel_status_effect.vcss', '</styles>']],
+  ];
+  for (const [index, [file, field, anchors]] of layouts.entries()) {
     const original = fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
     for (const anchor of anchors) {
-      for (const text of [original.replace(anchor, 'MISSING_ANCHOR'), original + anchor]) {
-        replacePinned(dir, file, text);
-        const result = generate('--game-data-root', dir, '--output-root', path.join(dir, 'bad'));
-        assert.equal(result.status, 1, file + ' ' + anchor);
-        assert.match(result.stderr, /Stock layout patch anchor/);
-        assert.equal(fs.existsSync(path.join(dir, 'bad')), false);
-      }
+      assert.ok(original.includes(anchor), file + ' has ' + anchor);
+      for (const text of [original.replace(anchor, 'MISSING_ANCHOR'), original + anchor])
+        assert.throws(() => stockLayouts({ ...gameData, [field]: text }, menu), /Stock layout patch anchor/, file + ' ' + anchor);
     }
+    // Whole command, one case per layout: it refuses and writes nothing. The first runs as a real process.
+    replacePinned(dir, file, original + anchors[0]);
+    const args = ['--game-data-root', dir, '--output-root', bad];
+    const result = index ? generate(...args) : spawnSync(process.execPath, [path.join(root, 'tools/generate.js'), ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 1, file);
+    assert.match(result.stderr, /Stock layout patch anchor/);
+    assert.equal(fs.existsSync(bad), false);
     replacePinned(dir, file, original);
   }
 });
@@ -254,14 +287,8 @@ async function driftFixture(t, mode) {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
   const before = manifest.files.map(file => hash(fs.readFileSync(path.join(root, file.path))));
-  const result = await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(root, 'tools/game-data.js'), '--check-upstream',
-      '--upstream-base', 'http://127.0.0.1:' + server.address().port]);
-    let stdout = '', stderr = '';
-    child.stdout.on('data', chunk => { stdout += chunk; });
-    child.stderr.on('data', chunk => { stderr += chunk; });
-    child.on('error', reject); child.on('close', status => resolve({ status, stdout, stderr }));
-  });
+  // Drift goes through the real command line (exit code, message, pin untouched); the other modes run in process.
+  const result = await (mode === 'drift' ? spawnData : checkData)('--check-upstream', '--upstream-base', 'http://127.0.0.1:' + server.address().port);
   assert.deepEqual(manifest.files.map(file => hash(fs.readFileSync(path.join(root, file.path)))), before);
   assert.equal(requests.filter(url => url === '/commits/HEAD').length, 1);
   assert.ok(requests.slice(1).every(url => url.startsWith('/raw/' + head + '/')));
@@ -292,24 +319,30 @@ for (const mode of ['same', 'drift', 'topbar-drift', 'ability-drift', 'unavailab
   });
 }
 
-test('installed-version CLI accepts matching/missing installs and fails closed unless mismatch is explicitly allowed', t => {
-  const dir = temporary(t);
-  const file = path.join(dir, 'steam.inf');
-  const cli = (...args) => spawnSync(process.execPath, [path.join(root, 'tools/game-data.js'), '--check-installed', file, ...args], { encoding: 'utf8' });
-  assert.equal(cli().status, 0, 'missing install supports offline builds');
-  fs.writeFileSync(file, 'ClientVersion=' + pin().clientVersion + '\n');
-  assert.equal(cli().status, 0);
-  fs.writeFileSync(file, 'ClientVersion=' + (pin().clientVersion + 1) + '\n');
-  const mismatch = cli();
+test('installed-version CLI accepts matching/missing installs and fails closed unless mismatch is explicitly allowed', async t => {
+  // Five independent child processes (under the cap of six), each with its own install folder.
+  const cli = (text, ...args) => {
+    const file = path.join(temporary(t), 'steam.inf');
+    if (text !== null) fs.writeFileSync(file, text);
+    return spawnData('--check-installed', file, ...args);
+  };
+  const newer = 'ClientVersion=' + (pin().clientVersion + 1) + '\n';
+  const [missing, matching, mismatch, allowed, malformed] = await Promise.all([
+    cli(null),
+    cli('ClientVersion=' + pin().clientVersion + '\n'),
+    cli(newer),
+    cli(newer, '--allow-pin-mismatch'),
+    cli('ClientVersion=invalid\n', '--allow-pin-mismatch'),
+  ]);
+  assert.equal(missing.status, 0, 'missing install supports offline builds');
+  assert.equal(matching.status, 0);
   assert.equal(mismatch.status, 1);
   assert.match(mismatch.stderr, /Installed game ClientVersion mismatch/);
   assert.ok(mismatch.stderr.includes('pinned=' + pin().clientVersion));
   assert.match(mismatch.stderr, /--allow-pin-mismatch/);
-  const allowed = cli('--allow-pin-mismatch');
   assert.equal(allowed.status, 0);
   assert.match(allowed.stderr, /WARNING.*ClientVersion mismatch/);
-  fs.writeFileSync(file, 'ClientVersion=invalid\n');
-  assert.equal(cli('--allow-pin-mismatch').status, 1, 'override cannot hide malformed metadata');
+  assert.equal(malformed.status, 1, 'override cannot hide malformed metadata');
 });
 
 test('pinned topbar generation boots the independent HUD timer from reviewed game data',()=>{

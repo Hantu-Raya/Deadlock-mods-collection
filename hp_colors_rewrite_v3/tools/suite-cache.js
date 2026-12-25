@@ -3,15 +3,17 @@
 // run the same v3 suite against the same staged v3 scripts; the suite is deterministic, so a pass for
 // identical inputs is not rerun.
 //   node tools/suite-cache.js --key <stageSource> <release|debug>   prints the input hash
-// Inputs hashed (paths and bytes): the staged v3 tree, every v3 source file except .build/ (this includes
-// tools/build.js and tools/lib, which the tooling tests read), the repo's build module tools/source2 and its
-// Closure step tools/closure.js (the same tests run them), the shared test adapter, the repo ignore rules
+// Inputs hashed (paths and bytes): the staged v3 tree, every v3 source file except .build/ and .tmp/ (this
+// includes tools/build.js and tools/lib, which the tooling tests read), the folders outside v3 the suite reads
+// (OUTSIDE below), the repo's build module tools/source2 and its Closure step tools/closure.js (the same tests
+// run them), the shared test adapter, the repo ignore rules
 // (audit-tooling runs git check-ignore), the local hpv2-store checkout's index.html and HEAD, the blobs that
 // `main:index.html` and `$HPV3_STORE_REF:index.html` resolve to (store-page.test.js reads them through git, and
 // a branch can move without the worktree changing), every HPV3_* variable the suite's sources read, the Node
 // version and the mode.
-// Any change to any of them gives a new key. Not keyed: git's global excludes file, and the objects of
-// the pinned hpv2-store commits (immutable by SHA). HPV3_SUITE_CACHE=0 disables the cache.
+// Any change to any of them, a deleted file included, gives a new key. Not keyed: git's global excludes file,
+// the installed game logscan.test.js looks for, and the objects of the pinned hpv2-store commits (immutable
+// by SHA). HPV3_SUITE_CACHE=0 disables the cache.
 const { execFileSync } = require('node:child_process');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -22,40 +24,22 @@ const repo = path.resolve(v3, '..');
 const SOURCE2 = path.join(repo, 'tools', 'source2');
 const CLOSURE = path.join(repo, 'tools', 'closure.js');
 const STORE = 'D:/hpv2-store'; // must match tests/store-page.test.js (audit-tooling checks it)
-// The one place that names the cache switch, the .build folder and the pass-marker folder/format (tools/build.js writes
-// markers, tools/timing.js reads them). Never read these through `process.env.HPV3_*` here: envNames() keys such reads.
+// The adapter's fixtures, the variant lanes and ShowRank layouts (logscan, engine-facts, dev-loop and others read
+// them) and the archived tickets ticket.test.js reads.
+const OUTSIDE = ['scripts/fixtures', 'hp_colors_rewrite_v3_qollock', 'hp_colors_rewrite_v3_showrank',
+  'showrank_barebones/panorama', '_archive/hp_colors_rewrite_v3/issues'];
+// The one place that names the cache switch, the .build folder and the pass-marker folder (tools/build.js writes an
+// empty marker per key). Never read these through `process.env.HPV3_*` here: envNames() keys such reads.
 const SUITE_CACHE_ENV = 'HPV3_SUITE_CACHE';
 const BUILD_DIR = '.build';
 const PASS_DIR = 'suite-pass';
 const UNKEYED_ENV = new Set(['HPV3_SOURCE_ROOT', SUITE_CACHE_ENV]); // stage content is hashed instead
+// Folders at a tree's root that builds and the suite write; never inputs.
+const SCRATCH = [BUILD_DIR, '.tmp'];
 
 // HPV3_SUITE_CACHE=0 always runs the suite.
 const cacheEnabled = env => env[SUITE_CACHE_ENV] !== '0';
 const passDir = v3Dir => path.join(v3Dir, BUILD_DIR, PASS_DIR);
-
-// Get-Date -Format o in local time (build.js writes it, timing.js parses it back).
-function isoLocal(ms) {
-  const d = new Date(ms);
-  const pad = (n, w = 2) => String(n).padStart(w, '0');
-  const off = -d.getTimezoneOffset();
-  const sign = off >= 0 ? '+' : '-';
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}0000${sign}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`;
-}
-
-// Get-Date -Format o (7 fractional digits, offset) -> ms.
-function parseIso(text) {
-  const match = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)?/.exec(String(text).trim());
-  if (!match) return null;
-  const ms = Date.parse(match[1] + '.' + (match[2] || '0').padEnd(3, '0').slice(0, 3) + (match[3] || ''));
-  return Number.isFinite(ms) ? ms : null;
-}
-
-// A pass marker's text: "<iso> <mode> <staged source path>"; parsePass is its reader.
-const passLine = (ms, mode, stageSource) => `${isoLocal(ms)} ${mode} ${stageSource}`;
-function parsePass(text) {
-  const match = /^(\S+)\s+(debug|release)\s+(.+)$/.exec(String(text).replace(/^\ufeff/, '').trim());
-  return match ? { at: parseIso(match[1]), mode: match[2], stage: match[3] } : null;
-}
 
 function files(dir, skip) {
   const out = [];
@@ -98,7 +82,13 @@ function key(stageSource, mode) {
   const add = (label, file, base = repo) => { hash.update(label + '\0' + path.relative(base, file).replace(/\\/g, '/') + '\0'); hash.update(fs.readFileSync(file)); hash.update('\0'); };
   hash.update('node ' + process.version + '\0mode ' + mode + '\0');
   for (const file of files(path.resolve(stageSource))) add('stage', file, path.resolve(stageSource));
-  for (const file of files(v3, (full, entry) => entry.isDirectory() && full === path.join(v3, BUILD_DIR))) add('v3', file);
+  const sources = root => files(root, (full, entry) => entry.isDirectory() && SCRATCH.some(name => full === path.join(root, name)));
+  for (const file of sources(v3)) add('v3', file);
+  for (const rel of OUTSIDE) {
+    const dir = path.join(repo, rel);
+    if (fs.existsSync(dir)) for (const file of sources(dir)) add('outside', file);
+    else hash.update('absent\0' + rel + '\0');
+  }
   if (fs.existsSync(SOURCE2)) for (const file of files(SOURCE2)) add('source2', file);
   if (fs.existsSync(CLOSURE)) add('closure', CLOSURE);
   add('scripts', path.join(repo, 'scripts', 'hp-colors-panorama-test-adapter.js'));
@@ -120,4 +110,4 @@ if (require.main === module) {
   catch (error) { console.error(error.message); process.exit(2); }
 }
 
-module.exports = { key, envNames, storeRefs, STORE, SUITE_CACHE_ENV, BUILD_DIR, PASS_DIR, cacheEnabled, passDir, isoLocal, parseIso, passLine, parsePass };
+module.exports = { key, envNames, storeRefs, STORE, SUITE_CACHE_ENV, BUILD_DIR, PASS_DIR, cacheEnabled, passDir };

@@ -2,7 +2,7 @@
 
 One glossary per mod. Read the one for the mod you work on, and use its names.
 
-- [HP Colors v3](./hp_colors_rewrite_v3/CONTEXT.md): settings, presets, conditions and variants of the health bar editor.
+- [HP Colors v3](./hp_colors_rewrite_v3/GLOSSARY.md): settings, presets, conditions and variants of the health bar editor.
 - [ShowRank Barebones](./showrank_barebones/GLOSSARY.md): predicted ranks, player cards, match evidence and both editions.
 - [Poker / Bluff Deck](./poker/CONTEXT.md): rounds, seats and chat authority. Read-only for now, see [AGENTS.md](./AGENTS.md).
 

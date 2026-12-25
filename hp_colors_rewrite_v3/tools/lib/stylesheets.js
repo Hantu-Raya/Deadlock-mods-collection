@@ -33,7 +33,18 @@ function engineFindings(file, raw) {
   // `{images}` inside url("...") is not taken for a block.
   const text = raw.replace(/\/\*[\s\S]*?\*\//g, comment => comment.replace(/[^\n]/g, ' '))
     .replace(/"[^"\n]*"|'[^'\n]*'/g, quoted => quoted[0] + ' '.repeat(quoted.length - 2) + quoted[0]);
-  const lineOf = index => raw.slice(0, index).split('\n').length;
+  // 1-based line of a character index: one more than the newlines before it, searched in a list built once (every
+  // rule asks, so slicing and splitting the sheet each time was quadratic).
+  const newlines = [];
+  for (let i = raw.indexOf('\n'); i >= 0; i = raw.indexOf('\n', i + 1)) newlines.push(i);
+  const lineOf = index => {
+    let low = 0, high = newlines.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (newlines[middle] < index) low = middle + 1; else high = middle;
+    }
+    return low + 1;
+  };
   for (const at of text.matchAll(/(^|[;{}\s])@([A-Za-z-]+)/g)) {
     if (!AT_RULES.has(at[2].toLowerCase())) errors.push(file + ':' + lineOf(at.index + at[1].length) + ': unsupported at-rule @' + at[2] + ' (engine accepts only @define, @keyframes, @import)');
     const atStart = at.index + at[1].length, atEnd = text.slice(atStart).search(/[;{]/);

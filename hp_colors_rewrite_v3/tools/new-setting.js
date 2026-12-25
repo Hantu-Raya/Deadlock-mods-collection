@@ -30,7 +30,7 @@ const COMPOSER_NAMES = VARIANT_NAMES.map(name => path.basename(LANES[name].compo
 const PAGE_NAMES = PAGES.filter(page => page.hasRows).map(page => page.name);
 // Every flag the tool reads: value flags, then switches. The same table drives the argument parser.
 const VALUE_FLAGS = ['key', 'name', 'type', 'side', 'page', 'group', 'after', 'default', 'bounds', 'step', 'options', 'level', 'unit',
-  'help-text', 'keywords', 'requires', 'news', 'news-id', 'date', 'root', ...VARIANT_NAMES.map(name => name + '-root')];
+  'help-text', 'keywords', 'requires', 'news', 'news-id', 'date', 'root'];
 const BOOL_FLAGS = ['dry-run', 'no-generate', 'same-version', 'help'];
 const ARG_SPEC = {
   options: Object.fromEntries([...VALUE_FLAGS.map(name => ['--' + name, { key: name, value: true }]), ...BOOL_FLAGS.map(name => ['--' + name, { key: name }])]),
@@ -47,7 +47,7 @@ const USAGE = `Usage: node tools/new-setting.js --key <camelKey> --name <label> 
   [--options value:Label,...] [--unit ${UNITS.filter(Boolean).join('|')}] [--keywords a,b,c]
   [--requires key|key=opt/opt|key>n, conditions joined by "," (all), alternatives by "|" (either), or raw JSON]
   [--news "title|description" [--news-id id] [--date YYYY-MM-DD]]
-  [--dry-run] [--no-generate] [--same-version] [--root <v3 tree>] ${VARIANT_NAMES.map(name => `[--${name}-root <dir>]`).join(' ')}
+  [--dry-run] [--no-generate] [--same-version] [--root <v3 tree>]
 --group defaults to the --after row's group (none = the page's lead card); --after defaults to the
 last row of that page and card. --default is required except for booleans (false).`;
 
@@ -334,8 +334,8 @@ function diff(before, after, name) {
   return out.join('\n') + '\n';
 }
 
-function laneRoots(opts, root) {
-  return Object.fromEntries(VARIANT_NAMES.map(name => [name, path.resolve(opts[name + '-root'] || path.join(path.dirname(root), LANES[name].dir))]));
+function laneRoots(root) {
+  return Object.fromEntries(VARIANT_NAMES.map(name => [name, path.resolve(path.join(path.dirname(root), LANES[name].dir))]));
 }
 
 // Checklist: every test pin and doc the new setting touches, by file:line, from the three tests/ folders.
@@ -412,14 +412,6 @@ function checklist(result, root, lanes) {
       else add(perf, index + 1, 'bootChrome validity budget ' + match[2] + (result.newsItem ? ': the NEW item adds about 2 calls' : ': unchanged unless a NEW item is added') + '; re-measure');
     }
   });
-  const migration = named('migration.test.js');
-  if (migration) read(migration).forEach((text, index) => {
-    const body = /\bbody\((\d+)\)/.exec(text), scopes = /v2scopes\.length\s*,\s*(\d+)/.exec(text);
-    if (/largest synthetic/.test(text)) add(migration, index + 1, 'largest-convertible comment: add the v' + version + ' slots (' + slots.join('/') + ') to the history');
-    else if ((body || scopes) && /oversized/.test(text)) add(migration, index + 1, 'oversized v2 save (' + (body || scopes)[1] + ' scopes) must still expand past the 192,000 cap (more slots only grow it)');
-    else if (body || scopes) add(migration, index + 1, 'largest convertible synthetic v2 save: ' + (body || scopes)[1] +
-      ' scopes; ' + controls + ' more slot' + (controls > 1 ? 's' : '') + ' per scope copy may lower it, re-measure under the 192,000 cap');
-  });
   const codec = named('codec.test.js');
   if (codec) {
     const lines = read(codec);
@@ -430,9 +422,9 @@ function checklist(result, root, lanes) {
   }
   const doc = name => path.join(root, name);
   add(null, 0, 'implement the setting: renderer/preview read ' + (row.side === 'side-aware' ? 'enemy/ally ' : '') + row.key + ' (tests/renderer.test.js, tests/preview.test.js)');
-  add(doc('MAP.md'), 0, 'changelog: **Added:** under the in-development section (slots ' + slots.join('/') + ', record v' + version + '); `node tools/ticket.js new --map`');
+  add(doc('CHANGELOG.md'), 0, 'changelog: **Added:** under the in-development section (slots ' + slots.join('/') + ', record v' + version + '); `node tools/ticket.js new --changelog`');
   add(doc('issues'), 0, 'ticket: `node tools/ticket.js new --title ...`; SPEC story via `--spec-after <story>`');
-  add(doc('LIVE-VERIFIED.md'), 0, 'record the in-game check once done');
+  add(doc('docs/LIVE-VERIFIED.md'), 0, 'record the in-game check once done');
   add(null, 0, 'run all suites: node --test hp_colors_rewrite_v3/tests/*.test.js, ' + VARIANT_NAMES.map(name => LANES[name].dir + '/tests').join(', '));
   add(null, 0, 'release builds of all three lanes (node hp_colors_rewrite_v3/tools/build.js --project all --skip-deploy)');
   return items;
@@ -482,7 +474,7 @@ function main(argv, out = console.log) {
   const opts = parseArgs(argv);
   if (opts.help) { out(USAGE); return 0; }
   const root = path.resolve(opts.root || V3_ROOT);
-  const lanes = laneRoots(opts, root);
+  const lanes = laneRoots(root);
   const result = plan(opts, root);
   validateWithGenerator(result, root);
   const where = 'after ' + result.after.key + (result.row.group ? ' (card ' + result.row.group + ')' : '');

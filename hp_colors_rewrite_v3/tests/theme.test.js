@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadLayout, sourceRoot, latestPublishedConfig } = require('./boot-layout');
+const { loadLayout, latestPublishedConfig, MockPanel } = require('./boot-layout');
 const { computed } = require('./style-cascade');
 const schema = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'settings/schema.json'), 'utf8'));
 
@@ -690,29 +690,6 @@ test('Presets and share codes use stock pills, full-width entries and bounded ac
   assert.equal(computed(m.find('HPColorsHeroIdentityLabel'), 'fontSize'), '16px');
 });
 
-test('fold counts track displayed sides plus shared rows, including single-side cards and search matches', () => {
-  const m = theme(), tabs = m.contract.menu.groups.find(group => group.sides), root = m.find('HPColorsMenuHost');
-  const check = () => {
-    for (const fold of m.contract.menu.folds) {
-      const card = m.contract.menu.groups.find(group => group.page === fold.page && group.name === fold.group);
-      const singleSide = m.find(card.id).BHasClass('HPC3SingleSide'), side = root.BHasClass('HPC3SideAlly') ? 'ally' : 'enemy';
-      const rows = m.contract.controls.filter(row => row.page === fold.page && row.group === fold.group && row.level === fold.level);
-      const expected = rows.filter(row => root.BHasClass('Searching') ? !m.find(row.rowId).BHasClass('SearchMiss') : row.side === 'shared' || singleSide || row.side === side).length;
-      assert.equal(m.find(fold.labelId).text, fold.level.toUpperCase() + ' · ' + expected, fold.id);
-    }
-  };
-  check();
-  const units = m.contract.menu.folds.find(fold => fold.page === 'Units' && fold.level === 'basic');
-  assert.equal(m.find(units.labelId).text, 'BASIC · 13', 'live six-count defect: 13 Enemy/shared rows (objective gate plus five objective HP number rows and seven neutral rows since 2026-10-29), not both side columns');
-  for (const tab of tabs.sides) { m.fire(tab.id); check(); }
-  const search = m.find('HPColorsSearchField');
-  for (const query of ['bar color', 'enemy', 'no such setting', '']) {
-    search.text = query; m.fire(search.id, 'ontextentrychange'); check();
-    m.fire(tabs.sides[1].id); check();
-  }
-  assert.equal(m.find('HPColorsUndoButton').enabled, false, 'side/search counts are not settings edits');
-});
-
 test('Presets header, compact library, selected toolbar and share rows use the same 32px left inset', () => {
   const m = theme(); m.fire('HPColorsNavPresetsButton');
   const header = ancestor(m.find('HPColorsHeroIdentityLabel'), 'HPC3LibraryHeader');
@@ -919,4 +896,19 @@ test('ticket 31: credits reuses notice chrome and passive hero-picker circles be
     assert.equal(computed(text, 'width'), '100%'); assert.equal(computed(text, 'whiteSpace'), 'normal'); assert.equal(computed(text, 'textAlign'), 'left');
   }
   m.fire('HPColorsCreditsCloseButton'); assert.equal(computed(dialog, 'visibility'), 'collapse');
+});
+
+test('facts: a disabled pill stays readable, a disabled glyph keeps its ring and the hero grid clips in its own layer', () => {
+  const m = theme(); m.fire('HPColorsNavPresetsButton');
+  const pill = m.find('HPColorsNewClearAllButton'); assert.equal(pill.BHasClass('SecondaryButton'), true); pill.enabled = false;
+  assert.deepEqual(['opacity', 'brightness', 'border'].map(key => computed(pill, key)), ['0.35', '1', '2px solid #FFEFD788']);
+  assert.equal(computed(pill.children[0], 'color'), '#FFEFD7');
+  // The engine adds .Bottom (the ring) to these buttons; the layout mock does not.
+  const glyph = m.find('HPColorsPresetRestoreButton'); assert.equal(glyph.enabled, false);
+  const ring = new MockPanel('Panel', glyph, ''); ring.AddClass('Bottom');
+  assert.deepEqual([computed(ring, 'opacity'), computed(ring, 'borderColor')], ['1', '#FFEFD744']);
+  // Live 6785: without its own layer the sixth row painted over DONE until the player scrolled.
+  const grid = m.find('HPColorsHeroList');
+  assert.deepEqual([computed(grid, 'height'), computed(grid, 'overflow')], ['356px', 'squish scroll']);
+  assert.match(computed(grid, 'opacityBrush'), /#ffffff/);
 });

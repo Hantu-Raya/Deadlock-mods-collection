@@ -45,7 +45,7 @@ function parseSimple(text) {
   const excluded = [...text.matchAll(/:not\(([^()]+)\)/g)].map(match => match[1]);
   const selector = text.replace(/:not\([^()]+\)/g, '');
   parsed = {
-    excluded,
+    excluded: excluded.map(parseSimple),
     ids: [...selector.matchAll(/#([\w-]+)/g)].map(m => m[1]),
     classes: [...selector.matchAll(/\.([\w-]+)/g)].map(m => m[1]),
     states: [...selector.matchAll(/:([\w-]+)/g)].map(m => m[1]),
@@ -54,16 +54,18 @@ function parseSimple(text) {
   parsedSelectors.set(text, parsed);
   return parsed;
 }
-function matchesSimple(panel, text) {
-  const { excluded, ids, classes, states, type } = parseSimple(text);
+function matchesSimple(panel, { excluded, ids, classes, states, type }) {
   if (excluded.some(simple => matchesSimple(panel, simple))) return false;
   return (!type || panel.paneltype === type[0]) && ids.every(id => panel.id === id) &&
     classes.every(name => panel.classes.includes(name)) && states.every(state =>
       (panel.states || []).includes(state) || state === 'focus' && panel.focused === true ||
       state === 'disabled' && panel.enabled === false || state === 'selected' && panel.classes.includes('Selected'));
 }
-function matches(panel, selector) {
-  const pieces = selector.replace(/\s*>\s*/g, ' > ').trim().split(/\s+/);
+// Compound selectors, with '>' kept between a parent and its direct child.
+function parseSelector(selector) {
+  return selector.replace(/\s*>\s*/g, ' > ').trim().split(/\s+/).map(piece => piece === '>' ? piece : parseSimple(piece));
+}
+function matches(panel, pieces) {
   function visit(node, index) {
     if (!node || !matchesSimple(node, pieces[index])) return false;
     if (!index) return true;
@@ -78,6 +80,26 @@ function resolve(value) {
   if (macro && macros[macro[1].toLowerCase()]) return macros[macro[1].toLowerCase()] + (macro[2] || '');
   return value;
 }
+// Per property, the declarations that can win, strongest first: a read stops at the first match.
+// Built once from the sheets read above, which no test rewrites; `id` and `name` are the id and class
+// the matched panel itself must have, checked before walking its ancestors.
+const declarations = new Map();
+rules.forEach((rule, order) => {
+  const pieces = parseSelector(rule.selector);
+  const { ids: [id], classes: [name] } = pieces[pieces.length - 1];
+  for (const [key, value] of Object.entries(rule.styles)) {
+    // Live 6782: a stylesheet `opacity-mask: none` does not cancel an earlier mask (the slanted
+    // stock mask stayed on V1 and OLD bars). Model it as no declaration at all.
+    if (key === 'opacityMask' && /^none$/i.test(value)) continue;
+    if (!declarations.has(key)) declarations.set(key, []);
+    declarations.get(key).push({ pieces, id, name, sheet: rule.sheet, specificity: rule.specificity, order, value: resolve(value) });
+  }
+});
+for (const list of declarations.values()) list.sort((a, b) => b.specificity - a.specificity || b.order - a.order);
+function sheetsOf(panel) {
+  for (let node = panel; node; node = node.parent) if (node.HPColorsV3Sheets) return node.HPColorsV3Sheets;
+  return ownSheets;
+}
 // Inline value as a test reads it. backgroundImage reads back as the whole layer ("url(...)  / size ...",
 // boot-layout.js); the image is the part tests assert.
 function inline(panel, key) {
@@ -87,16 +109,15 @@ function inline(panel, key) {
 function computed(panel, key) {
   const own = inline(panel, key);
   if (own !== undefined && own !== null && own !== '') return own;
-  let value, specificity = -1;
-  let included = ownSheets;
-  for (let node = panel; node; node = node.parent) if (node.HPColorsV3Sheets) { included = node.HPColorsV3Sheets; break; }
-  for (const rule of rules) if (included.includes(rule.sheet) && Object.hasOwn(rule.styles, key) && rule.specificity >= specificity && matches(panel, rule.selector)) {
-    // Live 6782: a stylesheet `opacity-mask: none` does not cancel an earlier mask (the slanted
-    // stock mask stayed on V1 and OLD bars). Model it as no declaration at all.
-    if (key === 'opacityMask' && /^none$/i.test(rule.styles[key])) continue;
-    value = resolve(rule.styles[key]); specificity = rule.specificity;
+  const list = declarations.get(key);
+  if (!list) return undefined;
+  const id = panel.id, classes = panel.classes;
+  let included;
+  for (const rule of list) {
+    if (rule.id !== undefined && rule.id !== id || rule.name !== undefined && !classes.includes(rule.name)) continue;
+    if (matches(panel, rule.pieces) && (included ||= sheetsOf(panel)).includes(rule.sheet)) return rule.value;
   }
-  return value;
+  return undefined;
 }
 // Keyframe stops of a named @keyframes block in the same sheets (engine-visible animation content).
 function keyframes(name) {

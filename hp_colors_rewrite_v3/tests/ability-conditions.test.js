@@ -54,26 +54,6 @@ function frame(record, tag = 'HPV2S1') {
   let sum = 2166136261; for (const char of payload) sum = Math.imul(sum ^ char.charCodeAt(0), 16777619);
   return tag + '.' + (sum >>> 0).toString(16).padStart(8, '0') + '.' + payload;
 }
-test('V2 saves, pasted codes and previous v3 metadata map conditions to both cells once and discard retired keys', () => {
-  const m = setup(), expected = { ...m.rules('barWidth', 158), ...m.rules('barWidth', 158, 1, 2, 'ally') };
-  const conditions = { widthScale: { slot: 1, minTier: 2, value: 200 }, readoutFormat: { slot: 1, minTier: 1, value: 'retired' } };
-  const disk = profile({ 'hantu.hpcolors.v2/state': frame({ m: 'HPV2STORE', s: 4, t: 1, b: { version: 1, values: {}, conditions } }) });
-  const migrated = launch(disk); migrated.run(3000);
-  const bundle = migrated.harness.$.HPColorsV3Store.getBundle();
-  assert.deepEqual(copy(bundle.rules), expected); assert.equal(bundle.v2conditions, undefined);
-  const legacy = 'HPCR2' + JSON.stringify({ v: [], c: conditions });
-  const pasted = m.sharing.importSettingsCode(legacy);
-  assert.equal(pasted.ok, true); assert.deepEqual(copy(pasted.rules), expected);
-  assert.equal(pasted.metadata.v2conditions, undefined);
-  const savedRules = { widthScale: { slot: 1, minTier: 2, value: 158 }, ghoulOpacity: { slot: 1, minTier: 1, value: 10 } };
-  const old = frame({ v: 11, k: 'bundle', d: [], b: { v2conditions: savedRules },
-    p: [{ id: 'A', name: 'A', d: [], v2conditions: savedRules }] });
-  const upgraded = m.codec.classifyRecord(old);
-  assert.equal(upgraded.kind, 'valid'); assert.deepEqual(copy(upgraded.bundle.rules), expected);
-  assert.deepEqual(copy(upgraded.bundle.presets[0].rules), expected);
-  assert.equal(upgraded.bundle.v2conditions, undefined); assert.equal(upgraded.bundle.presets[0].v2conditions, undefined);
-});
-
 function abilities(m) {
   const signature = m.tree.hud.add(new MockPanel('hud_signature'));
   const owner = signature.add(new MockPanel('abilities'));
@@ -248,58 +228,6 @@ test('Effective preview follows local upgrades, crossing thresholds normalize wi
   assert.equal(m.published().settings.shared.lowThreshold, 19); assert.equal(m.published().settings.shared.highThreshold, 20);
   assert.equal(m.settings().shared.lowThreshold, settings.shared.lowThreshold);
   assert.deepEqual(m.bundle().rules, rules);
-});
-
-function historicalRule(record, key, expected, mode = 'save') {
-  const disk = profile(mode === 'save' ? { [CURRENT]: frame(record) } : {});
-  const m = launch(disk), h = m.harness;
-  const tree = installTopBarIdentityTree(h, { heroName: 'Infernus' }), a = abilities({ h, tree });
-  a.tier(1, 3); m.run(3000);
-  if (mode === 'code') {
-    const find = id => h.contextPanel.FindChildTraverse(id);
-    find('HPColorsBundleCodeEntry').text = frame(record, 'HPC3');
-    find('HPColorsBundleReplaceButton').events.onactivate();
-    find('HPColorsBundleReplaceConfirmButton').events.onactivate();
-  }
-  m.run(8000);
-  const slot = h.$.HPColorsV3Settings.slots.find(slot => slot.setting === key), cell = slot.slot;
-  const value = settings => (slot.side === 'shared' ? settings.shared : settings.side[slot.side])[key];
-  const check = bundle => {
-    for (const item of [bundle, ...bundle.presets, ...(bundle.v2scopes || [])]) {
-      assert.equal(item.rules[cell].value, expected, key + ' v' + record.v + ' ' + mode);
-      assert.equal(item.v2conditions, undefined);
-    }
-  };
-  check(h.$.HPColorsV3Store.getBundle());
-  assert.equal(value(latestPublishedConfig(h).settings), expected, 'effective publication uses repaired pixels');
-  check(m.codec.classifyRecord(disk.disk.get(CURRENT)).bundle);
-  const restarted = launch(disk); restarted.run(3000);
-  check(restarted.harness.$.HPColorsV3Store.getBundle());
-}
-
-test('audit 24: historical ultimate-size conditions convert percentage to pixels at v3 once, including presets and scopes', () => {
-  const defaults = setup().settings();
-  for (const version of [1, 2, 3]) for (const mode of ['save', 'code']) {
-    const sourceValue = version < 3 ? 150 : 30;
-    const metadata = { v2pending: { ultimateTimerSize: sourceValue },
-      v2conditions: { ultimateTimerSize: { slot: 1, minTier: 2, value: sourceValue } } };
-    const record = { v: version, k: 'bundle', d: [], p: [{ id: 'A', name: 'A', d: [], ...copy(metadata) }],
-      b: { ...copy(metadata), v2scopes: [{ settings: copy(defaults), ...copy(metadata) }] } };
-    historicalRule(record, 'ultSize', 30, mode);
-  }
-});
-
-test('audit 24: rule-only unit repairs do not depend on pending metadata, and boundary pixel records never convert twice', () => {
-  for (const [version, legacy, key, sourceValue, expected] of [
-    [1, 'enemyKillMarkerWidth', 'killMarkerWidth', 50, 5],
-    [2, 'enemyKillMarkerWidth', 'killMarkerWidth', 5, 5],
-    [5, 'rejuvScale', 'rejuvSize', 150, 36],
-    [6, 'rejuvScale', 'rejuvSize', 36, 36],
-  ]) for (const pending of [false, true]) for (const mode of ['save', 'code']) {
-    const metadata = { v2conditions: { [legacy]: { slot: 1, minTier: 2, value: sourceValue } },
-      ...(pending ? { v2pending: {} } : {}) };
-    historicalRule({ v: version, k: 'bundle', d: [], p: [], b: metadata }, key, expected, mode);
-  }
 });
 
 test('HUD-style condition slots show detected hero glyphs with cached SetImage writes, rings, tier labels and unavailable states', () => {

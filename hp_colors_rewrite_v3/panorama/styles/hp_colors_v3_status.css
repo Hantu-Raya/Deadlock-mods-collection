@@ -1,11 +1,5 @@
-/* Ticket 52: status effect icon sizes. Included by citadel_status_effect.xml (tools/lib/stock-layouts.js
-   patchStatusEffect): the status row above a health bar is a CitadelStatusEffect panel with its own layout and
-   takes rules only from that layout's sheets (live 6861), so these rules cannot live in hp_colors_v3_world.css.
-   The renderer puts HPColorsV3Fx<letter><percent> on a hero bar's root for each slider above 100%, and
-   HPColorsV3FxOn while any is. The row is 32 px tall and clips its icons, so while any size is above 100% the
-   row and its container fit their tallest icon (stock does the same for the HUD row:
-   `#HealthBarContent CitadelStatusEffect { height: fit-children }`); min-height keeps an ordinary row at 32 px.
-   100% adds no class, so every other status row (HUD, top bar, other bars) keeps the game look. */
+/* CitadelStatusEffect takes rules only from its own layout (world.css cannot reach it). Root classes
+   HPColorsV3Fx<letter><percent> + FxOn size icons; rows then fit the tallest (min 32px). 100% adds no class. */
 .WindowRoot.HPColorsV3FxOn #StatusEffects,
 .WindowRoot.HPColorsV3FxOn #StatusEffectContainer
 {

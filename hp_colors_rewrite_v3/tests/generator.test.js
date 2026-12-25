@@ -6,12 +6,25 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
-const { OUTPUTS } = require('../tools/generate');
+const { OUTPUTS, generate, runCommand } = require('../tools/generate');
+const { derive } = require('../tools/game-data');
+const { staleFiles } = require('../tools/lib/output');
 const { checkStylesheets } = require('../tools/lib/stylesheets');
 const root = path.resolve(__dirname, '..');
 const cli = path.join(root, 'tools/generate.js');
 const table = JSON.parse(fs.readFileSync(path.join(root, 'settings/schema.json'), 'utf8'));
-function run(...args) { return spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' }); }
+// The generator's command-line work, called in process: the status and output a child process would end with.
+function run(...args) {
+  let stdout = '';
+  try { runCommand(root, args, line => { stdout += line + '\n'; }); return { status: 0, stdout, stderr: '' }; }
+  catch (error) { return { status: 1, stdout, stderr: error.message + '\n' }; }
+}
+// What the command builds before it writes, without re-reading the pinned game data for every case: a refusal throws.
+const gameData = derive(root), record = JSON.parse(fs.readFileSync(path.join(root, 'settings/record.json'), 'utf8'));
+const news = JSON.parse(fs.readFileSync(path.join(root, 'settings/news.json'), 'utf8'));
+const build = (rows, metadata = record) => generate(rows, gameData, metadata, news);
+// The real command line, where it is what is under test: exit code, message and nothing written on failure.
+function spawnRun(...args) { return spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' }); }
 function temporary(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hpv3-generator-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -29,18 +42,22 @@ function hashes(dir, prefix = '') {
 
 test('CLI deterministically generates all outputs, committed --check passes and stale files fail', t => {
   const dir = temporary(t);
-  assert.equal(run('--output-root', dir).status, 0);
+  assert.equal(spawnRun('--output-root', dir).status, 0);
   const first = hashes(dir);
   assert.deepEqual(Object.keys(first).sort(), Object.keys(OUTPUTS).sort());
   assert.equal(run('--output-root', dir).status, 0);
   assert.deepEqual(hashes(dir), first);
-  assert.equal(run('--check', '--output-root', dir).status, 0);
+  assert.equal(spawnRun('--check', '--output-root', dir).status, 0);
   assert.equal(run('--check').status, 0);
-  for (const relative of Object.keys(first)) {
+  const files = build(table);
+  assert.deepEqual(staleFiles(files, dir), []);
+  for (const [index, relative] of Object.keys(first).entries()) {
     const file = path.join(dir, relative);
     const original = fs.readFileSync(file);
     fs.appendFileSync(file, '\nSTALE\n');
-    assert.notEqual(run('--check', '--output-root', dir).status, 0, relative);
+    // The command reports a stale file as a real process and in process; every other output goes through its comparison.
+    if (index < 2) assert.notEqual((index ? run : spawnRun)('--check', '--output-root', dir).status, 0, relative);
+    else assert.deepEqual(staleFiles(files, dir), [relative]);
     assert.equal(fs.readFileSync(file, 'utf8').endsWith('\nSTALE\n'), true, 'check must not repair files');
     fs.writeFileSync(file, original);
   }
@@ -84,16 +101,16 @@ const mutations = {
 };
 for (const [name, mutate] of Object.entries(mutations)) {
   test('CLI rejects malformed row: ' + name, t => {
-    const dir = temporary(t);
     const rows = structuredClone(table);
     mutate(rows);
-    const input = path.join(dir, 'input.json');
+    const message = name === 'colliding menu ids' ? /Duplicate key or menu id/ : name.startsWith('requires') ? /[Rr]equire|either-of/ : null;
+    if (name !== 'colliding menu ids') return assert.throws(() => build(rows), message || Error, name);
+    // One malformed row goes through the real command line: exit code, message and nothing written.
+    const dir = temporary(t), input = path.join(dir, 'input.json'), output = path.join(dir, 'out');
     fs.writeFileSync(input, JSON.stringify(rows));
-    const output = path.join(dir, 'out');
-    const result = run('--settings', input, '--output-root', output);
+    const result = spawnRun('--settings', input, '--output-root', output);
     assert.notEqual(result.status, 0);
-    if (name === 'colliding menu ids') assert.match(result.stderr,/Duplicate key or menu id/);
-    if (name.startsWith('requires')) assert.match(result.stderr, /[Rr]equire|either-of/, name + ': ' + result.stderr);
+    assert.match(result.stderr, message);
     assert.equal(fs.existsSync(output), false, 'validation precedes all writes');
   });
 }
@@ -117,7 +134,11 @@ const semanticMutations={
  'added slot':rows=>rows.push({...pick(rows),key:'newFlag',slot:{enemy:10000,ally:10001}})
 };
 for(const [name,mutate] of Object.entries(semanticMutations))test('version guard rejects semantic '+name+' change before writing or --check',t=>{
- const dir=temporary(t),rows=structuredClone(table);mutate(rows);const input=path.join(dir,'schema.json'),out=path.join(dir,'out');fs.writeFileSync(input,JSON.stringify(rows));
+ const rows=structuredClone(table);mutate(rows);
+ assert.throws(()=>build(rows),/recordVersion.*defaultChanges/);
+ if(name!=='default')return;
+ // The command refuses the same way, writing and checking.
+ const dir=temporary(t),input=path.join(dir,'schema.json'),out=path.join(dir,'out');fs.writeFileSync(input,JSON.stringify(rows));
  for(const extra of [[],['--check']]){const result=run('--settings',input,'--output-root',out,...extra);assert.notEqual(result.status,0);assert.match(result.stderr,/recordVersion.*defaultChanges/);assert.equal(fs.existsSync(out),false);}
 });
 test('version/defaultChanges come from data and explicit bump covers changed slots',t=>{
@@ -125,59 +146,34 @@ test('version/defaultChanges come from data and explicit bump covers changed slo
 });
 
 test('slot-addition history cannot relabel an existing slot and overwrite deliberate older defaults',t=>{
- const dir=temporary(t),baseline=JSON.parse(fs.readFileSync(path.join(root,'settings/record.json'),'utf8'));
- const metadata=path.join(dir,'record.json'),out=path.join(dir,'out'),version=baseline.recordVersion+1;
- fs.writeFileSync(metadata,JSON.stringify({...baseline,recordVersion:version,slotAdditions:[...baseline.slotAdditions,{version,slots:[pick(table).slot.enemy]}]}));
- const result=run('--record-contract',metadata,'--output-root',out);
- assert.notEqual(result.status,0);assert.equal(fs.existsSync(out),false);
+ const version=record.recordVersion+1;
+ assert.throws(()=>build(table,{...record,recordVersion:version,slotAdditions:[...record.slotAdditions,{version,slots:[pick(table).slot.enemy]}]}));
 });
 
 // Ticket 35: appending an enum option widens what a slot accepts without changing its default, so it needs a
 // record-version bump (older readers see the new value as newer and skip it) but no forever-explicit defaultChanges.
 test('an appended enum option needs a recordVersion bump but not defaultChanges',t=>{
- const dir=temporary(t),rows=structuredClone(table),baseline=JSON.parse(fs.readFileSync(path.join(root,'settings/record.json'),'utf8'));
+ const rows=structuredClone(table),version=record.recordVersion+1;
  rows.find(x=>x.key==='hpTextAlign').options.push({value:'wide',label:'Wide'});
- const input=path.join(dir,'schema.json'),metadata=path.join(dir,'record.json');fs.writeFileSync(input,JSON.stringify(rows));
- fs.writeFileSync(metadata,JSON.stringify(baseline));
- const same=run('--settings',input,'--record-contract',metadata,'--output-root',path.join(dir,'same'));
- assert.notEqual(same.status,0);assert.match(same.stderr,/recordVersion.*defaultChanges/);
- const version=baseline.recordVersion+1;
- fs.writeFileSync(metadata,JSON.stringify({...baseline,recordVersion:version}));
- const unstepped=run('--settings',input,'--record-contract',metadata,'--output-root',path.join(dir,'unstepped'));
- assert.notEqual(unstepped.status,0,'a bump without an entry would leave older records without an upgrade step');
- assert.match(unstepped.stderr,/needs a slotAdditions or defaultChanges entry/);
- fs.writeFileSync(metadata,JSON.stringify({...baseline,recordVersion:version,slotAdditions:[...baseline.slotAdditions,{version,slots:[]}]}));
- const bumped=run('--settings',input,'--record-contract',metadata,'--output-root',path.join(dir,'bumped'));
- assert.equal(bumped.status,0,bumped.stderr);
- rows.find(x=>x.key==='hpTextAlign').options.splice(0,1);fs.writeFileSync(input,JSON.stringify(rows));
- const reordered=run('--settings',input,'--record-contract',metadata,'--output-root',path.join(dir,'reordered'));
- assert.notEqual(reordered.status,0,'removing an option still needs defaultChanges');
+ assert.throws(()=>build(rows),/recordVersion.*defaultChanges/);
+ assert.throws(()=>build(rows,{...record,recordVersion:version}),/needs a slotAdditions or defaultChanges entry/,'a bump without an entry would leave older records without an upgrade step');
+ const bumped={...record,recordVersion:version,slotAdditions:[...record.slotAdditions,{version,slots:[]}]};
+ assert.doesNotThrow(()=>build(rows,bumped));
+ rows.find(x=>x.key==='hpTextAlign').options.splice(0,1);
+ assert.throws(()=>build(rows,bumped),Error,'removing an option still needs defaultChanges');
 });
 
 // Ticket 36: a removed setting's slots are listed in record.json retiredSlots. Those may leave the schema;
 // their numbers never come back, the list never shrinks, and every other slot still cannot be removed.
 test('retired slots may leave the schema but are never reused or un-retired; other removals still fail',t=>{
- const dir=temporary(t),baseline=JSON.parse(fs.readFileSync(path.join(root,'settings/record.json'),'utf8'));
- assert.deepEqual(baseline.retiredSlots,[193,194,152,153,198]);
+ const version=record.recordVersion+1;
+ assert.deepEqual(record.retiredSlots,[193,194,152,153,198]);
  assert.equal(table.some(row=>row.key==='staminaLowEmpty'),false);
- const input=path.join(dir,'schema.json'),metadata=path.join(dir,'record.json'),version=baseline.recordVersion+1;
  const reuse=structuredClone(table);reuse.push({...table.find(row=>row.key==='staminaLowColor'),key:'reusedFlag',slot:{enemy:193,ally:10001}});
- fs.writeFileSync(input,JSON.stringify(reuse));
- fs.writeFileSync(metadata,JSON.stringify({...baseline,recordVersion:version,slotAdditions:[...baseline.slotAdditions,{version,slots:[193,10001]}]}));
- let result=run('--settings',input,'--record-contract',metadata,'--output-root',path.join(dir,'reuse'));
- assert.notEqual(result.status,0);assert.match(result.stderr,/retired slot 193/);
- fs.writeFileSync(input,JSON.stringify(table));
- fs.writeFileSync(metadata,JSON.stringify({...baseline,retiredSlots:[193]}));
- result=run('--settings',input,'--record-contract',metadata,'--output-root',path.join(dir,'shrunk'));
- assert.notEqual(result.status,0);assert.match(result.stderr,/retiredSlots cannot shrink/);
- fs.writeFileSync(input,JSON.stringify(table.filter(row=>row.key!=='staminaLowColor')));
- fs.writeFileSync(metadata,JSON.stringify(baseline));
- result=run('--settings',input,'--record-contract',metadata,'--output-root',path.join(dir,'removed'));
- assert.notEqual(result.status,0);assert.match(result.stderr,/cannot be removed/);
- fs.writeFileSync(metadata,JSON.stringify({...baseline,retiredSlots:[193,194,'x']}));
- fs.writeFileSync(input,JSON.stringify(table));
- result=run('--settings',input,'--record-contract',metadata,'--output-root',path.join(dir,'invalid'));
- assert.notEqual(result.status,0);assert.match(result.stderr,/retiredSlots/);
+ assert.throws(()=>build(reuse,{...record,recordVersion:version,slotAdditions:[...record.slotAdditions,{version,slots:[193,10001]}]}),/retired slot 193/);
+ assert.throws(()=>build(table,{...record,retiredSlots:[193]}),/retiredSlots cannot shrink/);
+ assert.throws(()=>build(table.filter(row=>row.key!=='staminaLowColor')),/cannot be removed/);
+ assert.throws(()=>build(table,{...record,retiredSlots:[193,194,'x']}),/retiredSlots/);
 });
 
 // Live 6782: a 37-selector / 2.9 KB selector list compiled but failed to parse at runtime and
@@ -192,12 +188,9 @@ test('CSS contract: --check fails closed on a 37-selector rule and passes the sh
   assert.match(result.stderr, /bad\.css.*37 selectors/);
   const long = '.' + 'A'.repeat(1030) + ' #x';
   fs.writeFileSync(path.join(dir, 'bad.css'), long + ' { opacity: 1; }\n');
-  result = run('--check', '--styles-root', dir);
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /bad\.css.*characters/);
+  assert.throws(() => checkStylesheets(dir), /bad\.css.*characters/);
   fs.writeFileSync(path.join(dir, 'bad.css'), Array.from({ length: 10 }, (_, i) => '#a' + i).join(', ') + ' { opacity: 1; }\n@keyframes \'k\' { 0% { opacity: 0; } 100% { opacity: 1; } }\n');
-  result = run('--check', '--styles-root', dir);
-  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotThrow(() => checkStylesheets(dir));
   result = run('--check');
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /stylesheets: \d+ files, \d+ rules, max \d+ selectors/);
@@ -215,9 +208,7 @@ test('CSS contract: --check rejects opacity-mask: none anywhere and any mask in 
   assert.throws(() => checkStylesheets(dir, { stock: { 'unit_status_v2.css': '.UnitHealthbarContainer\n{\n\topacity-mask: url("s2r://m.vsvg");\n}\n' } }),
     /unit_status_v2\.css.*opacity-mask/);
   assert.equal(checkStylesheets(dir, { stock: { 'unit_status_v2.css': '.UnitHealthbarContainer\n{\n\theight: 18px;\n}\n' } }).files, 2);
-  result = run('--check', '--styles-root', dir);
-  assert.equal(result.status, 0, result.stderr);
-  result = run('--check'); assert.equal(result.status, 0, result.stderr);
+  assert.doesNotThrow(() => checkStylesheets(dir));
 });
 test('CSS contract: the folder and the layouts agree on the shipped sheets', t => {
   const dir = temporary(t);
@@ -247,13 +238,11 @@ test('CSS contract: owned color declarations reject unresolved stock macros, inc
     'border: 2px solid brandGreen&66', 'color: #10130D; wash-color: brandGreen',
     'background-color: gradient(linear, 0% 0%, 100% 0%, from(#10130D), to(offWhite))']) {
     fs.writeFileSync(file, '.HPC3Fixture { ' + declaration + '; }\n');
-    const result = run('--check', '--styles-root', dir);
-    assert.notEqual(result.status, 0, declaration);
-    assert.match(result.stderr, /hp_colors_v3_menu\.css.*unresolved colou?r macro/i);
+    assert.throws(() => checkStylesheets(dir), /hp_colors_v3_menu\.css.*unresolved colou?r macro/i, declaration);
   }
+  assert.notEqual(run('--check', '--styles-root', dir).status, 0, 'the command runs the same check');
   fs.writeFileSync(file, '.HPC3Fixture { wash-color: #10130D; color: white; text-shadow: 0px 0px 5.0 #FF410D; background-color: gradient(linear, 0% 0%, 100% 0%, from(#10130D), to(rgba(0, 0, 0, 0.5))); }\n');
-  const result = run('--check', '--styles-root', dir);
-  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotThrow(() => checkStylesheets(dir));
 });
 
 test('compact settings contract parses identically to the former pretty-printed payload',()=>{
@@ -363,7 +352,7 @@ test('world settings validator (flat table, incremental) agrees with the full va
   assert.throws(() => worldRows([{ ...base, options: [{ value: '' }] }]), /non-empty/);
   // The published members stay.
   const published = worldOf();
-  assert.deepEqual(Object.keys(published).sort(), ['validate', 'validateValue', 'version']);
+  assert.deepEqual(Object.keys(published).sort(), ['validate', 'version']);
 });
 
 // A6: values the generator prints into the menu that the menu script also owns.

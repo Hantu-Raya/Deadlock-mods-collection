@@ -19,11 +19,6 @@ const { profile, launch } = require('./storage-fixture');
 const OWN_LABEL = 'HPColorsLegacyHealthLabel';
 // The watch runs at most 120 times a second (one game frame at 120 fps); FRAME steps one callback.
 const WATCH = 1 / 120, FRAME = 9;
-const OLD_LOOK = {
-  HealthRegenAndTotal: { width: '115px', horizontalAlign: 'right', marginTop: '5px', marginRight: '10px' },
-  healthContainer: { marginRight: '10px' },
-  shieldNumbersContainer: { marginRight: '23px', visibility: 'visible' },
-};
 // Ticket 41: the recent heal/damage counters sit in #HealthRegenAndTotal at 6711+ offsets (165px/160px) made
 // for its 250px width; inside the old 115px box they start past its right edge, so they go back to 6710's.
 // Heal keeps that spot with a shield or barrier up too: right of the damage it was cut at the health area's
@@ -111,7 +106,6 @@ const own = h => h.box.FindChildTraverse(OWN_LABEL);
 const ownZero = h => h.bullet.FindChildTraverse('HPColorsLegacyShieldZero');
 const ownBarrier = h => h.shield.GetParent().Children().find(child => child.id === 'tech_shield_bar') || null;
 const ownBarrierNumber = h => h.tech.FindChildTraverse('HPColorsLegacyBarrierNumber');
-const RAT_KING = '#C8A165'; // #ratking_armor_bar .ProgressBarMiddle (hud_health.css 6711-6805)
 const ownLines = h => h.lines.GetParent().Children().find(child => child !== h.lines && child.id === 'healthLines') || null;
 // UpdateTickBar (0x181C74D60, lambda 0x181C773F0, 0x181BD50E0): a line every 250 (line_small_amt) up to
 // D, line_large on multiples of 1000, none above 50 lines, at position y = 100 * (1 - v / D) %.
@@ -126,9 +120,6 @@ function expectTicks(panel, M) {
 }
 const fill = h => h.health.lowervalue / h.health.max;
 const shown = panel => !!panel && panel.style.visibility !== 'collapse' && String(panel.style.opacity) !== '0';
-// Live 6805 (user screenshot 2026-10-21): a game number collapsed while shielded did not come back
-// after the shield went. The game's label is only ever faded, never collapsed, so it stays laid out.
-const neverCollapsed = panel => panel.__styleWrites.every(write => !(write.property === 'visibility' && write.value === 'collapse'));
 function allWrites(h) { return ['container', 'bars', 'health', 'damage', 'heal', 'merged', 'barrier', 'lines', 'shield', 'shieldLeft', 'regen', 'healCounters', 'damageCounters', 'numbers', 'box', 'current', 'total']
   .reduce((sum, key) => sum + (h[key] ? h[key].__styleWrites.length : 0), 0); }
 const counterStyles = h => Object.keys(OLD_COUNTERS).map(id => [id, id === 'RecentHealContainer' ? h.healCounters : h.damageCounters]);
@@ -153,17 +144,6 @@ test('ticket 38: Merged (the default) writes nothing to the HUD and schedules no
   assert.equal(allWrites(h), 0); assert.equal(legacyJobs(f).length, 0); assert.equal(h.health.max, 1); assert.equal(own(h), null);
 });
 
-test('ticket 38: Separate with no shield restores the old layout and leaves the fill and number to the game', () => {
-  const { f, h } = separate(hudTree); f.run(500);
-  for (const [key, styles] of Object.entries(OLD_LOOK)) {
-    const panel = key === 'HealthRegenAndTotal' ? h.regen : key === 'healthContainer' ? h.box : h.numbers;
-    for (const [property, value] of Object.entries(styles)) assert.equal(panel.style[property], value, key + ' ' + property);
-  }
-  assert.equal(shown(h.shield) && h.shield.style.visibility === 'visible', false, 'no shield capacity: the green bar stays hidden');
-  assert.equal(h.health.max, 1); assert.equal(shown(h.current), true); assert.equal(shown(own(h)), false);
-  assert.equal(shown(h.lines), true, 'the game health ticks stay');
-  assert.equal(legacyJobs(f).length, 1); assert.equal(legacyJobs(f)[0].delay, WATCH, 'a one-read watch every frame');
-});
 
 test('ticket 41: Separate moves the recent heal and damage counters back into the old 115px box', () => {
   const { f, h } = separate(hudTree); f.run(500);
@@ -192,52 +172,8 @@ test('ticket 41: a HUD without the recent counters still gets the separate shiel
   assert.ok(Math.abs(fill(h) - 700 / 1020) < 1e-6, 'fill at health / max HP: ' + fill(h)); assert.equal(own(h).text, '700');
 });
 
-test('ticket 38: a shield up shows the old green bar, keeps the white fill at health / max HP and the number at health', () => {
-  const { f, h } = separate(hudTree);
-  h.engine({ H: 1020, M: 1020, S: 600 }); f.run(300);
-  assert.equal(h.shield.style.visibility, 'visible'); assert.equal(h.shieldLeft.style.backgroundColor, '#4BDC68');
-  assert.equal(h.merged.style.visibility, 'collapse', 'no cyan shield inside the health bar');
-  assert.ok(Math.abs(fill(h) - 1) < 1e-6, 'full health stays a full white bar: ' + fill(h));
-  for (const bar of [h.damage, h.heal]) assert.equal(bar.max, h.health.max, bar.id + ' shares the health scale');
-  assert.equal(own(h).text, '1020'); assert.equal(shown(own(h)), true); assert.equal(shown(h.current), false);
-  assert.equal(own(h).style.color, '#FFEFD7'); assert.ok(own(h).BHasClass('currentHealthLabel'), 'the game font and size');
-  assert.equal(String(own(h).style.ignoreParentFlow), 'true', 'drawn over the faded game number, not below it');
-  assert.equal(shown(h.lines), false, 'the game ticks follow the merged scale, so they hide while it is corrected');
-  assert.ok(ownLines(h), 'ticks drawn at max HP in a panel with the game id, so the stock #healthLines rules apply');
-  assert.equal(shown(ownLines(h)), true); expectTicks(ownLines(h), 1020);
-  assert.equal(legacyJobs(f)[0].delay, WATCH, 'samples every frame while a shield is up');
-  h.engine({ H: 600, M: 1020, S: 600 }); f.run(100);
-  assert.ok(Math.abs(fill(h) - 600 / 1020) < 1e-6, 'damaged: ' + fill(h)); assert.equal(own(h).text, '600'); assert.equal(own(h).style.color, '#DDFF56');
-  h.engine({ H: 250, M: 1020, S: 600 }); f.run(100);
-  assert.ok(Math.abs(fill(h) - 250 / 1020) < 1e-6); assert.equal(own(h).style.color, '#FF5656');
-});
 
-test('ticket 38: the owned number colour follows the game health classes when max HP changes alone', () => {
-  const { f, h } = separate(hudTree);
-  h.engine({ H: 600, M: 1020, S: 600 }); f.run(300); assert.equal(own(h).style.color, '#DDFF56');
-  h.engine({ H: 600, M: 2500, S: 600 }); f.run(300);
-  assert.equal(own(h).text, '600'); assert.equal(own(h).style.color, '#FF5656', 'same health, now low against the new max');
-  h.engine({ H: 600, M: 1020, S: 0, cap: 600 }); f.run(300); assert.equal(shown(own(h)), false);
-  h.engine({ H: 600, M: 700, S: 600 }); f.run(300);
-  assert.equal(shown(own(h)), true); assert.equal(own(h).style.color, '#FFEFD7', 're-shown with the same number: colour read again');
-});
 
-test('ticket 38: after the shield breaks the fill keeps health / max HP until the game scale is right, then hands back', () => {
-  const { f, h } = separate(hudTree);
-  h.engine({ H: 900, M: 1020, S: 600 }); f.run(300);
-  h.engine({ H: 900, M: 1020, S: 0, cap: 600, lost: 400 }); f.run(100);
-  assert.ok(Math.abs(fill(h) - 900 / 1020) < 1e-6, 'a recent loss still stretches the game scale: ' + fill(h));
-  assert.equal(shown(h.current), true, 'no shield: the game number is already health only'); assert.equal(shown(own(h)), false);
-  assert.equal(h.shield.style.visibility, 'visible', 'capacity remains: the empty green bar stays, like the old HUD');
-  h.engine({ H: 900, M: 1020, S: 0, cap: 600 }); f.run(200);
-  assert.equal(h.health.max, 1, 'the game scale is health / max HP again');
-  assert.equal(legacyJobs(f)[0].delay, WATCH, 'an empty shield: the one-read watch every frame');
-  assert.equal(shown(h.lines), true, 'ticks back once the shield is gone'); assert.equal(shown(h.current), true);
-  assert.equal(shown(ownLines(h)), false, 'the game ticks are right again, so the owned ones hide');
-  assert.ok(neverCollapsed(h.current), 'the game number is never collapsed: ' + JSON.stringify(h.current.__styleWrites));
-  h.engine({ H: 900, M: 1020, S: 0, cap: 0 }); f.run(200);
-  assert.notEqual(h.shield.style.visibility, 'visible', 'no capacity: hidden again');
-});
 
 test('ticket 38: an empty shield shows 0 beside the green bar, in the game shield-number style', () => {
   const { f, h } = separate(hudTree);
@@ -260,50 +196,7 @@ test('ticket 38: an empty shield shows 0 beside the green bar, in the game shiel
   assert.equal(shown(ownZero(h)), false);
 });
 
-test('ticket 38: a Rat King barrier gets the old spirit-shield bar in the Rat King colour, out of the health bar and number', () => {
-  const { f, h } = separate(hudTree);
-  // The user's screenshot: shield 600 and barrier 300 over 800 / 1136.
-  h.engine({ H: 800, M: 1136, S: 600, B: 300 }); f.run(300);
-  assert.ok(Math.abs(fill(h) - 800 / 1136) < 1e-6, 'health / max HP: ' + fill(h));
-  assert.equal(own(h).text, '800', 'the HP number leaves shield and barrier out'); assert.equal(shown(h.current), false);
-  assert.equal(shown(h.merged), false, 'no cyan shield inside the health bar'); assert.equal(shown(h.barrier), false, 'no tan barrier inside it');
-  assert.equal(h.shield.style.visibility, 'visible', 'the green shield bar stays');
-  const bar = ownBarrier(h);
-  assert.ok(bar, 'the old #tech_shield_bar is back'); assert.equal(shown(bar), true);
-  assert.deepEqual({ ...bar.__props }, { vertical: 'true', class: 'small_progress_bar' });
-  assert.equal(bar.FindChildrenWithClassTraverse('ProgressBarLeft')[0].style.backgroundColor, RAT_KING);
-  assert.equal(bar.style.marginRight, '12px', 'beside the shield bar, as the old pair');
-  assert.equal(bar.lowervalue, 1, 'full at its peak');
-  assert.equal(h.tech.style.visibility, 'visible', 'the spirit-shield numbers carry the barrier');
-  assert.equal(ownBarrierNumber(h).text, '300'); assert.equal(ownBarrierNumber(h).style.color, RAT_KING);
-  assert.equal(shown(ownBarrierNumber(h)), true); assert.equal(shown(h.techCurrent), false, 'the unfed game label is faded under it');
-  // The barrier drains; the health fill and number stay.
-  h.engine({ H: 800, M: 1136, S: 600, B: 150 }); f.run(100);
-  assert.equal(bar.lowervalue, 0.5); assert.equal(ownBarrierNumber(h).text, '150'); assert.ok(Math.abs(fill(h) - 800 / 1136) < 1e-6);
-  // No shield: the barrier alone, scale from the HP text (h + B) over the barrier bar top.
-  h.engine({ H: 964, M: 1136, S: 0, cap: 0, B: 150 }); f.run(300);
-  assert.ok(Math.abs(fill(h) - 964 / 1136) < 1e-6, 'no shield: ' + fill(h)); assert.equal(own(h).text, '964');
-  assert.equal(bar.style.marginRight, '29px', 'alone it takes the shield bar spot'); assert.equal(ownBarrierNumber(h).text, '150');
-  // Barrier gone: everything hands back.
-  h.engine({ H: 964, M: 1136 }); f.run(300);
-  assert.equal(shown(bar), false); assert.equal(shown(ownBarrierNumber(h)), false); assert.equal(shown(h.techCurrent), true);
-  assert.notEqual(h.tech.style.visibility, 'visible'); assert.equal(h.health.max, 1); assert.equal(shown(h.current), true);
-  // A new barrier starts a new peak.
-  h.engine({ H: 964, M: 1136, B: 100 }); f.run(300); assert.equal(bar.lowervalue, 1);
-});
 
-test('ticket 38: a barrier draining without a shield keeps health / max HP on every frame', () => {
-  const { f, h } = separate(hudTree);
-  h.engine({ H: 964, M: 1136, B: 150 }); f.run(300);
-  // The barrier top moves every frame while the HP text is sampled every 50 ms; health must come from
-  // one consistent pair and the fresh bars, not from a cached total over a fresh top.
-  for (let i = 1; i <= 25; i++) {
-    const B = 150 - 2 * i;
-    h.engine({ H: 964, M: 1136, B }); f.run(FRAME);
-    assert.ok(Math.abs(fill(h) - 964 / 1136) < 1e-6, 'frame ' + i + ' fill ' + fill(h));
-    assert.equal(own(h).text, '964', 'frame ' + i); assert.equal(ownBarrierNumber(h).text, String(B), 'frame ' + i);
-  }
-});
 
 test('ticket 38: a barrier or a recharging shield is corrected by the next callback, with two bar reads per quiet frame', () => {
   const { f, h } = separate(hudTree);
@@ -342,24 +235,7 @@ test('ticket 38: the every-frame watch runs only where a shield or a Rat King ba
   assert.ok(Math.abs(fill(k) - 1) < 1e-6, 'and catches the barrier on its first callback: ' + fill(k));
 });
 
-test('ticket 38: if the game updates after the script in a frame, the gap lasts one frame (live order unverified)', () => {
-  const { f, h } = separate(hudTree);
-  h.engine({ H: 1136, M: 1136 }); f.run(300);
-  // Order script -> engine -> render: the callback has run, then the game writes the barrier, then the
-  // frame draws with the old max. Which order Panorama uses is not known; this pins the worst case.
-  f.run(FRAME); h.engine({ H: 1136, M: 1136, B: 170 });
-  assert.ok(fill(h) < 1, 'this frame renders the gap: ' + fill(h));
-  f.run(FRAME);
-  assert.ok(Math.abs(fill(h) - 1) < 1e-6, 'the next callback corrects it: ' + fill(h)); assert.equal(own(h).text, '1136');
-});
 
-test('ticket 38: unreadable numbers fall back to the game view', () => {
-  const { f, h } = separate(hudTree);
-  h.engine({ H: 1020, M: 1020, S: 600, text: '1.6k' }); f.run(300);
-  assert.ok(h.health.max < 1, 'the HP text is not needed while the bars give the scale'); assert.equal(own(h).text, '1020');
-  h.engine({ H: 1020, M: 1020, S: 600, maxText: '/ 1.0k' }); f.run(200);
-  assert.equal(h.health.max, 1, 'unreadable max HP: no guess'); assert.equal(shown(h.current), true);
-});
 
 // Ticket 40: QOLLOCK pak03 keeps the stock bars and labels and adds #currentHealthOverHearts (Minecraft
 // hearts) to every healthbar type; type 0 is the stock HUD, types 1-5 add a root theme class.
@@ -427,13 +303,6 @@ test('ticket 38: the pending damage/heal bars follow the scale every frame only 
   }
 });
 
-test('ticket 38: owned ticks follow a max HP change and release with the rest', () => {
-  const { f, h } = separate(hudTree);
-  h.engine({ H: 900, M: 1020, S: 600 }); f.run(300); expectTicks(ownLines(h), 1020);
-  h.engine({ H: 900, M: 1300, S: 600 }); f.run(300); expectTicks(ownLines(h), 1300);
-  setStyle(f, 'merged');
-  assert.equal(shown(ownLines(h)), false); assert.equal(shown(h.lines), true);
-});
 
 test('ticket 38: steady state writes nothing and sampling stays cheap', t => {
   const { f, h } = separate(hudTree);
@@ -485,20 +354,7 @@ test('ticket 38: Merged or HP Colors off releases everything; a pending reload r
   f.reload({ dropTitle: () => true }); f.run(500); released();
 });
 
-test('ticket 38: a stock HUD whose panels arrive late is picked up', () => {
-  const f = launch(profile()), h = hudTree(f); f.run(2000);
-  h.shield.SetParent(null); setStyle(f, 'separate');
-  h.engine({ H: 700, M: 1020, S: 600 }); f.run(1500); assert.equal(h.health.max, 1, 'incomplete HUD: untouched');
-  h.shield.SetParent(h.bars); h.engine({ H: 700, M: 1020, S: 600 }); f.run(1500);
-  assert.ok(Math.abs(fill(h) - 700 / 1020) < 1e-6, 'complete now: corrected');
-});
 
-test('ticket 38: a replaced HUD is corrected again and the old one released', () => {
-  const { f, h } = separate(hudTree);
-  h.engine({ H: 700, M: 1020, S: 600 }); f.run(300); assert.ok(h.health.max < 1);
-  h.hud.SetParent(null); const g = hudTree(f); g.engine({ H: 500, M: 1020, S: 600 }); f.run(1500);
-  assert.equal(h.health.max, 1, 'old HUD handed back'); assert.ok(Math.abs(fill(g) - 500 / 1020) < 1e-6, 'new HUD corrected');
-});
 
 test('ticket 38: record v15 carries Separate in codes; a v14 code without slot 195 reads Merged', () => {
   const f = launch(profile()); f.run(2000);

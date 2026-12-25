@@ -4,10 +4,8 @@
 //
 //   node hp_colors_rewrite_v3/tools/logscan.js                 find game/citadel/console.log and summarize it
 //   --file <console.log>               read this log instead of discovering the install
-//   --installed-steam-inf <steam.inf>  the install to read (same flag and discovery as build.js/doctor.js)
 //   --since-boot                       only the latest game session in the file
 //   --only errors|hpv3|timing          one section (errors also lists warnings on lane files)
-//   --all-warnings                     list stock/other-mod warnings too, not only their count
 //   --json                             the report as JSON
 //   --follow                           summarize, then tail the log and print new errors/[HPV3] lines
 //
@@ -31,7 +29,7 @@ const { REPO, LANES: PROJECT_LANES, PROJECT_NAMES, projectConfig, stagePaths, re
 const { findDeadlock } = require('../../tools/source2');
 const { readClientVersion, readPinVersion } = require('./lib/pin');
 
-const USAGE = 'Usage: node hp_colors_rewrite_v3/tools/logscan.js [--file <console.log> | --installed-steam-inf <steam.inf>] [--since-boot] [--only errors|hpv3|timing] [--all-warnings] [--json] [--follow]';
+const USAGE = 'Usage: node hp_colors_rewrite_v3/tools/logscan.js [--file <console.log>] [--since-boot] [--only errors|hpv3|timing] [--json] [--follow]';
 const ONLY = ['errors', 'hpv3', 'timing'];
 // Mapping roots in preference order; a pak02 identified as a variant build moves its lane first.
 const LANES = [
@@ -50,14 +48,12 @@ const LABEL = {
 // Arguments.
 // ---------------------------------------------------------------------------------------------------
 const ARGS = {
-  defaults: { file: null, steamInf: null, sinceBoot: false, follow: false, json: false, only: null, allWarnings: false, help: false },
+  defaults: { file: null, sinceBoot: false, follow: false, json: false, only: null, help: false },
   options: {
     '--file': { key: 'file', value: true },
-    '--installed-steam-inf': { key: 'steamInf', value: true },
     '--since-boot': { key: 'sinceBoot' },
     '--follow': { key: 'follow' },
     '--json': { key: 'json' },
-    '--all-warnings': { key: 'allWarnings' },
     '--only': { key: 'only', value: true, convert: raw => {
       const only = raw.toLowerCase();
       if (!ONLY.includes(only)) throw new Error('--only must be ' + ONLY.join('|') + '. ' + USAGE);
@@ -77,7 +73,7 @@ function parseArgs(argv) {
 
 // ---------------------------------------------------------------------------------------------------
 // Finding console.log: --file, else the Deadlock install from tools/source2 findDeadlock (the same
-// order build.js and doctor.js use: --installed-steam-inf, DEADLOCK_DIR, the Steam
+// order build.js and doctor.js use: a given steamInf, DEADLOCK_DIR, the Steam
 // libraries, a drive scan); the log is game/citadel/console.log beside its steam.inf.
 // ---------------------------------------------------------------------------------------------------
 function defaultDeps() {
@@ -525,7 +521,6 @@ function readPin(root = REPO, fsx = fs) {
 function buildReport(parsed, { sinceBoot = false, file = null, root = REPO, fsx = fs, addons = null } = {}) {
   const lastSession = parsed.sessions;
   const entries = sinceBoot ? parsed.entries.filter(entry => entry.session === lastSession) : parsed.entries;
-  const sessions = parsed.entries.filter(entry => entry.kind === 'session');
   const pak02 = identifyPak02(addons, { root, fsx });
   const mapper = createMapper({ root, prefer: pak02 && pak02.match ? pak02.match.project : null, fsx });
 
@@ -606,7 +601,7 @@ function formatGroup(group) {
   return out;
 }
 
-function formatReport(report, { only = null, allWarnings = false } = {}) {
+function formatReport(report, { only = null } = {}) {
   const out = [];
   const show = section => !only || only === section;
   out.push('console.log: ' + (report.file || '(input)') + ' (' + report.lines + ' lines, ' + report.sessions + ' session' + (report.sessions === 1 ? '' : 's') + (report.sinceBoot ? ', latest session only' : '') + (report.window.from ? ', ' + report.window.from + ' .. ' + report.window.to : '') + ')');
@@ -636,8 +631,7 @@ function formatReport(report, { only = null, allWarnings = false } = {}) {
       for (const group of report.vscript) out.push('  ' + String(group.count).padStart(3) + 'x ' + clip(group.message, 140) + '  [log line ' + group.firstLine + (group.firstTime ? ', ' + group.firstTime : '') + ']');
     }
     if (report.foreignWarnings) {
-      out.push('stock/other-mod warnings: ' + report.foreignWarnings + ' (not lane files' + (allWarnings ? '' : '; --all-warnings lists them') + ')');
-      if (allWarnings) for (const group of report.warnings.filter(item => !item.mapped && item.kind !== 'vscript-error')) out.push('  ' + String(group.count).padStart(3) + 'x ' + where(group) + ': ' + clip(group.message, 120));
+      out.push('stock/other-mod warnings: ' + report.foreignWarnings + ' (not lane files)');
     }
   }
 
@@ -753,12 +747,12 @@ function follow(file, opts, deps, startOffset) {
 async function main(argv = process.argv.slice(2), deps = defaultDeps()) {
   let opts;
   try { opts = parseArgs(argv); } catch (error) { deps.error('logscan.js: ' + error.message); return 2; }
-  if (opts.help) { deps.log(cli.helpText(__filename, 3, 24)); return 0; }
+  if (opts.help) { deps.log(cli.helpText(__filename, 3, 22)); return 0; }
   const install = discoverInstall(opts, deps);
   const found = findConsoleLog(opts, deps, install);
   if (!found.file) {
     deps.error('logscan.js: no console.log found. Tried:\n' + found.tried.map(file => '  ' + file).join('\n') +
-      '\nLaunch Deadlock with -condebug (it writes game/citadel/console.log), or pass --file <console.log> / --installed-steam-inf <steam.inf>.');
+      '\nLaunch Deadlock with -condebug (it writes game/citadel/console.log), or pass --file <console.log>.');
     return 2;
   }
   const text = deps.fs.readFileSync(found.file, 'utf8');

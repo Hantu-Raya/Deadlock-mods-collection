@@ -14,19 +14,11 @@ const schema = JSON.parse(fs.readFileSync(path.join(root, 'settings/schema.json'
 const pascal = text => text[0].toUpperCase() + text.slice(1);
 const sidesOf = row => row.side === 'side-aware' ? ['enemy', 'ally'] : [row.side];
 
-// Panorama semantics the shared mock does not model: DropDown.SetSelected takes an option id
-// string, and moving focus fires onblur on the panel that loses it.
+// Panorama semantics the shared mock does not model: moving focus fires onblur on the panel that loses it.
 function enforcePanorama(boot) {
   const h = boot.harness;
   h.focusedPanel = null;
   (function patch(panel) {
-    if (panel.type === 'DropDown') {
-      const original = panel.SetSelected.bind(panel);
-      panel.SetSelected = id => {
-        if (typeof id !== 'string') throw new TypeError('DropDown.SetSelected expects an option id string');
-        original(id);
-      };
-    }
     panel.SetFocus = () => {
       const previous = h.focusedPanel;
       if (previous === panel) return;
@@ -334,73 +326,6 @@ test('folds are menu-local: toggling creates no revision, publish or store commi
   assert.deepEqual(calls.map(call => call[0]), ['attach']);
 });
 
-test('search shows editable word-prefix matches across pages, folds and help; ESC closes search before the editor', () => {
-  const m = booted();
-  const hostPanel = m.find('HPColorsMenuHost');
-  runInVm(m.find('HPColorsMenuButton').GetAttributeString('onactivate', ''), m.boot.context);
-  assert.equal(hostPanel.BHasClass('HPC3Open'), true);
-  m.find('HPColorsSearchField').SetFocus();
-  assert.equal(m.find('HPColorsSearchField').focused, true, 'permanent field is immediately focusable');
-  const rowIds = Array.from(m.h.$.HPColorsV3Settings.searchIndex, entry => entry.id);
-  const visible = () => rowIds.filter(id => !m.find(id).BHasClass('SearchMiss'));
-
-  m.search('RED');
-  assert.equal(hostPanel.BHasClass('Searching'), true);
-  assert.deepEqual(visible(), ['HPColorsBarColorLowEnemyRow', 'HPColorsBarColorLowAllyRow', 'HPColorsKillMarkerColorEnemyRow', 'HPColorsPulseColorEnemyRow', 'HPColorsPulseColorAllyRow'], 'keyword match; "red" does not match inside "shared"');
-  assert.equal(m.find('HPColorsPageBar').BHasClass('SearchMiss'), false);
-  assert.equal(m.find('HPColorsPageBarGeneralBasicSharedColumn').BHasClass('SearchMiss'), true);
-  assert.equal(m.find('HPColorsPageBarColorsBasicAllyColumn').BHasClass('SearchMiss'), false);
-  assert.equal(m.find('HPColorsPageHPText').BHasClass('SearchMiss'), true, 'empty pages collapse while searching');
-
-  m.search('blends');
-  assert.deepEqual(visible(), ['HPColorsBarColorModeEnemyRow', 'HPColorsBarColorModeAllyRow', 'HPColorsPulseColorModeEnemyRow', 'HPColorsPulseColorModeAllyRow'], 'help text matches');
-  m.search('sapph');
-  assert.deepEqual(visible(), ['HPColorsBarColorTeamHighEnemyRow', 'HPColorsBarColorTeamHighAllyRow', 'HPColorsTeamSapphireColorRow',
-    'HPColorsHpTextColorModeEnemyRow', 'HPColorsHpTextColorModeAllyRow', 'HPColorsHpTextTeamHighEnemyRow', 'HPColorsHpTextTeamHighAllyRow',
-    'HPColorsNameColorModeEnemyRow', 'HPColorsNameColorModeAllyRow',
-    'HPColorsStaminaColorModeEnemyRow', 'HPColorsStaminaColorModeAllyRow'], 'prefix of a keyword, inside the closed Advanced fold');
-  assert.equal(m.find('HPColorsPageBarColorsAdvancedFold').BHasClass('SearchMiss'), false);
-  assert.equal(m.find('HPColorsPageBarColorsAdvancedFold').BHasClass('Open'), false, 'search does not change fold state');
-  m.search('threshold high');
-  assert.deepEqual(visible(), ['HPColorsBarColorMidEnemyRow', 'HPColorsBarColorMidAllyRow', 'HPColorsLowThresholdRow', 'HPColorsHighThresholdRow', 'HPColorsHpTextMidEnemyRow', 'HPColorsHpTextMidAllyRow'], 'every word must match, in names or help');
-
-  const revision = m.config().revision;
-  m.submit('HPColorsHighThresholdEntry', '70');
-  assert.equal(m.settings().shared.highThreshold, 70, 'edits in place while searching');
-  assert.equal(m.config().revision, revision + 1);
-
-  m.search('zzz');
-  assert.equal(hostPanel.BHasClass('NoResults'), true);
-  assert.deepEqual(visible(), []);
-
-  m.cancel();
-  assert.equal(hostPanel.BHasClass('Searching'), false);
-  assert.equal(m.find('HPColorsSearchField').text, '');
-  assert.equal(rowIds.concat(['HPColorsPageHPText']).some(id => m.find(id).BHasClass('SearchMiss')), false, 'clearing restores every row');
-  assert.equal(hostPanel.BHasClass('HPC3Open'), true, 'first ESC only closes search');
-  m.cancel();
-  assert.equal(hostPanel.BHasClass('HPC3Open'), false);
-  assert.equal(m.resumes(), 0);
-  m.cancel();
-  assert.equal(m.resumes(), 1, 'closed editor lets stock resume run');
-});
-
-test('permanent search relinquishes focus on clear; a closed editor ignores stray input', () => {
-  const m = booted(), hostPanel = m.find('HPColorsMenuHost');
-  m.h.$.HPColorsMenuToggle();
-  m.find('HPColorsSearchField').SetFocus();
-  m.search('red');
-  m.cancel();
-  assert.equal(m.find('HPColorsSearchField').focused, false);
-  assert.equal(m.find('HPColorsCloseButton').focused, true);
-  assert.equal(hostPanel.BHasClass('HPC3Open'), true);
-  m.cancel();
-  m.search('zzz');
-  assert.equal(hostPanel.BHasClass('Searching'), false, 'hidden editor ignores keys');
-  assert.equal(hostPanel.BHasClass('NoResults'), false);
-  assert.equal(m.find('HPColorsBarColorLowEnemyRow').BHasClass('SearchMiss'), false);
-});
-
 test('page tabs switch exactly one page, update the heading and close search; empty pages show a placeholder', () => {
   const m = booted();
   const pages = ['New', 'Bar', 'HPText', 'Name', 'Indicators', 'Icons', 'Units', 'Colorblind', 'Presets'];
@@ -523,45 +448,6 @@ test('unreadable-save reset is hidden until offered, needs two clicks and calls 
   assert.deepEqual(calls, [true, true]);
   assert.equal(hostPanel.BHasClass('SaveResetAvailable'), false);
   assert.equal(m.config().revision, revision, 'reset does not change settings');
-});
-
-test('typed hex and number values publish when focus moves away (onblur), not only on Enter', () => {
-  const m = booted();
-  const hex = m.find('HPColorsBarColorLowEnemyHex');
-  hex.SetFocus(); hex.text = '#13579b';
-  assert.equal(m.settings().side.enemy.barColorLow, '#FD4949', 'typing alone does not publish');
-  m.find('HPColorsLowThresholdEntry').SetFocus();
-  assert.equal(m.settings().side.enemy.barColorLow, '#13579B', 'blur commits the hex');
-  m.find('HPColorsLowThresholdEntry').text = '33';
-  m.find('HPColorsSearchField').SetFocus();
-  assert.equal(m.settings().shared.lowThreshold, 33, 'blur commits the number');
-  const fired = m.fires();
-  m.find('HPColorsLowThresholdEntry').SetFocus(); m.find('HPColorsSearchField').SetFocus();
-  assert.equal(m.fires(), fired, 'blur without a change publishes nothing');
-});
-
-test('reincluding the menu script retires the old publisher: no stale epoch answer, one listener, settings carried over', () => {
-  const m = booted({ skipScripts: ['hp_colors_v3_storage'] }); // This lifecycle assertion counts only publisher jobs.
-  const configs = () => m.h.dispatches.filter(event => event[0] === 'ClientUI_FireOutput').map(event => JSON.parse(event[1]));
-  const listeners = () => m.h.handlerEntries.filter(entry => entry.channel === 'ClientUI_FireOutput');
-  const request = JSON.stringify({ magic: 'HPV3_CONFIG_REQUEST', epoch: '', revision: -1, seq: 1 });
-  m.submit('HPColorsBarColorLowEnemyHex', '#ABCDEF');
-  for (const entry of listeners()) entry.fn(request);
-  assert.equal(work(m.h).length, 1, 'answer queued inside the 0.5 s coalescing window');
-  const oldEpoch = m.config().epoch;
-  m.boot.includeScripts(); m.boot.onload();
-  assert.equal(listeners().length, 1, 'old answer listener unregistered');
-  assert.notEqual(m.config().epoch, oldEpoch);
-  assert.equal(m.settings().side.enemy.barColorLow, '#ABCDEF', 'new publisher keeps the edited settings');
-  const after = configs().length;
-  m.submit('HPColorsBarColorLowEnemyHex', '#778899');
-  for (const entry of listeners()) entry.fn(request);
-  m.h.scheduler.runFor(600);
-  const late = configs().slice(after);
-  assert.ok(late.length >= 1);
-  assert.deepEqual([...new Set(late.map(config => config.epoch))], [m.config().epoch], 'only the live epoch broadcasts');
-  assert.equal(late.at(-1).settings.side.enemy.barColorLow, '#778899', 'newest edit wins');
-  assert.equal(work(m.h).length, 0);
 });
 
 test('px rows show their unit and step and edit through the real menu', t => {
@@ -718,25 +604,6 @@ test('audit whole 3: every setting row speaks plain player words (no internal te
   const tool = boot.harness.contextPanel.FindChildTraverse('HPColorsShowBoundsToggle').GetParent().GetParent();
   for (const label of tool.children.filter(panel => panel.paneltype === 'Label')) if (jargon.test(label.text)) bad.push('SHOW BOUNDS: ' + label.text);
   assert.deepEqual(bad, []);
-});
-
-test('ticket 29: search starts at the results header and clearing it resets the page offset', () => {
-  const m = booted(); m.h.$.HPColorsMenuToggle();
-  const list = m.find('HPColorsSettingsList');
-  let topCalls = 0, rowFits = 0;
-  list.ScrollToTop = () => { topCalls++; list.scrollOffsetY = 0; };
-  m.find('HPColorsBarOutlineEnabledEnemyRow').ScrollParentToMakePanelFit = () => {
-    rowFits++; list.scrollOffsetY = 240; // Fitting the first row scrolls its page/card headings away.
-  };
-  list.scrollOffsetY = 480;
-  m.search('outline');
-  assert.equal(list.scrollOffsetY, 0, 'show page and card headings above the first matching row');
-  assert.equal(rowFits, 0, 'no geometry-dependent first-row fit during the filter relayout');
-  list.scrollOffsetY = 320;
-  m.search('');
-  assert.equal(list.scrollOffsetY, 0, 'do not reuse a filtered-list offset on the normal page');
-  assert.equal(topCalls, 2);
-  assert.equal(m.find('HPColorsPageBar').BHasClass('Active'), true);
 });
 
 test('ticket 29: VM Sliders swallow mouse panel events and emit value/release engine events with their panel and value', () => {

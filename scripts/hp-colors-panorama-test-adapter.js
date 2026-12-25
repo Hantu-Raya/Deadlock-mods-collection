@@ -78,6 +78,126 @@ function incrementCounter(counters, key) {
 // Historical operationCounts (including recursive traversal) deliberately stay unchanged.
 let queryDepth = 0;
 
+// The counting traps of every panel's style bag live on one prototype; only the panel differs.
+class StyleTraps {
+  constructor(panel) { this.panel = panel; }
+  get(target, property, receiver) {
+    incrementCounter(this.panel.operationCounts, 'styleReads');
+    return Reflect.get(target, property, receiver);
+  }
+  set(target, property, value) {
+    const prop = String(property);
+    incrementCounter(this.panel.operationCounts, 'styleWrites');
+    this.panel.__styleWrites.push({ property: prop, value });
+    // Opt-in (MockPanel.strictAliasNull): the engine refuses to clear an alias property on its own
+    // (live, client 6860: panel.style.marginLeft = null throws this text; only a base property clears).
+    if (MockPanel.strictAliasNull && (value === null || value === undefined) && MockPanel.STYLE_ALIASES.has(prop)) {
+      throw "Cannot set a property alias to undefined, only a base property, we don't support unset of alias alone";
+    }
+    if (value === null && ['margin', 'font', 'animation', 'border'].includes(prop)) {
+      for (const key of Object.keys(target)) {
+        if (key.startsWith(prop) && (prop !== 'border' || /^border(?:(?:Top|Right|Bottom|Left))?(?:Color|Width|Style)$/.test(key))) target[key] = '';
+      }
+    }
+    if (value === null && prop === 'align') {
+      for (const key of ['verticalAlign', 'horizontalAlign']) if (key in target) target[key] = '';
+    }
+    target[property] = value === null ? '' : value;
+    return true;
+  }
+  deleteProperty(target, property) {
+    const prop = String(property);
+    incrementCounter(this.panel.operationCounts, 'styleWrites');
+    this.panel.__styleWrites.push({ property: prop, value: undefined });
+    delete target[property];
+    return true;
+  }
+}
+
+// Own accessor properties of every panel. One function each for all panels: a closure per panel
+// would put each panel in V8 dictionary mode, which made tree walks and construction several times
+// slower. A test that wraps one of these descriptor getters calls it with the panel.
+const TEXT = {
+  configurable: true,
+  enumerable: true,
+  get() { incrementCounter(this.operationCounts, 'textReads'); return this.__text; },
+  set(value) { incrementCounter(this.operationCounts, 'textWrites'); this.__text = value; },
+};
+const LAYOUT_WIDTH = {
+  configurable: true,
+  enumerable: true,
+  get() {
+    this.layoutWidthReads += 1;
+    incrementCounter(this.operationCounts, 'layoutWidthReads');
+    return this._actualLayoutWidth;
+  },
+  set(value) { this._actualLayoutWidth = value; },
+};
+const HITTEST = {
+  configurable: true,
+  enumerable: true,
+  get() { return this._hittest; },
+  set(value) { this.explicitHitFlags.hittest = true; this._hittest = value; },
+};
+const HITTEST_CHILDREN = {
+  configurable: true,
+  enumerable: true,
+  get() { return this._hittestchildren; },
+  set(value) { this.explicitHitFlags.hittestchildren = true; this._hittestchildren = value; },
+};
+const CLASSES = {
+  configurable: true,
+  enumerable: true,
+  get() { return this.__classes; },
+  set(value) { this.__classes = makeClassSet(value); },
+};
+const STYLE_WRITES = {
+  configurable: true,
+  enumerable: false,
+  get() { return this.__styleWrites; },
+};
+
+// FindChildTraverse's walk. It returns and counts exactly what a recursion through every panel's
+// method would (each visited panel adds 1 to its own traversal, findTraversals and findCounts[id]),
+// but panels mostly share those counter objects, so a run of visits is added in one write. A panel
+// whose FindChildTraverse was replaced is still called. Nothing about the tree is remembered between
+// calls: tests write children, id and valid directly.
+function findById(panel, id, run) {
+  const operations = panel.operationCounts;
+  const finds = panel.findCounts;
+  if (operations !== run.operations || finds !== run.finds) {
+    addVisits(run, id);
+    run.operations = operations;
+    run.finds = finds;
+  }
+  run.visited += 1;
+  if (!panel.valid) return null;
+  if (panel.id === id) return panel;
+  const children = panel.children;
+  for (let index = 0; index < children.length; index += 1) {
+    const child = children[index];
+    let found;
+    if (child.FindChildTraverse === findChildTraverse) found = findById(child, id, run);
+    else {
+      addVisits(run, id);
+      queryDepth++;
+      try { found = child.FindChildTraverse(id); } finally { queryDepth--; }
+    }
+    if (found) return found;
+  }
+  return null;
+}
+function addVisits(run, id) {
+  const { operations, finds, visited } = run;
+  if (!visited) return;
+  run.visited = 0;
+  if (operations) {
+    operations.traversal = (operations.traversal || 0) + visited;
+    operations.findTraversals = (operations.findTraversals || 0) + visited;
+  }
+  if (finds) finds[id] = (finds[id] || 0) + visited;
+}
+
 
 class MockPanel {
   constructor(first = '', second = {}, third = undefined) {
@@ -117,18 +237,7 @@ class MockPanel {
       writable: true,
       value: options.text || '',
     });
-    Object.defineProperty(this, 'text', {
-      configurable: true,
-      enumerable: true,
-      get: () => {
-        incrementCounter(this.operationCounts, 'textReads');
-        return this.__text;
-      },
-      set: (value) => {
-        incrementCounter(this.operationCounts, 'textWrites');
-        this.__text = value;
-      },
-    });
+    Object.defineProperty(this, 'text', TEXT);
     this.placeholder = options.placeholder || '';
     this.visible = options.visible !== undefined ? Boolean(options.visible) : true;
     this.canfocus = Boolean(options.canfocus);
@@ -142,18 +251,7 @@ class MockPanel {
     this.sendScrollPositionChangedEvents = false;
     this._actualLayoutWidth = options.actuallayoutwidth === undefined ? 120 : options.actuallayoutwidth;
     this.layoutWidthReads = 0;
-    Object.defineProperty(this, 'actuallayoutwidth', {
-      configurable: true,
-      enumerable: true,
-      get: () => {
-        this.layoutWidthReads += 1;
-        incrementCounter(this.operationCounts, 'layoutWidthReads');
-        return this._actualLayoutWidth;
-      },
-      set: (value) => {
-        this._actualLayoutWidth = value;
-      },
-    });
+    Object.defineProperty(this, 'actuallayoutwidth', LAYOUT_WIDTH);
     this._actualLayoutHeight = options.actuallayoutheight === undefined ? 32 : options.actuallayoutheight;
     this.layoutHeightReads = 0;
     this.contentwidth = options.contentwidth === undefined ? this._actualLayoutWidth : options.contentwidth;
@@ -168,71 +266,14 @@ class MockPanel {
     this.explicitHitFlags = {};
     this._hittest = options.hittest === undefined ? true : Boolean(options.hittest);
     this._hittestchildren = options.hittestchildren === undefined ? true : Boolean(options.hittestchildren);
-    Object.defineProperty(this, 'hittest', {
-      configurable: true,
-      enumerable: true,
-      get: () => this._hittest,
-      set: (value) => {
-        this.explicitHitFlags.hittest = true;
-        this._hittest = value;
-      },
-    });
-    Object.defineProperty(this, 'hittestchildren', {
-      configurable: true,
-      enumerable: true,
-      get: () => this._hittestchildren,
-      set: (value) => {
-        this.explicitHitFlags.hittestchildren = true;
-        this._hittestchildren = value;
-      },
-    });
-    Object.defineProperty(this, 'classes', {
-      configurable: true,
-      enumerable: true,
-      get: () => this.__classes,
-      set: (value) => { this.__classes = makeClassSet(value); },
-    });
+    Object.defineProperty(this, 'hittest', HITTEST);
+    Object.defineProperty(this, 'hittestchildren', HITTEST_CHILDREN);
+    Object.defineProperty(this, 'classes', CLASSES);
     this.classes = options.classes || [];
 
     const initialStyle = Object.assign({}, options.style || {});
-    this.style = new Proxy(initialStyle, {
-      get: (target, property, receiver) => {
-        incrementCounter(this.operationCounts, 'styleReads');
-        return Reflect.get(target, property, receiver);
-      },
-      set: (target, property, value) => {
-        const prop = String(property);
-        incrementCounter(this.operationCounts, 'styleWrites');
-        this.__styleWrites.push({ property: prop, value });
-        // Opt-in (MockPanel.strictAliasNull): the engine refuses to clear an alias property on its own
-        // (live, client 6860: panel.style.marginLeft = null throws this text; only a base property clears).
-        if (MockPanel.strictAliasNull && (value === null || value === undefined) && MockPanel.STYLE_ALIASES.has(prop)) {
-          throw "Cannot set a property alias to undefined, only a base property, we don't support unset of alias alone";
-        }
-        if (value === null && ['margin', 'font', 'animation', 'border'].includes(prop)) {
-          for (const key of Object.keys(target)) {
-            if (key.startsWith(prop) && (prop !== 'border' || /^border(?:(?:Top|Right|Bottom|Left))?(?:Color|Width|Style)$/.test(key))) target[key] = '';
-          }
-        }
-        if (value === null && prop === 'align') {
-          for (const key of ['verticalAlign', 'horizontalAlign']) if (key in target) target[key] = '';
-        }
-        target[property] = value === null ? '' : value;
-        return true;
-      },
-      deleteProperty: (target, property) => {
-        const prop = String(property);
-        incrementCounter(this.operationCounts, 'styleWrites');
-        this.__styleWrites.push({ property: prop, value: undefined });
-        delete target[property];
-        return true;
-      },
-    });
-    Object.defineProperty(this, 'styleWrites', {
-      configurable: true,
-      enumerable: false,
-      get: () => this.__styleWrites,
-    });
+    this.style = new Proxy(initialStyle, new StyleTraps(this));
+    Object.defineProperty(this, 'styleWrites', STYLE_WRITES);
 
     if (parent) this.SetParent(parent);
   }
@@ -415,19 +456,10 @@ class MockPanel {
   }
   FindChildTraverse(id) {
     if (!queryDepth) incrementCounter(this.operationCounts, 'boundaryQueries');
-    queryDepth++;
+    const run = { operations: this.operationCounts, finds: this.findCounts, visited: 0 };
     try {
-    incrementCounter(this.operationCounts, 'traversal');
-    incrementCounter(this.operationCounts, 'findTraversals');
-    if (this.findCounts) this.findCounts[id] = (this.findCounts[id] || 0) + 1;
-    if (!this.valid) return null;
-    if (this.id === id) return this;
-    for (const child of this.children) {
-      const found = child.FindChildTraverse(id);
-      if (found) return found;
-    }
-    return null;
-    } finally { queryDepth--; }
+      return findById(this, id, run);
+    } finally { addVisits(run, id); }
   }
   FindChildrenWithClassTraverse(className) {
     if (!queryDepth) incrementCounter(this.operationCounts, 'boundaryQueries');
@@ -435,15 +467,23 @@ class MockPanel {
     incrementCounter(this.operationCounts, 'findTraversals');
     if (this.findCounts) this.findCounts[className] = (this.findCounts[className] || 0) + 1;
     const out = [];
+    let visited = 0;
     const visit = panel => {
-      incrementCounter(this.operationCounts, 'classTraversalNodes');
+      visited += 1;
       if (panel.valid && panel.classes.has(className)) out.push(panel);
       for (const child of panel.children) visit(child);
     };
-    visit(this);
+    try {
+      visit(this);
+    } finally {
+      const counts = this.operationCounts;
+      if (counts) counts.classTraversalNodes = (counts.classTraversalNodes || 0) + visited;
+    }
     return out;
   }
 }
+
+const findChildTraverse = MockPanel.prototype.FindChildTraverse;
 
 function createScheduler(harness) {
   const jobs = [];
@@ -647,7 +687,7 @@ function createPanoramaHarness(options = {}) {
     Msg: (message) => { harness.logs.push(String(message)); },
   };
   harness.$ = guardDollar(harness.$);
-  // CustomUIConfig stays: renderer.test.js and import-fuzz-cases.js override it. GetCursorPosition and
+  // CustomUIConfig stays: tests override it. GetCursorPosition and
   // SetMouseCallback were removed (no test or current script used them; no engine string exists for them).
   harness.GameUI = {
     CustomUIConfig: () => harness.shared,

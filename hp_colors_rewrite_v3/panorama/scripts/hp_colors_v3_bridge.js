@@ -1,13 +1,12 @@
 (function () {
   "use strict";
-  // ---- Relay identity. The class and layout path are pinned by layout/hp_colors_v3_relay.xml; the layout ships because tools/lib/projects.js collects every file under panorama/.
+  // The class and layout path are pinned by layout/hp_colors_v3_relay.xml.
   var RELAY_CLASS = "HPV3BridgeRelay";
   var RELAY_ID = "HPColorsV3EventRelay";
   var RELAY_LAYOUT = "file://{resources}/layout/hp_colors_v3_relay.xml";
-  var RELAY_ATTRIBUTE = "hpv3_config_request"; // historic name: it carries every relayed message, not only config requests
-  // ---- Message magics (the wire strings). Size caps are enforced by each consumer with its own literals: the menu for
-  // the config request, the hud for the pickup snapshot, the world context for the three topbar snapshots (neither
-  // the hud nor the menu layout includes this script, so they cannot read a shared table).
+  var RELAY_ATTRIBUTE = "hpv3_config_request"; // carries every relayed message, not only config requests
+  // Message magics (wire strings). Each consumer caps sizes with its own literals: the hud and menu layouts do not
+  // include this script.
   var MAGICS = {
     CONFIG_REQUEST: "HPV3_CONFIG_REQUEST",
     PICKUP_SNAPSHOT: "HPV3_PICKUP_SNAPSHOT",
@@ -20,13 +19,13 @@
   var sequence = 0;
   var lastRelayed = "";
   var instance = Date.now() + ":" + Math.random().toString(16).slice(2);
-  // Copy-on-write: emit reads the array once, so a subscriber that unsubscribes while it runs changes the next emit only.
+  // Copy-on-write: a subscriber that unsubscribes during emit changes the next emit only.
   var hooks = [];
   function valid(panel) {
     try { return !!panel && panel.IsValid(); } catch (error) { return false; }
   }
-  // Runs in the relay layout's own context (a sibling of the world dialog). The sender's hidden `seq` makes every
-  // message text unique, so the repeated-text check only drops a re-fired activation of the same message.
+  // Runs in the relay layout's context. The hidden `seq` makes each message text unique, so the repeated-text check
+  // only drops a re-fired activation of the same message.
   function forward() {
     if (!valid(context)) return;
     var raw = context.GetAttributeString(RELAY_ATTRIBUTE, "");
@@ -45,8 +44,7 @@
     if (valid(relay)) relay.DeleteAsync(0);
     relay = null;
   }
-  // Sends one message object (it gets the hidden seq) to the world dialog through the sibling relay; false when the
-  // relay cannot be made.
+  // Returns false when the relay cannot be made.
   function send(message) {
     try {
       context = $.GetContextPanel();
@@ -71,8 +69,8 @@
       return false;
     }
   }
-  // The world context's one ClientUI_FireOutput listener (the renderer's) hands every message that is not a config
-  // envelope to emit; subscribers get the raw text and filter by magic themselves.
+  // The world's one ClientUI_FireOutput listener (the renderer's) hands non-config messages to emit; subscribers
+  // filter by magic.
   function subscribe(fn) {
     hooks = hooks.concat([fn]);
     return function () {

@@ -125,16 +125,6 @@ function write(store, key, value, expected = '') {
   return store.request({ o: 'w', r: `write-${key}`, p: 0, n: 1, k: key, v: value, e: expected });
 }
 
-// Audit F2: "cas" (compare-at-commit). m is the checksum of the whole raw value the writer last
-// saw at the key, or "none" when it saw no value; the page refuses to replace anything else.
-function cas(store, key, value, match, { expected = '', r = `cas-${key}` } = {}) {
-  return store.request({ o: 'w', r, p: 0, n: 1, k: key, v: value, e: expected, m: match });
-}
-
-function read(store, key, id = `read-${key}`) {
-  return store.request({ o: 'r', r: id, p: 0, k: key });
-}
-
 test('ready retains v2 wire version and advertises versioned keys, compare-at-commit and latest release', () => {
   const ready = page().request({ o: 'hello' });
   assert.equal(ready.o, 'ready');
@@ -145,266 +135,45 @@ test('ready retains v2 wire version and advertises versioned keys, compare-at-co
   assert.equal(typeof ready.q, 'number');
 });
 
-test('v3 key write/read round trip, v3 backup stays in its own namespace', () => {
-  const store = page({ [CURRENT]: record('v2') });
-  const first = record('first');
-  const second = record('second');
-  assert.equal(cas(store, V3, first, 'none').d, 1);
-  assert.equal(read(store, V3).v, first);
-  assert.equal(cas(store, V3, second, fnv(first), { expected: first.split('.')[1], r: 'second' }).d, 1);
-  assert.equal(store.disk.get(V3), second);
-  assert.equal(store.disk.get(V3_PREVIOUS), first);
-  assert.equal(read(store, V3_PREVIOUS).v, first);
-  assert.equal(store.disk.get(CURRENT), record('v2'));
-  assert.equal(store.disk.has(PREVIOUS), false);
-});
-
-test('explicit v2 previous-key write does not create another backup', () => {
-  const store = page({ [CURRENT]: record('current') });
-  const backup = record('previous');
-  assert.equal(write(store, PREVIOUS, backup).d, 1);
-  assert.equal(store.disk.get(PREVIOUS), backup);
-  assert.equal(store.disk.get(CURRENT), record('current'));
-  assert.equal(store.disk.size, 2);
-});
-
-test('keyed v2 delete removes only that key', () => {
-  const seed = {
-    [CURRENT]: 'v2', [PREVIOUS]: 'v2-backup',
-    [V3]: 'v3', [V3_PREVIOUS]: 'v3-backup', [OTHER]: 'buff timer',
-  };
+// What arbitrary request sequences may do to a save is storage-page.property.test.js; the pinned page's v2 behaviour,
+// which v2 clients depend on, is here.
+test('v2 keys keep the unconditional version-1 behaviour: previous writes, m-less writes, keyed delete and Forget', () => {
+  const seed = { [CURRENT]: record('current'), [PREVIOUS]: record('old'), [V3]: 'v3', [V3_PREVIOUS]: 'v3-backup', [OTHER]: 'buff timer' };
+  const store = page(seed);
+  assert.equal(write(store, PREVIOUS, record('previous')).d, 1);
+  assert.equal(store.disk.get(CURRENT), record('current'), 'a previous-key write creates no other backup');
+  assert.equal(write(store, CURRENT, record('v2 save'), 'deadbeef').d, 1, 'no compare without m');
+  assert.equal(store.disk.get(PREVIOUS), record('previous'), 'rotation still requires e to match');
+  const keyless = store.request({ o: 'w', r: 'keyless', p: 0, n: 1, v: record('keyless'), e: fnv('v2 save') });
+  assert.deepEqual(Object.keys(keyless).sort(), ['d', 'i', 'n', 'o', 'ok', 'p', 'q']);
+  assert.equal(store.disk.get(PREVIOUS), record('v2 save'));
   for (const key of [CURRENT, PREVIOUS]) {
-    const store = page(seed);
-    assert.equal(store.request({ o: 'd', k: key }).ok, true);
-    const expected = new Map(Object.entries(seed));
-    expected.delete(key);
-    assert.deepEqual(store.disk, expected, `delete ${key} removes exactly its target`);
-    assert.deepEqual(store.accesses, [['remove', key]]);
+    const one = page(seed);
+    assert.equal(one.request({ o: 'd', k: key }).ok, true);
+    assert.deepEqual([...one.disk.keys()], Object.keys(seed).filter(k => k !== key), `delete ${key} removes exactly its target`);
+    assert.deepEqual(one.accesses, [['remove', key]]);
   }
-});
-
-test('keyless v2 Forget removes both v2 keys, preserves v3 and other mods', () => {
-  const store = page({
-    [CURRENT]: 'v2', [PREVIOUS]: 'v2-backup',
-    [V3]: 'v3', [V3_PREVIOUS]: 'v3-backup', [OTHER]: 'buff timer',
-  });
   assert.equal(store.request({ o: 'd' }).ok, true);
-  assert.equal(store.disk.has(CURRENT), false);
-  assert.equal(store.disk.has(PREVIOUS), false);
-  assert.equal(store.disk.get(V3), 'v3');
-  assert.equal(store.disk.get(V3_PREVIOUS), 'v3-backup');
-  assert.equal(store.disk.get(OTHER), 'buff timer');
+  assert.deepEqual([...store.disk], Object.entries(seed).slice(2), 'Forget removes both v2 keys only');
 });
 
-test('non-matching keys fail for reads, writes and deletes without touching storage', () => {
-  const store = page({ [CURRENT]: record('v2'), [OTHER]: 'buff timer' });
-  for (const key of [
-    'hantu.hpcolors.v3x/state', OTHER, '../', 'hantu.hpcolors.v3/state.prev/extra',
-    'xhantu.hpcolors.v3/state', 'hantu.hpcolors.v3/statex',
-    'hantu.hpcolors.v/state', 'hantu.hpcolors.v-3/state',
-    'hantu.hpcolors.v3/state.prev.prev', '', null, 3, {}, [],
-  ]) {
-    assert.match(read(store, key).e, /invalid_key/);
-    assert.match(write(store, key, record('unsafe')).e, /invalid_key/);
-    assert.match(store.request({ o: 'd', k: key }).e, /invalid_key/);
-  }
-  assert.match(read(store, undefined).e, /invalid_key/);
-  assert.deepEqual(store.accesses, [], 'rejected keys must not even access storage');
-  assert.equal(store.disk.size, 2);
-  assert.equal(store.disk.get(CURRENT), record('v2'));
-  assert.equal(store.disk.get(OTHER), 'buff timer');
-});
-
-test('versioned key pattern accepts arbitrary numeric versions, not only v2/v3, each guarded like v3', () => {
-  for (const version of ['0', '1', '10', '003', '999999']) {
-    const current = `hantu.hpcolors.v${version}/state`;
-    const previous = `${current}.prev`;
-    const store = page({ [CURRENT]: record('v2'), [OTHER]: 'buff timer' });
-    const first = record('first');
-    const second = record('second');
-    assert.equal(cas(store, current, first, 'none').d, 1);
-    assert.equal(read(store, current).v, first);
-    assert.equal(cas(store, current, second, fnv(first), { expected: first.split('.')[1], r: 'second' }).d, 1);
-    assert.equal(read(store, current, 'updated-current').v, second);
-    assert.equal(read(store, previous).v, first);
-    assert.match(store.request({ o: 'd', k: current }).e, /readonly/);
-    assert.match(store.request({ o: 'd', k: previous }).e, /readonly/);
-    assert.deepEqual(store.disk, new Map([[CURRENT, record('v2')], [OTHER, 'buff timer'], [current, second], [previous, first]]));
-  }
-});
-
-test('chunks cannot change target key mid-write', () => {
+test('chunks cannot change the target key or the expectation mid-write', () => {
   const store = page();
   const value = record('x'.repeat(3050));
   assert.equal(store.request({ o: 'w', r: 'chunks', p: 0, n: 2, k: V3,
     v: value.slice(0, 3000), e: '', m: 'none' }).ok, true);
   assert.match(store.request({ o: 'w', r: 'chunks', p: 1, n: 2, k: CURRENT,
     v: value.slice(3000), e: '', m: 'none' }).e, /changed_write/);
+  const chunk = (r, p, k, m) => store.request({ o: 'w', r, p, n: 2, k, v: value.slice(p * 3000, (p + 1) * 3000), e: '', ...m === undefined ? {} : { m } });
+  assert.equal(chunk('k', 0, V3, 'none').ok, true);
+  assert.match(chunk('k', 1, CURRENT, 'none').e, /changed_write/);
+  assert.equal(chunk('m', 0, V3, 'none').ok, true);
+  assert.match(chunk('m', 1, V3, fnv('other')).e, /changed_write/);
+  // A v2 key needs no m, so adding it mid-write is a change too.
+  assert.equal(chunk('v2', 0, CURRENT).ok, true);
+  assert.match(chunk('v2', 1, CURRENT, 'none').e, /changed_write/);
   assert.equal(store.disk.has(V3), false);
   assert.equal(store.disk.has(CURRENT), false);
-  assert.equal(store.request({ o: 'w', r: 'retry', p: 0, n: 2, k: V3,
-    v: value.slice(0, 3000), e: '', m: 'none' }).ok, true);
-  assert.equal(store.request({ o: 'w', r: 'retry', p: 1, n: 2, k: V3,
-    v: value.slice(3000), e: '', m: 'none' }).d, 1);
-  assert.equal(read(store, V3).n, 2);
-  assert.equal(store.disk.get(V3), value);
-});
-
-test('cas: an absent expectation commits only while the key is still absent', () => {
-  const store = page();
-  const mine = record('mine');
-  assert.equal(cas(store, V3, mine, 'none').d, 1);
-  assert.equal(store.disk.get(V3), mine);
-  const other = page({ [V3]: record('other writer') });
-  assert.match(cas(other, V3, mine, 'none').e, /conflict/);
-  assert.equal(other.disk.get(V3), record('other writer'));
-  assert.equal(other.disk.has(V3_PREVIOUS), false, 'a refused write rotates nothing');
-});
-
-test('cas: a checksum expectation replaces the seen value and refuses a changed (newer) one', () => {
-  const seen = record('{"v":11}');
-  const store = page({ [V3]: seen });
-  const mine = record('{"v":11,"mine":1}');
-  assert.equal(cas(store, V3, mine, fnv(seen), { expected: seen.split('.')[1] }).d, 1);
-  assert.equal(store.disk.get(V3), mine);
-  assert.equal(store.disk.get(V3_PREVIOUS), seen, 'trusted rotation still follows e');
-  const newer = record('{"v":999,"futureOnly":1}');
-  store.disk.set(V3, newer);
-  const reply = cas(store, V3, record('{"v":11,"again":1}'), fnv(mine), { expected: mine.split('.')[1], r: 'again' });
-  assert.equal(reply.ok, false); assert.match(reply.e, /conflict/);
-  assert.equal(store.disk.get(V3), newer, 'never overwrite a record written meanwhile');
-  assert.equal(store.disk.get(V3_PREVIOUS), seen);
-});
-
-test('cas: corrupt current is replaced only when the writer saw those exact bytes', () => {
-  const corrupt = 'HPV2S1.00000000.garbage';
-  const store = page({ [V3]: corrupt });
-  assert.match(cas(store, V3, record('x'), 'none').e, /conflict/);
-  assert.match(cas(store, V3, record('x'), fnv('HPV2S1.00000000.other'), { r: 'b' }).e, /conflict/);
-  assert.equal(store.disk.get(V3), corrupt);
-  assert.equal(cas(store, V3, record('x'), fnv(corrupt), { r: 'c' }).d, 1);
-  assert.equal(store.disk.get(V3), record('x'));
-  assert.equal(store.disk.has(V3_PREVIOUS), false, 'corrupt bytes are never rotated into the backup');
-});
-
-test('cas: a replayed commit after a lost acknowledgement succeeds without rotating twice', () => {
-  const first = record('first');
-  const store = page({ [V3]: first });
-  const second = record('second');
-  const options = { expected: first.split('.')[1], r: 'replay' };
-  assert.equal(cas(store, V3, second, fnv(first), options).d, 1);
-  assert.equal(cas(store, V3, second, fnv(first), options).d, 1, 'already holds the value being written');
-  assert.equal(store.disk.get(V3), second);
-  assert.equal(store.disk.get(V3_PREVIOUS), first);
-});
-
-test('cas: the current key changing during a multi-chunk write is refused at the final chunk', () => {
-  const seen = record('seen');
-  const store = page({ [V3]: seen });
-  const value = record('y'.repeat(6100));
-  const chunk = (p, m, r = 'multi') => store.request({ o: 'w', r, p, n: 3, k: V3,
-    v: value.slice(p * 3000, (p + 1) * 3000), e: seen.split('.')[1], m });
-  assert.equal(chunk(0, fnv(seen)).ok, true);
-  assert.equal(chunk(1, fnv(seen)).ok, true);
-  const newer = record('{"v":999}');
-  store.disk.set(V3, newer);
-  assert.match(chunk(2, fnv(seen)).e, /conflict/);
-  assert.equal(store.disk.get(V3), newer);
-  assert.equal(store.disk.has(V3_PREVIOUS), false);
-  assert.match(chunk(2, fnv(seen)).e, /missing_chunk/, 'a refused write leaves no staging to finish');
-  for (const p of [0, 1]) assert.equal(chunk(p, fnv(newer), 'reloaded').ok, true);
-  assert.equal(chunk(2, fnv(newer), 'reloaded').d, 1);
-  assert.equal(store.disk.get(V3), value);
-});
-
-test('cas: malformed or mid-write-changed expectations fail without touching storage', () => {
-  const store = page({ [V3]: record('seen') });
-  for (const m of ['', 'NONE', 'ABCDEF12', '1234567', 12345678, null])
-    assert.match(cas(store, V3, record('x'), m).e, /invalid_chunk/, String(m));
-  const value = record('z'.repeat(3050));
-  assert.equal(store.request({ o: 'w', r: 'mid', p: 0, n: 2, k: V3, v: value.slice(0, 3000), e: '', m: fnv(record('seen')) }).ok, true);
-  assert.match(store.request({ o: 'w', r: 'mid', p: 1, n: 2, k: V3, v: value.slice(3000), e: '', m: 'none' }).e, /changed_write/);
-  // A v2 key (no m needed) shows that adding m mid-write is a change too; a v3 key refuses the m-less chunk itself.
-  assert.equal(store.request({ o: 'w', r: 'mid2', p: 0, n: 2, k: CURRENT, v: value.slice(0, 3000), e: '' }).ok, true);
-  assert.match(store.request({ o: 'w', r: 'mid2', p: 1, n: 2, k: CURRENT, v: value.slice(3000), e: '', m: 'none' }).e, /changed_write/,
-    'adding m mid-write is a change too');
-  assert.equal(store.disk.get(V3), record('seen')); assert.equal(store.disk.has(CURRENT), false);
-});
-
-test('v2 writes without m keep the unconditional version-1 behaviour', () => {
-  const unrelated = record('written by someone else');
-  const store = page({ [CURRENT]: unrelated });
-  const mine = record('v2 save');
-  assert.equal(write(store, CURRENT, mine, 'deadbeef').d, 1);
-  assert.equal(store.disk.get(CURRENT), mine, 'no compare without m');
-  assert.equal(store.disk.has(PREVIOUS), false, 'rotation still requires e to match');
-  const keyless = store.request({ o: 'w', r: 'keyless', p: 0, n: 1, v: record('keyless'), e: fnv('v2 save') });
-  assert.deepEqual(Object.keys(keyless).sort(), ['d', 'i', 'n', 'o', 'ok', 'p', 'q']);
-  assert.equal(store.disk.get(CURRENT), record('keyless'));
-  assert.equal(store.disk.get(PREVIOUS), mine);
-});
-
-// Save-security audit 2026-11-02 (Claude + Claude Fable 5.1, F1): the page runs any request in its URL, and Steam's
-// browser and overlay share the game's storage, so a link could delete or replace the save. Every hpcolors key except
-// v2's is guarded: no delete, no direct backup write, and every write must carry m (the checksum of the stored save,
-// which another site cannot read). The v3 build never deletes, never writes .prev and always sends m, so it is
-// unaffected; v2 clients keep their unguarded keys. Ways the guard can fail: a delete or m-less write still lands; the
-// backup can be written directly; a wrong guess at m lands; the refusal touches storage; v2 Forget or v2 m-less writes
-// break; a fresh install can no longer save.
-test('guard: a crafted link cannot delete a v3 save or its backup', () => {
-  const seed = { [V3]: record('mine'), [V3_PREVIOUS]: record('backup'), [CURRENT]: 'v2' };
-  for (const key of [V3, V3_PREVIOUS]) {
-    const store = page(seed);
-    assert.match(store.request({ o: 'd', k: key }).e, /readonly/, key);
-    assert.deepEqual(store.disk, new Map(Object.entries(seed)));
-    assert.deepEqual(store.accesses, [], 'a refused delete touches no storage');
-  }
-});
-
-test('guard: a crafted link cannot replace an existing v3 save', () => {
-  const seed = { [V3]: record('mine') };
-  const evil = record('{"v":20,"k":"bundle","d":[15,false],"p":[]}');
-  const store = page(seed);
-  assert.match(write(store, V3, evil).e, /needs_cas/, 'no m: refused (was the unconditional v2 behaviour)');
-  assert.match(write(store, V3, evil, fnv(record('mine'))).e, /needs_cas/, 'e alone is not m');
-  assert.match(cas(store, V3, evil, 'none', { r: 'none' }).e, /conflict/, 'claiming the key is empty');
-  assert.match(cas(store, V3, evil, 'deadbeef', { r: 'guess' }).e, /conflict/, 'a guessed checksum');
-  assert.equal(store.disk.get(V3), record('mine')); assert.equal(store.disk.has(V3_PREVIOUS), false);
-  // Chunked: the m-less first chunk is refused, so nothing is staged.
-  const big = record('x'.repeat(4000));
-  assert.match(store.request({ o: 'w', r: 'big', p: 0, n: 2, k: V3, v: big.slice(0, 3000), e: '' }).e, /needs_cas/);
-  assert.match(store.request({ o: 'w', r: 'big', p: 1, n: 2, k: V3, v: big.slice(3000), e: '', m: 'none' }).e, /missing_chunk/);
-  assert.equal(store.disk.get(V3), record('mine'));
-});
-
-test('guard: a refused foreign request does not abort the game\'s write in progress', () => {
-  const store = page({ [V3]: record('mine') });
-  const value = record('w'.repeat(4000)), m = fnv(record('mine'));
-  assert.equal(store.request({ o: 'w', r: 'game', p: 0, n: 2, k: V3, v: value.slice(0, 3000), e: '', m }).ok, true);
-  assert.match(write(store, V3, record('evil')).e, /needs_cas/);
-  assert.match(store.request({ o: 'w', r: 'junk', p: 1, n: 2, k: V3, v: 'x', e: '', m: 'none' }).e, /missing_chunk/);
-  assert.match(store.request({ o: 'r', r: 'bad', p: 0, k: 'nope' }).e, /invalid_key/);
-  assert.equal(store.request({ o: 'w', r: 'game', p: 1, n: 2, k: V3, v: value.slice(3000), e: '', m }).d, 1, 'the game finishes its save');
-  assert.equal(store.disk.get(V3), value);
-});
-
-test('guard: the v3 backup cannot be written directly, even with m', () => {
-  const store = page({ [V3]: record('mine'), [V3_PREVIOUS]: record('backup') });
-  assert.match(cas(store, V3_PREVIOUS, record('evil'), fnv(record('backup'))).e, /readonly_backup/);
-  assert.match(cas(store, V3_PREVIOUS, record('evil'), 'none', { r: 'b' }).e, /readonly_backup/);
-  assert.equal(store.disk.get(V3_PREVIOUS), record('backup'));
-});
-
-test('guard: the v3 build keeps saving (fresh install, update with rotation), and v2 is unchanged', () => {
-  const store = page({ [CURRENT]: record('v2') });
-  const first = record('first'), second = record('second');
-  assert.equal(cas(store, V3, first, 'none').d, 1, 'fresh install');
-  assert.equal(cas(store, V3, second, fnv(first), { expected: first.split('.')[1], r: 'update' }).d, 1);
-  assert.equal(store.disk.get(V3_PREVIOUS), first, 'the page still rotates the backup itself');
-  assert.equal(write(store, CURRENT, record('v2 again'), 'deadbeef').d, 1, 'v2 m-less write');
-  assert.equal(store.request({ o: 'd' }).ok, true, 'v2 Forget');
-  assert.equal(store.disk.has(CURRENT), false);
-  assert.equal(store.disk.get(V3), second, 'Forget never touches v3');
 });
 
 test('lv: requires a plain mod id, answers at once and touches no storage', () => {

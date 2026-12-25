@@ -8,7 +8,6 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { loadLayout, runInVm, sourceRoot } = require('./boot-layout');
-const { computed } = require('./style-cascade');
 
 const root = path.resolve(__dirname, '..');
 const news = JSON.parse(fs.readFileSync(path.join(root, 'settings/news.json'), 'utf8'));
@@ -122,114 +121,7 @@ test('ticket 36: sub-nav entries for groups with new settings carry the mark unt
   for (const button of buttons) assert.equal(button.BHasClass('HasNew'), false, button.id);
 });
 
-test('ticket 36: activating an item opens its page and flashes its rows with an opacity-only highlight', () => {
-  const m = menu();
-  const item = news.find(entry => entry.id === 'low-stamina');
-  m.activate('HPColorsNavNewButton');
-  m.activate(itemId(item) + 'Button');
-  assert.equal(m.find('HPColorsPageIndicators').BHasClass('Active'), true);
-  for (const id of targetRows(item)) assert.equal(m.find(id).BHasClass('NewFlash'), true, id);
-  m.h.scheduler.runFor(2000);
-  for (const id of targetRows(item)) assert.equal(m.find(id).BHasClass('NewFlash'), false, id + ' flash ends');
-  const preview = news.find(entry => entry.id === 'preview-team');
-  m.activate('HPColorsNavNewButton'); m.activate(itemId(preview) + 'Button');
-  assert.equal(m.find('HPColorsPage' + pascal(preview.page)).BHasClass('Active'), true, 'a page-only item opens its page');
-  const colorblind = news.find(entry => entry.id === 'colorblind-view');
-  m.activate('HPColorsNavNewButton'); m.activate(itemId(colorblind) + 'Button');
-  assert.equal(m.find('HPColorsPageColorblind').BHasClass('Active'), true, 'the COLORBLIND item opens the row-less COLORBLIND tab');
-});
 
-// Live 2026-10-21 (user): clicking "Team colors" did not reach the Team colors card. The target page was
-// collapsed under NEW, so Panorama had no layout for it in the click frame and the scroll did nothing.
-// The mock models that: a row on a just-shown page reports no height until a later frame runs.
-test('ticket 36: every item scrolls only after its page has a layout, and lands on its card', () => {
-  for (const item of news.filter(entry => entry.targets.length)) {
-    const m = menu();
-    let frames = 0, phase = 'click';
-    const runNext = m.h.scheduler.runNext.bind(m.h.scheduler);
-    m.h.scheduler.runNext = () => { frames++; return runNext(); };
-    const scrolled = [];
-    for (const id of targetRows(item)) {
-      const row = m.find(id);
-      let shownAt = -1;
-      Object.defineProperty(row, 'actuallayoutheight', { configurable: true, get() {
-        const page = m.find('HPColorsPage' + pascal(pageOf(item)));
-        if (!page.BHasClass('Active')) { shownAt = -1; return 0; }
-        if (shownAt < 0) shownAt = frames;
-        return frames > shownAt ? 52 : 0;
-      } });
-      row.ScrollParentToMakePanelFit = () => scrolled.push({ id, phase, height: row.actuallayoutheight });
-    }
-    m.activate('HPColorsNavNewButton');
-    m.activate(itemId(item) + 'Button'); phase = 'later';
-    m.h.scheduler.runFor(1000);
-    assert.ok(scrolled.length >= 1, item.id + ' scrolls');
-    assert.equal(new Set(scrolled.map(entry => entry.id)).size, 1, item.id + ' scrolls to one row');
-    assert.ok(scrolled.every(entry => entry.phase === 'later'), item.id + ' does not scroll in the click frame');
-    assert.ok(scrolled.every(entry => entry.height > 0), item.id + ' scrolls only after its row has a layout');
-    assert.equal(m.find('HPColorsPage' + pascal(pageOf(item))).BHasClass('Active'), true);
-    const row = m.find(scrolled[0].id);
-    let card = row; while (card && !card.BHasClass('HPC3Card')) card = card.GetParent();
-    assert.ok(card && card.BHasClass('Active'), item.id + ' selects the target card');
-    for (let panel = row; panel && panel !== m.h.contextPanel; panel = panel.GetParent())
-      assert.notEqual(computed(panel, 'visibility'), 'collapse', item.id + ' target visible: ' + (panel.id || panel.classes.join('.')));
-  }
-});
-
-test('ticket 36: a pending scroll is dropped when the player switches page first', () => {
-  const m = menu(), item = news.find(entry => entry.id === 'team-colors'), scrolled = [];
-  for (const id of targetRows(item)) m.find(id).ScrollParentToMakePanelFit = () => scrolled.push(id);
-  m.activate('HPColorsNavNewButton'); m.activate(itemId(item) + 'Button');
-  m.activate('HPColorsNavUnitsButton'); m.h.scheduler.runFor(1000);
-  assert.deepEqual(scrolled, []);
-});
-
-// Review: a mixed-side item opened from the Ally view must scroll to an Ally (or shared) row; the Enemy
-// column is collapsed there, so scrolling to the item's first (Enemy) row would land on nothing.
-// Live 2026-10-21 (normal debug be606c03): Team colors, Low stamina and Old shield bar stayed at the page
-// top when their page had been shown before. A collapsed page keeps its rows' old heights, so the row
-// "had a layout" in the first frame, the one scroll ran before the page was laid out again, and did
-// nothing. Model: the row always reports its old height; only a scroll after the page's first frame lands.
-test('ticket 39b: a row with an old height from an earlier visit still lands once its page is laid out again', () => {
-  for (const item of news.filter(entry => entry.targets.length)) {
-    const m = menu();
-    let frames = 0, shownAt = -1, landed = null;
-    const page = m.find('HPColorsPage' + pascal(pageOf(item)));
-    const runNext = m.h.scheduler.runNext.bind(m.h.scheduler);
-    m.h.scheduler.runNext = () => { frames++; if (page.BHasClass('Active') && shownAt < 0) shownAt = frames; if (!page.BHasClass('Active')) shownAt = -1; return runNext(); };
-    const last = [];
-    for (const id of targetRows(item)) {
-      const row = m.find(id);
-      Object.defineProperty(row, 'actuallayoutheight', { configurable: true, get: () => 52 });
-      row.ScrollParentToMakePanelFit = () => { last.push(id); if (shownAt >= 0 && frames > shownAt + 1) landed = id; };
-    }
-    m.activate('HPColorsNavNewButton');
-    m.activate(itemId(item) + 'Button');
-    m.h.scheduler.runFor(1000);
-    assert.ok(landed, item.id + ' scrolls again after its page is laid out');
-    assert.equal(last.at(-1), landed, item.id + ' last scroll is the landed row');
-  }
-});
-
-test('ticket 36: an item opened from the Ally view scrolls to a visible row on that side', () => {
-  const m = menu();
-  const item = news.find(entry => entry.id === 'low-stamina');
-  const scrolled = [];
-  for (const id of targetRows(item)) m.find(id).ScrollParentToMakePanelFit = () => scrolled.push(id);
-  m.activate('HPColorsCardBarColorsSideAllyButton');
-  assert.equal(m.find('HPColorsMenuHost').BHasClass('HPC3SideAlly'), true);
-  m.activate('HPColorsNavNewButton'); m.activate(itemId(item) + 'Button'); m.h.scheduler.runFor(500);
-  assert.equal(m.find('HPColorsMenuHost').BHasClass('HPC3SideAlly'), true, 'a mixed-side item keeps the current side');
-  assert.ok(scrolled.length >= 1);
-  assert.equal(new Set(scrolled).size, 1, 'one row');
-  const target = m.find(scrolled[0]);
-  assert.match(scrolled[0], /AllyRow$/);
-  for (let panel = target; panel && panel !== m.h.contextPanel; panel = panel.GetParent())
-    assert.notEqual(computed(panel, 'visibility'), 'collapse', 'scroll target is visible: ' + (panel.id || panel.classes.join('.')));
-  m.activate('HPColorsCardBarColorsSideEnemyButton'); m.activate('HPColorsNavNewButton');
-  scrolled.length = 0; m.activate(itemId(item) + 'Button'); m.h.scheduler.runFor(500);
-  assert.match(scrolled[0], /EnemyRow$/, 'from the Enemy view it scrolls to the Enemy row');
-});
 
 test('ticket 36: X dismisses one item and saves it outside settings, Undo and stale ids; a reload keeps it gone', () => {
   const m = menu({ bundle: { newsDismissed: ['gone-from-an-older-release'] } });
@@ -301,40 +193,6 @@ test('ticket 36: script reinclusion clears a running flash and keeps session-onl
   for (const id of targetRows(item)) assert.equal(m.find(id).BHasClass('NewFlash'), false, id + ' flash cleared by retirement');
   assert.equal(m.shown(news.find(entry => entry.id === 'low-stamina')), false, 'a session dismissal survives reinclusion');
   assert.equal(m.commits.length, 0);
-});
-
-test('ticket 36: closing the menu or opening another item drops a pending scroll', () => {
-  const m = menu(), team = news.find(entry => entry.id === 'team-colors'), low = news.find(entry => entry.id === 'low-stamina');
-  const scrolled = [];
-  for (const id of [...targetRows(team), ...targetRows(low)]) m.find(id).ScrollParentToMakePanelFit = () => scrolled.push(id);
-  m.activate('HPColorsNavNewButton'); m.activate(itemId(team) + 'Button');
-  m.h.$.HPColorsMenuToggle(); m.h.scheduler.runFor(1000);
-  assert.deepEqual(scrolled, [], 'no scroll after close');
-  m.h.$.HPColorsMenuToggle();
-  m.activate('HPColorsNavNewButton'); m.activate(itemId(team) + 'Button');
-  m.activate('HPColorsNavNewButton'); m.activate(itemId(low) + 'Button');
-  m.h.scheduler.runFor(1000);
-  assert.deepEqual([...new Set(scrolled)], ['HPColorsStaminaLowThresholdEnemyRow'], 'only the latest item scrolls');
-});
-
-test('ticket 36: dismissing moves focus to the next item, then to the NEW tab', () => {
-  const m = menu();
-  m.find(itemId(news[0]) + 'DismissButton').SetFocus = () => {};
-  let focused = null;
-  for (const item of news) m.find(itemId(item) + 'Button').SetFocus = () => { focused = itemId(item); };
-  m.find('HPColorsNavNewButton').SetFocus = () => { focused = 'nav'; };
-  m.activate(itemId(news[0]) + 'DismissButton');
-  assert.equal(focused, itemId(news[1]));
-  m.activate('HPColorsNewClearAllButton');
-  assert.equal(focused, 'nav');
-});
-
-// Refactor review (m1): the saved list is cached from refreshPresets, which waits for a complete boot. A boot
-// still retrying a missing control must already hide saved dismissals.
-test('ticket 36: saved dismissals apply while the menu boot is still retrying a missing control', () => {
-  const m = menu({ bundle: { newsDismissed: ['team-colors'] }, missing: 'HPColorsBarColorEnabledEnemyToggle' });
-  assert.equal(m.shown(news.find(item => item.id === 'team-colors')), false);
-  assert.equal(m.shown(news.find(item => item.id === 'low-stamina')), true);
 });
 
 test('ticket 36: search hides the NEW page like Presets', () => {

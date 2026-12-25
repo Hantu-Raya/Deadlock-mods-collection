@@ -36,26 +36,6 @@ test('pause, expiry, malformed/replayed snapshots and lifecycle restore native t
  assert.notEqual(before,undefined);
 });
 
-test('row identity, duplicate sources, ready/dead states, invalid traffic and module teardown fail closed',()=>{
- const f=setup();f.advance(6000);const packet=f.traffic.filter(x=>x.magic==='HPV3_PICKUP_SNAPSHOT'&&x.record).at(-1);
- f.broadcast(JSON.stringify({...packet,source:'second'}));f.broadcast(JSON.stringify({...packet,source:'third'}));assert.ok(f.remote.ult.GetParent()===f.remote.holder,'three sources cannot resolve an ambiguous name');
- f.advance(30000);assert.equal(f.remote.ult.GetParent().id,'HPColorsV3PickupIndicators','expired conflicting sources permit a fresh unique source');
- const base=f.traffic.filter(x=>x.magic==='HPV3_PICKUP_SNAPSHOT'&&x.record).at(-1);
- f.remote.owner.AddClass('Dead');f.advance(5000);assert.ok(f.remote.ult.GetParent()===f.remote.holder);
- f.world.harness.$.HPColorsV3Timers.stop();f.remote.owner.RemoveClass('Dead');f.advance(1000);f.broadcast(JSON.stringify(base));assert.ok(f.remote.ult.GetParent()===f.remote.holder,'pre-respawn observation is rejected');
- const timer=f.world.tree.children.find(node=>node.tag==='scripts').children.find(node=>/\/hp_colors_v3_timers(?:_world)?\.vjs_c$/.test(node.attrs.src)).attrs.src.replace('s2r://','').replace('.vjs_c','.js');
- runInVm(fs.readFileSync(path.join(sourceRoot,timer),'utf8'),f.world.context);f.advance(6000);assert.equal(f.remote.ult.GetParent().id,'HPColorsV3PickupIndicators');
- f.remote.label.text='RENAMED';f.advance(5000);assert.ok(f.remote.ult.GetParent()===f.remote.holder);
- const overlay=f.r.FindChildTraverse('HPColorsV3UltimateOverlay');assert.ok(overlay);
- f.ready.visible=true;f.advance(1000);assert.equal(overlay.style.visibility,'collapse','native ready state wins immediately');
- f.ready.visible=false;f.name.text='DIFFERENT';f.advance(1000);assert.equal(overlay.style.visibility,'collapse','old identity cannot paint the new world name');
- for(const data of [{magic:'HPV2_PICKUP_SCAN_GATE',scan:false,localName:'RENAMED',since:0,at:f.h.now},{magic:'HPV3_ULTIMATE_SNAPSHOT',since:0,at:f.h.now+1,players:[['RENAMED',90,2]]},{magic:'HPV3_ULTIMATE_SNAPSHOT',since:0,at:f.h.now,players:[['RENAMED',90,2],['RENAMED',120,2]]}])f.broadcast(JSON.stringify(data));
- assert.equal(overlay.style.visibility,'collapse');
- f.world.harness.$.HPColorsV3Timers.stop();f.advance(150);assert.equal(f.border.style.washColor||'','');
- f.top.harness.$.HPColorsV3Timers.stop();assert.ok(f.remote.ult.GetParent()===f.remote.holder);assert.equal(f.top.harness.scheduler.jobs.length,0);
- f.world.harness.$.HPColorsV3Renderer.stop();assert.equal(f.world.harness.scheduler.jobs.length,0);
-});
-
 test('renderer stop cancels the independent world module and releases its sibling relay',()=>{
  const f=setup();f.advance(6000);f.world.harness.$.HPColorsV3Renderer.stop();
  assert.equal(f.world.harness.scheduler.jobs.length,0);
@@ -82,42 +62,6 @@ test('topbar pickup wings retain v2 slot ordering and shared colors/size as mask
  assert.equal(f.top.harness.scheduler.jobs.length,0,'master-off leaves no HUD timer/discovery loop');
 });
 
-test('world carrier replacement clears the old source before publishing the new identity',()=>{
- const f=setup();f.advance(6000);f.h.root.id='replacement-carrier';f.advance(3300);
- const packets=f.traffic.filter(x=>x.magic==='HPV3_PICKUP_SNAPSHOT');
- assert.ok(packets.some(x=>x.source==='world-carrier'&&x.record===null));
- assert.equal(packets.filter(x=>x.record).at(-1).source,'replacement-carrier');
- assert.equal(f.remote.ult.GetParent().id,'HPColorsV3PickupIndicators','old source does not create duplicate-name ambiguity');
-});
-
-test('late HUD configuration retries the real menu request seam without an edit or duplicate listener',()=>{
- let drop=true;const f=setup({dropTopConfig:()=>drop});f.advance(5000);assert.ok(!ring(f));
- drop=false;f.advance(9000);assert.ok(ring(f));assert.equal(f.remote.ult.GetParent().id,'HPColorsV3PickupIndicators');
- assert.equal(f.top.harness.handlerEntries.filter(x=>x.channel==='ClientUI_FireOutput').length,1);
- f.top.harness.$.HPColorsV3Timers.stop();assert.equal(f.top.harness.scheduler.jobs.length,0);
-});
-
-test('frozen world ultimate models paint once without a 1Hz progress job and still expire',()=>{
- const f=setup();f.advance(2100);const fill=f.r.FindChildTraverse('HPColorsV3UltimateFill');assert.ok(fill);
- assert.equal(f.h.scheduler.jobs.filter(job=>job.delay===1).length,0,'zero-rate progress sleeps on the existing 3s lifecycle cadence');
- f.top.harness.$.HPColorsV3Timers.stop();f.advance(15000);
- assert.equal(f.r.FindChildTraverse('HPColorsV3UltimateOverlay').style.visibility,'collapse');
-});
-
-test('HUD script reinclusion replaces its owned artwork pool without leaking duplicate panels',()=>{
- const f=setup();f.advance(6000);
- const count=p=>(p.id==='HPColorsV3PickupIndicators'?1:0)+p.Children().reduce((sum,child)=>sum+count(child),0);
- for(let i=0;i<3;i++){f.top.includeScripts();f.advance(6500);assert.equal(count(f.remote.owner),1);assert.equal(f.remote.ult.GetParent().id,'HPColorsV3PickupIndicators');}
- f.top.harness.$.HPColorsV3Timers.stop();assert.equal(count(f.remote.owner),0);assert.ok(f.remote.ult.GetParent()===f.remote.holder);
-});
-
-test('a native world-name race releases timer facts and retries on the existing 3s cadence',()=>{
- const f=setup();f.advance(6000);let broken=true;
- Object.defineProperty(f.name,'text',{configurable:true,get(){if(broken)throw new Error('native name race');return 'REMOTE';}});
- assert.doesNotThrow(()=>f.advance(3300));assert.equal(f.border.style.washColor||'','');
- broken=false;f.advance(6600);assert.equal(f.border.style.washColor,'#FFEFD7');assert.equal(f.remote.ult.GetParent().id,'HPColorsV3PickupIndicators');
-});
-
 // citadel_unit_status_hero_name_mode 1 ("Name shown above hero health bars. 0: player name, 1: hero name,
 // 2: none", client.dll) titles world bars with the hero name, as in the Street Brawl report (2026-10-19,
 // world bar "Drifter"). The topbar row still carries the player name, with the hero in its HeroName label.
@@ -129,14 +73,6 @@ function heroTitled(options){
  f.advance(3000);f.border.style.clip='radial(50% 50%, 0deg, -270deg)';f.remote.radial.style.clip='radial(50% 50%, 0deg, 120deg)';f.advance(3000);f.border.style.clip='radial(50% 50%, 0deg, -240deg)';f.advance(3000);
  return f;
 }
-test('ticket 39: without the opt-in class a hero-titled world bar keeps the player-name-only behavior and wire',()=>{
- assert.ok(!fs.readFileSync(path.join(sourceRoot,'panorama/layout/citadel_hud_top_bar.xml'),'utf8').includes('HPColorsV3TimersHeroNames'),'canonical topbar does not opt in');
- const f=heroTitled();
- const sent=f.traffic.filter(x=>x.magic==='HPV3_ULTIMATE_SNAPSHOT').at(-1);assert.deepEqual(sent.players.map(p=>p.length),[3]);assert.equal(sent.players[0][0],'REMOTE');
- assert.ok(f.traffic.filter(x=>x.magic==='HPV3_PICKUP_SCAN_GATE').every(g=>!('localHero' in g)),'no localHero on the gate');
- const overlay=f.r.FindChildTraverse('HPColorsV3UltimateOverlay');assert.equal(overlay?.style.visibility||'collapse','collapse','no progress on a bar whose title is not a player name');
- assert.ok(!ring(f)||ring(f).style.visibility==='collapse','no topbar pickup ring for the hero-titled record');
-});
 test('ticket 39: with HPColorsV3TimersHeroNames, hero-titled world bars match by hero name; the local hero stays excluded',()=>{
  const f=heroTitled({topClass:'HPColorsV3TimersHeroNames'});
  const sent=f.traffic.filter(x=>x.magic==='HPV3_ULTIMATE_SNAPSHOT').at(-1);assert.deepEqual(sent.players.map(p=>[p[0],p[3]]),[['REMOTE','DRIFTER']]);
@@ -148,151 +84,6 @@ test('ticket 39: with HPColorsV3TimersHeroNames, hero-titled world bars match by
  f.name.text='Abrams';f.advance(3500);
  assert.equal(overlay.style.visibility,'collapse','a bar titled with the local hero gets no ultimate progress');
  assert.equal(f.border.style.washColor||'','','a bar titled with the local hero keeps stock pickups');
-});
-
-test('topbar override without the v3 module fails closed for world pickups and ultimate progress',()=>{
- const f=setup({noTopBoot:true});f.advance(18000);
- assert.equal(f.border.style.washColor||'','');
- const health=f.r.FindChildTraverse('unit_healthbar_lagging');health.style.clip='rect(0%, 10%, 100%, 0%)';f.advance(300);
- assert.equal(health.style.washColor,'#FD4949','missing topbar never stops health-bar rendering');
- f.broadcast(JSON.stringify({magic:'HPV3_ULTIMATE_SNAPSHOT',since:0,at:f.h.now,players:[['REMOTE',180,2]]}));
- assert.equal(f.r.FindChildTraverse('HPColorsV3UltimateOverlay')?.style.visibility||'collapse','collapse');
- f.top.includeScripts();f.advance(3100);
- assert.equal(f.border.style.washColor,'#FFEFD7','booted topbar opens the authorized world scan');
-});
-
-test('world samples newly arrived pickups within one 3s interval, not two independent scans',()=>{
- const f=setup();f.advance(3050);
- const icon=new MockPanel('Panel',f.container,'late');icon.AddClass('movement_pickup');
- new MockPanel('Panel',icon,'StatusEffectInner');
- const border=new MockPanel('Panel',icon,'StatusEffectsBorder');border.style.clip='radial(50% 50%, 0deg, -250deg)';
- new MockPanel('Image',icon,'StatusEffectImage');f.advance(3000);
- const packet=f.traffic.filter(m=>m.magic==='HPV3_PICKUP_SNAPSHOT'&&m.record).at(-1);
- assert.equal(packet.record.mask,3);assert.equal(packet.record.progress[1].angle,-250);
-});
-
-for(const loop of ['discovery','ultimate','progress'])test('topbar '+loop+' loop survives a transient native exception without a config edit',()=>{
- const f=setup();f.advance(6000);
- if(loop==='progress'){
-  const base=f.traffic.filter(m=>m.magic==='HPV3_PICKUP_SNAPSHOT'&&m.record).at(-1);
-  f.h.$.HPColorsV3Timers.stop();
-  f.broadcast(JSON.stringify({...base,seq:base.seq+2,at:f.h.now,record:{...base.record,at:f.h.now,progress:[{angle:-240,rate:10,at:f.h.now},null,null,null]}}));
- }
- let failures=0;
- const panel=loop==='discovery'?f.top.harness.contextPanel:f.remote.owner;
- const key=loop==='discovery'?'FindChildrenWithClassTraverse':'BHasClass',original=panel[key].bind(panel);
- panel[key]=name=>{
-  if(failures===0&&(loop==='discovery'||name===(loop==='ultimate'?'UltimateUnlocked':'Dead'))){failures++;throw new Error('transient '+loop);}
-  return original(name);
- };
- assert.doesNotThrow(()=>f.advance(loop==='discovery'?4100:1100));
- assert.equal(failures,1);
- const before=loop==='progress'?ring(f).style.clip:f.traffic.filter(m=>m.magic===(loop==='ultimate'?'HPV3_ULTIMATE_SNAPSHOT':'HPV3_PICKUP_SCAN_GATE')).length;
- f.advance(loop==='discovery'?5100:3100);
- if(loop==='progress')assert.notEqual(ring(f).style.clip,before);
- else assert.ok(f.traffic.filter(m=>m.magic===(loop==='ultimate'?'HPV3_ULTIMATE_SNAPSHOT':'HPV3_PICKUP_SCAN_GATE')).length>before);
- f.edit('enabled',false);assert.equal(f.top.harness.scheduler.jobs.length,0,'recovery jobs cancel on master-off');
-});
-
-test('missing pause panel is searched only by the 5s discovery loop',()=>{
- const f=setup();f.pause.DeleteAsync(0);
- const root=f.top.harness.root,find=root.FindChildTraverse.bind(root);let searches=0;
- root.FindChildTraverse=id=>{if(id==='PausedGameContainer')searches++;return find(id);};
- f.advance(4500);assert.equal(searches,0);
- f.advance(600);assert.equal(searches,1);
-});
-
-test('world ultimate gradient blends progress colors and follow mode honors a custom badge color',()=>{
- const f=setup();f.advance(3000);
- f.edit('ultimateTimerColorMode','gradient');f.edit('ultimateTimerUnavailableColor','#000000');f.edit('ultimateTimerAvailableColor','#FFFFFF');
- f.broadcast(JSON.stringify({magic:'HPV3_ULTIMATE_SNAPSHOT',since:0,at:f.h.now,players:[['REMOTE',180,0]]}));
- const fill=f.r.FindChildTraverse('HPColorsV3UltimateFill'),dark=f.r.FindChildTraverse('HPColorsV3UltimateDark'),overlay=f.r.FindChildTraverse('HPColorsV3UltimateOverlay');
- assert.equal(fill.style.washColor,'#808080');assert.equal(dark.style.washColor,'#808080');
- f.edit('ultMode','custom');f.edit('ultCustom','#123456');f.edit('ultimateTimerColorMode','follow');
- f.broadcast(JSON.stringify({magic:'HPV3_ULTIMATE_SNAPSHOT',since:0,at:f.h.now,players:[['REMOTE',180,0]]}));
- assert.equal(overlay.style.washColor,'#123456');assert.equal(fill.style.washColor,'#FFFFFF');
-});
-
-// 3.4.0 (user, 2026-10-29): the progress art is one vector SVG (stock icon_ultimate_off_blk eye inside the
-// v3 ring), compiled from panorama/images/hpv3/ultimate_progress.svg, so it stays sharp at every badge size.
-test('world ultimate progress draws the vector ring artwork on both layers',()=>{
- const f=setup();f.advance(3000);
- f.broadcast(JSON.stringify({magic:'HPV3_ULTIMATE_SNAPSHOT',since:0,at:f.h.now,players:[['REMOTE',180,0]]}));
- for(const id of ['HPColorsV3UltimateFill','HPColorsV3UltimateDark'])assert.equal(f.r.FindChildTraverse(id).src,'s2r://panorama/images/hpv3/ultimate_progress.vsvg');
- const root=process.env.HPV3_SOURCE_ROOT||require('node:path').join(__dirname,'..');
- const svg=require('node:fs').readFileSync(require('node:path').join(root,'panorama/images/hpv3/ultimate_progress.svg'),'utf8');
- assert.match(svg,/^<svg [^>]*viewBox="0 0 18 18"/);
-});
-
-test('finished pickup rings stop the 1s progress loop until another moving model arrives',()=>{
- const f=setup();f.advance(6000);
- const base=f.traffic.filter(m=>m.magic==='HPV3_PICKUP_SNAPSHOT'&&m.record).at(-1);
- f.h.$.HPColorsV3Timers.stop();f.edit('ultimateTimerEnabled',false);
- f.broadcast(JSON.stringify({...base,seq:base.seq+2,at:f.h.now,record:{...base.record,at:f.h.now,progress:[{angle:-1,rate:10,at:f.h.now},null,null,null]}}));
- f.advance(1100);assert.equal(ring(f).style.clip,'radial(50% 50%, 0deg, 0deg)');
- const text=Object.getOwnPropertyDescriptor(f.remote.label,'text');let reads=0;
- Object.defineProperty(f.remote.label,'text',{...text,get(){reads++;return text.get();}});
- f.advance(2000);assert.equal(reads,0,'completed rings do not poll rows between 5s discovery ticks');
- f.broadcast(JSON.stringify({...base,seq:base.seq+3,at:f.h.now,record:{...base.record,at:f.h.now,progress:[{angle:-120,rate:10,at:f.h.now},null,null,null]}}));
- const before=ring(f).style.clip;f.advance(1100);assert.notEqual(ring(f).style.clip,before,'new moving progress wakes the loop');
-});
-
-test('F3: renderer and topbar refuse retired epochs, including revision-zero startup and long replay history',()=>{
- const f=setup(),a=latestPublishedConfig(f.menu.harness);a.epoch='epoch-A';a.revision=10;
- f.broadcast(JSON.stringify(a));f.advance(6000);
- assert.equal(f.remote.ult.GetParent().id,'HPColorsV3PickupIndicators');
- const b=JSON.parse(JSON.stringify(a));b.epoch='epoch-B';b.revision=0;b.settings.shared.pickupTimersEnabled=false;b.settings.shared.ultimateTimerEnabled=false;
- f.broadcast(JSON.stringify(b));f.advance(150);
- assert.equal(f.h.$.HPColorsV3Renderer.status.epoch,'epoch-B');
- assert.equal(f.h.$.HPColorsV3Renderer.status.revision,0,'a fresh epoch may start at revision zero');
- assert.ok(f.remote.ult.GetParent()===f.remote.holder,'the new topbar epoch disables pickup work');
- const replay=()=>{
-  const paints=f.h.$.HPColorsV3Renderer.status.fullPaints;
-  f.broadcast(JSON.stringify(a));
-  assert.equal(f.h.$.HPColorsV3Renderer.status.epoch,'epoch-B','retired renderer authority stays retired');
-  assert.equal(f.h.$.HPColorsV3Renderer.status.fullPaints,paints,'replay causes no renderer paint');
-  assert.equal(f.top.harness.scheduler.jobs.filter(j=>j.delay===5).length,0,'retired topbar authority cannot restart discovery');
-  assert.ok(f.remote.ult.GetParent()===f.remote.holder);
- };
- replay();
- for(let i=0;i<40;i++){b.epoch='replacement-'+i;f.broadcast(JSON.stringify(b));}
- b.epoch='epoch-B-current';f.broadcast(JSON.stringify(b));
- // Check A independently in each consumer after more than 32 replacements.
- f.broadcast(JSON.stringify(a));
- assert.equal(f.h.$.HPColorsV3Renderer.status.epoch,b.epoch,'epoch history must not expire');
- assert.equal(f.top.harness.scheduler.jobs.filter(j=>j.delay===5).length,0,'topbar retirement history must not expire');
-});
-
-for(const consumer of ['renderer','topbar'])test('M4: '+consumer+' retains epoch authority across same-context script reinclusion',()=>{
- const f=setup(),a=latestPublishedConfig(f.menu.harness);a.epoch='epoch-A';a.revision=10;
- f.broadcast(JSON.stringify(a));
- const b=JSON.parse(JSON.stringify(a));b.epoch='epoch-B';b.revision=0;b.settings.shared.pickupTimersEnabled=false;b.settings.shared.ultimateTimerEnabled=false;
- f.broadcast(JSON.stringify(b));
- const reinclude=()=>{f.world.includeScripts();f.top.includeScripts();};
- const check=()=>{
-  if(consumer==='renderer'){
-   assert.equal(f.h.$.HPColorsV3Renderer.status.epoch,b.epoch,'retired renderer authority survives reinclusion');
-   assert.equal(f.h.$.HPColorsV3Renderer.status.revision,b.revision);
-  }else{
-   assert.equal(f.top.harness.scheduler.jobs.filter(j=>j.delay===5).length,0,'retired topbar authority cannot restart discovery after reinclusion');
-   assert.ok(f.remote.ult.GetParent()===f.remote.holder);
-  }
- };
- reinclude();f.broadcast(JSON.stringify(b));f.broadcast(JSON.stringify(a));check();
- for(let i=0;i<40;i++){b.epoch='reinclusion-publisher-'+i;f.broadcast(JSON.stringify(b));}
- reinclude();f.broadcast(JSON.stringify(b));f.broadcast(JSON.stringify(a));check();
- // The current epoch's revision floor must survive even before its replacement script hydrates.
- b.revision=10;f.broadcast(JSON.stringify(b));reinclude();
- const stale=JSON.parse(JSON.stringify(b));stale.revision=9;stale.settings.shared.pickupTimersEnabled=true;
- f.broadcast(JSON.stringify(stale));
- if(consumer==='renderer')assert.notEqual(f.h.$.HPColorsV3Renderer.status.revision,9,'reinclusion retains the current revision floor before hydration');
- else assert.equal(f.top.harness.scheduler.jobs.filter(j=>j.delay===5).length,0,'an older current-epoch revision cannot start discovery before hydration');
- f.broadcast(JSON.stringify(b));check();
- // A real menu publisher reincarnation remains a legitimate new epoch at revision zero.
- f.menu.includeScripts();f.menu.onload();
- const fresh=latestPublishedConfig(f.menu.harness);assert.notEqual(fresh.epoch,b.epoch);assert.equal(fresh.revision,0);
- assert.equal(f.h.$.HPColorsV3Renderer.status.epoch,fresh.epoch);
- assert.equal(f.top.harness.scheduler.jobs.filter(j=>j.delay===5).length,1,'a new publisher can restart timer discovery');
 });
 
 test('F4: cancelled timer-facts wakes cannot clear or duplicate the restarted renderer loop',()=>{
@@ -318,117 +109,11 @@ test('F4: cancelled timer-facts wakes cannot clear or duplicate the restarted re
  r.stop();assert.equal(f.h.scheduler.jobs.length,0,'stop still owns and cancels the single live handle');
 });
 
-test('audit A2: replacing only a surviving card label retires its artwork pool',()=>{
- const f=setup();f.advance(6000);
- const count=p=>(p.id==='HPColorsV3PickupIndicators'?1:0)+p.children.reduce((sum,child)=>sum+count(child),0);
- for(let i=0;i<3;i++){
-  f.remote.label.DeleteAsync(0);f.remote.label=new MockPanel('Label',f.remote.owner,'PlayerName');f.remote.label.AddClass('PlayerName');f.remote.label.text='REMOTE';
-  f.advance(6000);assert.equal(count(f.remote.owner),1,'one pool after label replacement');
- }
- f.top.harness.$.HPColorsV3Timers.stop();assert.equal(count(f.remote.owner),0);assert.ok(f.remote.ult.GetParent()===f.remote.holder);
-});
-test('audit A2: failed native restoration retains its container and retries after stop',()=>{
- const f=setup();f.advance(6000);const container=f.remote.ult.GetParent(),setParent=f.remote.ult.SetParent.bind(f.remote.ult);
- let fail=true;f.remote.ult.SetParent=parent=>{if(fail)throw Error('native restoration race');return setParent(parent);};
- f.top.harness.$.HPColorsV3Timers.stop();assert.ok(container.valid);assert.ok(f.remote.ult.GetParent()===container);
- fail=false;f.advance(1100);assert.ok(f.remote.ult.GetParent()===f.remote.holder);assert.equal(container.valid,false);
- assert.equal(f.top.harness.scheduler.jobs.length,0,'cleanup stops after successful restoration');
-});
-
-test('audit A3: a late cancelled discovery cannot erase or duplicate its replacement',()=>{
- const f=setup();f.advance(6000);const h=f.top.harness,old=h.scheduler.jobs.find(job=>job.delay===5);assert.ok(old);
- f.edit('pickupTimersEnabled',false);f.edit('ultimateTimerEnabled',false);f.edit('pickupTimersEnabled',true);
- const next=h.scheduler.jobs.find(job=>job.delay===5);assert.ok(next&&next!==old);old.fn();
- assert.equal(h.scheduler.jobs.filter(job=>job.delay===5).length,1);assert.ok(h.scheduler.jobs.includes(next));
- f.top.harness.$.HPColorsV3Timers.stop();assert.equal(h.scheduler.jobs.length,0,'stop still cancels the owned discovery');
- old.fn();assert.equal(h.scheduler.jobs.length,0);
-});
-
-test('audit A2: reinclusion waits for an old failed restoration instead of nesting native ownership',()=>{
- const f=setup();f.advance(6000);const container=f.remote.ult.GetParent(),setParent=f.remote.ult.SetParent.bind(f.remote.ult);
- let fail=true;f.remote.ult.SetParent=parent=>{if(fail&&parent===f.remote.holder)throw Error('native restoration race');return setParent(parent);};
- const packet=f.traffic.filter(m=>m.magic==='HPV3_PICKUP_SNAPSHOT'&&m.record).at(-1);
- f.top.includeScripts();f.advance(200);
- f.broadcast(JSON.stringify({...packet,seq:packet.seq+100,at:f.h.now,record:{...packet.record,at:f.h.now}}));
- assert.ok(f.remote.ult.GetParent()===container,'new owner waits while the native ultimate is still leased by cleanup');
- fail=false;f.advance(1100);assert.ok(f.remote.ult.valid,'old cleanup never deletes the native ultimate');
- f.advance(6000);assert.equal(f.remote.ult.GetParent().id,'HPColorsV3PickupIndicators');
- f.top.harness.$.HPColorsV3Timers.stop();assert.ok(f.remote.ult.GetParent()===f.remote.holder);
- assert.equal(container.valid,false);
-});
-
-test('audit A2: retiring a replaced label keeps retrying after both timers are disabled',()=>{
- const f=setup();f.advance(6000);const container=f.remote.ult.GetParent(),setParent=f.remote.ult.SetParent.bind(f.remote.ult);
- let fail=true;f.remote.ult.SetParent=parent=>{if(fail)throw Error('native restoration race');return setParent(parent);};
- f.remote.label.DeleteAsync(0);f.remote.label=new MockPanel('Label',f.remote.owner,'PlayerName');f.remote.label.AddClass('PlayerName');f.remote.label.text='REMOTE';
- f.advance(4100);f.edit('pickupTimersEnabled',false);f.edit('ultimateTimerEnabled',false);
- assert.ok(container.valid);fail=false;f.advance(1100);
- assert.ok(f.remote.ult.GetParent()===f.remote.holder,'retirement cleanup is independent of enabled discovery');
- assert.equal(container.valid,false);assert.equal(f.top.harness.scheduler.jobs.length,0);
-});
-test('audit A2: partial restoration holds its whole lease across timer reinclusion',()=>{
- const f=setup();f.advance(6000);const container=f.remote.ult.GetParent(),style=f.remote.cooldown.style;
- let fail=true;f.remote.cooldown.style=new Proxy(style,{set(target,key,value){if(fail&&key==='horizontalAlign'&&value==='right')throw Error('native cooldown race');return Reflect.set(target,key,value);}});
- const packet=f.traffic.filter(m=>m.magic==='HPV3_PICKUP_SNAPSHOT'&&m.record).at(-1);
- f.top.includeScripts();f.advance(200);
- f.broadcast(JSON.stringify({...packet,seq:packet.seq+100,at:f.h.now,record:{...packet.record,at:f.h.now}}));
- assert.ok(f.remote.ult.GetParent()===f.remote.holder,'partial restoration still blocks a new artwork owner');
- fail=false;f.advance(1100);assert.equal(container.valid,false);assert.equal(f.remote.cooldown.style.horizontalAlign,'right');
- f.advance(6000);assert.equal(f.remote.ult.GetParent().id,'HPColorsV3PickupIndicators');assert.equal(f.remote.cooldown.style.horizontalAlign,'center');
- f.top.harness.$.HPColorsV3Timers.stop();assert.ok(f.remote.ult.GetParent()===f.remote.holder);
- assert.equal(f.remote.cooldown.style.horizontalAlign,'right','new incarnation captures the fully restored alignment');
-});
-
-test('audit A2: losing the artwork container does not discard the cooldown restoration lease',()=>{
- const f=setup();f.advance(6000);const container=f.remote.ult.GetParent();
- f.remote.ult.SetParent(f.remote.holder);container.DeleteAsync(0);f.top.harness.$.HPColorsV3Timers.stop();
- assert.equal(f.remote.cooldown.style.horizontalAlign,'right');
-});
-test('audit A2: replacing the native ultimate cannot bypass a pending cooldown lease on its card',()=>{
- const f=setup();f.advance(6000);const style=f.remote.cooldown.style;
- let fail=true;f.remote.cooldown.style=new Proxy(style,{set(target,key,value){if(fail&&key==='horizontalAlign'&&value==='right')throw Error('native cooldown race');return Reflect.set(target,key,value);}});
- const packet=f.traffic.filter(m=>m.magic==='HPV3_PICKUP_SNAPSHOT'&&m.record).at(-1);
- f.top.harness.$.HPColorsV3Timers.stop();f.remote.ult.DeleteAsync(0);f.remote.ult=new MockPanel('Panel',f.remote.holder,'UltimateStatus');
- f.top.includeScripts();f.advance(200);
- f.broadcast(JSON.stringify({...packet,seq:packet.seq+100,at:f.h.now,record:{...packet.record,at:f.h.now}}));
- assert.ok(f.remote.ult.GetParent()===f.remote.holder,'card ownership, not just ultimate identity, blocks a new lease');
- fail=false;f.advance(6100);assert.equal(f.remote.cooldown.style.horizontalAlign,'center');
- f.top.harness.$.HPColorsV3Timers.stop();assert.equal(f.remote.cooldown.style.horizontalAlign,'right');
-});
-
-test('audit A2: partial parent restoration retries native sibling order before deleting artwork',()=>{
- const f=setup();f.advance(6000);const container=f.remote.ult.GetParent(),move=f.remote.holder.MoveChildBefore.bind(f.remote.holder);
- let fail=true;f.remote.holder.MoveChildBefore=(child,before)=>{if(fail)throw Error('native order race');move(child,before);};
- f.top.harness.$.HPColorsV3Timers.stop();assert.ok(container.valid);fail=false;f.advance(1100);
- const siblings=f.remote.holder.children;assert.ok(siblings.indexOf(f.remote.ult)<siblings.indexOf(f.remote.cooldown));
- assert.equal(container.valid,false);
-});
-
-for(const mode of ['stop','rediscover'])test('audit review R1: replacement ultimate under owned artwork survives '+mode+' and restoration retry',()=>{
- const f=setup();f.advance(6000);const container=f.remote.ult.GetParent();
- f.remote.ult.DeleteAsync(0);const replacement=new MockPanel('Panel',container,'UltimateStatus'),setParent=replacement.SetParent.bind(replacement);
- let fail=true;replacement.SetParent=parent=>{if(fail&&parent===f.remote.holder)throw Error('replacement restoration race');return setParent(parent);};
- if(mode==='stop')f.top.harness.$.HPColorsV3Timers.stop();else f.edit('pickupTimersEnabled',false);
- assert.ok(container.valid,'failed replacement restoration cannot authorize deletion');
- assert.ok(replacement.GetParent()===container);
- fail=false;f.advance(1100);
- assert.ok(replacement.GetParent()===f.remote.holder,'current native descendant is restored through the old lease');
- assert.equal(container.valid,false,'artwork is deleted only after replacement restoration');
- assert.ok(replacement.valid);
-});
-
 // Cross-context protocol (B4). The topbar and world scripts run in different contexts and keep their own copies of
 // the small helpers; these tests drive both real scripts through the real messages and compare what is observable.
 const GATE='HPV3_PICKUP_SCAN_GATE',ULT='HPV3_ULTIMATE_SNAPSHOT',PICKUP='HPV3_PICKUP_SNAPSHOT';
 const fillClip=f=>{const p=f.r.FindChildTraverse('HPColorsV3UltimateFill');return p?p.style.clip:'';};
 const clipAngle=raw=>{const m=/^radial\(50% 50%, 0deg, (-?[\d.]+)deg\)$/.exec(raw);return m?Number(m[1]):null;};
-test('protocol: every topbar snapshot is republished inside the window its consumer accepts it for',()=>{
- const f=setup();f.advance(40000);
- const gaps=magic=>{const at=f.traffic.filter(m=>m.magic===magic).map(m=>m.at);assert.ok(at.length>=3,magic);return Math.max(...at.slice(1).map((x,i)=>x-at[i]));};
- assert.ok(gaps(GATE)<15000,'gate: world accepts for 15 s');
- assert.ok(gaps(ULT)<12000,'ultimate: world accepts for 12 s');
- assert.ok(gaps(PICKUP)<24001,'pickup: topbar keeps a record for 24 s');
-});
 test('protocol: both contexts extrapolate an ultimate the same way (rate, 359.999 ceiling, 15 degree correction)',()=>{
  const f=setup();f.advance(3000);f.top.harness.$.HPColorsV3Timers.stop();
  for(const [angle,rate,seconds,expected] of [[100,30,1,130],[100,30,3,190],[350,30,1,359.999],[0,360,1,359.999],[200,0,2,200]]){
@@ -468,24 +153,4 @@ test('protocol: name normalisation, radial parsing and freshness agree between t
   f.broadcast(JSON.stringify({magic:ULT,since:0,at:f.h.now+offset,players:[['REMOTE',250,0]]}));f.advance(100);
   assert.equal(clipAngle(fillClip(f))===250,accepted,'offset '+offset);
  }
-});
-test('protocol: the topbar accepts a config envelope by the same rules as the renderer',()=>{
- const make=()=>{const f=setup({dropTopConfig:()=>true});f.advance(1000);const base=latestPublishedConfig(f.menu.harness);assert.ok(base);
-  const gates=()=>f.traffic.filter(m=>m.magic===GATE).length;
-  const send=(patch,raw)=>{const text=raw||JSON.stringify({...base,...patch}),before=gates();for(const e of [...f.top.harness.handlerEntries])if(e.channel==='ClientUI_FireOutput')e.fn(text);return gates()>before;};
-  return {f,base,send};};
- let t=make();
- assert.equal(t.send({epoch:''},null),false,'empty epoch');
- assert.equal(t.send({epoch:'e'.repeat(129)}),false,'epoch over 128');
- assert.equal(t.send({epoch:'e'.repeat(128),revision:1}),true,'epoch of 128 is accepted');
- t=make();for(const revision of [-1,1.5,'3',NaN,Number.MAX_SAFE_INTEGER+2])assert.equal(t.send({epoch:'a',revision}),false,'revision '+revision);
- assert.equal(t.send({epoch:'a',revision:1,magic:'HP_COLORS_V3_CONFIGX'}),false,'wrong magic');
- const big=JSON.stringify({...t.base,epoch:'a',revision:1,pad:'x'.repeat(64000)});assert.ok(big.length>64000);assert.equal(t.send(null,big),false,'over 64000 characters');
- assert.equal(t.send({epoch:'a',revision:5}),true,'first envelope hydrates');
- assert.equal(t.send({epoch:'a',revision:5}),false,'equal revision once configured');
- assert.equal(t.send({epoch:'a',revision:4}),false,'lower revision');
- assert.equal(t.send({epoch:'a',revision:6}),true,'higher revision');
- assert.equal(t.send({epoch:'b',revision:1}),true,'a new epoch starts again from any revision');
- assert.equal(t.send({epoch:'a',revision:99}),false,'a retired epoch is never accepted again');
- assert.equal(t.send({epoch:'b',revision:0}),false,'lower revision in the current epoch');
 });

@@ -1,6 +1,5 @@
 (function () {
   "use strict";
-  // v2's proven fragment/title queue; durable bodies use the shared v3 codec.
   var PAGE_URL = "https://hantu-raya.github.io/hpv2-store/";
   var PAGE_VERSION = 1;
   var KEY_CURRENT = "hantu.hpcolors.v3/state";
@@ -10,33 +9,27 @@
   // MAX_CHUNKS * CHUNK_CHARS must equal $.HPColorsV3Codec.RECORD.maxChars (tests/store-page.test.js pins both and the page copy).
   var UNAVAILABLE_RETRY_MS = 8000, UNAVAILABLE_POLL_SEC = 60;
   var READY_TIMEOUT_SEC = 30, RENAVIGATE_SEC = 8, EXCHANGE_TIMEOUT_SEC = 5;
-  // Request ids must never repeat across storage incarnations: a reincluded script hands its
-  // generation on (see retire below) and every inclusion adds a fresh nonce, so a stale page read
-  // snapshot or a late reply to a retired bridge cannot match new work.
+  // Request ids never repeat across incarnations (generation plus a per-include nonce), so a stale page read or a late
+  // reply to a retired bridge cannot match new work.
   var bridgeGeneration = 0;
   var INSTANCE = Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36);
-  // requires: include order is settings, from_v2, codec, storage. Collaborators are read at call time through one
-  // table (the codec and settings are replaced whole in tests and by a reincluded script).
+  // requires: include order is settings, codec, storage. Collaborators are read at call time (tests and a
+  // reincluded script replace them whole).
   var deps = {
     get codec() { return $.HPColorsV3Codec; },
     get settings() { return $.HPColorsV3Settings; },
-    get sharing() { return $.HPColorsV3Sharing; },
-    get fromV2() { return $.HPColorsV3FromV2; }
+    get sharing() { return $.HPColorsV3Sharing; }
   };
   function isCallable(value) { return typeof value === "function"; }
   function isValid(panel) { try { return !!panel && isCallable(panel.IsValid) && panel.IsValid(); } catch (error) { return false; } }
-  // -- Hosted page protocol --
-  //
-  // Fragment = encodeURIComponent(JSON.stringify(request)). Every exchange
-  // has a unique `i`; `r` identifies one logical read/write across chunks.
-  // Readiness requires our latest hello id, page version, and exact HTTPS
-  // document address (with only its fragment allowed to vary).
+  // Page protocol: fragment = encodeURIComponent(JSON.stringify(request)); `i` is unique per exchange, `r` one
+  // read/write. Ready = our latest hello id, page version and exact HTTPS document URL (only the fragment may vary).
   function isStoragePage(href) {
     return typeof href === "string" && href.split("#")[0] === PAGE_URL;
   }
 
   // ==== Section 1: bridge (hosted page queue, create) ====
-  // Talks to the page only through the request queue; reads codec and from_v2 through deps.
+  // Talks to the page only through the request queue; reads codec through deps.
 
   function create(options) {
     var opts = options || {};
@@ -67,16 +60,13 @@
     var prefix = "v3-" + INSTANCE + "." + String(++bridgeGeneration) + "-";
     var active = null;
     var queue = [];
-    // Checksum of the current record this bridge fully validated or wrote;
-    // only that record may be rotated into the backup key.
+    // Checksum of the current record this bridge validated or wrote; only that one may rotate into the backup.
     var trustedSum = (opts.state && opts.state.trustedSum) || "";
-    // Compare-at-commit ("cas"): the checksum of the whole raw value this bridge last saw at the
-    // current key ("none" when absent). The page refuses to replace anything else, so a record
-    // written meanwhile (a newer build, another window) is never overwritten.
+    // Compare-at-commit: checksum of the raw current value last seen ("none" if absent). The page refuses to replace
+    // anything else, so a record written meanwhile is never overwritten.
     var currentMatch = (opts.state && opts.state.currentMatch) || "";
-    // Possibly committed writes retain their record identities and controller operation tokens.
-    // A replacement chunk may not have committed yet: retain the earlier lost-ack candidate too,
-    // until a read or acknowledgement identifies which delta actually landed.
+    // Possibly committed writes keep their record and operation token (including an earlier lost ack) until a read or
+    // ack shows which one landed.
     var unacked = (opts.state && opts.state.unacked) || [];
     var loaded = false;
     var newerSave = false;
@@ -191,7 +181,6 @@
       pump();
     }
 
-    // Replaces a queued write with a newer one instead of growing a backlog.
     function dropQueuedWrites() {
       queue = queue.filter(function (request) {
         if (request.op !== "write") return true;
@@ -280,8 +269,7 @@
         log("ignored hello from untrusted page " + String(message.h).slice(0, 80));
         return;
       }
-      // "vkeys" (versioned keys) and "cas" (compare-at-commit) are both required: an old cached page
-      // without cas would replace a record written meanwhile, so v3 fails closed against it.
+      // "vkeys" and "cas" are both required: a cached page without cas would overwrite newer records.
       if (message.v !== PAGE_VERSION || message.ok !== true || !Array.isArray(message.c) ||
           message.c.indexOf("vkeys") === -1 || message.c.indexOf("cas") === -1) {
         markUnavailable("protocol_version (hosted page missing or incompatible)");
@@ -323,8 +311,7 @@
         urlEventsLogged += 1;
         log("page event " + (url.slice(0, 80) || "(empty)"));
       }
-      // Only our HTTPS page proves the browser accepted a navigation.
-      // A surface-created blank event must not cancel lost-navigation retry.
+      // Only our HTTPS page proves the browser accepted a navigation; a blank created event must not cancel the retry.
       if (isStoragePage(url)) {
         urlSeen = true;
         renavigateTimer = clearTimer(renavigateTimer);
@@ -395,9 +382,8 @@
 
     // -- Public operations --
 
-    // A read that times out is asked once more under a fresh request id (a
-    // late reply to the first id stays ignored). Without it one slow reply at
-    // game start would block saving for the whole process.
+    // A timed-out read is asked once more under a fresh id: one slow reply at game start would otherwise block saving
+    // for the whole process.
     function readKey(key, callback, retried) {
       enqueue({
         op: "read",
@@ -412,18 +398,8 @@
       });
     }
 
-    function loadLegacy(callback) {
-      function finish(result) {
-        loaded = result.kind === "valid" || result.kind === "newer" || result.kind === "absent";
-        unreadable = result.kind === "corrupt"; newerSave = result.kind === "newer";
-        callback(result);
-      }
-      // The v2 keys, envelope and current-then-backup order live in from_v2; storage passes readKey only.
-      deps.fromV2.loadLegacy(readKey, function (result) { finish(fitLegacy(result)); });
-    }
-    // Reads current, then previous only when current is corrupt or absent. A
-    // newer-schema current record stops here: falling back would let this
-    // build overwrite data it cannot read.
+    // Reads current, then previous only when current is corrupt or absent; a newer-schema current stops here, so this
+    // build never overwrites data it cannot read.
     function load(callback) {
       var finish = callback;
       callback = function (result) {
@@ -439,14 +415,12 @@
         var commit = unacked.filter(function (candidate) { return candidate.record === current.record; }).pop();
         var own = !!commit && currentRecord.kind === "valid";
         if (own) currentRecord.ownToken = commit.token;
-        // Our own unacknowledged commit keeps the earlier trust: the page already rotated
-        // that record into the backup, and replaying must not rotate a second time.
+        // Our own unacknowledged commit keeps the earlier trust: the page already rotated it into the backup.
         if (own) currentRecord.own = true;
         else trustedSum = currentRecord.kind === "valid" && !currentRecord.canonicalized ? currentRecord.sum : "";
         if (currentRecord.kind === "valid" || currentRecord.kind === "newer") {
           loaded = true;
           newerSave = currentRecord.kind === "newer";
-          currentRecord.source = "current";
           return callback(currentRecord);
         }
         readKey(KEY_PREVIOUS, function (previous) {
@@ -454,10 +428,12 @@
           var previousRecord = deps.codec.classifyRecord(previous.record);
           if (previousRecord.kind === "valid" || previousRecord.kind === "newer") {
             loaded = true; newerSave = previousRecord.kind === "newer";
-            previousRecord.source = "previous";
             return callback(previousRecord);
           }
-          if (currentRecord.kind === "absent" && previousRecord.kind === "absent") return loadLegacy(callback);
+          if (currentRecord.kind === "absent" && previousRecord.kind === "absent") {
+            loaded = true; newerSave = false;
+            return callback({ kind: "absent" });
+          }
           loaded = false; unreadable = true;
           callback({ kind: "corrupt" });
         });
@@ -502,49 +478,15 @@
   }
 
   // ==== Section 2: persistence (draft, merge, conflicts) and the HPColorsV3Store menu facade ====
-  // Reads deps (codec, settings, sharing) and drives the bridge through load/save only.
-  // A converted v2 bundle must fit one v3 save: the converter never encodes, so it is fitted here.
-  // The encoded record of a bundle, thrown as SAVE_TOO_LARGE when it is over one save. Looks up the codec at call time.
+  // Throws SAVE_TOO_LARGE for a bundle over one save; looks up the codec at call time.
   function encodeWithinCap(bundle) {
     var record = deps.codec.encodeRecord(bundle);
     if (record.length > deps.codec.RECORD.maxChars) throw new Error(deps.codec.SAVE_TOO_LARGE);
     return record;
   }
-  function fitLegacy(result) {
-    if (result.kind !== "valid") return result;
-    try {
-      encodeWithinCap(result.bundle);
-      return result;
-    } catch (error) {
-      return { kind: "conversion_error", message: "V2 save could not be converted: " + deps.codec.errorMessage(error), source: result.source };
-    }
-  }
-  // JSON-equivalent copy and compare without the text round trip: the result is what JSON.parse(JSON.stringify(x))
-  // gives (undefined/function/symbol keys dropped, in arrays null; non-finite numbers null; -0 as 0; an own
-  // "__proto__" key stays an own key), and sameJson(a, b) is true exactly when JSON.stringify(a) === JSON.stringify(b).
-  // The prototypes JSON.parse hands out (they differ from this script's own only when JSON is another realm's).
-  var OBJECT_PROTO = Object.getPrototypeOf(JSON.parse("{}")), ARRAY_PROTO = Object.getPrototypeOf(JSON.parse("[]"));
-  var LITERAL_OBJECT = Object.getPrototypeOf({}), LITERAL_ARRAY = Object.getPrototypeOf([]);
+  // JSON-equivalent compare without the text round trip: sameJson(a, b) is true exactly when
+  // JSON.stringify(a) === JSON.stringify(b).
   function jsonSkipped(item) { var kind = typeof item; return kind === "undefined" || kind === "function" || kind === "symbol"; }
-  function copyJson(value) {
-    if (value === null || typeof value !== "object") return typeof value === "number" ? (isFinite(value) ? value || 0 : null) : value;
-    var out, item, key, i;
-    if (Array.isArray(value)) {
-      out = [];
-      if (ARRAY_PROTO !== LITERAL_ARRAY) Object.setPrototypeOf(out, ARRAY_PROTO);
-      for (i = 0; i < value.length; i++) out[i] = jsonSkipped(value[i]) ? null : copyJson(value[i]);
-      return out;
-    }
-    out = OBJECT_PROTO === LITERAL_OBJECT ? {} : Object.create(OBJECT_PROTO);
-    var keys = Object.keys(value);
-    for (i = 0; i < keys.length; i++) {
-      key = keys[i]; item = value[key];
-      if (jsonSkipped(item)) continue;
-      if (key === "__proto__") Object.defineProperty(out, key, { value: copyJson(item), writable: true, enumerable: true, configurable: true });
-      else out[key] = copyJson(item);
-    }
-    return out;
-  }
   function sameJson(a, b) {
     if (a === b) return true;
     var aObject = a !== null && typeof a === "object", bObject = b !== null && typeof b === "object";
@@ -570,14 +512,7 @@
     while (j < bKeys.length && jsonSkipped(b[bKeys[j]])) j++;
     return j === bKeys.length;
   }
-  // The deep copies of bundles and sessions: a saved bundle is plain JSON data, so they no longer round-trip
-  // through text (a bundle with 30 presets is 160 K characters). A value JSON cannot hold at top level (undefined,
-  // a function) still takes the text path, which throws as before.
-  function clone(value) {
-    if (jsonSkipped(value)) return JSON.parse(JSON.stringify(value));
-    // Data nested deeper than the recursion allows: the text round trip decides, exactly as before this copy existed.
-    try { return copyJson(value); } catch (error) { if (error instanceof RangeError) return JSON.parse(JSON.stringify(value)); throw error; }
-  }
+  function clone(value) { return deps.codec.clone(value); }
   function persistence(options) {
     var opts = options || {}, session = opts.session || {};
     var bridge = opts.bridge || create({ panel: opts.panel, state: session.bridge });
@@ -589,9 +524,11 @@
     var dirtyMetadata = Object.assign(Object.create(null), session.dirtyMetadata || {});
     var orderTouched = session.orderTouched || 0;
     var hydrated = session.hydrated === true;
+    // Ability-condition cells edited before the first load (cell -> edit token); a settings import then supplies all.
+    var preloadRules = Object.assign({}, session.preloadRules || {}), preloadAllRules = session.preloadAllRules || 0;
     var timer = null, inFlight = false, serial = session.serial || 0, retries = 0, retryAt = 0;
     var migrationNotice = session.migrationNotice || "";
-    // conflicted: the page refused a commit because the current record changed since load.
+    // conflicted: the current record changed since load.
     // resetPending: pending is a confirmed reset of unreadable data, valid only against those bytes.
     var conflicted = session.conflicted === true, conflicts = session.conflicts || 0, resetPending = session.resetPending === true;
     var baseMatch = session.baseMatch || "", resetMatch = session.resetMatch || "";
@@ -639,7 +576,7 @@
         inFlight = false;
         if (stopped) return;
         if (result.error === "conflict") {
-          // Never overwrite the changed record: read and classify it again, then merge or stop.
+          // Never overwrite the changed record: read it again, then merge or stop.
           conflicts += 1;
           if (conflicts > 3) { unavailable(); return; }
           conflicted = true; status("Save changed elsewhere; reloading");
@@ -661,8 +598,7 @@
         } else unavailable();
       }, token, record);
     }
-    // The encoded record of a bundle that fits one save, or "" (after reporting why not). The encoding is kept for
-    // the pending draft it validated (pendingFor) so the flush does not encode it again.
+    // The encoded record of a bundle that fits one save, or "" after reporting why not; kept in pendingFor for the flush.
     var pendingRecord = "", pendingFor = null;
     function validBundle(bundle) {
       try {
@@ -688,6 +624,13 @@
         if (key !== "settings" && key !== "presets" && !same(previousBundle[key], bundle[key])) dirtyMetadata[key] = serial + 1;
       });
       if (!same(order(previousBundle.presets, editedPresets), order(bundle.presets, oldPresets))) orderTouched = serial + 1;
+      if (!hydrated) {
+        var oldRules = previousBundle.rules || {}, newRules = bundle.rules || {};
+        keyUnion(oldRules, newRules).forEach(function (cell) {
+          if (!same(oldRules[cell], newRules[cell])) preloadRules[cell] = serial + 1;
+        });
+        if (mode === "settings") preloadAllRules = serial + 1;
+      }
       var valuesOf = deps.codec.valuesOf;
       deps.settings.slots.forEach(function (slot) {
         var edited = valuesOf(bundle.settings, slot);
@@ -710,8 +653,7 @@
     function same(a, b) {
       try { return sameJson(a, b); } catch (error) { if (error instanceof RangeError) return JSON.stringify(a) === JSON.stringify(b); throw error; }
     }
-    // Old keys in order, then new keys the old map lacks (own keys, so imported ids like "__proto__" count):
-    // a plain concat compared every kept preset twice, four serializations each per commit.
+    // Old keys then new own keys (ids like "__proto__" count), so each preset is compared once.
     function keyUnion(before, after) {
       return Object.keys(before).concat(Object.keys(after).filter(function (key) { return !Object.prototype.hasOwnProperty.call(before, key); }));
     }
@@ -725,11 +667,14 @@
     }
     function mergeDraft(restored) {
       var before = byId(baseline.presets), local = byId(pending.presets), remote = byId(restored.presets), overlaps = [];
+      // Before the first load conditions merge per cell like settings; after it, rules are one metadata key under the
+      // two-writer policy (ADR 0002).
+      var preload = !hydrated;
       Object.keys(dirtyPresets).forEach(function (id) {
         if (!same(remote[id], before[id])) overlaps.push("preset " + id);
       });
       Object.keys(dirtyMetadata).forEach(function (key) {
-        if (!same(restored[key], baseline[key])) overlaps.push("metadata " + key);
+        if (!(preload && key === "rules") && !same(restored[key], baseline[key])) overlaps.push("metadata " + key);
       });
       if (orderTouched && !same(order(baseline.presets, remote), order(restored.presets, before))) overlaps.push("preset order");
       if (overlaps.length) {
@@ -756,13 +701,26 @@
         });
       }
       Object.keys(dirtyMetadata).forEach(function (key) {
+        if (preload && key === "rules") return;
         if (Object.prototype.hasOwnProperty.call(pending, key)) merged[key] = clone(pending[key]);
         else delete merged[key];
       });
+      if (preload && (dirtyMetadata.rules || preloadAllRules)) mergeRuleCells(merged, restored);
       return merged;
+    }
+    function mergeRuleCells(merged, restored) {
+      var local = pending.rules || {}, rules = preloadAllRules ? {} : clone(merged.rules || {});
+      Object.keys(preloadAllRules ? local : preloadRules).forEach(function (cell) {
+        if (local[cell]) rules[cell] = clone(local[cell]); else delete rules[cell];
+      });
+      if (Object.keys(rules).length) merged.rules = rules; else delete merged.rules;
+      // Rules stay an outstanding local edit only while they differ from what was just read.
+      if (same(merged.rules, restored.rules)) delete dirtyMetadata.rules;
+      else dirtyMetadata.rules = dirtyMetadata.rules || preloadAllRules;
     }
     function applyLoaded(bundle, result) {
       hydrated = true;
+      preloadRules = {}; preloadAllRules = 0;
       if (isCallable(opts.onLoad)) opts.onLoad(clone(bundle), result);
     }
     function beginLoad(renew, resetBundle) {
@@ -779,8 +737,7 @@
       bridge.load(function (result) {
         if (stopped) return;
         loading = false;
-        // After a refused commit, a record that is not our own unacknowledged write was saved
-        // elsewhere: only this session's touched slots may be reapplied on top of it.
+        // After a commit refused by another writer, only this session's touched slots are reapplied on top.
         var foreign = !result.own && (conflicted || (baseMatch && result.match !== baseMatch));
         conflicted = false;
         if (result.kind === "corrupt") {
@@ -800,16 +757,13 @@
         }
         if (result.kind !== "valid" && result.kind !== "newer" && result.kind !== "absent") {
           corrupt = false; unavailable();
-          if (result.kind === "conversion_error") status("UNAVAILABLE: " + result.message, "error");
           return;
         }
         corrupt = false; readonly = result.kind === "newer"; gate = !readonly;
         var restored = result.bundle || { settings: clone(deps.settings.defaults), presets: [] };
         var observed = clone(restored);
         if ((resetBundle || resetPending) && result.kind === "valid" && !result.own) {
-          // Another writer repaired the save between offering and confirming
-          // reset (or before the reset committed). Do not replace newly
-          // readable data with the stale reset.
+          // Another writer repaired the save before the reset committed: never replace it with the stale reset.
           pending = null; touched = {}; resetPending = false; resetMatch = "";
           baseline = observed; baseMatch = result.match; clearBundleEdits(Infinity); applyLoaded(restored, result);
           status("Saved data changed; reset cancelled", "error"); return;
@@ -823,8 +777,7 @@
           pending = clone(resetBundle); resetPending = true; resetMatch = result.match;
         }
         if (readonly && pending) {
-          // Unknown records are never merged or acknowledged over an outstanding local draft.
-          // Keep its baseline and edit tokens intact for COPY and same-context recovery.
+          // Unknown records are never merged or acknowledged over a local draft; keep its baseline and tokens for COPY.
           status("Save from a newer version", "error"); return;
         }
         if (result.own) acknowledge(observed, result.ownToken, result.match);
@@ -838,7 +791,6 @@
           pending = clone(restored); pendingRecord = restoredRecord; pendingFor = pending;
           if (foreign && result.kind === "valid" && !migrationNotice) migrationNotice = "Saved; merged a change saved elsewhere";
         }
-        if (result.migrated && !readonly) { pending = clone(restored); serial += 1; }
         baseline = observed; baseMatch = result.match;
         applyLoaded(restored, result);
         if (readonly) { pending = null; touched = {}; clearBundleEdits(Infinity); status("Save from a newer version", "error"); }
@@ -867,6 +819,7 @@
       snapshot: function () {
         return clone({ pending: pending, serial: serial, touched: touched, baseline: baseline,
           dirtyPresets: dirtyPresets, dirtyMetadata: dirtyMetadata, orderTouched: orderTouched,
+          preloadRules: preloadRules, preloadAllRules: preloadAllRules,
           hydrated: hydrated, resetPending: resetPending, resetMatch: resetMatch, baseMatch: baseMatch, migrationNotice: migrationNotice,
           conflicted: conflicted, conflicts: conflicts, bridge: bridge.snapshot() });
       },
@@ -877,16 +830,14 @@
     });
   }
 
-  // Download links are opened in the external browser, so only the HP Colors mod's own GameBanana download
-  // page passes (save-security audit 2026-11-02: a hacked manifest must not send players to another mod).
-  // The menu checks the link it is about to open through the same test (store.isDownloadUrl).
+  // Opened in the external browser, so only the mod's own GameBanana page passes (a hacked manifest must not
+  // redirect). The menu checks links with the same test (store.isDownloadUrl).
   function isDownloadUrl(url) {
     return typeof url === "string" && /^https:\/\/gamebanana\.com\/mods\/download\/603113(#FileInfo_\d{1,12})?$/.test(url);
   }
 
-  // Menu/preset facade. Settings-only operations never discard bundle metadata.
-  // The menu API attached by hp_colors_v3_menu.js always carries every member this store calls; menuApi is null
-  // before attach and after retire, and the callers that can run then check it.
+  // Menu facade. hp_colors_v3_menu.js's api carries every member called here; menuApi is null before attach and
+  // after retire, and the callers that can run then check it.
   var menuApi = null, menuRoot = null, controller = null, menuBundle = null;
   var importMode = "";
   // A session handed over by a retired store incarnation, kept until a menu attaches.
@@ -895,9 +846,7 @@
     menuBundle = currentBundle(config.settings);
     var hasRules = Object.keys(config.rules || {}).length > 0;
     if (hasRules) menuBundle.rules = clone(config.rules); else delete menuBundle.rules;
-    // The applied custom preset follows every edit (user, 2026-11-02: edits were not kept in it, so applying
-    // it again, or the hero default routing back to it, restored the values it was created with). The baked
-    // Default never changes.
+    // The applied custom preset follows every edit; the baked Default never changes.
     var source = menuBundle.sourcePresetId;
     if (source && source !== deps.codec.RECORD.reservedPresetId) (menuBundle.presets || []).forEach(function (preset) {
       if (preset.id !== source) return;
@@ -960,8 +909,8 @@
     });
     controller.start();
   }
-  // Reinclusion of this script on the same context (audit F1): the previous incarnation stops
-  // writing, retrying and answering, and hands over everything a reload must not lose.
+  // Reinclusion on the same context: the previous incarnation stops writing and answering and hands over everything
+  // a reload must not lose.
   var priorStore = $.HPColorsV3Store, handoff = null;
   if (priorStore && isCallable(priorStore.retire)) {
     try { handoff = priorStore.retire(); } catch (error) { handoff = null; }
@@ -1011,11 +960,10 @@
     applyPreset: function (preset, automatic, mappedRoute) {
       var bundle = currentBundle(preset.settings);
       bundle.sourcePresetId = preset.id || deps.codec.RECORD.reservedPresetId;
+      // Only heroes this build knows count: a kept unknown key routes nowhere here.
       bundle.sourceWasMapped = automatic === true ? mappedRoute === true :
-        Object.keys(bundle.heroPresets || {}).some(function (hero) { return bundle.heroPresets[hero] === bundle.sourcePresetId; });
-      ["v2pending","rules"].forEach(function (key) {
-        if (Object.prototype.hasOwnProperty.call(preset,key)) bundle[key] = clone(preset[key]); else delete bundle[key];
-      });
+        deps.settings.heroes.some(function (hero) { return (bundle.heroPresets || {})[hero.key] === bundle.sourcePresetId; });
+      if (Object.prototype.hasOwnProperty.call(preset,"rules")) bundle.rules = clone(preset.rules); else delete bundle.rules;
       commitBundle(bundle, false);
       menuApi.applyPresetSettings(bundle.settings, bundle.sourcePresetId, automatic === true, bundle.sourceWasMapped, bundle.rules || {});
       return true;
@@ -1025,19 +973,13 @@
     },
     exportSettingsCode: function (settings) { return unwrap(deps.sharing.exportSettingsCode(settings, menuApi ? menuApi.getRules() : menuBundle && menuBundle.rules)).code; },
     decodeSettingsCode: function (code) {
-      return unwrap(deps.sharing.importSettingsCode(code, currentBundle(menuApi ? menuApi.getSettings() : deps.settings.defaults))).settings;
+      return unwrap(deps.sharing.importSettingsCode(code)).settings;
     },
     importSettingsCode: function (code) {
-      var result = unwrap(deps.sharing.importSettingsCode(code, currentBundle(menuApi ? menuApi.getSettings() : deps.settings.defaults)));
-      if (result.metadata) {
-        menuBundle = currentBundle(result.settings);
-        Object.keys(result.metadata).forEach(function (key) { menuBundle[key] = clone(result.metadata[key]); });
-      }
+      var result = unwrap(deps.sharing.importSettingsCode(code));
       importMode = "settings";
-      // This store owns the import's one commit: a changed import commits through the menu's edit; an equal
-      // one still commits here, so mode "settings" touches every slot (audit 2026-11-02: the menu used to
-      // commit a second, identical time after a changed import).
-      // Only when the menu already holds exactly this import: a refusing (retired) menu commits nothing.
+      // This store owns an import's one commit: a changed import commits through the menu's edit, an equal one here (mode
+      // "settings" touches every slot). A retired menu that refuses the edit commits nothing.
       var rules = result.rules || {};
       if (menuApi && !menuApi.editSettings(result.settings, rules) &&
           JSON.stringify(menuApi.getSettings()) === JSON.stringify(result.settings) && JSON.stringify(menuApi.getRules()) === JSON.stringify(rules))
@@ -1066,8 +1008,7 @@
     },
   });
   $.HPColorsV3StorageFactory = Object.freeze({ create: create });
-  // Resume at once on the menu the retired store served: a storage-only reinclusion has no menu
-  // boot to attach again, and edits must not fall into a store without a controller meanwhile.
+  // A storage-only reinclusion has no menu boot: reattach now so edits never meet a store without a controller.
   if (handoff && handoff.api && isValid(handoff.root)) {
     try { attachTo(handoff.api); } catch (error) {
       // HPV3_DEBUG $.Msg("[HPV3] store handoff failed: " + error);

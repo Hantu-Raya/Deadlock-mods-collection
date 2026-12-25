@@ -5,12 +5,12 @@
 // (_archive/hp_colors_rewrite_v3/issues, or --archive <dir>) so numbers never repeat (audit-* files are not
 // tickets; 22b counts as 22), from a template modelled on the archived issues/50-kill-bounty.md and
 // issues/51-hp-percent.md. Optional stubs:
-//   --map             an **Added:** bullet under MAP.md's top in-development `### x.y.z` changelog section
-//                     (created from settings/record.json's release when there is none)
-//   --spec-after <n>  a lettered sub-story (7a., 7b., ...) after SPEC.md user story n and its sub-stories
+//   --changelog       an **Added:** bullet under CHANGELOG.md's top in-development `## ...` section
+//                     (created from settings/record.json's release when there is none); --map is its old name
+//   --spec-after <n>  a lettered sub-story (7a., 7b., ...) after docs/SPEC.md user story n and its sub-stories
 //
 //   node tools/ticket.js new --title "Kill feed colors" [--slug kill-feed-colors]
-//     [--request "quote|Discord, someone|2026-11-12"] [--project v3|qollock|showrank] [--map] [--spec-after 15]
+//     [--request "quote|Discord, someone|2026-11-12"] [--project v3|qollock|showrank] [--changelog] [--spec-after 15]
 //     [--date YYYY-MM-DD] [--dry-run] [--root <v3 tree>] [--archive <archived issues dir>]
 const fs = require('node:fs');
 const path = require('node:path');
@@ -22,13 +22,13 @@ const V3_ROOT = path.resolve(__dirname, '..');
 // Lane labels, folders and build commands come from the shared lane table.
 const PROJECTS = Object.fromEntries(Object.values(LANES).map(lane => [lane.key, { label: lane.ticketLabel, dir: lane.dir, build: lane.build }]));
 const USAGE = `Usage: node tools/ticket.js new --title "..." [--slug <kebab>] [--request "quote|who|date"]
-  [--project ${cli.projectChoices({ all: false })}] [--map] [--spec-after <story number>] [--date YYYY-MM-DD] [--dry-run] [--root <v3 tree>] [--archive <archived issues dir>]`;
+  [--project ${cli.projectChoices({ all: false })}] [--changelog] [--spec-after <story number>] [--date YYYY-MM-DD] [--dry-run] [--root <v3 tree>] [--archive <archived issues dir>]`;
 const ARGS = {
   options: {
     '--title': { key: 'title', value: true }, '--slug': { key: 'slug', value: true }, '--request': { key: 'request', value: true },
     '--project': { key: 'project', value: true }, '--spec-after': { key: 'spec-after', value: true }, '--date': { key: 'date', value: true },
     '--root': { key: 'root', value: true }, '--archive': { key: 'archive', value: true },
-    '--map': { key: 'map' }, '--dry-run': { key: 'dry-run' }, '--help': { key: 'help' },
+    '--changelog': { key: 'changelog' }, '--map': { key: 'changelog' }, '--dry-run': { key: 'dry-run' }, '--help': { key: 'help' },
   },
   command: true,
   once: true,
@@ -111,17 +111,16 @@ function ticketText({ number, title, project, request }) {
   ].join('\n');
 }
 
-// MAP.md: the first `### ` heading after `## Changelog` is the in-development one when it says so.
-function mapStub(text, { number, file, title, release, date }) {
+// CHANGELOG.md: the first `## ` heading under the `# Changelog` title is the in-development one when it says so.
+function changelogStub(text, { number, file, title, release, date }) {
   const eol = eolOf(text), lines = text.split(eol);
-  const changelog = lines.findIndex(line => /^## Changelog\s*$/.test(line));
-  if (changelog < 0) throw new Error('MAP.md has no "## Changelog" section');
-  let end = lines.findIndex((line, index) => index > changelog && /^## /.test(line));
-  if (end < 0) end = lines.length;
-  const firstVersion = lines.findIndex((line, index) => index > changelog && index < end && /^### /.test(line));
+  const changelog = lines.findIndex(line => /^# Changelog\s*$/.test(line));
+  if (changelog < 0) throw new Error('CHANGELOG.md has no "# Changelog" title');
+  const end = lines.length;
+  const firstVersion = lines.findIndex((line, index) => index > changelog && /^## /.test(line));
   const bullet = '- **Added:** *' + title + '* (TODO: page, slots, record version; request). See [ticket ' + number + '](issues/' + file + ').';
   if (firstVersion >= 0 && /in development/i.test(lines[firstVersion])) {
-    let sectionEnd = lines.findIndex((line, index) => index > firstVersion && /^#{2,3} /.test(line));
+    let sectionEnd = lines.findIndex((line, index) => index > firstVersion && /^## /.test(line));
     if (sectionEnd < 0) sectionEnd = lines.length;
     let at = -1;
     for (let index = firstVersion + 1; index < sectionEnd; index++) if (/^- \*\*Added:\*\*/.test(lines[index])) at = index;
@@ -132,15 +131,15 @@ function mapStub(text, { number, file, title, release, date }) {
   }
   // No in-development section: start one for record.json's release, or the next minor when that release already has a section.
   let version = release;
-  const shipped = lines.some((line, index) => index > changelog && index < end && line.startsWith('### ' + release + ' '));
+  const shipped = lines.some((line, index) => index > changelog && line.startsWith('## ' + release + ' '));
   if (shipped) { const [major, minor] = release.split('.').map(Number); version = major + '.' + (minor + 1) + '.0'; }
-  const heading = '### ' + version + ' (in development, ' + date + ')';
+  const heading = '## ' + version + ' (in development, ' + date + ')';
   const at = firstVersion >= 0 ? firstVersion : end;
   lines.splice(at, 0, heading, '', bullet, '');
   return { text: lines.join(eol), line: at + 3, heading, created: true, bumped: shipped ? release + ' already has a changelog section; settings/record.json release should become ' + version : null };
 }
 
-// SPEC.md: story n and its lettered sub-stories are lines `n.`/`na.` under `## User Stories`.
+// docs/SPEC.md: story n and its lettered sub-stories are lines `n.`/`na.` under `## User Stories`.
 function specStub(text, after, { number, file, title }) {
   const story = String(after).trim();
   if (!/^\d+$/.test(story)) throw new Error('--spec-after expects a story number, got ' + after);
@@ -158,7 +157,7 @@ function specStub(text, after, { number, file, title }) {
   if (last < 0) throw new Error('SPEC.md has no user story ' + story + '.');
   const next = letter ? String.fromCharCode(letter.charCodeAt(0) + 1) : 'a';
   if (next > 'z') throw new Error('SPEC.md story ' + story + ' has no letters left');
-  const stub = story + next + '. As a player, I want TODO (' + title + '), so that TODO ([ticket ' + number + '](issues/' + file + ')).';
+  const stub = story + next + '. As a player, I want TODO (' + title + '), so that TODO ([ticket ' + number + '](../issues/' + file + ')).';
   lines.splice(last + 1, 0, stub);
   return { text: lines.join(eol), line: last + 2, label: story + next };
 }
@@ -180,14 +179,14 @@ function create(opts, root = V3_ROOT) {
   const file = number + '-' + slug + '.md';
   if (names.includes(file) || archivedNames.includes(file)) throw new Error(file + ' already exists');
   const writes = [{ file: path.join(issues, file), text: ticketText({ number, title, project, request: opts.request }), note: 'ticket ' + number + ' (' + PROJECTS[project].label + ')' }];
-  if (opts.map) {
-    const mapFile = path.join(root, 'MAP.md');
+  if (opts.changelog) {
+    const changelogFile = path.join(root, 'CHANGELOG.md');
     const record = JSON.parse(fs.readFileSync(path.join(root, 'settings/record.json'), 'utf8'));
-    const result = mapStub(fs.readFileSync(mapFile, 'utf8'), { number, file, title, release: record.release, date });
-    writes.push({ file: mapFile, text: result.text, line: result.line, note: (result.created ? 'new section "' + result.heading + '", ' : '') + 'Added bullet' + (result.bumped ? '; NOTE: ' + result.bumped : '') });
+    const result = changelogStub(fs.readFileSync(changelogFile, 'utf8'), { number, file, title, release: record.release, date });
+    writes.push({ file: changelogFile, text: result.text, line: result.line, note: (result.created ? 'new section "' + result.heading + '", ' : '') + 'Added bullet' + (result.bumped ? '; NOTE: ' + result.bumped : '') });
   }
   if (opts['spec-after'] !== undefined) {
-    const specFile = path.join(root, 'SPEC.md');
+    const specFile = path.join(root, 'docs/SPEC.md');
     const result = specStub(fs.readFileSync(specFile, 'utf8'), opts['spec-after'], { number, file, title });
     writes.push({ file: specFile, text: result.text, line: result.line, note: 'user story ' + result.label + '.' });
   }
@@ -215,7 +214,7 @@ function main(argv, out = console.log) {
   return 0;
 }
 
-module.exports = { main, parseArgs, nextNumber, slugify, ticketText, mapStub, specStub, create, V3_ROOT };
+module.exports = { main, parseArgs, nextNumber, slugify, ticketText, changelogStub, specStub, create, V3_ROOT };
 if (require.main === module) {
   try { process.exitCode = main(process.argv.slice(2)); }
   catch (error) { console.error('ticket: ' + error.message); process.exitCode = 1; }

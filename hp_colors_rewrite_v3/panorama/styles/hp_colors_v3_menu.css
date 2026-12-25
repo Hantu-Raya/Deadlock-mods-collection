@@ -1,5 +1,4 @@
-/* Ticket 27: stock Settings shell, cards, controls, preview plate and popup chrome.
-   Owned reveals animate opacity only; native controls inherit stock interaction styles. */
+/* Stock Settings shell, cards, controls, preview plate and popups. Owned reveals animate opacity only. */
 
 .HPC3Root { width: 100%; height: 100%; visibility: collapse; z-index: 20; }
 .HPC3Root.HPC3Open { visibility: visible; }
@@ -16,7 +15,7 @@
 .HPC3SearchBox:hover { border: 2px solid #FFEFD71C; }
 .HPC3SearchFieldIcon { width: 24px; height: 24px; margin-left: 8px; vertical-align: center; opacity: 0.5; }
 .HPC3SearchField {
-  /* Live 6779: TextEntry draws its text at the top of its box, so size the box to the text and centre the box. */
+  /* TextEntry draws its text at the top of its box: size the box to the text and centre the box. */
   width: 100%; height: fit-children; padding: 0px 8px 0px 36px; vertical-align: center;
   background-color: #00000000; border: 0px solid #00000000; font-size: 18px; color: #FFEFD7;
 }
@@ -72,7 +71,7 @@
 /* Stock pak01 star, independent of the purple authored-condition dot. */
 .HPC3ChangedStar { width: 16px; height: 16px; vertical-align: center; wash-color: #5FE69E; img-shadow: 0px 0px 8px 2 #5FE69E99; overflow: noclip; visibility: collapse; }
 .HPC3NavButton.Changed .HPC3ChangedStar, .HPC3SubNavButton.Changed .HPC3ChangedStar { visibility: visible; }
-/* SHOW BOUNDS sits at the foot of the rail, as in v2 (.HPColorsBoundsTool). */
+/* SHOW BOUNDS sits at the foot of the rail. */
 .HPC3BoundsTool { width: 100%; height: fit-children; vertical-align: bottom; ignore-parent-flow: true; flow-children: down; }
 .HPC3BoundsRow { width: 100%; height: 32px; flow-children: right; overflow: noclip; }
 .HPC3BoundsHelp { width: 100%; margin-top: 4px; padding: 0px 14px; font-family: sans; font-size: 16px; color: #FFEFD788; white-space: normal; }
@@ -83,7 +82,7 @@
 .HPC3PageTitle { font-family: oracle; font-size: 48px; font-weight: bold; color: gradient(linear, 0% 0%, 0% 100%, from(#5FE69E), to(#A6FFB5)); letter-spacing: 1.5px; text-shadow: 0px 0px 12px 0 #5FE69E33; }
 .HPC3PageDescription { width: 100%; font-family: sans; font-size: 18px; color: #FFEFD799; white-space: normal; }
 .HPC3Root.Searching .HPC3PageHead { visibility: collapse; }
-/* The bottom gap lives inside the scroll content so the last row can scroll into view (v2 lesson). */
+/* The bottom gap lives inside the scroll content so the last row can scroll into view. */
 .HPC3SettingsList { width: 100%; height: fill-parent-flow(1); overflow: squish scroll; flow-children: down; padding-right: 14px; } /* keep cards clear of the scrollbar */
 .HPC3Page { width: 100%; padding-bottom: 24px; flow-children: down; visibility: collapse; }
 .HPC3Page.Active { visibility: visible; }
@@ -164,14 +163,11 @@
 .HPC3ControlsNumber { max-width: 492px; }
 .HPC3ControlsColor { max-width: 452px; }
 .HPC3ControlsEnum { max-width: 454px; }
-/* Emitted as HPC3Controls${kind} by tools/menu-layout.js for enums over SEGMENT_MAX options. */
-.HPC3ControlsDropdown { max-width: 374px; }
 .HPC3RowReset { width: 20px; height: 20px; margin-left: 4px; vertical-align: center; border-radius: 50%; background-color: #FFEFD744; visibility: collapse; opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
 .HPC3RowReset Image { width: 13px; height: 13px; horizontal-align: center; vertical-align: center; wash-color: #10130D; }
 .HPC3Row.Changed .HPC3RowReset, .HPC3Row.Ruled .HPC3RowReset { visibility: visible; }
 .HPC3Row.Changed:hover .HPC3RowReset, .HPC3Row.Ruled:hover .HPC3RowReset, .HPC3RowReset:focus { opacity: 1; }
-/* Row, reset and condition tooltips open above the hovered row (stock tooltip-position, as on
-   citadel_ui_build_tag.css), not at its right end where they cover the preview. */
+/* Row tooltips open above the hovered row (stock tooltip-position), not at its right end over the preview. */
 .HPC3Row, .HPC3RowReset, .HPC3ConditionAction { tooltip-position: top; tooltip-body-position: 50% 0%; }
 /* Dependent rows: a greyed row keeps its paper hover (for the "turn on …" tooltip) but dims its title and controls. */
 .HPC3Row.HPC3RowDisabled .HPC3RowTitle, .HPC3Row.HPC3RowDisabled:hover .HPC3RowTitle { color: #FFEFD722; }
@@ -198,8 +194,6 @@
 .HPC3SegmentButton.Selected .HPC3RadioBox { border: 0px; background-color: gradient(linear, 0% 0%, 0% 100%, from(#5FE6A2), to(#A3FFB7)); background-image: url("s2r://panorama/images/icons/checkbox_check.vsvg"); background-size: 18px; background-repeat: no-repeat; background-position: center; }
 .HPC3SegmentButton.Selected Label, .HPC3SegmentButton:hover Label, .HPC3SegmentButton:focus Label { color: #FFEFD7; }
 .HPC3SegmentButton:hover .HPC3RadioBox, .HPC3SegmentButton:focus .HPC3RadioBox { brightness: 1.5; }
-.HPC3DropDown { width: fill-parent-flow(1); vertical-align: center; }
-.HPC3Select { width: 100%; background-color: #00000000; background-image: none; border: 0px; }
 
 /* Native stock number track/progress/radial thumb come from citadel_base_styles. */
 /* Native flow puts the value after its actual slider width, never at a detached right anchor. */
@@ -210,8 +204,8 @@
 .HPC3Row:hover .HPC3DefaultNotch { opacity: 1; }
 .HPC3Hex, .HPC3NumberEntry { height: 34px; vertical-align: center; padding: 4px; border: 2px solid #00000000; border-radius: 4px; background-color: #00000000; font-size: 18px; color: #FFEFD7CC; }
 .HPC3Hex:focus, .HPC3NumberEntry:focus { border: 2px solid #FFEFD711; background-color: #10130D66; }
-/* Live 6785: a content-sized TextEntry draws its text from its own left edge whatever its padding (and
-   ignores text-align), so row values sit in a padded box around a bare, content-sized entry. */
+/* A content-sized TextEntry draws from its own left edge whatever its padding or text-align, so row values
+   sit in a padded box around a bare entry. */
 .HPC3EntryBox { height: 34px; vertical-align: center; padding: 0px 8px; border: 2px solid #00000000; border-radius: 4px; background-color: #00000000; }
 .HPC3EntryBox .HPC3Hex, .HPC3EntryBox .HPC3NumberEntry { width: fit-children; max-width: 88px; height: fit-children; padding: 0px; border: 0px solid #00000000; background-color: #00000000; }
 .HPC3Row:hover .HPC3EntryBox { border: 2px solid #FFEFD711; background-color: #10130D33; background-image: url("s2r://panorama/images/textures/paper_tile_1k_01_png.vtex"); background-size: 512px; }
@@ -244,11 +238,11 @@
 .HPC3CodeStatus.ToneOk { color: #5fe69e; }
 .HPC3CodeStatus.ToneError { color: #ff7a7a; }
 
-/* Hidden durable-store page (v2 shape: collapsed wrapper, near-transparent HTML panel) */
+/* Hidden durable-store page: collapsed wrapper, near-transparent HTML panel. */
 .HPC3StoreWrap { width: 100%; height: 100%; visibility: collapse; }
 .HPC3StorePanel { width: 100%; height: 100%; opacity: 0.01; }
 
-/* Ticket 27 round 3: compact, stable-id library, one selected-preset toolbar. */
+/* Compact, stable-id preset library with one selected-preset toolbar. */
 .HPC3Library { width: 100%; flow-children: down; }
 .HPC3PresetList { width: 100%; max-height: 288px; padding: 8px 32px; flow-children: right-wrap; overflow: squish scroll; }
 .HPC3LibraryHeading { margin: 16px 32px 0px 32px; font-family: oracle; font-weight: bold; font-size: 16px; color: #FFEFD788; }
@@ -326,7 +320,7 @@
 .HPC3CreditPortrait { width: 56px; height: 56px; margin-right: 12px; }
 .HPC3CreditName { width: fill-parent-flow(1); vertical-align: center; font-family: oracle; font-weight: bold; font-size: 22px; color: #FFEFD7; white-space: normal; }
 .HPC3CreditText { margin-top: 8px; text-align: left; }
-/* Feedback (ticket 43): the Discord name is an underlined link that copies itself. */
+/* The Discord name is an underlined link that copies itself. */
 .HPC3FeedbackName { horizontal-align: center; margin-top: 12px; padding: 4px 8px; flow-children: right; }
 .HPC3FeedbackIcon { width: 24px; height: 24px; margin-right: 8px; vertical-align: center; wash-color: #FFEFD7; }
 .HPC3FeedbackName Label { vertical-align: center; font-family: oracle; font-weight: bold; font-size: 24px; color: #FFEFD7; text-decoration: underline; }
@@ -334,7 +328,7 @@
 .HPC3FeedbackStatus { margin-top: 8px; font-size: 16px; }
 /* Copy carrier only: laid out (so it can take focus) but never seen or clicked. */
 .HPC3FeedbackEntry { ignore-parent-flow: true; width: 160px; height: 24px; opacity: 0; }
-/* 6785 live: noclip tiles escape the unscrolled grid's scissor; a solid-white opacity-brush layers it (ENGINE.md clipping). */
+/* noclip tiles escape the unscrolled grid's scissor; a solid-white opacity-brush layers it (docs/ENGINE.md). */
 .HPC3HeroGrid { width: 100%; max-width: 440px; height: 356px; horizontal-align: center; padding: 8px; overflow: squish scroll; flow-children: right-wrap; opacity-brush: gradient(linear, 0% 0%, 0% 100%, from(#ffffff), to(#ffffff)); }
 .HPC3HeroSearch { width: 100%; height: 40px; margin-top: 12px; }
 .HPC3HeroSearch .HPC3PresetName { width: 100%; height: fit-children; padding: 0px 8px 0px 36px; vertical-align: center; }
@@ -359,14 +353,13 @@
 .HPC3HeroGrid.HeroSearchActive .HPC3HeroTile:not(.HeroSearchMatch) .HPC3HeroCircle { animation-name: none; box-shadow: none; background-color: #00000000; width: 50px; height: 50px; }
 .HPC3HeroGrid.HeroSearchActive .HPC3HeroTile:not(.HeroSearchMatch) .HPC3HeroName { animation-name: none; text-shadow: none; }
 
-/* Preview column (ticket 09). Owned root classes mirror the world stylesheet;
-   the baseline shares v2's global rectangular/unbacked outer bars. */
+/* Preview column: owned root classes mirror the world stylesheet; outer bars stay rectangular and unbacked. */
 .HPC3Preview { width: 25%; max-width: 484px; height: 100%; padding: 110px 22px 18px 22px; flow-children: down; }
 .HPC3Grow { width: fill-parent-flow(1); }
 .HPC3PreviewTitle { margin-top: 4px; font-size: 24px; font-weight: bold; color: #FFEFD7CC; }
 .HPC3PreviewSegment { width: 100%; flow-children: right; margin-top: 4px; }
 .HPC3PreviewPill { width: fill-parent-flow(1); margin: 8px 2px; }
-/* Ticket 35: ENEMY | ALLY and AMBER | SAPPHIRE halves in one row; a gap separates the two choices. */
+/* ENEMY | ALLY and AMBER | SAPPHIRE halves in one row; a gap separates the two choices. */
 .HPC3PreviewSegmentRow { width: 100%; flow-children: right; }
 .HPC3PreviewSegmentRow .HPC3PreviewSegment { width: fill-parent-flow(1); }
 .HPC3PreviewSegmentRow .HPC3PreviewTeamSegment { margin-left: 10px; }
@@ -374,8 +367,8 @@
   width: 100%; height: 340px; padding: 8px; margin-top: 14px; border-radius: 10px; background-color: #59544C;
   opacity-mask: url("s2r://panorama/images/masks/rough_edge_01_png.vtex");
 }
-/* The entire inner scene, including its backdrop, shares one vignette and proven clipping layer.
-   Keep the white brush even if icon_mask03 does not force composition on its own. */
+/* The whole inner scene shares one vignette and clipping layer; keep the white brush even if icon_mask03
+   alone does not force composition. */
 .HPC3PreviewSceneWindow {
   width: 100%; height: 100%; overflow: clip;
   opacity-brush: gradient(linear, 0% 0%, 0% 100%, from(#ffffff), to(#ffffff));
@@ -390,25 +383,16 @@
   width: 286px; height: 280px; horizontal-align: center; vertical-align: center; overflow: noclip; /* fixed inner 284px camera, independent of column width */
   border: 1px solid #00000000;
 }
-/* Ticket 22c live 1:1: preserve the 284 x 298 inner HERO stage (200x210 canvas at k = 1.42).
-   The plate centres that unchanged stage; its transparent 1px border keeps the camera's inner box. */
+/* Preserve the 284 x 298 inner HERO stage (200x210 canvas at k = 1.42); the plate centres it and its 1px
+   border keeps the camera's inner box. */
 .HPC3PreviewKindHero .HPC3PreviewStage { height: 300px; }
-/* Static scene panel; only the larger scene window clips it. The stage and frame must not
-   create another composition layer at the camera bounds, which would cut the bust short.
-   ponytail: static framing from live reference #1 (closest; user choice). Target in canvas units: hat brim
-   45.8 wide, hat top 130.6, hat centre x 100 (centred, user 2026-10-15); at k = 1.42 that is 65.04, 185.45 and 142 css px. The shop
-   image scales with the panel (live 8 aspect 596:685 kept), where the hat brim is 0.1846 of the width, the hat
-   top 0.2102 of the height and the hat centre 0.498 of the width: width 65.04 / 0.1846 = 352, height 405,
-   margin-top 185.45 - 0.2102 * 405 = 100.3, margin-left 142 - 0.498 * 352 = -33.296, rounded to -33.3. */
+/* Only the larger scene window clips the static scene panel (a stage layer would cut the bust). Size and margins
+   frame the hat (brim 45.8 canvas units, centre x 100, top 130.6) from image ratios 0.1846 / 0.2102 / 0.498. */
 .HPC3PreviewHeroFrame {
   width: 100%; height: 100%; overflow: noclip;
 }
-/* User 2026-10-16: 10% of the 300px stage higher (hat top 185.45 -> 155.45) and the camera 10% wider
-   (g = 0.9 about the hat), so more of the body shows above the plate's bottom crop: width 352 * 0.9 = 316.8,
-   height 364.5, margin-left 142 - 0.498 * 316.8 = -15.8, margin-top 155.45 - 0.2102 * 364.5 = 78.8.
-   This is the 1:1 geometry (bar width <= 136.7 px). Wider HERO bars zoom out: preview.js heroCamera() scales
-   width/height/margins by f = 136.7 / width about the canvas centre (142, 149.1), writing only when f changes;
-   layout size, not a transform, so the scene re-renders at its new size and the scene window still clips it. */
+/* 1:1 geometry up to a 136.7px bar; wider HERO bars zoom out: preview.js heroCamera() scales size and margins
+   about (142, 149.1) by layout size, not a transform, so the scene re-renders. */
 .HPC3PreviewHeroModel { width: 316.8px; height: 364.5px; margin-left: -15.8px; margin-top: 78.8px; visibility: collapse; }
 .HPC3Open .HPC3PreviewKindHero .HPC3PreviewHeroModel { visibility: visible; }
 /* Stock Accessibility preview uses a centred ui-scale wrapper, not raster magnification. */
@@ -449,19 +433,19 @@
 .HPC3PreviewSideEnemy .HPC3PreviewBarDelta { wash-color: #ffe55b; }
 .HPC3PreviewSideAlly .HPC3PreviewBarDelta { wash-color: #cc340a; }
 .HPC3PreviewKindNeutral .HPC3PreviewBarDelta { wash-color: #F24D4D; }
-/* The shipped mask is removed: clip ticks to the actual filled/missing-HP rectangle instead. */
+/* Ticks are clipped to the filled/missing-HP rectangle instead of the removed mask. */
 .HPC3PreviewBarLines { width: 69px; height: 12px; margin-top: 3.5px; margin-left: 6px; ignore-parent-flow: true; overflow: clip; }
-/* Pinned UnitHealthbarLines: 250-HP small ticks and 1000-HP large ticks. */
+/* UnitHealthbarLines: 250-HP small ticks and 1000-HP large ticks. */
 .HPC3PreviewTickSmall, .HPC3PreviewTickLarge { width: 2px; background-color: #ffefd7; wash-color: rgb(80, 2, 2); opacity: 0.6; }
-/* Live small ticks are notches in the lower third; 1000-HP major markers keep stock height. */
+/* Small ticks are notches in the lower third; 1000-HP major markers keep stock height. */
 .HPC3PreviewTickSmall { height: 4px; vertical-align: bottom; }
 .HPC3PreviewTickLarge { height: 100px; }
 .HPC3PreviewSideAlly .HPC3PreviewTickSmall, .HPC3PreviewSideAlly .HPC3PreviewTickLarge { wash-color: rgb(4, 37, 23); opacity: 0.8; }
 .HPC3PreviewKindNeutral .HPC3PreviewTickSmall, .HPC3PreviewKindNeutral .HPC3PreviewTickLarge { wash-color: rgb(80, 2, 2); opacity: 0.6; }
 .HPC3PreviewKindObjective .HPC3PreviewTickSmall { width: 1px; }
 .HPC3PreviewKindObjective .HPC3PreviewTickLarge { width: 1.5px; }
-/* The preview follows BAR STYLE like world bars (user, ticket 19): V1 and the uncustomized look are
-   rectangular; V2 masks and OLD boxes come from the same root classes as world.css. */
+/* The preview follows BAR STYLE like world bars: V1 and uncustomized are rectangular; V2 masks and OLD boxes
+   come from the same root classes as world.css. */
 .HPC3PreviewBarOutline { visibility: collapse; ignore-parent-flow: true; z-index: -1; background-color: #10130d; }
 .HPC3PreviewHpText {
   font-family: oracle; font-weight: bold; font-size: 18px; color: #ffefd7; text-shadow: 0px 0px 0px 5.0 #10130d; z-index: 10;
@@ -469,12 +453,12 @@
   transform: rotateZ(-3deg); opacity: 0; visibility: collapse; white-space: nowrap;
   transition-property: opacity; transition-duration: 0.1s; transition-delay: 0s;
 }
-/* Native ShowHealthValue/ShowAllyHealthValue only expose the label's layout; active damage exposes its ink
-   (vendor/unit_status_v2.css 1341-1366). The preview's prefixed side/damage classes model those sample facts. */
+/* Native ShowHealthValue classes only expose the label's layout; active damage exposes its ink. The preview's
+   prefixed side/damage classes model those facts. */
 .HPC3PreviewSideEnemy .HPC3PreviewHpText, .HPC3PreviewSideAlly .HPC3PreviewHpText { visibility: visible; }
 .HPC3PreviewSideAlly .HPC3PreviewHpText { margin-right: 20px; }
-/* Stock number tints (vendor/unit_status_v2.css .enemy / .team_neutral #UnitHealthbarValue; friend keeps the ink).
-   Neutral comes last so it wins like the stock order; a custom HP text color is inline and wins over both. */
+/* Stock number tints (friend keeps the ink); neutral comes last to win like stock, and a custom HP text color
+   is inline and beats both. */
 .HPC3PreviewSideEnemy .HPC3PreviewHpText { wash-color: rgb(255, 160, 160); }
 .HPC3PreviewKindNeutral .HPC3PreviewHpText { wash-color: rgb(160, 255, 226); }
 .HPC3PreviewDamageA .HPC3PreviewHpText, .HPC3PreviewDamageB .HPC3PreviewHpText {
@@ -504,9 +488,8 @@
 .HPC3PreviewVersion { ignore-parent-flow: true; horizontal-align: right; vertical-align: center; font-family: sans; font-size: 14px; color: #FFEFD744; }
 .HPC3Preview.HPC3PreviewUnavailable .HPC3PreviewSceneWindow, .HPC3Preview.HPC3PreviewUnavailable .HPC3PlayButton { opacity: 0.35; }
 
-/* Native critical state, preview ids only: vendor/unit_status_v2.css 276, 308, 420,
-   516/529, 664, 1091 and 1148. ShowCriticalState is the descendant WindowRoot equivalent.
-   Core geometry rules below retain the 13px inset and suppress the stock scale animation. */
+/* Native critical state on preview ids (ShowCriticalState is the descendant WindowRoot form); core geometry
+   keeps the 13px inset and suppresses the stock scale animation. */
 .HPC3PreviewKindHero.health_critical .ShowCriticalState #HPColorsPreviewBar { margin-left: 20px; }
 .HPC3PreviewSideEnemy.health_critical .ShowCriticalState #HPColorsPreviewBar { background-color: rgb(47, 4, 4); }
 .HPC3PreviewSideEnemy.health_critical .ShowCriticalState #HPColorsPreviewBars {
@@ -551,7 +534,7 @@
   animation-name: TagGroove1; animation-duration: 2s; animation-iteration-count: infinite; animation-frame-time: 1s;
 }
 .HPC3PreviewSampleunkillable #HPColorsPreviewUnkillableIndicator { visibility: visible; }
-/* v3 world.css 112-118 and 355-358: brightness-only enemy critical inner; pulse beats native fill flash. */
+/* Enemy critical inner is brightness-only; the pulse beats the native fill flash (as world.css). */
 .HPC3PreviewSideEnemy.health_critical .ShowCriticalState #HPColorsPreviewMotion #HPColorsPreviewBar #HPColorsPreviewBarInner {
   animation-name: HPColorsV3CriticalFlash; animation-duration: 0.3s; animation-iteration-count: infinite;
 }
@@ -568,8 +551,7 @@
 }
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout #HPColorsPreviewInfo { vertical-align: top; }
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout #HPColorsPreviewBars { transform-origin: 50% 50%; animation-name: none; }
-/* Same 13px player inset as world bars (world.css #UnitHealthbar, stock .player .UnitHealthbarContainer):
-   the bar centre sits 6.5px right of the name, as live (user comparison 2026-10-14). */
+/* Same 13px player inset as world bars (#UnitHealthbar): the bar centre sits 6.5px right of the name. */
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout #HPColorsPreviewBar { margin-left: 13px; margin-top: 65px; background-color: #00000000; }
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3BarColored #HPColorsPreviewBar { opacity: 1; }
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3BarHidden #HPColorsPreviewBar { opacity: 0.01; }
@@ -585,7 +567,7 @@
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3UnitHPAlways #HPColorsPreviewHpText { visibility: visible; opacity: 1; }
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3HPHidden #HPColorsPreviewHpText,
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3NameHidden #HPColorsPreviewName { visibility: collapse; }
-/* Ticket 51: HP percent beside the number, as world.css #HPColorsV3HPPercent. */
+/* HP percent beside the number, as world.css #HPColorsV3HPPercent. */
 .HPC3PreviewHpPercent {
   font-family: oracle; font-weight: bold; font-size: 18px; color: #ffefd7; text-shadow: 0px 0px 0px 5.0 #10130d; z-index: 10;
   vertical-align: center; white-space: nowrap; text-overflow: clip; visibility: collapse;
@@ -602,7 +584,7 @@
 #HPColorsPreviewCanvas.HPColorsV3LinesHidden #HPColorsPreviewBarLines { visibility: collapse; }
 .HPC3PreviewKillMarker { ignore-parent-flow: true; horizontal-align: left; vertical-align: top; height: 100%; z-index: 10; visibility: collapse; }
 #HPColorsPreviewCanvas.HPColorsV3KillMarker #HPColorsPreviewKillMarker { visibility: visible; }
-/* BAR STYLE V2/OLD on preview ids; mirrors world.css (v2 unit_status_v2.css 1951-2141). */
+/* BAR STYLE V2/OLD on preview ids; mirrors world.css. */
 #HPColorsPreviewCanvas.HPColorsV3BarMaskPrimary #HPColorsPreviewBar,
 #HPColorsPreviewCanvas.HPColorsV3BarMask #HPColorsPreviewBarInner,
 #HPColorsPreviewCanvas.HPColorsV3BarMask #HPColorsPreviewBarLines,
@@ -626,8 +608,8 @@
 .HPC3PreviewStamina .StaminaPipIcon { width: 8px; height: 12px; background-image: url("s2r://panorama/images/hud/healthbar/pip_stamina_filled_png.vtex"); background-size: contain; background-repeat: no-repeat; }
 .HPC3PreviewStamina .PipEmpty .StaminaPipIcon { wash-color: #10130D; }
 
-/* Buff/pickup status effects sit above the stamina pips and name, as in game (user, 2026-10-14). */
-/* Same box as the game's #StatusEffects: 32px tall at the canvas top, icons bottom-aligned (live 6839 probe). */
+/* Buff/pickup status effects sit above the stamina pips and name, as in game. */
+/* Same box as the game's #StatusEffects: 32px tall at the canvas top, icons bottom-aligned. */
 .HPC3PreviewPickups { horizontal-align: center; height: 32px; flow-children: right; overflow: noclip; visibility: collapse; }
 .HPC3PreviewKindHero .HPC3PreviewPickups { visibility: visible; }
 /* Pickups are drawn at the stock status-effect size, like the debuff sample (stock .statusEffect 30px). */
@@ -638,8 +620,8 @@
 .HPC3PreviewEffectInner { width: 100%; height: 100%; background-image: url("s2r://panorama/images/hud/world_space/status_inner_psd.vtex"); background-size: 100%; wash-color: #02210f; }
 .HPC3PreviewEffectGlyph { width: 60%; height: 60%; horizontal-align: center; vertical-align: middle; background-image: url("s2r://panorama/images/hud/modifiers/icon_toxic.vsvg"); background-size: 100% 100%; wash-color: #FFEFD7; }
 .HPC3PreviewEffectStacks { vertical-align: bottom; horizontal-align: right; font-size: 14px; padding: 2px; font-weight: semi-bold; font-family: numericOracle; color: #FFEFD7; text-shadow: 0px 0px 0px 4.0 #10130D; }
-/* Ticket 52: the status effect whose size slider moved last, at the right of the row. Pictures and colours follow stock
-   unit_status_icons.css for each icon class (6839 copy); Screwjab Dagger and Barrage have no stock rule and use the ability picture. */
+/* The last size-edited status effect, right of the row; stock unit_status_icons.css pictures and colours
+   (Screwjab Dagger and Barrage have no stock rule and use the ability picture). */
 .HPC3PreviewFx { width: 30px; height: 30px; margin-left: 1px; vertical-align: bottom; background-image: url("s2r://panorama/images/hud/world_space/status_bg_psd.vtex"); background-size: contain; overflow: noclip; visibility: collapse; }
 .HPC3PreviewSampleFx .HPC3PreviewFx { visibility: visible; }
 .HPC3PreviewFxBorder { wash-color: #FFEFD7; opacity: 0.4; }
@@ -672,14 +654,9 @@
 .HPC3PreviewRejuvenator { width: 24px; height: 24px; horizontal-align: center; margin-top: 56px; margin-left: 94px; transform: rotateZ(6deg); background-image: url("s2r://panorama/images/hud/healthbar/healthbar_rejuv_png.vtex"); background-size: contain; visibility: collapse; }
 .HPC3PreviewKindHero .HPC3PreviewRejuvenator { visibility: visible; }
 
-/* PLAY: vendor/unit_status_v2.css #UnitStatus (40-41) transitions pre-transform-scale2d;
-   #name (891-893) transitions opacity. Stock citadel_base_styles.css VerticalScrollBar
-   .ScrollThumb uses transform-origin: 0% 50%; citadel_hud_top_bar.css inOvertime keyframes
-   animate opacity, and DeadFlip uses a single iteration. Both upstream sheets:
-   https://github.com/SteamTracking/GameTracking-Deadlock/tree/master/game/citadel/pak01_dir/panorama/styles
-   Clip stays on the invisible renderer signal, never on the interpolated visual replica. */
-/* Live 6779: Panorama skips layout for opacity-0 panels (actuallayoutwidth 0, x FLT_MAX), which zeroed
-   the renderer signal; 0.01 keeps it laid out and invisible (same keepalive as hidden world bars). */
+/* PLAY follows stock transitions (#UnitStatus pre-transform-scale2d, #name opacity). Clip stays on the invisible
+   renderer signal, never on the interpolated visual replica. */
+/* Panorama skips layout for opacity-0 panels (width 0, x FLT_MAX), so 0.01 keeps the renderer signal laid out. */
 #HPColorsPreviewBarFill { opacity: 0.01; }
 .HPC3PreviewBarVisualFill { transition-property: none; }
 .HPC3PreviewPlaying #HPColorsPreviewBarVisualFill {
@@ -702,8 +679,8 @@
 @keyframes 'HPColorsPreviewDamageB' { 0% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes 'HPColorsPreviewHealA' { 0% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes 'HPColorsPreviewHealB' { 0% { opacity: 0; } 100% { opacity: 1; } }
-/* Native active_damage_wiggle (vendor 59-89): world v3 moves it onto its owned motion frame.
-   Buildings suppress it (vendor 67-70); NPCs/heroes retain native wiggle with master off. */
+/* Native active_damage_wiggle moves onto the owned motion frame; buildings suppress it, NPCs and heroes keep it
+   with master off. */
 .HPC3PreviewMotion { animation-name: none; }
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout #HPColorsPreviewMotion,
@@ -718,7 +695,7 @@
 .HPC3PreviewShakeEdit.HPC3PreviewKindNeutral #HPColorsPreviewUnitStatus {
   animation-name: active_damage_wiggle; animation-duration: 0.2s; animation-iteration-count: infinite; animation-timing-function: ease-out;
 }
-/* DAMAGE SHAKE / SHAKE STRENGTH: the same root classes and keyframes as world.css (v2 1638-1686). */
+/* DAMAGE SHAKE / SHAKE STRENGTH: the same root classes and keyframes as world.css. */
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake1 #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake1 #HPColorsPreviewMotion,
 .HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake1 #HPColorsPreviewMotion { animation-name: HPColorsV3Shake1; }
@@ -749,7 +726,7 @@
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsPreviewMotion,
 .HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsPreviewMotion { animation-name: none; }
-/* Stock vendor/unit_status_v2.css:67-70 and v2:1832-1844; match the owned world motion frame. */
+/* Stock buildings suppress damage motion (unit_status_v2.css); match the owned world motion frame. */
 
 /* Condition actions stay reachable after controls/reset, including search and keyboard focus. */
 .HPC3ConditionAction { width: 22px; height: 22px; margin-left: 8px; vertical-align: center; opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
@@ -761,11 +738,8 @@
 #HPColorsConditionOptions .HPC3DialogButton { width: 100%; margin-left: 0px; margin-top: 4px; }
 #HPColorsConditionNumber { margin: 12px 0px; }
 
-/* Condition slots copy the stock HUD ability icon (hud_ability_icon.css): every layer is the same box, art drawn at 100%.
-   .ability_bg = passive_0 disc, or passive_2 (tier 2) / passive_3 (tier 3) washed keybindBGColor #e8e4ea;
-   .ability_ring = passive_1, visible for tiers 1-3, opacity 0.8. The glyph is 47% of the box.
-   Here the tier art and disc are split into layers so the disc always stays and the selected slot's art is green.
-   Box top y=3 (centre y=55) so nothing reaches above the slot or the dialog clip. */
+/* Condition slots copy the stock HUD ability icon (hud_ability_icon.css), split so the disc stays and the selected
+   art is green; box top y=3 (centre y=55) keeps it inside the slot and dialog clip. */
 .HPC3ConditionAbilities { width: 100%; flow-children: right; margin: 16px 0px 8px 0px; }
 .HPC3AbilitySlot { width: fill-parent-flow(1); height: 136px; overflow: noclip; }
 .HPC3AbilityLayer { width: 104px; height: 104px; margin-top: 3px; horizontal-align: center; background-size: 100% 100%; background-repeat: no-repeat; wash-color: #e8e4ea; }
@@ -789,8 +763,7 @@
 .HPC3AbilitySlot.Unavailable { opacity: 0.45; }
 .HPC3AbilitySlot.Unavailable.Checked { opacity: 0.75; }
 
-/* User-requested stock keyframe copies: ticket 27 round 3 / ENGINE.md.
-   Owned transitions remain opacity-only; active state scale is not a transition. */
+/* Stock keyframe copies (docs/ENGINE.md). Owned transitions stay opacity-only; active state scale is no transition. */
 .HPC3Dialog.Open .HPC3DialogCard, .HPC3Dialog.Open .HPC3NoticeBg, .HPC3Dialog.Open .HPC3NoticeShadow { animation-name: HPC3HeroNoticeBackgroundTransitionOn; animation-duration: 0.25s; animation-iteration-count: 1; }
 .HPC3DialogCard { opacity-mask: url("s2r://panorama/images/buttons/button_nav_mask_threshold_psd.vtex"); opacity-mask-threshold: 2% 2%; }
 .HPC3Root.HPC3Open .HPC3Page.Active .HPC3PresetTile.Selected .HPC3PresetTileFace,
@@ -840,8 +813,8 @@
 .HPC3DialogButton:active, .HPC3GlyphButton:active { transform: none; }
 .HPC3PlayButton:active, .HPC3AbilitySlot:active { pre-transform-scale2d: 0.98; }
 
-/* Ticket 36: NEW tab, modeled on the game's Settings NEW section (popup_settings.css .NewSetting and
-   #NewSettingIndicator.SettingsRowIndicator, same icons and purple), without the stock glow. */
+/* NEW tab modeled on the game's Settings NEW section (popup_settings.css .NewSetting, same icons and purple),
+   without the stock glow. */
 /* ESC-menu update badge beside the HP COLORS nav label: collapsed unless a newer release exists. */
 .HPC3MenuUpdateBadge { width: 28px; height: 28px; margin-left: 10px; vertical-align: center; wash-color: #F1C7FF; visibility: collapse; }
 #HPColorsMenuButton.HPC3UpdateAvailable .HPC3MenuUpdateBadge { visibility: visible; }

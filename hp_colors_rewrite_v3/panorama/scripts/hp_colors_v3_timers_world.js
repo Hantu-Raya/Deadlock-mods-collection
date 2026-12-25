@@ -9,12 +9,12 @@
   var PICKUP_MAGIC = bridgeMagics.PICKUP_SNAPSHOT, MESSAGE_CAP = 4096; // the three topbar snapshots share one cap (the hud publishes at most 12 players)
   // The renderer's view of this bar (name, ultimate-ready icon, pickup icons): read where used, never cached here.
   var config = null, active = false, present = false, barRead = renderer.barFacts({ parts: null }), stopped = false, offMessage = null, offState = null;
-  // Sampler state: the last pickup samples, the ms of the pass that took them (reset with them), the publisher
-  // key and the last message sent. Endpoint state: gate, ult, bounty and their arrival times below.
+  // Sampler state: the last pickup samples and their pass time (reset together), publisher key, last message.
+  // Endpoint state: gate, ult, bounty and their arrival times.
   var jobs = {}, samples = [], lastAt = -Infinity, source = "", lastSent = null;
   var gate = { scan: true, localName: "", localHero: "", at: -Infinity, since: 0 }, ult = null, ultimateAt = -Infinity, bounty = null, bountyAt = -Infinity;
-  // ---- CADENCE: this context's passes and the windows it accepts the topbar's snapshots for (hud CADENCE lists
-  // the producer periods; each window here is longer than its producer period, which a test pins).
+  // CADENCE: this context's passes and the windows it accepts topbar snapshots for; each window is longer than the
+  // hud's producer period (a test pins it).
   var WORLD_PASS_S = 3, ULTIMATE_FACTS_S = 1;
   var GATE_WINDOW_MS = 15000;     // hud DISCOVERY_S 5
   var ULTIMATE_WINDOW_MS = 12000; // hud ULTIMATE_REPUBLISH_MS 2000
@@ -41,8 +41,8 @@
     var value = match ? Number(match[1]) : NaN;
     return Number.isFinite(value) && value >= low && value <= high ? value : null;
   }
-  // A snapshot player [player, ..., hero?] belongs to this bar when either name is the bar title (heroIndex is
-  // ULT_HERO or BOUNTY_HERO; the hero slot exists only when the tuple is one longer).
+  // A snapshot player [player, ..., hero?] matches this bar when either name is the bar title; heroIndex is ULT_HERO
+  // or BOUNTY_HERO (the slot exists only in the longer tuple).
   function matchesBar(p, heroIndex, bar) { return p[0] === bar || p.length === heroIndex + 1 && p[heroIndex] === bar; }
   // The bar title is the player or the hero name (citadel_unit_status_hero_name_mode); both local names are excluded.
   function local(player) { return !!player && (player === gate.localName || player === gate.localHero); }
@@ -57,7 +57,7 @@
         player === ult.name && !local(ult.name) && barRead.ultReadyVisible === false)
       angle = Math.min(ULT_CEILING_DEG, ult.angle + ult.rate * (now - ultimateAt) / 1000);
     else ult = null;
-    // Ticket 50: the topbar's kill bounty for this bar's name, while its snapshot is fresh.
+    // The topbar's kill bounty for this bar's name, while its snapshot is fresh.
     if (bounty && active && enabled("killBountyEnabled") && fresh(bountyAt, BOUNTY_WINDOW_MS, now) && player === bounty.name && !local(bounty.name)) souls = bounty.value;
     else bounty = null;
     renderer.setTimerFacts({ pickupAllowed: worldAllowed(now, player), ultimateAngle: angle, bounty: souls });
@@ -70,9 +70,8 @@
   function publish(record) {
     if (!source) return;
     var now = Date.now(), previous = lastSent, same = previous && previous.record && record && previous.record.name === record.name && previous.record.mask === record.mask;
-    // null -> null repeat: only the receiver's pickup path uses it (name ambiguity, Dead/Disconnected recheck), and the
-    // topbar returns before storing or rendering when pickup timers are off, so the repeat is dropped only then. A later
-    // switch-on takes the 6 s path with the old previous.at, so the first null after it is sent at once.
+    // A repeated null matters only to the pickup receiver, which drops it only while pickup timers are off; the old
+    // previous.at then makes the first null after switch-on send at once.
     if (!record && previous && !previous.record && (now - previous.at < PICKUP_REPUBLISH_MS || !enabled("pickupTimersEnabled"))) return;
     if (same && now >= previous.at && now - previous.at < PICKUP_REPUBLISH_MS && record.progress.every(function (next, bit) {
       var before = previous.record.progress[bit];
@@ -146,8 +145,7 @@
     if (stopped || typeof raw !== "string" || raw.length > MESSAGE_CAP) return;
     var gateMessage = raw.indexOf(GATE_MAGIC) >= 0;
     if (!gateMessage && raw.indexOf(ULTIMATE_MAGIC) < 0 && raw.indexOf(BOUNTY_MAGIC) < 0) return;
-    // Only the scan gate is kept while inactive; every other bar (troopers, camps, allies off) would parse the
-    // topbar's one-second snapshots just to drop them below.
+    // Only the scan gate is kept while inactive, so other bars do not parse the topbar's one-second snapshots.
     if (!gateMessage && !active) return;
     if (!valid(context)) return;
     try {
@@ -176,7 +174,7 @@
         ultimateAt = m.at; var n = barRead.barName, entry = n ? m.players.filter(function (p) { return matchesBar(p, ULT_HERO, n); })[0] : null;
         ult = entry && entry[ULT_ANGLE] < 360 ? { name: n, angle: entry[ULT_ANGLE], rate: entry[ULT_RATE] } : null; worldFacts(now, n);
       } else if (m.magic === BOUNTY_MAGIC && active && Number.isFinite(gate.at) && enabled("killBountyEnabled") && m.since === gate.since && fresh(m.at, BOUNTY_WINDOW_MS, now) && m.at >= bountyAt && m.at >= m.since && Array.isArray(m.players) && m.players.length <= 12) {
-        // Ticket 50: [player, souls, hero?] under the same name rules as the ultimate snapshot.
+        // [player, souls, hero?] under the same name rules as the ultimate snapshot.
         var named = Object.create(null);
         if (!m.players.every(function (p) {
           if (!Array.isArray(p) || p.length !== BOUNTY_SOULS + 1 && p.length !== BOUNTY_HERO + 1 || !key(p[BOUNTY_PLAYER]) || p.length === BOUNTY_HERO + 1 && !key(p[BOUNTY_HERO])) return false;
@@ -184,8 +182,8 @@
           if (!p[0] && !hero || p[0] && named[p[0]] || hero && named[hero] || !Number.isSafeInteger(p[BOUNTY_SOULS]) || p[BOUNTY_SOULS] < 0 || p[BOUNTY_SOULS] > 100000) return false;
           if (p[0]) named[p[0]] = true; if (hero) named[hero] = true; return true;
         })) return;
-        // An unchanged value for the name already shown only refreshes freshness: no name read, no repaint.
-        // The 3s world tick still checks the bar's name, and a carrier change clears the value.
+        // An unchanged value for the shown name only refreshes freshness; the 3 s world tick still checks the name, and a
+        // carrier change clears the value.
         var held = bounty && m.players.filter(function (p) { return matchesBar(p, BOUNTY_HERO, bounty.name); })[0];
         if (held && held[BOUNTY_SOULS] === bounty.value) { bountyAt = m.at; return; }
         bountyAt = m.at; var bar = barRead.barName, match = bar ? m.players.filter(function (p) { return matchesBar(p, BOUNTY_HERO, bar); })[0] : null;

@@ -5,7 +5,7 @@
 //   node tools/vpk-check.js has  <vpk> <needle...>        which entries contain each needle (raw bytes, latin1 and
 //                                                         UTF-16LE; also UTF-8 when it differs); exit 1 if any is missing
 //   node tools/vpk-check.js diff <a.vpk> <b.vpk>          added, removed and changed (CRC/size) entries
-//   node tools/vpk-check.js hash <vpk>                    sha256 and its 8-char short form, as MAP.md cites builds
+//   node tools/vpk-check.js hash <vpk>                    sha256 and its 8-char short form, as docs/LIVE-VERIFIED.md cites builds
 //
 // Any <vpk> may be replaced by `--project v3|qollock|showrank|all`: the release pak02 of that lane, from the shared
 // project table (tools/lib/projects.js; `all` is not accepted by diff). `--json` prints machine-readable output. A
@@ -23,7 +23,6 @@
 // MD5 of the tree, of the archive-MD5 section and of everything before the whole-file checksum itself.
 
 const fs = require('node:fs');
-const path = require('node:path');
 const { REPO, PROJECT_NAMES, projectConfig, stagePaths, expandProjects } = require('./lib/projects');
 const crypto = require('node:crypto');
 

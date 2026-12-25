@@ -11,7 +11,8 @@ const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const tool = path.join(root, 'tools/new-setting.js');
-const { inline, recordText, diff, kebab } = require(tool);
+const { main, inline, recordText, diff, kebab } = require(tool);
+const { runCommand } = require('../tools/generate');
 const real = name => fs.readFileSync(path.join(root, 'settings', name), 'utf8');
 const SETTINGS = ['schema.json', 'record.json', 'news.json'];
 
@@ -32,11 +33,19 @@ function tree(t, { lanes = true } = {}) {
   }
   return { dir, v3, version };
 }
-const run = (...args) => spawnSync(process.execPath, [tool, ...args], { encoding: 'utf8' });
+// What a command line ends with, from the same work called in process.
+function inProcess(work, prefix = '') {
+  let stdout = '';
+  try { const status = work(line => { stdout += line + '\n'; }) || 0; return { status, stdout, stderr: '' }; }
+  catch (error) { return { status: 1, stdout, stderr: prefix + error.message + '\n' }; }
+}
+const run = (...args) => inProcess(out => main(args, out), 'new-setting: ');
+// The real command line, where it is what is under test: exit code, message and nothing written on failure.
+const spawnRun = (...args) => spawnSync(process.execPath, [tool, ...args], { encoding: 'utf8' });
 const read = (v3, name) => fs.readFileSync(path.join(v3, 'settings', name), 'utf8');
 const generatorArgs = v3 => ['--settings', path.join(v3, 'settings/schema.json'), '--record-contract', path.join(v3, 'settings/record.json'),
   '--news', path.join(v3, 'settings/news.json'), '--output-root', v3];
-const generateCheck = v3 => spawnSync(process.execPath, [path.join(root, 'tools/generate.js'), '--check', ...generatorArgs(v3)], { encoding: 'utf8' });
+const generateCheck = v3 => inProcess(out => runCommand(root, ['--check', ...generatorArgs(v3)], out));
 const slotsOf = row => row.slot !== null && typeof row.slot === 'object' ? [row.slot.enemy, row.slot.ally] : [row.slot];
 function expectedNext() {
   const rows = JSON.parse(real('schema.json')), record = JSON.parse(real('record.json'));
@@ -94,7 +103,6 @@ test('new-setting: a shared addition gets the next slot and a record bump, regen
   assert.match(result.stdout, new RegExp('hp_colors_rewrite_v3_showrank/tests/pin\\.test\\.js:2: record-version pin'));
   assert.match(result.stdout, /hp_colors_rewrite_v3\/tests\/nav\.test\.js:\d+: Icons card/);
   assert.match(result.stdout, /hp_colors_rewrite_v3\/tests\/audit-performance\.test\.js:\d+: syncAll validity budget \d+: \+1 control /);
-  assert.match(result.stdout, /hp_colors_rewrite_v3\/tests\/migration\.test\.js:\d+: largest convertible synthetic v2 save: \d+ scopes/);
 });
 
 test('new-setting: --same-version adds the slot to the newest record version instead of bumping again', t => {
@@ -189,8 +197,8 @@ test('new-setting: refuses duplicate keys, codec-key clashes, a missing --after 
     [[...base, '--key', 'testX', '--type', 'boolean', '--requires', 'noSuchSetting'], /unknown setting noSuchSetting/],
     [[...base, '--key', 'testX', '--type', 'boolean', '--news', 'only a title'], /title\|description/],
   ];
-  for (const [args, pattern] of cases) {
-    const result = run(...args);
+  for (const [index, [args, pattern]] of cases.entries()) {
+    const result = (index ? run : spawnRun)(...args); // the first refusal goes through the real command line
     assert.equal(result.status, 1, args.join(' ') + '\n' + result.stdout);
     assert.match(result.stderr, pattern, args.join(' '));
   }
