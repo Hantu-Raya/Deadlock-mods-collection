@@ -120,7 +120,10 @@ function expectModel(fx, facts, settings, note) {
     is(fx.value.style.washColor, '', 'unit HP number colour');
     // Camps and objectives have their own HP number: a custom spot and Always show.
     const unit = c.neutral ? 'neutral' : 'objective';
-    is(fx.value.style.transform, shared[unit + 'HpPositionEnabled']
+    // On a canvas wider than the game's 200 css the stock spot itself can reach past the stage: there the number is held inside.
+    const held = shared[unit + 'HpPositionEnabled'] && fx.root.actuallayoutwidth / fx.root.actualuiscale_x > 200;
+    if (held) assert.ok((fx.value.style.transform || '').endsWith(`rotateZ(${shared[unit + 'HpTilt']}deg)`), 'unit HP number tilt ' + note);
+    else is(fx.value.style.transform, shared[unit + 'HpPositionEnabled']
       ? `translate3d(${px(shared[unit + 'HpOffsetX'])}, ${px(shared[unit + 'HpOffsetY'])}, 0px) rotateZ(${shared[unit + 'HpTilt']}deg)` : '', 'unit HP number spot');
     flag(fx.root, 'HPColorsV3UnitHPAlways', shared[unit + 'HpTextMode'] === 'always');
     if (shared[unit + 'HpTextMode'] === 'always') {

@@ -49,8 +49,9 @@ const SLOTS = [
   [23, ...['Fixation', 'Malice', 'Screwjab', 'DjinnsMark', 'SerratedKnives', 'Barrage', 'PulseGrenade', 'ArcticBeam']
     .map((name, i) => [218 + i, 'statusScale' + name, 100])],
   [24, [226, 'enemyHpPositionX', 0], [227, 'allyHpPositionX', 0], [228, 'enemyHpPositionY', 0], [229, 'allyHpPositionY', 0]],
+  [25, [234, 'neutralColorMode', 'single'], [237, 'smallCampOwn', false], [241, 'smallCampLineOpacity', 100], [252, 'enemyGuardianOwn', false], [301, 'allyPatronLineOpacity', 100]],
 ];
-test('record v13 to v24: each pinned slot keeps its id, key and default', () => {
+test('record v13 to v25: each pinned slot keeps its id, key and default', () => {
   const { codec, contract } = boot();
   for (const [version, ...slots] of SLOTS) {
     assert.ok(contract.recordVersion >= version);
@@ -117,7 +118,7 @@ test('changed-default slots are explicit forever, including preset diffs, withou
 test('record limits are frozen, and an export over them fails visibly rather than truncates', () => {
   const { codec, sharing, settings, contract } = boot();
   assert.ok(Object.isFrozen(codec.RECORD) && Object.isFrozen(codec.RECORD.slotRange) && Object.isFrozen(codec.RECORD.tierRange));
-  assert.deepEqual(plain(codec.RECORD), { maxChars: 192000, settingsCodeChars: 4096, bundleCodeChars: 32768, maxPresets: 128, nameMax: 48,
+  assert.deepEqual(plain(codec.RECORD), { maxChars: 192000, settingsCodeChars: 8192, bundleCodeChars: 32768, maxPresets: 128, nameMax: 48,
     slotRange: [1, 4], tierRange: [1, 3], reservedPresetId: 'baked_default', compactFromVersion: 6 });
   for (const slot of contract.slots) assert.equal(codec.valuesOf(settings, slot), slot.side === 'shared' ? settings.shared : settings.side[slot.side]);
   const big = { settings, presets: Array.from({ length: 128 }, (_, i) => ({ id: String(i), name: 'x'.repeat(300), settings })) };
@@ -171,7 +172,7 @@ test('the worst textual value of every shipped slot still fits one settings code
   const entries = contract.slots.map(slot => slot.slot + ',' + valueText(contract.controls.find(row => row.side === slot.side && row.key === slot.setting)));
   const wire = '{"v":' + contract.recordVersion + ',"k":"settings","d":[' + entries.join(',') + ']}';
   const upper = 14 + Math.ceil(Buffer.byteLength(wire) / 3) * 4;
-  assert.ok(upper <= 4096, 'worst-case shipped settings code bound: ' + upper);
+  assert.ok(upper <= 8192, 'worst-case shipped settings code bound: ' + upper);
   // A decimal slot whose longest text is not an endpoint encodes and round-trips.
   contract.controls.push({ key: 'decimalProbe', side: 'shared', type: 'number', bounds: [-100, 100], step: 0.1 });
   contract.slots.push({ slot: 999, setting: 'decimalProbe', side: 'shared', type: 'number' });

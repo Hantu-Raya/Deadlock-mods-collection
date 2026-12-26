@@ -49,11 +49,17 @@ const STRUCTURE = [
       ['statusScaleBarrage', S], ['statusScalePulseGrenade', S], ['statusScaleArcticBeam', S]], []],
   ]],
   ['Units', [
-    ['', [['objectiveEnabled', EA], ['objectiveHpTextMode', S], ['objectiveHpPositionEnabled', S], ['objectiveHpOffsetX', S], ['objectiveHpOffsetY', S], ['objectiveHpTilt', S], ['objectivePositionX', S], ['objectivePositionY', S], ['neutralEnabled', S], ['neutralColor', S], ['neutralHpTextMode', S], ['neutralHpPositionEnabled', S], ['neutralHpOffsetX', S], ['neutralHpOffsetY', S], ['neutralHpTilt', S], ['neutralPositionX', S], ['neutralPositionY', S]], []],
+    ['Camps and objectives', [['objectiveEnabled', EA], ['objectiveHpTextMode', S], ['objectiveHpPositionEnabled', S], ['objectiveHpOffsetX', S], ['objectiveHpOffsetY', S], ['objectiveHpTilt', S], ['objectivePositionX', S], ['objectivePositionY', S], ['neutralEnabled', S], ['neutralColor', S], ['neutralColorMode', S], ['neutralColorMid', S], ['neutralColorLow', S], ['neutralHpTextMode', S], ['neutralHpPositionEnabled', S], ['neutralHpOffsetX', S], ['neutralHpOffsetY', S], ['neutralHpTilt', S], ['neutralPositionX', S], ['neutralPositionY', S]], []],
+    ['Camp types', [['smallCampOwn', S], ['smallCampHigh', S], ['smallCampMid', S], ['smallCampLow', S], ['smallCampLineOpacity', S], ['mediumCampOwn', S], ['mediumCampHigh', S], ['mediumCampMid', S], ['mediumCampLow', S], ['mediumCampLineOpacity', S], ['largeCampOwn', S], ['largeCampHigh', S], ['largeCampMid', S], ['largeCampLow', S], ['largeCampLineOpacity', S]], []],
+    ['Guardians', [['guardianOwn', EA], ['guardianHigh', EA], ['guardianMid', EA], ['guardianLow', EA], ['guardianLineOpacity', EA]], []],
+    ['Walkers', [['walkerOwn', EA], ['walkerHigh', EA], ['walkerMid', EA], ['walkerLow', EA], ['walkerLineOpacity', EA]], []],
+    ['Base guardians', [['baseGuardianOwn', EA], ['baseGuardianHigh', EA], ['baseGuardianMid', EA], ['baseGuardianLow', EA], ['baseGuardianLineOpacity', EA]], []],
+    ['Shrines', [['shrineOwn', EA], ['shrineHigh', EA], ['shrineMid', EA], ['shrineLow', EA], ['shrineLineOpacity', EA]], []],
+    ['Patrons', [['patronOwn', EA], ['patronHigh', EA], ['patronMid', EA], ['patronLow', EA], ['patronLineOpacity', EA]], []],
   ]],
 ];
 // Ungrouped rows form the page's lead card: its sub-nav shows the lead name and its id says General.
-const LEAD = { Bar: 'General', 'HP Text': 'Number and font', Name: 'Name and color' };
+const LEAD = { Bar: 'General', 'HP Text': 'Number and font', Name: 'Name and color', Units: 'Camps and objectives' };
 const rowId = (key, side) => 'HPColors' + pascal(key) + (side === 'shared' ? '' : pascal(side)) + 'Row';
 // The generator renders each fold as enemy column, ally column, then shared column.
 function foldRows(entries) {

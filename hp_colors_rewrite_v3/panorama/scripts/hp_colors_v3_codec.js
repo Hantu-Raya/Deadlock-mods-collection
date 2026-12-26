@@ -5,7 +5,7 @@
   var ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   // Record limits: the one owner. storage and the menu read $.HPColorsV3Codec.RECORD at call time.
   var RECORD = Object.freeze({
-    maxChars: 192000, settingsCodeChars: 4096, bundleCodeChars: 32768, maxPresets: 128, nameMax: 48,
+    maxChars: 192000, settingsCodeChars: 8192, bundleCodeChars: 32768, maxPresets: 128, nameMax: 48,
     slotRange: Object.freeze([1, 4]), tierRange: Object.freeze([1, 3]),
     reservedPresetId: "baked_default", compactFromVersion: 6
   });

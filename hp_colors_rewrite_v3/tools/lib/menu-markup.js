@@ -2,7 +2,7 @@
 // Shared pieces of the generated ESC menu: page table, icons, small markup snippets, text helpers and the
 // id/line writer every menu part emits through.
 // `lead` names a page's ungrouped rows in the sub-nav and card head, so no sub-header repeats the page title.
-// A page with a single group (Units) has no sub-header at all: no sub-nav entry and no card title.
+// A page with a single group has no sub-header at all: no sub-nav entry and no card title.
 // Ticket 36: NEW is the first tab, like the game's Settings NEW section, but the menu opens on START.
 // hasRows: the schema may put rows on the page; newsTarget: a NEW item may open it with an explicit `page`;
 // placeholder: the empty-page label (only pages that normally list settings show one).
@@ -17,7 +17,7 @@ const PAGES = [
   { name: 'Indicators', title: 'INDICATORS', hasRows: true, newsTarget: true, placeholder: EMPTY_PAGE, description: 'Health lines, kill marker, stamina, low HP pulse and the CRITICAL, ASSASSINATE and UNKILLABLE labels.' },
   // Ticket 37: icons attached to the bar moved off INDICATORS so neither page lists more than seven groups.
   { name: 'Icons', title: 'ICONS', hasRows: true, newsTarget: true, placeholder: EMPTY_PAGE, description: 'Level and ultimate badges, pickup icons and timers, and the rejuvenator icon.' },
-  { name: 'Units', title: 'UNITS', hasRows: true, newsTarget: true, placeholder: EMPTY_PAGE, description: 'Bars for NPCs, neutrals and objectives.' },
+  { name: 'Units', title: 'UNITS', lead: 'Camps and objectives', hasRows: true, newsTarget: true, placeholder: EMPTY_PAGE, description: 'Bars of neutral camps and objectives, together or each type on its own.' },
   // 2026-10-28: the game's full-screen color blindness view. Not settings: the switches send game commands
   // (2026-10-29: the choice is saved and sent again after a restart).
   { name: 'Colorblind', title: 'COLORBLIND', hasRows: false, newsTarget: true, description: 'See the whole screen as red-, green- or blue-weak color blindness does. Turn on more than one to mix them. Your choice is saved and comes back after a restart.' },

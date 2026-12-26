@@ -40,6 +40,10 @@
     objective: { title: "OBJECTIVE", classes: ["building", "CLASS_DESTROYABLE_BUILDING", "boss_tier1"], maxHp: 4000,
       css: "HPC3PreviewKindObjective", names: { enemy: "", ally: "" } }
   };
+  // The unit type the sample shows: the one whose settings were edited last. Keys are the renderer's unitTypes.
+  var UNIT_TITLES = { smallCamp: "SMALL CAMP", mediumCamp: "MEDIUM CAMP", largeCamp: "LARGE CAMP", guardian: "GUARDIAN", walker: "WALKER",
+    baseGuardian: "BASE GUARDIAN", shrine: "SHRINE", patron: "PATRON" };
+  var UNIT_SETTINGS = ["Own", "High", "Mid", "Low", "LineOpacity"];
   var SEQUENCE = [90, 72, 45, 20, 8, 28, 52, 78, 100];
   var STEP_SECONDS = 0.45;
   var SETTLE_SECONDS = 0.1;
@@ -83,6 +87,7 @@
   var view = { showBounds: false };
   var available = false, isOpen = false, retired = false, syncing = false;
   var page = "Bar", unitKind = "neutral", kind = "hero", side = "enemy";
+  var unitSample = { neutral: "mediumCamp", objective: "guardian" };
   // Session-only sample team: enemy Sapphire, ally Amber, restored on side change; never saved, coded or undone.
   var SIDE_TEAMS = { enemy: "team2", ally: "team1" }, team = SIDE_TEAMS.enemy;
   var hp = 75, shown = 75, from = 75, playing = false, playIndex = 0, feedback = "", layersShown = false;
@@ -192,9 +197,27 @@
     // The engine's citadel_unit_status_show_critical_state defaults true on the descendant root.
     setClass(parts.canvas, "ShowCriticalState", true);
   }
+  function kindClasses() {
+    if (kind === "hero") return KINDS.hero.classes;
+    var type = $.HPColorsV3Renderer.unitTypes[kind].filter(function (entry) { return entry[0] === unitSample[kind]; })[0];
+    return type[1].concat(kind === "neutral" ? ["team_neutral"] : []);
+  }
+  // The type whose settings differ between two settings objects, as [kind, type], or null.
+  function editedUnit(before, after) {
+    var types = $.HPColorsV3Renderer.unitTypes, found = null;
+    Object.keys(types || {}).forEach(function (name) {
+      types[name].forEach(function (entry) {
+        UNIT_SETTINGS.forEach(function (suffix) {
+          var key = entry[0] + suffix;
+          if (name === "neutral" ? before.shared[key] !== after.shared[key] : before.side[side][key] !== after.side[side][key]) found = [name, entry[0]];
+        });
+      });
+    });
+    return found;
+  }
   // The carrier-class list for painter.paint; pure data, no panel calls.
   function classes() {
-    var list = KINDS[kind].classes.concat([side === "enemy" ? "enemy" : "friend", team,
+    var list = kindClasses().concat([side === "enemy" ? "enemy" : "friend", team,
       side === "enemy" ? "ShowHealthValue" : "ShowAllyHealthValue"]);
     list.push("ShowCriticalState");
     if (isCritical()) list.push("health_critical");
@@ -378,7 +401,7 @@
     setClass(ui.kindNeutral, "fill", unitKind === "neutral");
     setText(parts.name, KINDS[kind].names[side]);
     writeTicks();
-    setText(ui.title, KINDS[kind].title + (kind === "neutral" ? "" : " · " + (side === "enemy" ? "ENEMY" : "ALLY")));
+    setText(ui.title, (kind === "hero" ? KINDS.hero.title : UNIT_TITLES[unitSample[kind]]) + (kind === "neutral" ? "" : " · " + (side === "enemy" ? "ENEMY" : "ALLY")));
   }
 
   // ---- Play, edit-shake and layout debounce have independent slots and stale-callback guards.
@@ -545,7 +568,12 @@
         if (settings && next && shared && shared.statusScales) shared.statusScales.forEach(function (entry) {
           if (settings.shared[entry.key] !== next.shared[entry.key]) sampleFx = entry.key;
         });
+        var unit = settings && next && page === "Units" ? editedUnit(settings, next) : null;
         settings = next;
+        if (unit && (unitKind !== unit[0] || unitSample[unit[0]] !== unit[1])) {
+          unitKind = unit[0]; unitSample[unitKind] = unit[1]; kind = kindFor(page);
+          if (available && !retired) writeChrome();
+        }
         if (!settings || !settings.shared.damageShakeEnabled) cancelShake();
         if (nextView && typeof nextView === "object") view = { showBounds: nextView.showBounds === true };
         if (available && isOpen && !retired) paint();

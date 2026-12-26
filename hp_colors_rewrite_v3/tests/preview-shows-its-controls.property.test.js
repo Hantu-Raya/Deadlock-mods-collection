@@ -11,7 +11,7 @@ const { computed } = require('./style-cascade');
 const STEPS = [90, 72, 45, 20, 8, 28, 52, 78, 100], STEP_MS = 450, INNER_WIDTH = 69;
 const SIDE_TEAM = { enemy: 'team2', ally: 'team1' };
 const MAX_HP = { hero: 1000, neutral: 600, objective: 4000 };
-const TITLE = { hero: 'HERO', neutral: 'NEUTRAL CAMP', objective: 'OBJECTIVE' };
+const TITLE = { hero: 'HERO', neutral: 'MEDIUM CAMP', objective: 'GUARDIAN' };
 const PAGES = ['Bar', 'HPText', 'Name', 'Indicators', 'Units'];
 // Rows whose values reach the preview: colours, text, stamina (every shape), style, shake and the master switch.
 const EDITED = ['barStyle', 'barColorEnabled', 'barColorMode', 'barColorLow', 'barColorMid', 'barColorHigh', 'nameColorEnabled', 'nameColor',

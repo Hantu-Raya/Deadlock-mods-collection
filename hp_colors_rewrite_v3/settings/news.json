@@ -1,4 +1,8 @@
 [
+  { "id": "unit-types", "release": "3.8.0", "date": "2026-12-26", "badge": "New", "title": "Colors per camp and building",
+    "description": "Small, medium and large camps, guardians, walkers, base guardians, shrines and patrons can each have their own colors and line opacity.",
+    "targets": [{ "key": "smallCampOwn" }, { "key": "mediumCampOwn" }, { "key": "largeCampOwn" }, { "key": "neutralColorMode" },
+      { "key": "guardianOwn", "side": "enemy" }, { "key": "walkerOwn", "side": "enemy" }, { "key": "baseGuardianOwn", "side": "enemy" }, { "key": "shrineOwn", "side": "enemy" }, { "key": "patronOwn", "side": "enemy" }] },
   { "id": "whole-hp-position", "release": "3.8.0", "date": "2026-12-26", "badge": "New", "title": "Move the whole health bar",
     "description": "Move a hero's bar, name, HP number and icons together. Find the two sliders under Bar, Size and position.",
     "targets": [{ "key": "hpPositionX" }, { "key": "hpPositionY" }] },

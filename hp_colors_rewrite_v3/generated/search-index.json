@@ -1998,6 +1998,33 @@
     "text": "neutral fill color choose a fixed healthbar color for neutral camps while their customization is on.  neutral camp fill color hex shared"
   },
   {
+    "key": "neutralColorMode",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "",
+    "id": "HPColorsNeutralColorModeRow",
+    "text": "neutral color mode one color keeps the neutral fill color at any health. fixed colors and health gradient change it at the low and high health thresholds.  one color fixed colors health gradient neutral camp color mode gradient health shared"
+  },
+  {
+    "key": "neutralColorMid",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "",
+    "id": "HPColorsNeutralColorMidRow",
+    "text": "neutral middle health color choose the neutral camp color at middle health.  neutral camp color middle hex shared"
+  },
+  {
+    "key": "neutralColorLow",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "",
+    "id": "HPColorsNeutralColorLowRow",
+    "text": "neutral low health color choose the neutral camp color at low health.  neutral camp color low hex shared"
+  },
+  {
     "key": "neutralHpTextMode",
     "side": "shared",
     "page": "Units",
@@ -2059,5 +2086,590 @@
     "group": "",
     "id": "HPColorsNeutralPositionYRow",
     "text": "whole hp vertical position move a neutral camp's whole hp up or down. parts pushed far from the bar's spot are cut off, except in the window edition.  position move whole shared"
+  },
+  {
+    "key": "smallCampOwn",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsSmallCampOwnRow",
+    "text": "small camps: own colors give small camps their own colors and line opacity. off follows the settings for all camps. camp types neutral camp small own colors shared"
+  },
+  {
+    "key": "smallCampHigh",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsSmallCampHighRow",
+    "text": "small camps: high health color choose the color of small camps at high health, or at any health with one color. camp types neutral camp small high color hex shared"
+  },
+  {
+    "key": "smallCampMid",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsSmallCampMidRow",
+    "text": "small camps: middle health color choose the color of small camps at middle health. camp types neutral camp small middle color hex shared"
+  },
+  {
+    "key": "smallCampLow",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsSmallCampLowRow",
+    "text": "small camps: low health color choose the color of small camps at low health. camp types neutral camp small low color hex shared"
+  },
+  {
+    "key": "smallCampLineOpacity",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsSmallCampLineOpacityRow",
+    "text": "small camps: line opacity make the health marks on small camps more or less transparent. camp types neutral camp small lines marks opacity shared"
+  },
+  {
+    "key": "mediumCampOwn",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsMediumCampOwnRow",
+    "text": "medium camps: own colors give medium camps their own colors and line opacity. off follows the settings for all camps. camp types neutral camp medium own colors shared"
+  },
+  {
+    "key": "mediumCampHigh",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsMediumCampHighRow",
+    "text": "medium camps: high health color choose the color of medium camps at high health, or at any health with one color. camp types neutral camp medium high color hex shared"
+  },
+  {
+    "key": "mediumCampMid",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsMediumCampMidRow",
+    "text": "medium camps: middle health color choose the color of medium camps at middle health. camp types neutral camp medium middle color hex shared"
+  },
+  {
+    "key": "mediumCampLow",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsMediumCampLowRow",
+    "text": "medium camps: low health color choose the color of medium camps at low health. camp types neutral camp medium low color hex shared"
+  },
+  {
+    "key": "mediumCampLineOpacity",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsMediumCampLineOpacityRow",
+    "text": "medium camps: line opacity make the health marks on medium camps more or less transparent. camp types neutral camp medium lines marks opacity shared"
+  },
+  {
+    "key": "largeCampOwn",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsLargeCampOwnRow",
+    "text": "large camps: own colors give large camps their own colors and line opacity. off follows the settings for all camps. camp types neutral camp large own colors shared"
+  },
+  {
+    "key": "largeCampHigh",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsLargeCampHighRow",
+    "text": "large camps: high health color choose the color of large camps at high health, or at any health with one color. camp types neutral camp large high color hex shared"
+  },
+  {
+    "key": "largeCampMid",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsLargeCampMidRow",
+    "text": "large camps: middle health color choose the color of large camps at middle health. camp types neutral camp large middle color hex shared"
+  },
+  {
+    "key": "largeCampLow",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsLargeCampLowRow",
+    "text": "large camps: low health color choose the color of large camps at low health. camp types neutral camp large low color hex shared"
+  },
+  {
+    "key": "largeCampLineOpacity",
+    "side": "shared",
+    "page": "Units",
+    "level": "basic",
+    "group": "Camp types",
+    "id": "HPColorsLargeCampLineOpacityRow",
+    "text": "large camps: line opacity make the health marks on large camps more or less transparent. camp types neutral camp large lines marks opacity shared"
+  },
+  {
+    "key": "guardianOwn",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Guardians",
+    "id": "HPColorsGuardianOwnEnemyRow",
+    "text": "own colors give guardians their own colors and line opacity. off follows the settings for all objectives. guardians objective building guardian own colors enemy"
+  },
+  {
+    "key": "guardianHigh",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Guardians",
+    "id": "HPColorsGuardianHighEnemyRow",
+    "text": "high health color choose the color of guardians at high health. guardians objective building guardian high color hex enemy"
+  },
+  {
+    "key": "guardianMid",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Guardians",
+    "id": "HPColorsGuardianMidEnemyRow",
+    "text": "middle health color choose the color of guardians at middle health. guardians objective building guardian middle color hex enemy"
+  },
+  {
+    "key": "guardianLow",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Guardians",
+    "id": "HPColorsGuardianLowEnemyRow",
+    "text": "low health color choose the color of guardians at low health. guardians objective building guardian low color hex enemy"
+  },
+  {
+    "key": "guardianLineOpacity",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Guardians",
+    "id": "HPColorsGuardianLineOpacityEnemyRow",
+    "text": "line opacity make the health marks on guardians more or less transparent. guardians objective building guardian lines marks opacity enemy"
+  },
+  {
+    "key": "guardianOwn",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Guardians",
+    "id": "HPColorsGuardianOwnAllyRow",
+    "text": "own colors give guardians their own colors and line opacity. off follows the settings for all objectives. guardians objective building guardian own colors ally"
+  },
+  {
+    "key": "guardianHigh",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Guardians",
+    "id": "HPColorsGuardianHighAllyRow",
+    "text": "high health color choose the color of guardians at high health. guardians objective building guardian high color hex ally"
+  },
+  {
+    "key": "guardianMid",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Guardians",
+    "id": "HPColorsGuardianMidAllyRow",
+    "text": "middle health color choose the color of guardians at middle health. guardians objective building guardian middle color hex ally"
+  },
+  {
+    "key": "guardianLow",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Guardians",
+    "id": "HPColorsGuardianLowAllyRow",
+    "text": "low health color choose the color of guardians at low health. guardians objective building guardian low color hex ally"
+  },
+  {
+    "key": "guardianLineOpacity",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Guardians",
+    "id": "HPColorsGuardianLineOpacityAllyRow",
+    "text": "line opacity make the health marks on guardians more or less transparent. guardians objective building guardian lines marks opacity ally"
+  },
+  {
+    "key": "walkerOwn",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Walkers",
+    "id": "HPColorsWalkerOwnEnemyRow",
+    "text": "own colors give walkers their own colors and line opacity. off follows the settings for all objectives. walkers objective building walker own colors enemy"
+  },
+  {
+    "key": "walkerHigh",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Walkers",
+    "id": "HPColorsWalkerHighEnemyRow",
+    "text": "high health color choose the color of walkers at high health. walkers objective building walker high color hex enemy"
+  },
+  {
+    "key": "walkerMid",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Walkers",
+    "id": "HPColorsWalkerMidEnemyRow",
+    "text": "middle health color choose the color of walkers at middle health. walkers objective building walker middle color hex enemy"
+  },
+  {
+    "key": "walkerLow",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Walkers",
+    "id": "HPColorsWalkerLowEnemyRow",
+    "text": "low health color choose the color of walkers at low health. walkers objective building walker low color hex enemy"
+  },
+  {
+    "key": "walkerLineOpacity",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Walkers",
+    "id": "HPColorsWalkerLineOpacityEnemyRow",
+    "text": "line opacity make the health marks on walkers more or less transparent. walkers objective building walker lines marks opacity enemy"
+  },
+  {
+    "key": "walkerOwn",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Walkers",
+    "id": "HPColorsWalkerOwnAllyRow",
+    "text": "own colors give walkers their own colors and line opacity. off follows the settings for all objectives. walkers objective building walker own colors ally"
+  },
+  {
+    "key": "walkerHigh",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Walkers",
+    "id": "HPColorsWalkerHighAllyRow",
+    "text": "high health color choose the color of walkers at high health. walkers objective building walker high color hex ally"
+  },
+  {
+    "key": "walkerMid",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Walkers",
+    "id": "HPColorsWalkerMidAllyRow",
+    "text": "middle health color choose the color of walkers at middle health. walkers objective building walker middle color hex ally"
+  },
+  {
+    "key": "walkerLow",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Walkers",
+    "id": "HPColorsWalkerLowAllyRow",
+    "text": "low health color choose the color of walkers at low health. walkers objective building walker low color hex ally"
+  },
+  {
+    "key": "walkerLineOpacity",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Walkers",
+    "id": "HPColorsWalkerLineOpacityAllyRow",
+    "text": "line opacity make the health marks on walkers more or less transparent. walkers objective building walker lines marks opacity ally"
+  },
+  {
+    "key": "baseGuardianOwn",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Base guardians",
+    "id": "HPColorsBaseGuardianOwnEnemyRow",
+    "text": "own colors give base guardians their own colors and line opacity. off follows the settings for all objectives. base guardians objective building base guardian own colors enemy"
+  },
+  {
+    "key": "baseGuardianHigh",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Base guardians",
+    "id": "HPColorsBaseGuardianHighEnemyRow",
+    "text": "high health color choose the color of base guardians at high health. base guardians objective building base guardian high color hex enemy"
+  },
+  {
+    "key": "baseGuardianMid",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Base guardians",
+    "id": "HPColorsBaseGuardianMidEnemyRow",
+    "text": "middle health color choose the color of base guardians at middle health. base guardians objective building base guardian middle color hex enemy"
+  },
+  {
+    "key": "baseGuardianLow",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Base guardians",
+    "id": "HPColorsBaseGuardianLowEnemyRow",
+    "text": "low health color choose the color of base guardians at low health. base guardians objective building base guardian low color hex enemy"
+  },
+  {
+    "key": "baseGuardianLineOpacity",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Base guardians",
+    "id": "HPColorsBaseGuardianLineOpacityEnemyRow",
+    "text": "line opacity make the health marks on base guardians more or less transparent. base guardians objective building base guardian lines marks opacity enemy"
+  },
+  {
+    "key": "baseGuardianOwn",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Base guardians",
+    "id": "HPColorsBaseGuardianOwnAllyRow",
+    "text": "own colors give base guardians their own colors and line opacity. off follows the settings for all objectives. base guardians objective building base guardian own colors ally"
+  },
+  {
+    "key": "baseGuardianHigh",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Base guardians",
+    "id": "HPColorsBaseGuardianHighAllyRow",
+    "text": "high health color choose the color of base guardians at high health. base guardians objective building base guardian high color hex ally"
+  },
+  {
+    "key": "baseGuardianMid",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Base guardians",
+    "id": "HPColorsBaseGuardianMidAllyRow",
+    "text": "middle health color choose the color of base guardians at middle health. base guardians objective building base guardian middle color hex ally"
+  },
+  {
+    "key": "baseGuardianLow",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Base guardians",
+    "id": "HPColorsBaseGuardianLowAllyRow",
+    "text": "low health color choose the color of base guardians at low health. base guardians objective building base guardian low color hex ally"
+  },
+  {
+    "key": "baseGuardianLineOpacity",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Base guardians",
+    "id": "HPColorsBaseGuardianLineOpacityAllyRow",
+    "text": "line opacity make the health marks on base guardians more or less transparent. base guardians objective building base guardian lines marks opacity ally"
+  },
+  {
+    "key": "shrineOwn",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Shrines",
+    "id": "HPColorsShrineOwnEnemyRow",
+    "text": "own colors give shrines their own colors and line opacity. off follows the settings for all objectives. shrines objective building shrine own colors enemy"
+  },
+  {
+    "key": "shrineHigh",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Shrines",
+    "id": "HPColorsShrineHighEnemyRow",
+    "text": "high health color choose the color of shrines at high health. shrines objective building shrine high color hex enemy"
+  },
+  {
+    "key": "shrineMid",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Shrines",
+    "id": "HPColorsShrineMidEnemyRow",
+    "text": "middle health color choose the color of shrines at middle health. shrines objective building shrine middle color hex enemy"
+  },
+  {
+    "key": "shrineLow",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Shrines",
+    "id": "HPColorsShrineLowEnemyRow",
+    "text": "low health color choose the color of shrines at low health. shrines objective building shrine low color hex enemy"
+  },
+  {
+    "key": "shrineLineOpacity",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Shrines",
+    "id": "HPColorsShrineLineOpacityEnemyRow",
+    "text": "line opacity make the health marks on shrines more or less transparent. shrines objective building shrine lines marks opacity enemy"
+  },
+  {
+    "key": "shrineOwn",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Shrines",
+    "id": "HPColorsShrineOwnAllyRow",
+    "text": "own colors give shrines their own colors and line opacity. off follows the settings for all objectives. shrines objective building shrine own colors ally"
+  },
+  {
+    "key": "shrineHigh",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Shrines",
+    "id": "HPColorsShrineHighAllyRow",
+    "text": "high health color choose the color of shrines at high health. shrines objective building shrine high color hex ally"
+  },
+  {
+    "key": "shrineMid",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Shrines",
+    "id": "HPColorsShrineMidAllyRow",
+    "text": "middle health color choose the color of shrines at middle health. shrines objective building shrine middle color hex ally"
+  },
+  {
+    "key": "shrineLow",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Shrines",
+    "id": "HPColorsShrineLowAllyRow",
+    "text": "low health color choose the color of shrines at low health. shrines objective building shrine low color hex ally"
+  },
+  {
+    "key": "shrineLineOpacity",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Shrines",
+    "id": "HPColorsShrineLineOpacityAllyRow",
+    "text": "line opacity make the health marks on shrines more or less transparent. shrines objective building shrine lines marks opacity ally"
+  },
+  {
+    "key": "patronOwn",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Patrons",
+    "id": "HPColorsPatronOwnEnemyRow",
+    "text": "own colors give patrons their own colors and line opacity. off follows the settings for all objectives. patrons objective building patron own colors enemy"
+  },
+  {
+    "key": "patronHigh",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Patrons",
+    "id": "HPColorsPatronHighEnemyRow",
+    "text": "high health color choose the color of patrons at high health. patrons objective building patron high color hex enemy"
+  },
+  {
+    "key": "patronMid",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Patrons",
+    "id": "HPColorsPatronMidEnemyRow",
+    "text": "middle health color choose the color of patrons at middle health. patrons objective building patron middle color hex enemy"
+  },
+  {
+    "key": "patronLow",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Patrons",
+    "id": "HPColorsPatronLowEnemyRow",
+    "text": "low health color choose the color of patrons at low health. patrons objective building patron low color hex enemy"
+  },
+  {
+    "key": "patronLineOpacity",
+    "side": "enemy",
+    "page": "Units",
+    "level": "basic",
+    "group": "Patrons",
+    "id": "HPColorsPatronLineOpacityEnemyRow",
+    "text": "line opacity make the health marks on patrons more or less transparent. patrons objective building patron lines marks opacity enemy"
+  },
+  {
+    "key": "patronOwn",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Patrons",
+    "id": "HPColorsPatronOwnAllyRow",
+    "text": "own colors give patrons their own colors and line opacity. off follows the settings for all objectives. patrons objective building patron own colors ally"
+  },
+  {
+    "key": "patronHigh",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Patrons",
+    "id": "HPColorsPatronHighAllyRow",
+    "text": "high health color choose the color of patrons at high health. patrons objective building patron high color hex ally"
+  },
+  {
+    "key": "patronMid",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Patrons",
+    "id": "HPColorsPatronMidAllyRow",
+    "text": "middle health color choose the color of patrons at middle health. patrons objective building patron middle color hex ally"
+  },
+  {
+    "key": "patronLow",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Patrons",
+    "id": "HPColorsPatronLowAllyRow",
+    "text": "low health color choose the color of patrons at low health. patrons objective building patron low color hex ally"
+  },
+  {
+    "key": "patronLineOpacity",
+    "side": "ally",
+    "page": "Units",
+    "level": "basic",
+    "group": "Patrons",
+    "id": "HPColorsPatronLineOpacityAllyRow",
+    "text": "line opacity make the health marks on patrons more or less transparent. patrons objective building patron lines marks opacity ally"
   }
 ]

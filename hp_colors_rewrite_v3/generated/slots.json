@@ -1601,5 +1601,481 @@
     "setting": "neutralPositionY",
     "side": "shared",
     "type": "number"
+  },
+  {
+    "slot": 234,
+    "key": "neutralColorMode",
+    "setting": "neutralColorMode",
+    "side": "shared",
+    "type": "enum"
+  },
+  {
+    "slot": 235,
+    "key": "neutralColorMid",
+    "setting": "neutralColorMid",
+    "side": "shared",
+    "type": "color"
+  },
+  {
+    "slot": 236,
+    "key": "neutralColorLow",
+    "setting": "neutralColorLow",
+    "side": "shared",
+    "type": "color"
+  },
+  {
+    "slot": 237,
+    "key": "smallCampOwn",
+    "setting": "smallCampOwn",
+    "side": "shared",
+    "type": "boolean"
+  },
+  {
+    "slot": 238,
+    "key": "smallCampHigh",
+    "setting": "smallCampHigh",
+    "side": "shared",
+    "type": "color"
+  },
+  {
+    "slot": 239,
+    "key": "smallCampMid",
+    "setting": "smallCampMid",
+    "side": "shared",
+    "type": "color"
+  },
+  {
+    "slot": 240,
+    "key": "smallCampLow",
+    "setting": "smallCampLow",
+    "side": "shared",
+    "type": "color"
+  },
+  {
+    "slot": 241,
+    "key": "smallCampLineOpacity",
+    "setting": "smallCampLineOpacity",
+    "side": "shared",
+    "type": "number"
+  },
+  {
+    "slot": 242,
+    "key": "mediumCampOwn",
+    "setting": "mediumCampOwn",
+    "side": "shared",
+    "type": "boolean"
+  },
+  {
+    "slot": 243,
+    "key": "mediumCampHigh",
+    "setting": "mediumCampHigh",
+    "side": "shared",
+    "type": "color"
+  },
+  {
+    "slot": 244,
+    "key": "mediumCampMid",
+    "setting": "mediumCampMid",
+    "side": "shared",
+    "type": "color"
+  },
+  {
+    "slot": 245,
+    "key": "mediumCampLow",
+    "setting": "mediumCampLow",
+    "side": "shared",
+    "type": "color"
+  },
+  {
+    "slot": 246,
+    "key": "mediumCampLineOpacity",
+    "setting": "mediumCampLineOpacity",
+    "side": "shared",
+    "type": "number"
+  },
+  {
+    "slot": 247,
+    "key": "largeCampOwn",
+    "setting": "largeCampOwn",
+    "side": "shared",
+    "type": "boolean"
+  },
+  {
+    "slot": 248,
+    "key": "largeCampHigh",
+    "setting": "largeCampHigh",
+    "side": "shared",
+    "type": "color"
+  },
+  {
+    "slot": 249,
+    "key": "largeCampMid",
+    "setting": "largeCampMid",
+    "side": "shared",
+    "type": "color"
+  },
+  {
+    "slot": 250,
+    "key": "largeCampLow",
+    "setting": "largeCampLow",
+    "side": "shared",
+    "type": "color"
+  },
+  {
+    "slot": 251,
+    "key": "largeCampLineOpacity",
+    "setting": "largeCampLineOpacity",
+    "side": "shared",
+    "type": "number"
+  },
+  {
+    "slot": 252,
+    "key": "enemyGuardianOwn",
+    "setting": "guardianOwn",
+    "side": "enemy",
+    "type": "boolean"
+  },
+  {
+    "slot": 253,
+    "key": "allyGuardianOwn",
+    "setting": "guardianOwn",
+    "side": "ally",
+    "type": "boolean"
+  },
+  {
+    "slot": 254,
+    "key": "enemyGuardianHigh",
+    "setting": "guardianHigh",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 255,
+    "key": "allyGuardianHigh",
+    "setting": "guardianHigh",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 256,
+    "key": "enemyGuardianMid",
+    "setting": "guardianMid",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 257,
+    "key": "allyGuardianMid",
+    "setting": "guardianMid",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 258,
+    "key": "enemyGuardianLow",
+    "setting": "guardianLow",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 259,
+    "key": "allyGuardianLow",
+    "setting": "guardianLow",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 260,
+    "key": "enemyGuardianLineOpacity",
+    "setting": "guardianLineOpacity",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 261,
+    "key": "allyGuardianLineOpacity",
+    "setting": "guardianLineOpacity",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 262,
+    "key": "enemyWalkerOwn",
+    "setting": "walkerOwn",
+    "side": "enemy",
+    "type": "boolean"
+  },
+  {
+    "slot": 263,
+    "key": "allyWalkerOwn",
+    "setting": "walkerOwn",
+    "side": "ally",
+    "type": "boolean"
+  },
+  {
+    "slot": 264,
+    "key": "enemyWalkerHigh",
+    "setting": "walkerHigh",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 265,
+    "key": "allyWalkerHigh",
+    "setting": "walkerHigh",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 266,
+    "key": "enemyWalkerMid",
+    "setting": "walkerMid",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 267,
+    "key": "allyWalkerMid",
+    "setting": "walkerMid",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 268,
+    "key": "enemyWalkerLow",
+    "setting": "walkerLow",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 269,
+    "key": "allyWalkerLow",
+    "setting": "walkerLow",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 270,
+    "key": "enemyWalkerLineOpacity",
+    "setting": "walkerLineOpacity",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 271,
+    "key": "allyWalkerLineOpacity",
+    "setting": "walkerLineOpacity",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 272,
+    "key": "enemyBaseGuardianOwn",
+    "setting": "baseGuardianOwn",
+    "side": "enemy",
+    "type": "boolean"
+  },
+  {
+    "slot": 273,
+    "key": "allyBaseGuardianOwn",
+    "setting": "baseGuardianOwn",
+    "side": "ally",
+    "type": "boolean"
+  },
+  {
+    "slot": 274,
+    "key": "enemyBaseGuardianHigh",
+    "setting": "baseGuardianHigh",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 275,
+    "key": "allyBaseGuardianHigh",
+    "setting": "baseGuardianHigh",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 276,
+    "key": "enemyBaseGuardianMid",
+    "setting": "baseGuardianMid",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 277,
+    "key": "allyBaseGuardianMid",
+    "setting": "baseGuardianMid",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 278,
+    "key": "enemyBaseGuardianLow",
+    "setting": "baseGuardianLow",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 279,
+    "key": "allyBaseGuardianLow",
+    "setting": "baseGuardianLow",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 280,
+    "key": "enemyBaseGuardianLineOpacity",
+    "setting": "baseGuardianLineOpacity",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 281,
+    "key": "allyBaseGuardianLineOpacity",
+    "setting": "baseGuardianLineOpacity",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 282,
+    "key": "enemyShrineOwn",
+    "setting": "shrineOwn",
+    "side": "enemy",
+    "type": "boolean"
+  },
+  {
+    "slot": 283,
+    "key": "allyShrineOwn",
+    "setting": "shrineOwn",
+    "side": "ally",
+    "type": "boolean"
+  },
+  {
+    "slot": 284,
+    "key": "enemyShrineHigh",
+    "setting": "shrineHigh",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 285,
+    "key": "allyShrineHigh",
+    "setting": "shrineHigh",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 286,
+    "key": "enemyShrineMid",
+    "setting": "shrineMid",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 287,
+    "key": "allyShrineMid",
+    "setting": "shrineMid",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 288,
+    "key": "enemyShrineLow",
+    "setting": "shrineLow",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 289,
+    "key": "allyShrineLow",
+    "setting": "shrineLow",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 290,
+    "key": "enemyShrineLineOpacity",
+    "setting": "shrineLineOpacity",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 291,
+    "key": "allyShrineLineOpacity",
+    "setting": "shrineLineOpacity",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 292,
+    "key": "enemyPatronOwn",
+    "setting": "patronOwn",
+    "side": "enemy",
+    "type": "boolean"
+  },
+  {
+    "slot": 293,
+    "key": "allyPatronOwn",
+    "setting": "patronOwn",
+    "side": "ally",
+    "type": "boolean"
+  },
+  {
+    "slot": 294,
+    "key": "enemyPatronHigh",
+    "setting": "patronHigh",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 295,
+    "key": "allyPatronHigh",
+    "setting": "patronHigh",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 296,
+    "key": "enemyPatronMid",
+    "setting": "patronMid",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 297,
+    "key": "allyPatronMid",
+    "setting": "patronMid",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 298,
+    "key": "enemyPatronLow",
+    "setting": "patronLow",
+    "side": "enemy",
+    "type": "color"
+  },
+  {
+    "slot": 299,
+    "key": "allyPatronLow",
+    "setting": "patronLow",
+    "side": "ally",
+    "type": "color"
+  },
+  {
+    "slot": 300,
+    "key": "enemyPatronLineOpacity",
+    "setting": "patronLineOpacity",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 301,
+    "key": "allyPatronLineOpacity",
+    "setting": "patronLineOpacity",
+    "side": "ally",
+    "type": "number"
   }
 ]

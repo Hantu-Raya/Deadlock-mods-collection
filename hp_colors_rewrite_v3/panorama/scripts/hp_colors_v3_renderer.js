@@ -660,6 +660,16 @@
   // Boss kinds: objectives plus the midboss. A player carrying one is never owned (classify).
   var bossClasses = objectiveClasses.concat(["midboss"]);
   var neutralClasses = ["team_neutral", "neutral_weak", "neutral_normal", "neutral_strong", "neutral_vault"];
+  // Settings prefix of a unit type and its carrier classes; the first match wins, so a boss that is also a building
+  // keeps its own type. neutral_vault has no HP bar in the game and belongs to no type.
+  var UNIT_TYPES = { neutral: [["smallCamp", ["neutral_weak"]], ["mediumCamp", ["neutral_normal"]], ["largeCamp", ["neutral_strong"]]],
+    objective: [["guardian", ["boss_tier1"]], ["walker", ["boss_tier2"]], ["patron", ["boss_tier3"]], ["baseGuardian", ["boss_barracks", "barracks"]],
+      ["shrine", ["building", "CLASS_DESTROYABLE_BUILDING"]]] };
+  function unitType(kindName, anyOf) {
+    var types = UNIT_TYPES[kindName];
+    for (var i = 0; i < types.length; i++) if (anyOf(types[i][1])) return types[i][0];
+    return "";
+  }
   var stockClasses = ["health_critical", "ShowCriticalState"];
   var allClasses = playerClasses.concat(objectiveClasses, npcClasses, neutralClasses, ["enemy", "friend", "LocalPlayer", "team1", "team2", "spectating"], stockClasses);
   var fonts = { default: "Retail Demo, Noto Sans, sans-serif", oracle: "VALVEOracle, Reaver, sans-serif", pulp: "VALVEPulp, Noto Sans, sans-serif" };
@@ -1061,10 +1071,11 @@
     eligible = eligible && !(team1 && team2);
     var flags = {};
     if (enabled && eligible && criticalOutline(config, side)) stockClasses.forEach(function (name) { flags[name] = anyOf([name]); });
-    var base = [unitKind, boss, neutral, enemy, friend, !!local, team1, team2, spectating, eligible].join("|");
+    var unit = unitKind === "player" || !eligible ? "" : unitType(neutral ? "neutral" : "objective", anyOf);
+    var base = [unitKind, boss, neutral, enemy, friend, !!local, team1, team2, spectating, eligible, unit].join("|");
     return { signature: base + "|" + JSON.stringify(flags), base: base, flags: flags,
       enemy: enemy, friend: friend, spectating: spectating,
-      kind: unitKind, side: side, team: team,
+      kind: unitKind, side: side, team: team, unit: unit,
       eligible: eligible };
   }
   function classify() {
@@ -1317,8 +1328,8 @@
     var same = cache.stamina === container && next.icons.length === cache.staminaIcons.length &&
       next.icons.every(function (panel, i) { return panel === cache.staminaIcons[i] && next.pips[i] === cache.staminaPips[i]; });
     if (!same) cache.staminaGate = "";
-    // A new pip tree or turning low stamina on keeps no old states; the next shown update reads them all.
-    if (low && same && cache.staminaLowOn) next.empty = cache.staminaEmpty;
+    // A new pip tree, or low stamina just turned on, reads every state at once, so its first paint has the right color.
+    if (low) next.empty = same && cache.staminaLowOn ? cache.staminaEmpty : pipEmpties(next.pips);
     cache.staminaLowOn = low; cache.staminaChecked = Date.now(); cache.staminaStale = false;
     if (!same || next.empty.some(function (value, i) { return value !== cache.staminaEmpty[i]; })) keepStamina(container, next);
   }
@@ -1575,7 +1586,7 @@
     var fill = fraction(input.fill, input.innerWidth);
     var excluded = Math.max(0, Math.min(1, Math.max(layerRight(input.shield, input.innerWidth), layerRight(input.armor, input.innerWidth))) - fill);
     var health = fill / Math.max(fill, 1 - excluded);
-    return Object.freeze({ signature: signature, eligible: carrier.eligible, kind: carrier.kind, side: carrier.side, team: carrier.team,
+    return Object.freeze({ signature: signature, eligible: carrier.eligible, kind: carrier.kind, side: carrier.side, team: carrier.team, unit: carrier.unit || "",
       flags: carrier.flags, enemy: carrier.enemy, friend: carrier.friend, spectating: carrier.spectating,
       geometry: input.geometry, row: input.row, level: input.level, stamina: input.stamina, pickups: input.pickups, effects: input.effects,
       ultimateAngle: input.ultimateAngle, bounty: input.bounty === undefined ? null : input.bounty,
@@ -1609,12 +1620,23 @@
     return team === "team1" ? config.shared.teamAmberColor : team === "team2" ? config.shared.teamSapphireColor : "";
   }
   function bands(input, config, side, prefix, highColor) {
+    return healthBand(input, config, side[prefix + "Mode"] === "fixed", side[prefix + "Low"], side[prefix + "Mid"], highColor || side[prefix + "High"]);
+  }
+  function healthBand(input, config, fixed, lowColor, midColor, highColor) {
     var percent = Math.floor(input.fraction * 100), low = config.shared.lowThreshold, high = config.shared.highThreshold;
-    var lowColor = side[prefix + "Low"], midColor = side[prefix + "Mid"];
-    highColor = highColor || side[prefix + "High"];
-    return percent <= low ? lowColor : side[prefix + "Mode"] === "fixed" ? percent <= high ? midColor : highColor
+    return percent <= low ? lowColor : fixed ? percent <= high ? midColor : highColor
       : percent <= high ? mix(lowColor, midColor, (percent - low) / Math.max(1, high - low))
         : mix(midColor, highColor, (percent - high) / Math.max(1, 100 - high));
+  }
+  // The settings of a camp's or building's own type, or null while it follows all camps / all objectives.
+  function ownUnit(input, config, side) {
+    var from = input.side === "neutral" ? config.shared : side;
+    return input.unit && from[input.unit + "Own"] ? { high: from[input.unit + "High"], mid: from[input.unit + "Mid"], low: from[input.unit + "Low"],
+      lines: from[input.unit + "LineOpacity"] } : null;
+  }
+  function neutralFill(input, config, own) {
+    var shared = config.shared, mode = shared.neutralColorMode, high = own ? own.high : shared.neutralColor;
+    return mode === "single" ? high : healthBand(input, config, mode === "fixed", own ? own.low : shared.neutralColorLow, own ? own.mid : shared.neutralColorMid, high);
   }
   function outlineColor(input) {
     return input.enemy && input.flags.health_critical && input.flags.ShowCriticalState ? "#2F0404"
@@ -1652,7 +1674,9 @@
     var tx = side.barOffsetX, ty = side.barOffsetY + barHeight / 2 * (1 - sy);
     var framed = !!drawn && drawn.framed;
     var highColor = side.barColorTeamHigh && teamColor(config, input.team) || side.barColorHigh;
-    var color = bands(input, config, side, "barColor", highColor);
+    var own = player ? null : ownUnit(input, config, side);
+    var color = neutral ? neutralFill(input, config, own) : own ? healthBand(input, config, side.barColorMode === "fixed", own.low, own.mid, own.high)
+      : bands(input, config, side, "barColor", highColor);
     // BAR STYLE V2 (value "original") restores the stock masks through one root class; OLD draws 100-HP boxes once the
     // line total is known (128 boxes cover the 50-line maximum).
     var style = player ? config.shared.barStyle : "none", old = style === "old", total = old && input.old ? input.old.total : 0;
@@ -1713,7 +1737,7 @@
     };
     var parents = player ? { status: "motion", name: "motion" } : {};
     if (colorsEnabled) {
-      styles.fill = { washColor: neutral ? config.shared.neutralColor : color };
+      styles.fill = { washColor: color };
       // Neutral bars show only the bar and damage delta (it follows the enemy side); healing and shields stay stock.
       styles.delta = { washColor: side.barDeltaColor };
       if (!neutral) {
@@ -1737,6 +1761,7 @@
       if (side.lineOpacity !== DEFAULT_LINE_OPACITY) styles.lines = { opacity: String(side.lineOpacity / 100) };
       if (side.lineColorEnabled) styles.lineWash = { washColor: side.lineColor };
     }
+    if (own && own.lines !== DEFAULT_LINE_OPACITY && !input.spectating) styles.lines = { opacity: String(own.lines / 100) };
     var markerGate = player && side.barColorEnabled && side.barVisible && !pulseHidden && side.killMarkerEnabled;
     var markerWanted = markerGate && !pipCount && g.inner.width > 0;
     classes.root.HPColorsV3KillMarker = !!markerWanted;
@@ -2781,7 +2806,7 @@
     };
   }
   // Inclusion exports only. The separate world_boot include starts the world loop.
-  $.HPColorsV3Renderer = { facts: facts, plan: plan, start: start, stop: teardown, status: status, createPainter: createPainter,
+  $.HPColorsV3Renderer = { unitTypes: UNIT_TYPES, facts: facts, plan: plan, start: start, stop: teardown, status: status, createPainter: createPainter,
     onMessage: function (fn) { return $.HPColorsV3Bridge ? $.HPColorsV3Bridge.subscribe(fn) : function () {}; },
     onState: function (fn) {
       stateHooks.push(fn);

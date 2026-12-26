@@ -4,9 +4,11 @@ Player-facing notes, newest first. The version is `settings/record.json` `releas
 
 ## Next release (in development)
 
-Test builds: 3.8.0-beta.1 to 3.8.0-beta.4 (2026-12-26, window edition, also for QOLLOCK). Beta 2: icons, HP text and labels get equally far from the bar wherever the bar is, in a larger drawn area; the menu preview zooms out for moved parts. Beta 3: the preview only zooms, about the hero; in beta 2 it also slid, which hid part of a move. Beta 4: far-apart parts stay sharp (each is drawn on its own piece of the HP canvas) and no longer hold each other back; the window costs the graphics card less; an enemy bar stays in place when it grows at critical health.
+Test builds: 3.8.0-beta.1 to 3.8.0-beta.5 (2026-12-26, window edition, also for QOLLOCK). Beta 2: icons, HP text and labels get equally far from the bar wherever the bar is, in a larger drawn area; the menu preview zooms out for moved parts. Beta 3: the preview only zooms, about the hero; in beta 2 it also slid, which hid part of a move. Beta 4: far-apart parts stay sharp (each is drawn on its own piece of the HP canvas) and no longer hold each other back; the window costs the graphics card less; an enemy bar stays in place when it grows at critical health.
 
+- **Added:** colors and line opacity per camp size (small, medium, large) and per building type (guardian, walker, base guardian, shrine, patron; enemy and ally apart), each behind *Own colors* on the Units page, and *Neutral color mode* with middle and low colors (slots 234-301, record v25). Not checked in the game yet. See [ticket 54](issues/54-colors-per-unit-type.md).
 - **Added:** *Whole HP horizontal position* and *Whole HP vertical position* (Bar, Size and position; slots 226-229, record v24) move a hero's whole HP. Parts pushed past the HP canvas are cut, except in the separate window edition (DX11 and Vulkan). Camps and objectives have the same two settings on the Units page (slots 230-233). See [ticket 53](issues/53-canvas-window-and-whole-hp-position.md).
+- Fixed: turning on the custom stamina color showed a low bar in its normal color for up to 0.2 seconds.
 - Fixed: the health lines and the ends of a wide or tall health bar are sharp instead of blurred.
 - Fixed: OLD bars are as wide as V1 bars, so the first box no longer starts under the ultimate icon, and the level and ultimate icons sit at the middle of the boxes for any number of rows.
 - Fixed: a custom HP number spot on an objective or camp no longer drops the number when it leaves the game's small unit box.

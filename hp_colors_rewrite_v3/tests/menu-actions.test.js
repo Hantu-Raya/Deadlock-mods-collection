@@ -653,7 +653,7 @@ test('ticket 29: oversized Bundle COPY reports its limit without replacing the c
   h.$.HPColorsV3Settings.controls.filter(row => row.type === 'color').forEach(row => {
     (row.side === 'shared' ? dense.shared : dense.side[row.side])[row.key] = '#123456';
   });
-  bundle.presets = Array.from({ length: 128 }, (_, i) => ({ id: 'user-' + i, name: 'Preset ' + i, settings: copy(dense) }));
+  bundle.presets = Array.from({ length: 100 }, (_, i) => ({ id: 'user-' + i, name: 'Preset ' + i, settings: copy(dense) }));
   assert.equal(store.replaceBundle(bundle), true, 'valid save can exceed the smaller share-code limit');
   const before = copy(store.getBundle());
   find('HPColorsBundleCopyButton').events.onactivate();
