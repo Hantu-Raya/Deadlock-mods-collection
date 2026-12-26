@@ -6,7 +6,7 @@
 
 **Project:** normal v3; the settings also reach QOLLOCK and ShowRank.
 
-**Status:** checked in the game on 2026-12-27 (DX11, lab copy); patron settings removed in beta 6, see Live findings.
+**Status:** checked in the game on 2026-12-27 (DX11, lab copy); patron settings removed in beta 6, see Live findings. Beta 6 checked on DX11 and Vulkan, with and without QOLLOCK.
 
 ## Decisions
 
