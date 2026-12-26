@@ -143,7 +143,7 @@ test('new-setting: a side-aware addition takes two slots, enemy first, with per-
   assert.equal(row.group, anchor.group, '--group defaults to the --after row\'s card');
   assert.equal(record.recordVersion, version + 1);
   assert.deepEqual(record.slotAdditions.at(-1), { version: version + 1, slots: [slot, slot + 1] });
-  assert.deepEqual(news[0], { id: 'hp-text-test-gap', release: record.release, date: '2026-11-13', badge: 'New', title: 'Test gap',
+  assert.deepEqual(news[0], { id: 'hp-text-test-gap', release: record.release.split('-')[0], date: '2026-11-13', badge: 'New', title: 'Test gap',
     description: 'A temp-copy test item.', targets: [{ key: 'hpTextTestGap' }] });
   assert.ok(read(v3, 'news.json').endsWith(before.slice(2)), 'older items keep their hand-wrapped layout');
   const slots = JSON.parse(fs.readFileSync(path.join(v3, 'generated/slots.json'), 'utf8'));

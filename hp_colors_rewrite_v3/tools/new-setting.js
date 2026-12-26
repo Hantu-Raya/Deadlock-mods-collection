@@ -265,7 +265,7 @@ function plan(opts, root) {
     if (news.some(item => item.id === id)) throw new Error('news id ' + id + ' already exists; pass --news-id');
     const date = opts.date || localDate();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('--date must be YYYY-MM-DD');
-    newsItem = { id, release: record.release, date, badge: 'New', title, description, targets: [{ key: row.key }] };
+    newsItem = { id, release: record.release.split('-')[0], date, badge: 'New', title, description, targets: [{ key: row.key }] };
     // Newest first; the item uses the file's three-line layout (head, description, targets).
     const head = ['id', 'release', 'date', 'badge', 'title'].map(key => JSON.stringify(key) + ': ' + JSON.stringify(newsItem[key])).join(', ');
     const block = '  { ' + head + ',\n    "description": ' + JSON.stringify(description) + ',\n    "targets": ' + inline(newsItem.targets) + ' }' + (news.length ? ',' : '');
@@ -391,17 +391,17 @@ function checklist(result, root, lanes) {
     if (pinned && pinned[1] !== result.release) add(newsTest, index + 1, 'release pin ' + pinned[1] + ' -> ' + result.release);
   });
   if (newsTest && result.newsItem) {
-    const lines = read(newsTest), variable = 'v' + result.release.replace(/\./g, '');
+    const lines = read(newsTest), shipped = result.release.split('-')[0], variable = 'v' + shipped.replace(/\./g, '');
     const declared = lines.findIndex(text => new RegExp('const\\s+' + variable + '\\s*=\\s*\\[').test(text));
     if (declared >= 0) add(newsTest, declared + 1, 'release list ' + variable + ': add \'' + result.newsItem.id + '\' first (news.json is newest first)');
     else {
       const title = lines.findIndex(text => /news\.json holds the/.test(text));
       const order = lines.findIndex(text => /assert\.deepEqual\(news\.map\(item => item\.id\)/.test(text));
       const release = lines.findIndex(text => /assert\.equal\(item\.release,/.test(text));
-      if (title >= 0) add(newsTest, title + 1, 'new release ' + result.release + ': name it in the test title');
+      if (title >= 0) add(newsTest, title + 1, 'new release ' + shipped + ': name it in the test title');
       if (title >= 0) add(newsTest, title + 2, 'declare const ' + variable + " = ['" + result.newsItem.id + "'];");
       if (order >= 0) add(newsTest, order + 1, 'prepend ...' + variable + ' to the id order');
-      if (release >= 0) add(newsTest, release + 1, 'map ' + variable + ' ids to release ' + result.release);
+      if (release >= 0) add(newsTest, release + 1, 'map ' + variable + ' ids to release ' + shipped);
     }
   }
   const perf = named('audit-performance.test.js');

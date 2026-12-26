@@ -408,7 +408,7 @@ const FIELDS = [
   ['Bar', () => 'HPColorsSearchField', 'wid'],
 ];
 property('an update notice never opens over a focused text field and nothing typed is committed by it', 500, 6, rng => {
-  const newer = RELEASE.replace(/^\d+/, major => String(Number(major) + 1));
+  const newer = RELEASE.split('-')[0].replace(/^\d+/, major => String(Number(major) + 1));
   const s = session(profile(), { latest: { status: 200, body: { hpv3: newer }, delaySec: rng.pick([0.1, 1, 3]) } });
   s.showMenu();
   const [page, field, partial] = rng.pick(FIELDS), id = field();

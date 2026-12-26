@@ -9,7 +9,7 @@ const { sidesOf, flatKey, slotOf } = require('./schema');
 const { readJson } = require('./output');
 
 function validateRelease(metadata) {
-  if (!metadata || typeof metadata.release !== 'string' || !/^\d+\.\d+\.\d+$/.test(metadata.release))
+  if (!metadata || typeof metadata.release !== 'string' || !/^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(metadata.release))
     throw new Error('record.json: Invalid release version: ' + JSON.stringify(metadata && metadata.release));
 }
 

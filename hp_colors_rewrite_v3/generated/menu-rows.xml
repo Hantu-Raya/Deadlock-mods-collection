@@ -54,6 +54,7 @@
 						<Button id="HPColorsSubNavBarSizeAndPositionButton" class="HPC3SubNavButton">
 							<Panel class="HPC3SubBrush" hittest="false" />
 							<Label class="HPC3SubNavLabel" text="Size and position" hittest="false" />
+							<Image class="HPC3SubNavNew" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="14px" textureheight="14px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
 							<Image class="HPC3ChangedStar" src="s2r://panorama/images/icons/icon_star_white.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
 						</Button>
 						<Button id="HPColorsSubNavBarOutlineButton" class="HPC3SubNavButton">
@@ -239,6 +240,36 @@
 								<Button id="HPColorsNewClearAllButton" class="SecondaryButton light HPC3ActionButton"><Label text="CLEAR ALL" hittest="false" /></Button>
 							</Panel>
 							<Panel id="HPColorsNewList" class="HPC3NewList">
+								<Panel id="HPColorsNewItemWholeHpPosition" class="HPC3NewItem">
+									<Button id="HPColorsNewItemWholeHpPositionButton" class="HPC3NewOpen">
+										<Panel class="HPC3NewItemBg" hittest="false" />
+										<Image class="HPC3NewIcon" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
+										<Panel class="HPC3NewInfo" hittest="false">
+											<Label class="HPC3NewTitle" text="Move the whole health bar" hittest="false" />
+											<Label class="HPC3NewDescription" text="Move a hero's bar, name, HP number and icons together. Find the two sliders under Bar, Size and position." hittest="false" />
+										</Panel>
+										<Panel class="HPC3NewMeta" hittest="false">
+											<Label class="HPC3NewBadge" text="NEW" hittest="false" />
+											<Label class="HPC3NewVersion" text="v3.8.0" hittest="false" />
+										</Panel>
+									</Button>
+									<Button id="HPColorsNewItemWholeHpPositionDismissButton" class="HPC3NewDismiss" tooltip="DISMISS"><Image src="s2r://panorama/images/control_icons/24px/x_close.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
+								</Panel>
+								<Panel id="HPColorsNewItemUnitHpPosition" class="HPC3NewItem">
+									<Button id="HPColorsNewItemUnitHpPositionButton" class="HPC3NewOpen">
+										<Panel class="HPC3NewItemBg" hittest="false" />
+										<Image class="HPC3NewIcon" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
+										<Panel class="HPC3NewInfo" hittest="false">
+											<Label class="HPC3NewTitle" text="Move camp and objective health bars" hittest="false" />
+											<Label class="HPC3NewDescription" text="Camps and objectives have the same two position sliders. Find them on the Units page." hittest="false" />
+										</Panel>
+										<Panel class="HPC3NewMeta" hittest="false">
+											<Label class="HPC3NewBadge" text="NEW" hittest="false" />
+											<Label class="HPC3NewVersion" text="v3.8.0" hittest="false" />
+										</Panel>
+									</Button>
+									<Button id="HPColorsNewItemUnitHpPositionDismissButton" class="HPC3NewDismiss" tooltip="DISMISS"><Image src="s2r://panorama/images/control_icons/24px/x_close.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
+								</Panel>
 								<Panel id="HPColorsNewItemStatusEffectSizes" class="HPC3NewItem">
 									<Button id="HPColorsNewItemStatusEffectSizesButton" class="HPC3NewOpen">
 										<Panel class="HPC3NewItemBg" hittest="false" />
@@ -1145,6 +1176,8 @@
 												<Panel id="HPColorsHpPositionXEnemyRow" class="HPC3Row HPC3TypeNumber">
 													<Panel class="HPC3RowBg" hittest="false" />
 													<Panel class="HPC3RowRule" hittest="false" />
+													<Panel class="HPC3RowNewFlash" hittest="false" />
+													<Image class="HPC3NewMark" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="14px" textureheight="14px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
 													<Label class="HPC3RowTitle" text="Whole HP horizontal position" hittest="false" />
 													<Panel class="HPC3RowControls HPC3ControlsNumber">
 														<Panel class="HPC3SliderGroup">
@@ -1161,6 +1194,8 @@
 												<Panel id="HPColorsHpPositionYEnemyRow" class="HPC3Row HPC3TypeNumber">
 													<Panel class="HPC3RowBg" hittest="false" />
 													<Panel class="HPC3RowRule" hittest="false" />
+													<Panel class="HPC3RowNewFlash" hittest="false" />
+													<Image class="HPC3NewMark" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="14px" textureheight="14px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
 													<Label class="HPC3RowTitle" text="Whole HP vertical position" hittest="false" />
 													<Panel class="HPC3RowControls HPC3ControlsNumber">
 														<Panel class="HPC3SliderGroup">
@@ -1225,6 +1260,8 @@
 												<Panel id="HPColorsHpPositionXAllyRow" class="HPC3Row HPC3TypeNumber">
 													<Panel class="HPC3RowBg" hittest="false" />
 													<Panel class="HPC3RowRule" hittest="false" />
+													<Panel class="HPC3RowNewFlash" hittest="false" />
+													<Image class="HPC3NewMark" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="14px" textureheight="14px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
 													<Label class="HPC3RowTitle" text="Whole HP horizontal position" hittest="false" />
 													<Panel class="HPC3RowControls HPC3ControlsNumber">
 														<Panel class="HPC3SliderGroup">
@@ -1241,6 +1278,8 @@
 												<Panel id="HPColorsHpPositionYAllyRow" class="HPC3Row HPC3TypeNumber">
 													<Panel class="HPC3RowBg" hittest="false" />
 													<Panel class="HPC3RowRule" hittest="false" />
+													<Panel class="HPC3RowNewFlash" hittest="false" />
+													<Image class="HPC3NewMark" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="14px" textureheight="14px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
 													<Label class="HPC3RowTitle" text="Whole HP vertical position" hittest="false" />
 													<Panel class="HPC3RowControls HPC3ControlsNumber">
 														<Panel class="HPC3SliderGroup">
@@ -4658,6 +4697,8 @@
 											<Panel id="HPColorsObjectivePositionXRow" class="HPC3Row HPC3TypeNumber">
 												<Panel class="HPC3RowBg" hittest="false" />
 												<Panel class="HPC3RowRule" hittest="false" />
+												<Panel class="HPC3RowNewFlash" hittest="false" />
+												<Image class="HPC3NewMark" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="14px" textureheight="14px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
 												<Label class="HPC3RowTitle" text="Whole HP horizontal position" hittest="false" />
 												<Panel class="HPC3RowControls HPC3ControlsNumber">
 													<Panel class="HPC3SliderGroup">
@@ -4789,6 +4830,8 @@
 											<Panel id="HPColorsNeutralPositionXRow" class="HPC3Row HPC3TypeNumber">
 												<Panel class="HPC3RowBg" hittest="false" />
 												<Panel class="HPC3RowRule" hittest="false" />
+												<Panel class="HPC3RowNewFlash" hittest="false" />
+												<Image class="HPC3NewMark" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="14px" textureheight="14px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
 												<Label class="HPC3RowTitle" text="Whole HP horizontal position" hittest="false" />
 												<Panel class="HPC3RowControls HPC3ControlsNumber">
 													<Panel class="HPC3SliderGroup">
@@ -5081,7 +5124,7 @@
 							<Button id="HPColorsPreviewCreditsButton" class="SecondaryButton light HPC3CreditsButton"><Label text="CREDITS" hittest="false" /></Button>
 							<Button id="HPColorsPreviewFeedbackButton" class="SecondaryButton light HPC3CreditsButton"><Label text="FEEDBACK" hittest="false" /></Button>
 							<Button id="HPColorsPreviewDonateButton" class="SecondaryButton light HPC3CreditsButton"><Label text="DONATE" hittest="false" /></Button>
-							<Label id="HPColorsPreviewVersion" class="HPC3PreviewVersion" text="v3.7.4" hittest="false" />
+							<Label id="HPColorsPreviewVersion" class="HPC3PreviewVersion" text="v3.8.0-beta.1" hittest="false" />
 						</Panel>
 						<CitadelHTMLPanel id="HPColorsSupporterStrip" class="HPC3SupporterStrip" hittest="false" hittestchildren="false" acceptsfocus="false" />
 					</Panel>

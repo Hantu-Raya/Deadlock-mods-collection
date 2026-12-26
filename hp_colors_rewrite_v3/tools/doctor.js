@@ -184,8 +184,9 @@ function toolCheck(ctx, id, toolName, candidates) {
 }
 
 function compareVersions(a, b) {
-  const pa = String(a).split('.').map(n => Number.parseInt(n, 10) || 0);
-  const pb = String(b).split('.').map(n => Number.parseInt(n, 10) || 0);
+  // A beta counts as its release: news items name the release.
+  const pa = String(a).split('-')[0].split('.').map(n => Number.parseInt(n, 10) || 0);
+  const pb = String(b).split('-')[0].split('.').map(n => Number.parseInt(n, 10) || 0);
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
     const d = (pa[i] || 0) - (pb[i] || 0);
     if (d) return Math.sign(d);

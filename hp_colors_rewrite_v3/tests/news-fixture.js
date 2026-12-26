@@ -20,7 +20,8 @@ const pageOf = item => item.page || schema.find(entry => entry.key === item.targ
 const itemId = item => 'HPColorsNewItem' + pascal(item.id);
 
 function menu(options = {}) {
-  const b = loadLayout('hud_escape_menu.xml', { harnessOptions: { now: options.now === undefined ? dateOf(news[0]) : options.now } });
+  // An item leaves the NEW tab 30 days after its date: by default a day on which every item still shows.
+  const b = loadLayout('hud_escape_menu.xml', { harnessOptions: { now: options.now === undefined ? Math.min(...news.map(dateOf)) : options.now } });
   if (options.missing) b.harness.contextPanel.FindChildTraverse(options.missing).valid = false;
   b.includeScripts();
   const h = b.harness; let api, hydrated = options.hydrated !== false;

@@ -1,4 +1,10 @@
 [
+  { "id": "whole-hp-position", "release": "3.8.0", "date": "2026-12-26", "badge": "New", "title": "Move the whole health bar",
+    "description": "Move a hero's bar, name, HP number and icons together. Find the two sliders under Bar, Size and position.",
+    "targets": [{ "key": "hpPositionX" }, { "key": "hpPositionY" }] },
+  { "id": "unit-hp-position", "release": "3.8.0", "date": "2026-12-26", "badge": "New", "title": "Move camp and objective health bars",
+    "description": "Camps and objectives have the same two position sliders. Find them on the Units page.",
+    "targets": [{ "key": "neutralPositionX" }, { "key": "objectivePositionX" }] },
   { "id": "status-effect-sizes", "release": "3.7.0", "date": "2026-11-13", "badge": "New", "title": "Bigger status effect icons",
     "description": "Enlarge single status effects above health bars, such as Haze's Fixation stacks. Find the sliders under Icons, Status effect sizes.",
     "targets": [{ "key": "statusScaleFixation" }] },

@@ -1666,10 +1666,11 @@
     return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
   }
   function isNewerRelease(latest, current) {
-    var a = releaseParts(latest), b = releaseParts(current);
+    // A beta (3.8.0-beta.1) is older than its own release; only releases are announced.
+    var beta = /^(.*)-beta\.\d{1,4}$/.exec(String(current)), a = releaseParts(latest), b = releaseParts(beta ? beta[1] : current);
     if (!a || !b) return false;
     for (var i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
-    return false;
+    return !!beta;
   }
   function updateLater(seconds, step) {
     if (updateJob) $.CancelScheduled(updateJob);

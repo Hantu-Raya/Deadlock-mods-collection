@@ -11,15 +11,16 @@ const { root, news, record, schema, pascal, copy, dateOf, targetRows, pageOf, it
 
 const DAY = 24 * 60 * 60 * 1000;
 
-test('ticket 36: news.json holds the 3.7.0, 3.6.0, 3.5.0, 3.4.0, 3.3.0 and 3.2.0 items, each with a target row or page', () => {
-  assert.equal(record.release, '3.7.4', 'the one release pin; 3.7.1 to 3.7.4 are fix releases (game 6871, 6889, 6905 and 6942, QOLLOCK 4.1.0, 4.1.1 and its 10 and 22 December hotfixes) with no news item, so the newest news group is 3.7.0');
+test('ticket 36: news.json holds the 3.8.0, 3.7.0, 3.6.0, 3.5.0, 3.4.0, 3.3.0 and 3.2.0 items, each with a target row or page', () => {
+  assert.equal(record.release, '3.8.0-beta.1', 'the one release pin; a beta shows the news of its release, and the fix releases 3.7.1 to 3.7.4 have none');
+  const v380 = ['whole-hp-position', 'unit-hp-position'];
   const v370 = ['status-effect-sizes', 'hp-percent'];
   const v360 = ['kill-bounty', 'deferred-damage-color', 'status-effects'];
   const v350 = ['neutral-hp-number', 'colorblind-saved'];
   const v340 = ['colorblind-view', 'greyed-settings', 'feedback-window', 'ultimate-badge', 'neutral-camp-bars'];
-  assert.deepEqual(news.map(item => item.id), [...v370, ...v360, ...v350, ...v340, 'team-name', 'team-colors', 'team-hp-number', 'team-stamina', 'low-stamina', 'ally-stamina', 'preview-team', 'old-shield-bar', 'icons-tab']);
+  assert.deepEqual(news.map(item => item.id), [...v380, ...v370, ...v360, ...v350, ...v340, 'team-name', 'team-colors', 'team-hp-number', 'team-stamina', 'low-stamina', 'ally-stamina', 'preview-team', 'old-shield-bar', 'icons-tab']);
   for (const item of news) {
-    assert.equal(item.release, v370.includes(item.id) ? '3.7.0' : v360.includes(item.id) ? '3.6.0' : v350.includes(item.id) ? '3.5.0' : v340.includes(item.id) ? '3.4.0' : item.id === 'team-name' ? '3.3.0' : '3.2.0');
+    assert.equal(item.release, v380.includes(item.id) ? '3.8.0' : v370.includes(item.id) ? '3.7.0' : v360.includes(item.id) ? '3.6.0' : v350.includes(item.id) ? '3.5.0' : v340.includes(item.id) ? '3.4.0' : item.id === 'team-name' ? '3.3.0' : '3.2.0');
     assert.ok(['New', 'Updated'].includes(item.badge), item.id);
     assert.ok(item.targets.length || item.page, item.id + ' needs a target');
   }

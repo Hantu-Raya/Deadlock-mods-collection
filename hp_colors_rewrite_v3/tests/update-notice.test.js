@@ -5,6 +5,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { profile, launch } = require('./storage-fixture');
+const { loadLayout } = require('./boot-layout');
 const RELEASE = require('../settings/record.json').release;
 
 function open(options = {}) {
@@ -15,8 +16,10 @@ function open(options = {}) {
   const shown = () => find('HPColorsUpdateDialog').BHasClass('Open');
   return { f, h, find, release, shown, toggle: () => h.$.HPColorsMenuToggle(), lv: () => f.page.requests.filter(r => r.o === 'lv') };
 }
-const bump = (release, part) => release.split('.').map((n, i) => i === part ? Number(n) + 1 : i > part ? 0 : Number(n)).join('.');
-const lower = release => { const p = release.split('.').map(Number); for (let i = 2; i >= 0; i--) if (p[i] > 0) { p[i]--; return p.join('.'); } return null; };
+// A beta is measured by its release.
+const BASE = RELEASE.split('-')[0];
+const bump = (release, part) => release.split('-')[0].split('.').map((n, i) => i === part ? Number(n) + 1 : i > part ? 0 : Number(n)).join('.');
+const lower = release => { const p = release.split('-')[0].split('.').map(Number); for (let i = 2; i >= 0; i--) if (p[i] > 0) { p[i]--; return p.join('.'); } return null; };
 const manifest = (body, extra = {}) => ({ latest: { status: 200, body, delaySec: 0.1, ...extra } });
 const NORMAL_URL = 'https://gamebanana.com/mods/download/603113#FileInfo_1852662';
 const QOLLOCK_URL = 'https://gamebanana.com/mods/download/603113#FileInfo_1852663';
@@ -51,6 +54,17 @@ test('a newer release shows the update notice once per session after the menu se
   assert.equal(m.shown(), false, 'shown once per session for that version');
   assert.equal(JSON.stringify(m.f.settings()), before);
   assert.equal(m.f.page.writes, writes, 'the check never writes storage');
+});
+
+test('a beta hears of its own release and of later ones, never of a beta or an older release', () => {
+  const as = release => ({ boot: () => loadLayout('hud_escape_menu.xml', { transformScript: (file, source) => /settings\.js$/.test(file) ? source.replaceAll('"' + RELEASE + '"', '"' + release + '"') : source }) });
+  for (const [mine, latest, notice] of [['3.8.0-beta.1', '3.8.0', true], ['3.8.0-beta.1', '3.8.1', true], ['3.8.0-beta.1', '3.7.4', false],
+    ['3.8.0-beta.1', '3.8.0-beta.2', false], ['3.8.0', '3.8.0', false], ['3.8.0', '3.8.0-beta.1', false], ['3.8.0', '3.8.1', true]]) {
+    const f = launch(profile(), { ...manifest({ hpv3: latest }), ...as(mine) }); f.run(2000);
+    assert.equal(f.harness.$.HPColorsV3Settings.release, mine);
+    f.harness.$.HPColorsMenuToggle(); f.run(3000);
+    assert.equal(f.harness.contextPanel.FindChildTraverse('HPColorsUpdateDialog').BHasClass('Open'), notice, mine + ' hears of ' + latest);
+  }
 });
 
 test('equal, older, malformed, missing and failed manifests stay silent', () => {
