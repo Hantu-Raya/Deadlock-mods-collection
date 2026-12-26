@@ -404,8 +404,8 @@
   function placeGroups(groups, s, turn, pulse) {
     var across = STOCK_CANVAS_WIDTH / REGION_GRID, down = USABLE_HEIGHT / REGION_GRID, cos = Math.sqrt(1 - turn * turn);
     var room = groups.map(function (group) {               // left, top, right, bottom
-      var gap = pulse && group.parts.indexOf("effects") >= 0 ? ICON_PULSE : REGION_GAP;
-      return [gap, gap, gap, gap];
+      var icons = group.parts.indexOf("effects") >= 0, side = icons && pulse === "around" ? ICON_PULSE : REGION_GAP;
+      return [side, icons && pulse ? ICON_PULSE : REGION_GAP, side, side];
     });
     for (var round = 0; round < 6; round++) {
       var total = 0, regions = groups.map(function (group, i) {
@@ -443,8 +443,11 @@
     var bar = boxes.filter(function (box) { return box.parts[0] === "bar" && box.x1 - box.x0 + 2 * REGION_GAP > STOCK_CANVAS_WIDTH; });
     var boxOf = {};
     boxes.forEach(function (box) { boxOf[box.parts[0]] = box; });
-    // The status icons get room for their strongest pulse where the canvas has it, never at the cost of sharpness.
-    function placed(groups, s) { return placeGroups(groups, s, turn, true) || placeGroups(groups, s, turn, false); }
+    // The status icons get room for their strongest pulse where the canvas has it, never at the cost of sharpness. Above the
+    // row every icon needs it; at the sides only the first and last of six do, and below 20 px are free (.HideName).
+    function placed(groups, s) {
+      return placeGroups(groups, s, turn, "around") || placeGroups(groups, s, turn, "above") || placeGroups(groups, s, turn, "");
+    }
     var sets = groupings(boxes), apart = bar.length ? groupings(boxes, bar[0]) : [];
     for (var code = 0; code < most; code++) for (var count = 1; count <= Math.min(REGIONS_MOST, boxes.length); count++) {
       var s = 1 + code / SCALE_STEPS, regions = placed(sets[count], s) || apart[count] && placed(apart[count], s);

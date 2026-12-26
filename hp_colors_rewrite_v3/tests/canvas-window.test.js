@@ -995,6 +995,11 @@ test('window edition: status icons have 8 px for their strongest pulse where the
   settle(fx);
   const [x0, y0, x1, y1] = BOXES.status(fx);
   visible(fx).place([x0 - 7.4, y0 - 7.4, x1 + 7.4, y1 + 7.4], 'nurse leech pulse');
+  // A tight layout: at least above the icons, where each of them needs it.
+  const tight = bar({ settings: { 'enemy.barOffsetX': -200, ultOffsetX: -333.4 } });
+  settle(tight);
+  const row = BOXES.status(tight);
+  visible(tight).place([row[0], row[1] - 7.4, row[2], row[3]], 'nurse leech pulse above the row');
 });
 test('window edition: percent text has room for the five digits shown before the health is known', () => {
   const fx = bar({ settings: { 'enemy.hpTextFormat': 'percent', 'enemy.hpTextSize': 32, 'enemy.hpTextOffsetX': -334, 'enemy.hpTextOutline': 0, 'enemy.hpTextTilt': 0 } });
