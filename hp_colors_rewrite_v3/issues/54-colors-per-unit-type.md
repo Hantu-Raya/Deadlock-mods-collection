@@ -6,7 +6,7 @@
 
 **Project:** normal v3; the settings also reach QOLLOCK and ShowRank.
 
-**Status:** code and tests done; nothing checked in the game.
+**Status:** checked in the game on 2026-12-27 (DX11, lab copy); two decisions open, see Live findings.
 
 ## Decisions
 
@@ -19,6 +19,11 @@
 ## Acceptance
 
 - [x] Tests: `tests/unit-types.test.js`, codec v25 pins.
-- [ ] In game: every type gets its own color, above all base guardian against guardian and shrine, and the camp sizes.
-- [ ] In game: the neutral fill color applies at all (an open GameBanana report says it does not).
-- [ ] In game: which camp and building bars have health lines, so that line opacity shows.
+- [x] In game: every type with a floating bar gets its own color, base guardian apart from guardian and shrine, and the camp sizes. The patron has no floating bar.
+- [x] In game: the neutral fill color applies (the GameBanana report was not reproduced).
+- [x] In game: guardians, walkers, base guardians, shrines and large creatures have several lines, medium creatures one, small creatures none.
+
+## Live findings
+
+- **Patron:** its health is only in the bars at the top of the screen, in both phases. Its settings do nothing; proposal: remove them before release.
+- **Camp sizes:** the game marks each creature, not the camp. A large camp mixes large and medium creatures, some medium camps mix medium and small. Proposal: call the settings small, medium and large camp creatures.
