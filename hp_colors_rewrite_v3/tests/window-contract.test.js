@@ -40,8 +40,8 @@ test('changing any number of the contract alone is refused, by the shader and by
 
 test('a copy that drifts is named', t => {
   const root = copy(t);
-  for (const [file, from, to, says] of [['renderer', 'QUAD_LEFT = -300', 'QUAD_LEFT = -301', /QUAD_LEFT is -301/], ['renderer', 'MARKER_LINE = 209', 'MARKER_ROW = 209', /MARKER_LINE is undefined/],
-    ['world', 'margin: -210px 0px 0px -300px;', 'margin: -210px 0px 0px -299px;', /world\.css window frame margin/], ['menu', 'width: 800px;', 'width: 801px;', /menu\.css window frame width/]]) {
+  for (const [file, from, to, says] of [['renderer', 'QUAD_LEFT = -400', 'QUAD_LEFT = -401', /QUAD_LEFT is -401/], ['renderer', 'MARKER_LINE = 209', 'MARKER_ROW = 209', /MARKER_LINE is undefined/],
+    ['world', 'margin: -410px 0px 0px -400px;', 'margin: -410px 0px 0px -399px;', /world\.css window frame margin/], ['menu', '#HPColorsPreviewReadoutAnchor\n{\n\twidth: 1000px;', '#HPColorsPreviewReadoutAnchor\n{\n\twidth: 1001px;', /menu\.css window frame width/]]) {
     const target = path.join(root, FILES[file]), text = fs.readFileSync(target, 'utf8');
     assert.equal(text.split(from).length, 2, from);
     fs.writeFileSync(target, text.replace(from, to));

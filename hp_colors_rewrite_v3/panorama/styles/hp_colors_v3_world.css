@@ -1447,8 +1447,8 @@
 	ui-scale: 250%;
 }
 
-/* Window edition: every frame between the stage and a movable part spans the whole drawn quad (logical -300..500 by
-   -210..420) and pads back, so parts outside the stock canvas keep their coordinates and are drawn. The renderer's
+/* Window edition: every frame between the stage and a movable part spans the whole drawn quad (logical -400..600 by
+   -410..620) and pads back, so parts outside the stock canvas keep their coordinates and are drawn. The renderer's
    FRAME_PAD and menu.css's preview frames are its twins. */
 .WindowRoot.HPColorsV3Window #HPColorsV3Stage,
 .WindowRoot.HPColorsV3Window .HPColorsV3StatusLabelAnchor,
@@ -1461,16 +1461,16 @@
 .WindowRoot.HPColorsV3Core.HPColorsV3Window #HPColorsV3MotionFrame #InfoHealthContainer,
 .WindowRoot.HPColorsV3Core.HPColorsV3Window #HPColorsV3MotionFrame #UnitHealthbarsContainer
 {
-	width: 800px;
-	height: 630px;
+	width: 1000px;
+	height: 1030px;
 	horizontal-align: left;
 	vertical-align: top;
-	margin: -210px 0px 0px -300px;
-	padding: 210px 300px 210px 300px;
+	margin: -410px 0px 0px -400px;
+	padding: 410px 400px 410px 400px;
 }
 /* The bars are centred in their column, and a centred panel wider than a padded box starts at its left edge: no side
    padding. The quad's middle is the stock canvas's middle, so the bars stay in place. */
 .WindowRoot.HPColorsV3Core.HPColorsV3Window #HPColorsV3MotionFrame #UnitHealthbarsContainer
 {
-	padding: 210px 0px 210px 0px;
+	padding: 410px 0px 410px 0px;
 }

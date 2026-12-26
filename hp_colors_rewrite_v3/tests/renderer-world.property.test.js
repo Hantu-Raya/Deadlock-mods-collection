@@ -10,6 +10,7 @@ const { fixture, position } = require('./renderer-fixture');
 const { layOut } = require('./renderer-layout-model');
 const { enableCanvasWindow } = require('../tools/stage-scripts');
 const { replay, seeded, publisher, randomSettings, randomFacts, applyFacts, addClasses, engine, OBJECTIVES, BOSSES, NPCS, NEUTRALS } = require('./renderer-property');
+const { quad } = require('../settings/window.json'), PAD = [-quad.left, -quad.top]; // a window frame's padding
 
 const { net: world, menu, config, controls, publish, stock, change } = publisher();
 const OFTEN = ['barColorEnabled', 'barColorTeamHigh', 'barStyle', 'barVisible', 'pulseEnabled', 'pulseThreshold', 'pulseColorEnabled', 'pulseColorMode',
@@ -349,7 +350,6 @@ function samePlacement(got, want, note) {
     assert.ok(value.replace(NUMBER, '#') === other.replace(NUMBER, '#') && a.every((n, i) => Math.abs(n - b[i]) < 0.001), `${note}: ${at} ${value} -> ${other}`);
   }
 }
-const clampTo = (value, low, high) => Math.min(high, Math.max(low, value));
 
 for (const window of STAGED_WINDOW ? [true] : [false, true]) {
   test(`PROP bar size (${window ? 'window' : 'default'} edition): one paint places a sharp bar at the set size and spot, whatever size it had`, () => {
@@ -378,15 +378,14 @@ for (const window of STAGED_WINDOW ? [true] : [false, true]) {
         // Sharp: laid out at its size, never a stretched picture of the stock-sized bar.
         for (let panel = fx.inner; panel; panel = panel.GetParent()) assert.ok(!panel.style.preTransformScale2d, note + ': stretched ' + panel.id);
         layOut(fx);
-        const css = fx.stack.actualuiscale_x, framed = fx.root.BHasClass('HPColorsV3Window') ? [300, 210] : [0, 0];
+        const css = fx.stack.actualuiscale_x, framed = fx.root.BHasClass('HPColorsV3Window') ? PAD : [0, 0];
         const [tx, ty] = position(fx.primary.style.transform);
         const chain = [fx.primary, fx.stack, fx.info, fx.status];
         const left = chain.reduce((sum, panel) => sum + panel.actualxoffset, 0) / css - framed[0] + tx;
         const top = chain.reduce((sum, panel) => sum + panel.actualyoffset, 0) / css - framed[1] + ty;
         const width = fx.primary.actuallayoutwidth / css, height = fx.primary.actuallayoutheight / css;
-        // The window edition holds the whole bar inside x -187..387.
-        const half = (79 / 2 + (side.barOutlineEnabled ? side.barOutlineThickness : 0)) * barWidth / 79;
-        const x = window ? clampTo(barOffsetX, -187 + half - 106.5, 387 - half - 106.5) : barOffsetX;
+        // No edition holds a bar back: in the window edition even the widest one fits the drawn area at every offset.
+        const x = barOffsetX;
         for (const [got, want, what] of [[width, barWidth, 'width'], [height, barHeight, 'height'],
           [left + width / 2, 106.5 + x, 'centre x'], [top + height / 2, 74 + barOffsetY, 'centre y']]) {
           assert.ok(Math.abs(got - want) < 0.01, `${note}: ${what} ${got}, not ${want}`);

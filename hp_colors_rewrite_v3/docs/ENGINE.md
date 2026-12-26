@@ -141,7 +141,7 @@ These paths are inherited from v2, implemented and VM-tested against **pinned v3
 
 Proven with a prototype only (2026-12-25, builds 6959 and 6960; [research](../../docs/2026-12-19-panorama-custom-shader-research.md), "Movable window"); the shipped form in the renderer has no live check yet.
 
-- The private `hpv3_canvas` shader grows the world panel quad (logical -300..500 by -210..420) and reads the marker from the canvas; no valid marker gives the stock picture.
+- The private `hpv3_canvas` shader grows the world panel quad (logical -400..600 by -410..620) and reads the marker from the canvas; no valid marker gives the stock picture.
 - A child wholly outside its parent's box is not drawn, even with `overflow: noclip`. Every frame between the stage and a movable part therefore spans the whole quad. Live 2026-12-26, build 6965: `#UnitHealthbarsContainer` left at 200 x 210 made a 200-wide bar at -200/-210 and 200/210 disappear in every bar style while its badges and HP number stayed; a 316 bar at -200/-100 still touched the box and hid the fault. A centred child wider than its parent's padded content box starts at the content's left edge instead of overflowing both sides (a 316 bar moved 65 px right): give such a frame the width without the side padding.
 - Measured 2026-12-25 (lab pack): a panel's own margins and `translate3d` are applied in its parent's scale, its width, height and padding in its own `ui-scale`; a `rotateZ` in the same transform turns the translation.
 - Padded frames on a unit bar's stock `#UnitStatus` and `#InfoHealthContainer` moved and squashed the bar in game (2026-12-25, walker, guardian, shrine): never re-lay a stock unit bar.

@@ -9,10 +9,10 @@
         210
       ],
       "quad": {
-        "left": -300,
-        "top": -210,
-        "right": 500,
-        "bottom": 420
+        "left": -400,
+        "top": -410,
+        "right": 600,
+        "bottom": 620
       },
       "usableHeight": 206,
       "scaleSteps": 16,
@@ -25,8 +25,8 @@
       }
     },
     "quadGrowth": [
-      4.03,
-      3.02
+      5.04,
+      4.94
     ],
     "sharpFilterMaxTexels": 2.0,
     "shrink": true,
@@ -56,7 +56,7 @@
     {
       "path": "shaders/vfx/hpv3_canvas_pc_50_vs.vcs",
       "size": 26310,
-      "sha256": "8150f239f3eceb833c52662ad57a3573448ea2a6e5ca50ba17de50f2d3a7eb45"
+      "sha256": "1397e56469c2c0c8aaeb78f9d222f58a18e6b285af6b2154d9a14499843e1747"
     },
     {
       "path": "shaders/vfx/hpv3_canvas_vulkan_50_features.vcs",
@@ -71,7 +71,7 @@
     {
       "path": "shaders/vfx/hpv3_canvas_vulkan_50_vs.vcs",
       "size": 30898,
-      "sha256": "4975342ff96039f00c62b949580b0c14625a563e8a99cf7969ba0efd1f89af7b"
+      "sha256": "957c24300caa355d0be02731bccadd3754119d602a89209bdc29f3c7c3a86537"
     }
   ],
   "stock": [

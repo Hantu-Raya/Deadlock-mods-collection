@@ -10,6 +10,7 @@ const { latestPublishedConfig } = require('./boot-layout');
 const { computed } = require('./style-cascade');
 const { seeded, randomSettings } = require('./renderer-property');
 const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { quad } = require('../settings/window.json'), PAD = [-quad.left, -quad.top]; // a window frame's padding
 
 // The window edition is the repo's renderer with its switch on (as canvas-window.test.js builds it): a staged tree's
 // renderer may be minified, and a staged window tree is that edition only.
@@ -87,7 +88,7 @@ function overlay(net, transformScript, kind) {
   } });
   // What the game lays out for this unit: UnitStatus 100 x 40 at its ui-scale 65 down, its HP label, and the frames'
   // padding while they are windowed.
-  const padded = () => fx.root.BHasClass('HPColorsV3Window') ? [300, 210] : [0, 0];
+  const padded = () => fx.root.BHasClass('HPColorsV3Window') ? PAD : [0, 0];
   const lay = (panel, key, value) => {
     let base = panel[key];
     Object.defineProperty(panel, key, { configurable: true, set: next => { base = next; }, get() { const got = value(); return got === undefined ? base : got; } });

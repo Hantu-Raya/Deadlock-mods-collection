@@ -335,10 +335,12 @@ def window_checks(gpu, rep, check):
     plain = test_canvas()
     rng = np.random.default_rng(1)
     noise = rng.integers(0, 256, (420, 400, 4), dtype=np.uint8)
+    # The pixel shader is checked on a quad that ends inside the target or on its edge: past it WARP interpolates the uv up
+    # to 0.03 texel off, with the stock pixel shader too. The shipped quad is checked at view 6, which holds all of it.
+    shipped, vsw = vsw, patch_vs(vs0, (4.03, 3.02))
     view, size, one = 3.0, (1200, 1260), (1194, 1254)          # `one`: one target pixel = one canvas texel
-    wide_one = (1990, 2090)                                    # the same at view 5, which holds the whole reach
-    # (at view 4 the grown quad's edge falls just outside the target and WARP interpolates its uv 0.03 texel off,
-    # with the stock pixel shader too)
+    wide_one = (1990, 2090)                                    # the same at view 5
+    whole = (2388, 2508)                                       # the same at view 6: logical -500..700 x -525..735
 
     def draw(ps, canvas, sz=size, vs=vsw, t=tex, v=view, **kw):
         return render(gpu, vs, ps, canvas, t, v, sz, **kw)
@@ -376,6 +378,8 @@ def window_checks(gpu, rep, check):
     check(worst["smooth"] < .004 and worst["noise"] < .02,
           "no marker, other sizes: %d/%d renders byte-equal; grown-quad interpolation differs by at most %.4f (smooth "
           "canvas), %.4f (random noise)" % (sum(exact), total, worst["smooth"], worst["noise"]))
+    check(all(same(draw(psw, c, whole, vs=shipped, v=6.0), stock_draw(c, whole, v=6.0)) for c in (plain, noise)),
+          "no marker, the shipped quad (growth %g x %g), 1 pixel = 1 texel: byte-equal to the stock shaders and quad" % QUAD)
 
     # 2. invalid markers: wrong parity, each of the 27 data bits flipped, wrong reference or check block
     ref = stock_draw(marked(plain, 10, -40, 12), one)        # the blocks are canvas content to the stock shader
@@ -447,23 +451,22 @@ def window_checks(gpu, rep, check):
           "walking-one and alternating 10-bit values of X and Y (%d pairs): max error %.4f, min pixels drawn %d"
           % (len(values), max(e for e, _, _ in errs), min(d for _, _, d in errs)))
 
-    # 4b. the reach: a window in each corner of logical -300..500 x -210..420 is complete on the shipped quad
+    # 4b. the reach: a window in each corner of logical -400..600 x -410..620 is complete on the shipped quad
     opaque = np.full((420, 400, 4), 255, np.uint8)
-    narrow = patch_vs(vs0, (3.02, QUAD[1]))
-    reach = (1592, 1672)                                     # view 4: logical -300..500 x -315..525
+    narrow = patch_vs(vs0, (4.03, QUAD[1]))
     for n in (0, 16, 30):
         s = 1 + n / 16
-        for X in (-300, int(500 - 200 * s)):
-            for Y in (-210, int(420 - 206 * s)):
+        for X in (-400, int(600 - 200 * s)):
+            for Y in (-410, int(620 - 206 * s)):
                 c = marked(opaque, n, X, Y)
-                img = draw(psw, c, reach, v=4.0)
-                want, solid, _ = expected(img, c, n, X, Y, 4.0)
+                img = draw(psw, c, whole, vs=shipped, v=6.0)
+                want, solid, _ = expected(img, c, n, X, Y, 6.0)
                 drawn, meant = img[..., 3] > 0, want[..., 3] > 0
                 check(bool((drawn == meant)[solid].all()) and int(meant.sum()) > 10000,
                       "reach: n = %2d window at (%4d,%4d) is drawn whole (%d pixels)" % (n, X, Y, int(drawn.sum())))
-    c = marked(opaque, 0, -300, 0)
-    check(int((draw(psw, c, reach, vs=narrow, v=4.0)[..., 3] > 0).sum()) < int((draw(psw, c, reach, v=4.0)[..., 3] > 0).sum()),
-          "control: the previous width (growth 3.02) cuts the window at x = -300")
+    c = marked(opaque, 0, -400, 0)
+    check(int((draw(psw, c, whole, vs=narrow, v=6.0)[..., 3] > 0).sum()) < int((draw(psw, c, whole, vs=shipped, v=6.0)[..., 3] > 0).sum()),
+          "control: the previous width (growth 4.03) cuts the window at x = -400")
 
     # 5. s = 1, moved: texel-exact
     stock_noise = stock_draw(noise, wide_one, v=5.0)

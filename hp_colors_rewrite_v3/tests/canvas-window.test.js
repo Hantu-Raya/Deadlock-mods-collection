@@ -18,7 +18,8 @@ const { sourceRoot, latestPublishedConfig } = require('./boot-layout');
 const WINDOW = STAGED_WINDOW ? undefined : (relative, source) => relative.endsWith('hp_colors_v3_renderer.js')
   ? enableCanvasWindow(fs.readFileSync(path.join(__dirname, '..', RENDERER), 'utf8')) : source;
 const shaderless = STAGED_WINDOW ? 'the staged tree is the window edition' : false;
-const QUAD = { x0: -300, y0: -210, x1: 500, y1: 420 };
+const { quad } = require('../settings/window.json');
+const QUAD = { x0: quad.left, y0: quad.top, x1: quad.right, y1: quad.bottom }, PAD = [-quad.left, -quad.top]; // the drawn quad, and a window frame's padding
 
 // Settings are set in the menu before the world bar loads; `frames` models how a padded window frame moves the
 // measured offset of its child, as the engine does (status, info, stack: 0; a hero's bar inside the padded stack: +pad).
@@ -33,7 +34,7 @@ function bar({ settings = {}, window = true, net = network(), ...options } = {})
   net.advance(500);
   const fx = fixture({ network: net, transformScript, ...options });
   // Frame padding as the engine lays it in the window frames.
-  for (const [key, pad] of [['actualxoffset', 300], ['actualyoffset', 210]]) {
+  for (const [key, pad] of [['actualxoffset', PAD[0]], ['actualyoffset', PAD[1]]]) {
     const padding = () => !fx.root.BHasClass('HPColorsV3Window') ? 0 : pad * 2;
     // A unit's UnitStatus stays in the stage, so its offset holds the stage frame's padding (a hero's is reparented).
     const status = fx.status;
@@ -81,7 +82,7 @@ function visible(fx) {
   if (!marker) return { x0: 0, y0: 0, x1: 200, y1: 210, marker };
   assert.notEqual(marker.n, 31, 'a classified bar is drawn');
   const framed = fx.root.BHasClass('HPColorsV3Window');
-  const x = framed ? -px(fx.stage.style.marginLeft) - 300 : 0, y = framed ? -px(fx.stage.style.marginTop) - 210 : 0;
+  const x = framed ? -px(fx.stage.style.marginLeft) - PAD[0] : 0, y = framed ? -px(fx.stage.style.marginTop) - PAD[1] : 0;
   if (marker.n) assert.ok(Math.abs(100 / px(fx.root.style.uiScale) - marker.s) < 1e-4, 'ui-scale is 100/s %');
   else assert.ok(['', '100%', undefined].includes(fx.root.style.uiScale), 'unscaled at s = 1');
   return { x0: x, y0: y, x1: x + 200 * marker.s, y1: y + 206 * marker.s, marker };
@@ -404,7 +405,7 @@ test('the preview shows the moved HP without marker or ui-scale on the sample, f
     const canvas = find('HPColorsPreviewCanvas'), rim = find('HPColorsPreviewCanvasBounds');
     // Where canvas x 100 lands on the stage, 142 being its middle: the camera may zoom, the move stays 40 canvas px.
     const centre = () => (px(canvas.GetParent().style.uiScale) / 100 || 1.42) *
-      (px(canvas.style.marginLeft) + (canvas.BHasClass('HPColorsV3Window') ? 300 : 0) + 100) - 142;
+      (px(canvas.style.marginLeft) + (canvas.BHasClass('HPColorsV3Window') ? PAD[0] : 0) + 100) - 142;
     editMenu(menu, 'hpPositionX', 40); menu.harness.scheduler.runFor(2000, 10000);
     const moved = centre() / (px(canvas.GetParent().style.uiScale) / 100 || 1.42);
     assert.ok(Math.abs(moved - 40) < 0.2, 'the sample moves with the setting: ' + moved);
@@ -418,20 +419,19 @@ test('the preview shows the moved HP without marker or ui-scale on the sample, f
   }
 });
 
-test('window edition: the widest bar keeps the whole-HP move its content allows, though the window hangs out of the quad', () => {
+test('window edition: the widest bar takes the full whole-HP move, and a part near the quad\'s edge stops it there', () => {
   const fx = bar({ settings: { 'enemy.barWidth': 316, 'enemy.hpPositionY': -210 } });
   settle(fx);
-  let window = visible(fx);
-  assert.equal(window.marker.y - window.y0, -210, 'the full move up');
-  assert.ok(window.marker.y + 210 * window.marker.s > QUAD.y1 || window.marker.y < QUAD.y0 || window.marker.x < QUAD.x0 ||
-    window.marker.x + 200 * window.marker.s > QUAD.x1, 'an empty part of the window hangs out');
+  const moved = () => { const window = visible(fx); return [window.marker.x - window.x0, window.marker.y - window.y0]; };
+  assert.deepEqual(moved(), [0, -210], 'the full move up');
   for (const x of [-200, 200]) {
     fx.edit('hpPositionX', x); settle(fx);
-    window = visible(fx);
-    const moved = window.marker.x - window.x0;
-    assert.ok(Math.abs(moved) >= 100 && moved * x > 0, 'moved ' + moved + ' of ' + x);
+    assert.deepEqual(moved(), [x, -210]);
     assertShown(fx, ['bar', 'level', 'ult', 'status'], 'x ' + x);
   }
+  fx.edit('barOffsetX', -200); fx.edit('hpPositionX', -200); settle(fx);
+  assert.ok(moved()[0] < 0 && moved()[0] > -200, 'moved ' + moved()[0] + ' of -200');
+  assertShown(fx, ['bar', 'level', 'ult', 'status'], 'bar and whole HP at the left');
 });
 
 const UNITS = {
@@ -870,7 +870,7 @@ function unitBar({ classes, kind, k, gate }, window, x, y) {
   // UnitStatus as the game lays it (measured): 100 x 40 at its ui-scale, centred, its 65 top margin not scaled; the
   // label 52 x 32.5 of its own css, at 70 % of the unit's scale on bosses and buildings.
   const rect = { x: 100 - 50 * k, y: 65, w: 100 * k, h: 40 * k }, j = k > 1.5 ? 0.7 * k : k;
-  for (const [key, at, pad] of [['actualxoffset', rect.x, 300], ['actualyoffset', rect.y, 210]]) {
+  for (const [key, at, pad] of [['actualxoffset', rect.x, PAD[0]], ['actualyoffset', rect.y, PAD[1]]]) {
     Object.defineProperty(fx.status, key, { configurable: true, set() {}, get: () => (at + (fx.root.BHasClass('HPColorsV3Window') ? pad : 0)) * 2 });
   }
   Object.assign(fx.status, { actualuiscale_x: 2 * k, actualuiscale_y: 2 * k, actuallayoutwidth: rect.w * 2, actuallayoutheight: rect.h * 2 });
@@ -882,7 +882,7 @@ function unitBar({ classes, kind, k, gate }, window, x, y) {
 // label's: the row's k), width, height and padding its own.
 function numberBoxes({ fx, rect, j }, k) {
   const row = fx.row.style, framed = fx.root.BHasClass('HPColorsV3Window');
-  const frame = framed ? [-300, -210, 500, 420] : [0, 0, 200, 210];
+  const frame = framed ? [QUAD.x0, QUAD.y0, QUAD.x1, QUAD.y1] : [0, 0, 200, 210];
   const left = px(row.marginLeft), top = px(row.marginTop), pad = px(row.padding) * k;
   const rowBox = [left, top, left + px(row.width) * k, top + px(row.height) * k];
   const content = [left + pad, top + pad];
@@ -983,7 +983,7 @@ test('window edition: margins and marker come from one set of whole numbers insi
         const marker = got.marker || { x: 0, y: 0 };
         for (const number of [got.x, got.y, got.left, got.top, marker.x, marker.y]) assert.ok(Number.isInteger(number), note + ': whole ' + number);
         assert.ok(marker.x >= -512 && marker.x <= 511 && marker.y >= -512 && marker.y <= 511, note + ': ' + marker.x + ',' + marker.y);
-        if (got.framed) assert.ok(got.left === -got.x - 300 && got.top === -got.y - 210, note + ': margins from the origin');
+        if (got.framed) assert.ok(got.left === -got.x - PAD[0] && got.top === -got.y - PAD[1], note + ': margins from the origin');
         else assert.ok(got.x === 0 && got.y === 0, note);
         // The move is what the marker shows beyond the origin: never more than asked, Math.round of the setting.
         const asked = [Math.round(settings.side.enemy.hpPositionX) || 0, Math.round(settings.side.enemy.hpPositionY) || 0];
@@ -1039,7 +1039,7 @@ function repaints(fx, kind, note) {
   fx.edit(kind + 'PositionX', 40); settle(fx);
   assert.notEqual(fx.api.status.state, 'dormant', note);
   const marker = decode(fx);
-  assert.equal(marker ? marker.x + (fx.root.BHasClass('HPColorsV3Window') ? px(fx.stage.style.marginLeft) + 300 : 0) : px(fx.stage.style.marginLeft), 40, note + ': repainted');
+  assert.equal(marker ? marker.x + (fx.root.BHasClass('HPColorsV3Window') ? px(fx.stage.style.marginLeft) + PAD[0] : 0) : px(fx.stage.style.marginLeft), 40, note + ': repainted');
 }
 const RELEASE_UNITS = {
   'neutral camp': { classes: ['team_neutral', 'neutral_weak', 'creature', 'enemy'], kind: 'neutral', gate: { neutralEnabled: true } },
@@ -1111,12 +1111,12 @@ test('window edition: every frame around a hero bar spans the quad, so a bar at 
     const seen = [];
     for (let frame = fx.primary.GetParent(); frame && frame !== fx.root; frame = frame.GetParent()) {
       seen.push(frame.id);
-      assert.deepEqual(['width', 'height', 'horizontalAlign', 'verticalAlign'].map(key => computed(frame, key)), ['800px', '630px', 'left', 'top'],
+      assert.deepEqual(['width', 'height', 'horizontalAlign', 'verticalAlign'].map(key => computed(frame, key)), ['1000px', '1030px', 'left', 'top'],
         barStyle + ' ' + x + ' ' + y + ' ' + frame.id);
     }
     assert.ok(seen.includes('UnitHealthbarsContainer') && seen.includes('HPColorsV3MotionFrame'), seen.join());
     // Side padding would push every bar wider than the padded box to the right (seen live 2026-12-26).
-    assert.equal(computed(fx.stack, 'padding'), '210px 0px 210px 0px', 'the bars centre on the stock middle');
+    assert.equal(computed(fx.stack, 'padding'), '410px 0px 410px 0px', 'the bars centre on the stock middle');
   }
 });
 
@@ -1228,6 +1228,42 @@ test('an unmoved unit taken by a moved hero is placed within one tick', () => {
   }
 });
 
+// ====== DISTANCE FROM THE BAR (tester report, 3.8.0-beta.1) ======
+// Bar and icon shared one limit: with the bar at its far left the icon could only move 2 px further.
+const FAR = { ultOffsetX: [-333.4, 333.4], ultOffsetY: [-350, 350], levelOffsetX: [-333.4, 333.4], levelOffsetY: [-350, 350] };
+test('window edition: an anchored badge gets equally far from the bar wherever the bar is', () => {
+  for (const [key, ends] of Object.entries(FAR)) for (const end of ends) {
+    const axis = key.endsWith('X') ? 0 : 1, part = key.startsWith('ult') ? 'ult' : 'level', gaps = [];
+    const fx = bar({ settings: { 'enemy.barHeight': 23.04, ultSize: 29, 'enemy.levelsVisible': true } });
+    fx.edit(key, end);
+    for (const at of axis ? [0, -210, -100, 100, 210] : [0, -200, -100, 100, 200]) {
+      fx.edit(axis ? 'barOffsetY' : 'barOffsetX', at); settle(fx);
+      gaps.push(BOXES[part](fx)[axis] - BOXES.bar(fx)[axis]);
+      assertShown(fx, ['bar', part], `${key} ${end}, bar at ${at}`);
+    }
+    for (const gap of gaps) assert.ok(Math.abs(gap - gaps[0]) < 0.6, `${key} ${end}: the gap changes with the bar: ${gaps.map(value => value.toFixed(1))}`);
+  }
+});
+
+test('window edition: what hangs on the bar keeps its place for a name pushed the other way', () => {
+  const gap = settings => {
+    const fx = bar({ settings: { ultOffsetX: -333.4, ...settings } });
+    settle(fx); assertShown(fx, ['bar', 'ult', 'name'], JSON.stringify(settings));
+    return BOXES.ult(fx)[0] - BOXES.bar(fx)[0];
+  };
+  const alone = gap({ 'enemy.barOffsetX': -200 });
+  assert.ok(Math.abs(gap({ 'enemy.barOffsetX': -200, 'enemy.nameOffsetX': 200 }) - alone) < 0.6);
+});
+
+test('window edition: an unanchored badge does not follow the bar\'s reach', () => {
+  const fx = bar({ settings: { accessoryAnchorEnabled: false, ultOffsetX: 100 } });
+  settle(fx);
+  const before = BOXES.ult(fx)[0];
+  fx.edit('barOffsetX', -200); settle(fx);
+  assert.ok(Math.abs(BOXES.ult(fx)[0] - before) < 0.6, 'it stays where it was');
+  assertShown(fx, ['bar', 'ult'], 'unanchored');
+});
+
 // ====== PREVIEW CAMERA ======
 // Stock places of the sample's parts in canvas css (research/layout_extents.md): status row, level, ultimate, name,
 // bar, stamina and the HP number.
@@ -1242,7 +1278,7 @@ function preview(window) {
   const canvas = find('HPColorsPreviewCanvas'), wrapper = canvas.GetParent();
   // Each part's box on the stage: the wrapper's zoom over the canvas margins and its frame padding.
   const onStage = boxes => {
-    const zoom = px(wrapper.style.uiScale) / 100 || 1.42, framed = canvas.BHasClass('HPColorsV3Window') ? [300, 210] : [0, 0];
+    const zoom = px(wrapper.style.uiScale) / 100 || 1.42, framed = canvas.BHasClass('HPColorsV3Window') ? PAD : [0, 0];
     const x = px(canvas.style.marginLeft) + framed[0], y = px(canvas.style.marginTop) + framed[1];
     return boxes.map(([x0, y0, x1, y1]) => [zoom * (x + x0), zoom * (y + y0), zoom * (x + x1), zoom * (y + y1)]);
   };
@@ -1258,10 +1294,10 @@ test('window edition preview: every frame around the sample bar reaches past the
     const seen = [];
     for (let frame = view.canvas.FindChildTraverse('HPColorsPreviewBar').GetParent(); frame && frame !== view.wrapper; frame = frame.GetParent()) {
       seen.push(frame.id);
-      assert.ok(px(computed(frame, 'width')) >= 600 && computed(frame, 'height') === '630px', barStyle + ' ' + frame.id + ' ' + computed(frame, 'width'));
+      assert.ok(px(computed(frame, 'width')) >= 600 && computed(frame, 'height') === '1030px', barStyle + ' ' + frame.id + ' ' + computed(frame, 'width'));
     }
     assert.ok(seen.includes('HPColorsPreviewBars'), seen.join());
-    assert.equal(computed(view.canvas.FindChildTraverse('HPColorsPreviewBars'), 'padding'), '210px 0px 210px 0px');
+    assert.equal(computed(view.canvas.FindChildTraverse('HPColorsPreviewBars'), 'padding'), '410px 0px 410px 0px');
   }
 });
 
@@ -1293,6 +1329,33 @@ test('window edition preview: unit position ends keep the unit sample in the sta
     view.set(kind + 'PositionX', 0); view.set(kind + 'PositionY', 0);
     assert.equal(view.look(), stock, kind + ': the default camera is unchanged');
   }
+});
+
+test('window edition preview: the camera pulls back for a moved bar or icon, so both stay in view, and returns', () => {
+  const view = preview(true), stock = view.look(), zoom = () => px(view.wrapper.style.uiScale) || 142;
+  const find = id => view.canvas.FindChildTraverse(id), ult = find('HPColorsPreviewUltPanel');
+  const parts = () => {
+    const x = px(ult.style.marginLeft) + ult.actuallayoutwidth / 2, y = px(ult.style.marginTop) + ult.actuallayoutheight / 2;
+    return { bar: BOXES.bar({ primary: find('HPColorsPreviewBar') }), ult: [x - 10, y - 10, x + 10, y + 10] };
+  };
+  for (const [barX, barY, ultX, ultY] of [[-200, 1.9, -3, 1.1], [-200, 1.9, -333.4, 1.1], [0, 1.9, -333.4, 1.1], [200, 210, 333.4, 350], [0, -210, 7.4, -350]]) {
+    for (const [key, value] of [['barOffsetX', barX], ['barOffsetY', barY], ['ultOffsetX', ultX], ['ultOffsetY', ultY]]) view.set(key, value);
+    const note = [barX, barY, ultX, ultY].join();
+    assert.ok(zoom() < 142, note + ': zoomed out');
+    for (const [name, box] of Object.entries(parts())) {
+      const [at] = view.onStage([box]);
+      assert.ok(at[0] >= -1 && at[1] >= -1 && at[2] <= 285 && at[3] <= 299, `${note}: ${name} ${at.map(Math.round)} leaves the 284 x 298 stage`);
+    }
+    // The hero stays under the canvas: his middle on canvas x 100 at the canvas's zoom (menu.css: 316.8 wide at 142 %).
+    const model = view.menu.harness.contextPanel.FindChildTraverse('HPColorsPreviewHeroModel').style, [[canvasMiddle]] = view.onStage([[100, 0, 100, 0]]);
+    assert.ok(Math.abs(px(model.marginLeft) + px(model.width) / 2 - 0.6 * zoom() / 142 - canvasMiddle) < 0.6, `${note}: the hero is off the canvas's middle`);
+    assert.ok(Math.abs(px(model.width) - 316.8 * zoom() / 142) < 0.6, note + ': and at its zoom');
+  }
+  // About the hero alone, a bar and icon at the far left would shrink to 29 %.
+  for (const [key, value] of [['barOffsetX', -200], ['barOffsetY', 1.9], ['ultOffsetX', -333.4], ['ultOffsetY', 1.1]]) view.set(key, value);
+  assert.ok(zoom() > 45, 'still readable: ' + zoom());
+  for (const [key, value] of [['barOffsetX', 0], ['barOffsetY', -3.8], ['ultOffsetX', 7.4], ['ultOffsetY', -2.9]]) view.set(key, value);
+  assert.equal(view.look(), stock, 'the default camera is back');
 });
 
 test('shaderless preview: a moved hero keeps the 1:1 stage, which is the canvas the game cuts at', { skip: shaderless }, () => {

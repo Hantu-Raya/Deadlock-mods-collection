@@ -67,15 +67,15 @@
   })();
   // HERO stage = live SHOW BOUNDS box: menu.css's 284x298 inner box is the 200x210 world canvas at k = 284/200.
   // The scene window's white opacity-brush clips the render; icon_mask03 vignettes scene and backdrop together.
-  var HERO_ZOOM = "142%", HERO_K = 1.42;
+  var HERO_ZOOM = "142%", HERO_K = 1.42, HERO_VIEW = HERO_ZOOM + ",0,0"; // the static view as heroCamera keys it
   // Above HERO_ZOOM_WIDTH px of bar width the camera pulls back by f = HERO_ZOOM_WIDTH / width about the canvas
   // centre (stage px 142, 149.1); the model scales with it. HERO_MODEL is the static CSS geometry (stage px).
-  var HERO_ZOOM_WIDTH = 136.7, HERO_ANCHOR_X = 100 * HERO_K, HERO_ANCHOR_Y = 105 * HERO_K;
+  var HERO_HALF = 0.5, HERO_ZOOM_WIDTH = 136.7, HERO_ANCHOR_X = 100 * HERO_K, HERO_ANCHOR_Y = 105 * HERO_K;
   var HERO_MODEL = { width: 316.8, height: 364.5, left: -15.8, top: 78.8 }; // menu.css: 10% higher, 10% wider camera
   // pre-transform-scale2d scales about the centre (transform-origin is ignored), so a matching translateX keeps the
   // fill left-anchored; both transition together.
   var INNER_W = 69, visualKey = "";
-  var cameraZoom = "", cameraLeft = "", cameraTop = "", heroModel = null, modelZoom = HERO_ZOOM;
+  var cameraZoom = "", cameraLeft = "", cameraTop = "", heroModel = null, modelView = HERO_VIEW;
 
   var pane = null, parts = null, ui = null, painter = null, settings = null;
   var touch = []; // parts a paint proves valid: { key, label }, built at attach from the renderer's part table
@@ -136,8 +136,8 @@
     var nextModel = locate(pane, "HPColorsPreviewHeroModel", lookup);
     if (nextModel !== heroModel) {
       // Hand a surviving old model back at its static 1:1 geometry; the new one starts there.
-      try { heroCamera(HERO_ZOOM); } catch (error) { /* Old tree gone. */ }
-      heroModel = nextModel; modelZoom = HERO_ZOOM;
+      try { heroCamera(HERO_ZOOM, 0, 0); } catch (error) { /* Old tree gone. */ }
+      heroModel = nextModel; modelView = HERO_VIEW;
     }
     var pickupKinds = $.HPColorsV3Renderer && $.HPColorsV3Renderer.pickupKinds;
     parts.pickupSamples = !pickupKinds ? [] : parts.pickupContainer.Children().filter(function (icon) { return icon.BHasClass("HPC3PreviewPickup"); }).map(function (icon, i) {
@@ -245,32 +245,42 @@
   function setStyle(panel, key, value) { if (valid(panel) && panel.style[key] !== value) panel.style[key] = value; }
   // Unit kinds zoom out as the bar grows or moves (never past 2x), offsets widening the box symmetrically; HERO
   // keeps the 1:1 mapping up to HERO_ZOOM_WIDTH, then pulls back with the model.
-  // The whole-HP position moves the sample canvas (never the marker or ui-scale); the camera then pulls back until all
-  // the settings can show is in view. Without the shader the game cuts at the canvas, so only what stays on it counts,
-  // and HERO keeps 1:1, where the stage is the canvas. A framed window-edition canvas is padded to the quad, so its
-  // margins give the padding back.
+  // The whole-HP position moves the sample canvas (never the marker or ui-scale). In the window edition the camera pulls
+  // back until every part of the sample is in view, whichever setting moved it: about the hero down to half size, then it
+  // also slides over, so the parts stay as large as the stage allows. Without the shader the game cuts at the
+  // canvas, so only what stays on it counts, and HERO keeps 1:1, where the stage is the canvas. A framed window-edition
+  // canvas is padded to the quad, so its margins give the padding back.
   var STILL = { x: 0, y: 0, padX: 0, padY: 0, canvasMoves: false, shown: function (box) { return box; } }; // no renderer yet
+  // Where the hero sample can be, from the settings of its side; kept until those change (paints also come from Play).
+  var boxOf = null, boxSide = "", box = null;
+  function sampleBox(renderer) {
+    if (boxOf !== settings || boxSide !== side) { box = renderer.contentBox(settings, side, null, true); boxOf = settings; boxSide = side; }
+    return box;
+  }
   function camera() {
     var zoomText = HERO_ZOOM, leftText = "0px", topText = "0px";
     var renderer = $.HPColorsV3Renderer, picture = renderer ? renderer.pictureOf(last && last.plan.window) : STILL, moved = picture.x || picture.y;
     if (kind === "hero") {
       var heroSide = settings && settings.shared && settings.shared.enabled && last && last.facts.eligible ? settings.side[side] : null;
-      var f = heroSide ? Math.min(1, HERO_ZOOM_WIDTH / heroSide.barWidth) : 1;
-      if (heroSide && moved) {
-        if (!picture.canvasMoves) f = 1;
-        else {
-          // The stage shows 142 px each side of canvas x 100, 149 above y 105 and 149 below it.
-          var at = picture.shown(renderer.contentBox(settings, side));
-          f = Math.min(f, 142 / HERO_K / Math.max(1, 100 - at.x0, at.x1 - 100), 149 / HERO_K / Math.max(1, 105 - at.y0, at.y1 - 105));
+      var f = heroSide ? Math.min(1, HERO_ZOOM_WIDTH / heroSide.barWidth) : 1, midX = 100, midY = 105, k = HERO_K; // mid: the canvas spot in the stage's middle
+      if (heroSide && !picture.canvasMoves && moved) f = 1;
+      if (heroSide && picture.canvasMoves) {
+        // At 1:1 the stage shows the canvas: 100 each side of its middle, 105 above and below.
+        var at = picture.shown(sampleBox(renderer));
+        var still = Math.min(100 / Math.max(1, 100 - at.x0, at.x1 - 100), 105 / Math.max(1, 105 - at.y0, at.y1 - 105));
+        f = Math.min(f, Math.max(still, Math.min(HERO_HALF, 200 / Math.max(1, at.x1 - at.x0), 210 / Math.max(1, at.y1 - at.y0))));
+        if (still < f) {
+          midX = Math.max(at.x1 - 100 / f, Math.min(at.x0 + 100 / f, midX));
+          midY = Math.max(at.y1 - 105 / f, Math.min(at.y0 + 105 / f, midY));
         }
       }
       if (f < 1) {
-        var k = Math.round(HERO_K * f * 1000) / 1000; // one-decimal percent; geometry follows the written k
+        k = Math.round(HERO_K * f * 1000) / 1000; // one-decimal percent; geometry follows the written k
         zoomText = Math.round(k * 1000) / 10 + "%";
-        leftText = Math.round((HERO_ANCHOR_X / k - 100) * 10) / 10 + "px";
-        topText = Math.round((HERO_ANCHOR_Y / k - 105) * 10) / 10 + "px";
+        leftText = Math.round((HERO_ANCHOR_X / k - midX) * 10) / 10 + "px";
+        topText = Math.round((HERO_ANCHOR_Y / k - midY) * 10) / 10 + "px";
       }
-      heroCamera(zoomText);
+      heroCamera(zoomText, (100 - midX) * k, (105 - midY) * k);
     } else {
       var unit = moved ? UNIT_CAMERA.holding(picture.shown(UNIT_CAMERA.box)) : UNIT_CAMERA;
       zoomText = unit.zoom; leftText = unit.left; topText = unit.top;
@@ -291,14 +301,16 @@
     if (topText !== cameraTop) { parts.canvas.style.marginTop = topText; cameraTop = topText; }
   }
   // The scene panel scales by layout size/margins, not a transform (unproven on a scene render).
-  function heroCamera(zoomText) {
-    if (zoomText === modelZoom || !valid(heroModel)) return;
+  // `slideX`, `slideY`: how far the canvas's middle is from the stage's, stage px.
+  function heroCamera(zoomText, slideX, slideY) {
+    var view = [zoomText, slideX, slideY].join();
+    if (view === modelView || !valid(heroModel)) return;
     var g = parseFloat(zoomText) / 100 / HERO_K, round = function (value) { return Math.round(value * 10) / 10 + "px"; };
     heroModel.style.width = round(HERO_MODEL.width * g);
     heroModel.style.height = round(HERO_MODEL.height * g);
-    heroModel.style.marginLeft = round(HERO_ANCHOR_X + (HERO_MODEL.left - HERO_ANCHOR_X) * g);
-    heroModel.style.marginTop = round(HERO_ANCHOR_Y + (HERO_MODEL.top - HERO_ANCHOR_Y) * g);
-    modelZoom = zoomText;
+    heroModel.style.marginLeft = round(HERO_ANCHOR_X + slideX + (HERO_MODEL.left - HERO_ANCHOR_X) * g);
+    heroModel.style.marginTop = round(HERO_ANCHOR_Y + slideY + (HERO_MODEL.top - HERO_ANCHOR_Y) * g);
+    modelView = view;
   }
   function span(panel, left, right) {
     setStyle(panel, "width", "100%");
@@ -554,7 +566,7 @@
       // Hand the tree back in stock state: the next instance starts a fresh ownership ledger.
       if (painter) { try { painter.release(); } catch (error) { /* Old tree gone. */ } }
       // The next instance assumes the static CSS (1:1) geometry, so hand a zoomed-out model back at 1:1.
-      try { heroCamera(HERO_ZOOM); } catch (error) { /* Old tree gone. */ }
+      try { heroCamera(HERO_ZOOM, 0, 0); } catch (error) { /* Old tree gone. */ }
       retired = true; isOpen = false; available = false;
     },
     inspect: function () {

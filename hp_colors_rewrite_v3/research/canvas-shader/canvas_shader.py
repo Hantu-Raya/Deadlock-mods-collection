@@ -14,7 +14,7 @@ detailed_postgame/scripts/shader/vcs_tool.py.
     marker_colors3(n=10, X=-40, Y=12)       the eleven block colours the layout draws
 
 Window: s = 1 + n / 16, the canvas picture's top left corner at logical css (X, Y), so
-    uv = (uv_stock - (X / 200, Y / 210)) / s; n = 31 draws nothing. The quad reaches logical x -300..500, y -210..420.
+    uv = (uv_stock - (X / 200, Y / 210)) / s; n = 31 draws nothing. The quad reaches logical x -400..600, y -410..620.
 Marker: eleven 2x2 css blocks in canvas rows 208..210, block i at x = 89 + 2i: 0 white, 1 n bits 0..2, 2 n bits 3, 4
     and parity (xor of all n, X, Y bits), 3-5 X bits 0..8, 6 X bit 9, Y bit 9, spare 0, 7-9 Y bits 0..8, 10 magenta.
     X and Y are 10-bit two's complement. Against the same channel of block 0, a channel is 1 above 3/4 and 0 below
@@ -45,10 +45,10 @@ CANVAS = tuple(map(float, WINDOW["canvas"]))
 MARK_X0, MARK_Y = float(WINDOW["marker"]["left"]), float(WINDOW["marker"]["line"])                        # left edge of block 0, centre line of the blocks (css)
 SCALE_STEPS, HIDDEN_CODE = float(WINDOW["scaleSteps"]), float(WINDOW["hiddenCode"])  # s = 1 + n / steps
 HIDE_FROM = float(WINDOW["usableHeight"])                                    # canvas rows from here down are not shown while a marker is valid
-# Quad growth (across, down) for logical -300..500 x -210..420. Exactly 4 x 3 would fall short: the game insets the
+# Quad growth (across, down) for logical -400..600 x -410..620. Exactly 5 x 4.905 would fall short: the game insets the
 # quad's uv by one texel, so the stock quad spans only 0.5..199.5 x 0.5..209.5 css and needs at least
-# 400 / 99.5 = 4.0201 across and 315 / 104.5 = 3.0144 down.
-QUAD = (4.03, 3.02)
+# 500 / 99.5 = 5.0251 across and 515 / 104.5 = 4.9282 down.
+QUAD = (5.04, 4.94)
 assert QUAD[0] * (CANVAS[0] / 2 - 0.5) >= max(CANVAS[0] / 2 - WINDOW["quad"]["left"], WINDOW["quad"]["right"] - CANVAS[0] / 2)
 assert QUAD[1] * (CANVAS[1] / 2 - 0.5) >= max(CANVAS[1] / 2 - WINDOW["quad"]["top"], WINDOW["quad"]["bottom"] - CANVAS[1] / 2)
 MAX_TEXELS = 2.0        # the sharp filter runs while a screen pixel spans at most this many canvas texels per axis
