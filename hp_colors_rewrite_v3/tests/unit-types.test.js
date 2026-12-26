@@ -7,7 +7,7 @@ const { fixture, network, mountMenu, editMenu } = require('./renderer-fixture');
 const { booted } = require('./preview-fixture');
 
 const CAMPS = { smallCamp: 'neutral_weak', mediumCamp: 'neutral_normal', largeCamp: 'neutral_strong' };
-const BUILDINGS = { guardian: ['boss_tier1', 'building'], walker: ['boss_tier2', 'building'], patron: ['boss_tier3'], baseGuardian: ['boss_barracks'],
+const BUILDINGS = { guardian: ['boss_tier1', 'building'], walker: ['boss_tier2', 'building'], baseGuardian: ['boss_barracks'],
   shrine: ['building', 'CLASS_DESTROYABLE_BUILDING'] };
 const same = (got, want, note) => assert.equal(String(got || '').toUpperCase(), want, note);
 
@@ -88,8 +88,8 @@ test('the menu preview shows the unit type whose settings were edited last, with
   set(s => { s.shared.neutralEnabled = true; s.shared.largeCampOwn = true; s.shared.largeCampHigh = '#ABCDEF'; });
   assert.equal(title(), 'LARGE CAMP');
   same(m.fill().washColor, '#ABCDEF');
-  set(s => { const e = s.side.enemy; e.objectiveEnabled = true; e.barColorMode = 'fixed'; e.patronOwn = true; e.patronHigh = e.patronMid = '#123456'; });
-  assert.equal(title(), 'PATRON \u00b7 ENEMY');
+  set(s => { const e = s.side.enemy; e.objectiveEnabled = true; e.barColorMode = 'fixed'; e.shrineOwn = true; e.shrineHigh = e.shrineMid = '#123456'; });
+  assert.equal(title(), 'SHRINE \u00b7 ENEMY');
   same(m.fill().washColor, '#123456');
   preview.setPage('Bar');
   assert.match(title(), /^HERO/);

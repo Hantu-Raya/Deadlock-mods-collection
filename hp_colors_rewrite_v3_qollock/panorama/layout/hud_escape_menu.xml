@@ -547,12 +547,6 @@
 							<Image class="HPC3SubNavNew" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="14px" textureheight="14px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
 							<Image class="HPC3ChangedStar" src="s2r://panorama/images/icons/icon_star_white.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
 						</Button>
-						<Button id="HPColorsSubNavUnitsPatronsButton" class="HPC3SubNavButton">
-							<Panel class="HPC3SubBrush" hittest="false" />
-							<Label class="HPC3SubNavLabel" text="Patrons" hittest="false" />
-							<Image class="HPC3SubNavNew" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="14px" textureheight="14px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
-							<Image class="HPC3ChangedStar" src="s2r://panorama/images/icons/icon_star_white.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
-						</Button>
 					</Panel>
 					<Button id="HPColorsNavColorblindButton" class="HPC3NavButton">
 						<Panel class="HPC3NavBrush" hittest="false" />
@@ -598,7 +592,7 @@
 										<Image class="HPC3NewIcon" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
 										<Panel class="HPC3NewInfo" hittest="false">
 											<Label class="HPC3NewTitle" text="Colors per camp and building" hittest="false" />
-											<Label class="HPC3NewDescription" text="Small, medium and large camps, guardians, walkers, base guardians, shrines and patrons can each have their own colors and line opacity." hittest="false" />
+											<Label class="HPC3NewDescription" text="Small, medium and large camps, guardians, walkers, base guardians and shrines can each have their own colors and line opacity." hittest="false" />
 										</Panel>
 										<Panel class="HPC3NewMeta" hittest="false">
 											<Label class="HPC3NewBadge" text="NEW" hittest="false" />
@@ -6196,178 +6190,6 @@
 									</Panel>
 								</Panel>
 							</Panel>
-							<Panel id="HPColorsCardUnitsPatrons" class="HPC3Card">
-								<Panel class="HPC3CardBg" hittest="false" />
-								<Panel class="HPC3CardHead">
-									<Label class="HPC3CardTitle" text="PATRONS" hittest="false" />
-									<Button id="HPColorsCardUnitsPatronsResetButton" class="HPC3GroupReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
-									<Panel class="HPC3Grow" hittest="false" />
-									<Panel class="HPC3SideTabs">
-										<Button id="HPColorsCardUnitsPatronsSideEnemyButton" class="SecondaryButton light HPC3SidePill fill Selected"><Label text="ENEMY" hittest="false" /></Button>
-										<Button id="HPColorsCardUnitsPatronsSideAllyButton" class="SecondaryButton light HPC3SidePill"><Label text="ALLY" hittest="false" /></Button>
-									</Panel>
-								</Panel>
-								<Panel id="HPColorsPageUnitsPatronsBasicFold" class="HPC3Fold Open">
-									<Button id="HPColorsPageUnitsPatronsBasicFoldToggle" class="HPC3FoldToggle">
-										<Panel class="HPC3FoldChevron" hittest="false" />
-										<Label id="HPColorsPageUnitsPatronsBasicFoldLabel" class="HPC3FoldLabel" text="BASIC · 5" hittest="false" />
-									</Button>
-									<Panel id="HPColorsPageUnitsPatronsBasicFoldBody" class="HPC3FoldBody">
-										<Panel class="HPC3SideColumns">
-											<Panel id="HPColorsPageUnitsPatronsBasicEnemyColumn" class="HPC3Column HPC3Enemy">
-												<Panel class="HPC3ColumnHeading">
-													<Label class="HPC3ColumnTitle" text="ENEMY" hittest="false" />
-													<Label class="HPC3ColumnCount" text="5" hittest="false" />
-												</Panel>
-												<Panel id="HPColorsPatronOwnEnemyRow" class="HPC3Row HPC3TypeBoolean">
-													<Panel class="HPC3RowBg" hittest="false" />
-													<Panel class="HPC3RowRule" hittest="false" />
-													<Panel class="HPC3RowNewFlash" hittest="false" />
-													<Image class="HPC3NewMark" src="s2r://panorama/images/icons/notification_alert.vsvg" texturewidth="14px" textureheight="14px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />
-													<Label class="HPC3RowTitle" text="Own colors" hittest="false" />
-													<Panel class="HPC3RowControls HPC3ControlsBoolean">
-														<Button id="HPColorsPatronOwnEnemyToggle" class="HPC3Toggle"><Panel class="HPC3ToggleOff" hittest="false" /><Panel class="HPC3ToggleOn" hittest="false" /></Button>
-														<Button id="HPColorsPatronOwnEnemyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
-														<Button id="HPColorsConditionPatronOwnEnemy" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
-													</Panel>
-												</Panel>
-												<Panel id="HPColorsPatronHighEnemyRow" class="HPC3Row HPC3TypeColor">
-													<Panel class="HPC3RowBg" hittest="false" />
-													<Panel class="HPC3RowRule" hittest="false" />
-													<Label class="HPC3RowTitle" text="High health color" hittest="false" />
-													<Panel class="HPC3RowControls HPC3ControlsColor">
-														<Panel class="HPC3ColorGroup">
-															<Slider id="HPColorsPatronHighEnemyHueSlider" class="HPC3HueSlider HorizontalSlider" direction="horizontal" />
-															<Button id="HPColorsPatronHighEnemySwatch" class="HPC3Swatch" style="background-color: #00FF00;" />
-															<Panel class="HPC3EntryBox"><TextEntry id="HPColorsPatronHighEnemyHex" class="HPC3Hex" text="#00FF00" maxchars="7" /></Panel>
-														</Panel>
-														<Button id="HPColorsPatronHighEnemyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
-														<Button id="HPColorsConditionPatronHighEnemy" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
-													</Panel>
-												</Panel>
-												<Panel id="HPColorsPatronMidEnemyRow" class="HPC3Row HPC3TypeColor">
-													<Panel class="HPC3RowBg" hittest="false" />
-													<Panel class="HPC3RowRule" hittest="false" />
-													<Label class="HPC3RowTitle" text="Middle health color" hittest="false" />
-													<Panel class="HPC3RowControls HPC3ControlsColor">
-														<Panel class="HPC3ColorGroup">
-															<Slider id="HPColorsPatronMidEnemyHueSlider" class="HPC3HueSlider HorizontalSlider" direction="horizontal" />
-															<Button id="HPColorsPatronMidEnemySwatch" class="HPC3Swatch" style="background-color: #FF7B00;" />
-															<Panel class="HPC3EntryBox"><TextEntry id="HPColorsPatronMidEnemyHex" class="HPC3Hex" text="#FF7B00" maxchars="7" /></Panel>
-														</Panel>
-														<Button id="HPColorsPatronMidEnemyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
-														<Button id="HPColorsConditionPatronMidEnemy" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
-													</Panel>
-												</Panel>
-												<Panel id="HPColorsPatronLowEnemyRow" class="HPC3Row HPC3TypeColor">
-													<Panel class="HPC3RowBg" hittest="false" />
-													<Panel class="HPC3RowRule" hittest="false" />
-													<Label class="HPC3RowTitle" text="Low health color" hittest="false" />
-													<Panel class="HPC3RowControls HPC3ControlsColor">
-														<Panel class="HPC3ColorGroup">
-															<Slider id="HPColorsPatronLowEnemyHueSlider" class="HPC3HueSlider HorizontalSlider" direction="horizontal" />
-															<Button id="HPColorsPatronLowEnemySwatch" class="HPC3Swatch" style="background-color: #FD4949;" />
-															<Panel class="HPC3EntryBox"><TextEntry id="HPColorsPatronLowEnemyHex" class="HPC3Hex" text="#FD4949" maxchars="7" /></Panel>
-														</Panel>
-														<Button id="HPColorsPatronLowEnemyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
-														<Button id="HPColorsConditionPatronLowEnemy" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
-													</Panel>
-												</Panel>
-												<Panel id="HPColorsPatronLineOpacityEnemyRow" class="HPC3Row HPC3TypeNumber">
-													<Panel class="HPC3RowBg" hittest="false" />
-													<Panel class="HPC3RowRule" hittest="false" />
-													<Label class="HPC3RowTitle" text="Line opacity" hittest="false" />
-													<Panel class="HPC3RowControls HPC3ControlsNumber">
-														<Panel class="HPC3SliderGroup">
-															<Slider id="HPColorsPatronLineOpacityEnemySlider" class="HPC3Slider HorizontalSlider" direction="horizontal"><Panel class="HPC3DefaultNotch" style="margin-left: 100.0000%;" hittest="false" /></Slider>
-															<Panel class="HPC3NumberValue">
-																<Panel class="HPC3EntryBox"><TextEntry id="HPColorsPatronLineOpacityEnemyEntry" class="HPC3NumberEntry" text="100" maxchars="8" /></Panel>
-																<Label class="HPC3Unit" text="%" hittest="false" />
-															</Panel>
-														</Panel>
-														<Button id="HPColorsPatronLineOpacityEnemyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
-														<Button id="HPColorsConditionPatronLineOpacityEnemy" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
-													</Panel>
-												</Panel>
-											</Panel>
-											<Panel id="HPColorsPageUnitsPatronsBasicAllyColumn" class="HPC3Column HPC3Ally">
-												<Panel class="HPC3ColumnHeading">
-													<Label class="HPC3ColumnTitle" text="ALLY" hittest="false" />
-													<Label class="HPC3ColumnCount" text="5" hittest="false" />
-												</Panel>
-												<Panel id="HPColorsPatronOwnAllyRow" class="HPC3Row HPC3TypeBoolean">
-													<Panel class="HPC3RowBg" hittest="false" />
-													<Panel class="HPC3RowRule" hittest="false" />
-													<Label class="HPC3RowTitle" text="Own colors" hittest="false" />
-													<Panel class="HPC3RowControls HPC3ControlsBoolean">
-														<Button id="HPColorsPatronOwnAllyToggle" class="HPC3Toggle"><Panel class="HPC3ToggleOff" hittest="false" /><Panel class="HPC3ToggleOn" hittest="false" /></Button>
-														<Button id="HPColorsPatronOwnAllyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
-														<Button id="HPColorsConditionPatronOwnAlly" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
-													</Panel>
-												</Panel>
-												<Panel id="HPColorsPatronHighAllyRow" class="HPC3Row HPC3TypeColor">
-													<Panel class="HPC3RowBg" hittest="false" />
-													<Panel class="HPC3RowRule" hittest="false" />
-													<Label class="HPC3RowTitle" text="High health color" hittest="false" />
-													<Panel class="HPC3RowControls HPC3ControlsColor">
-														<Panel class="HPC3ColorGroup">
-															<Slider id="HPColorsPatronHighAllyHueSlider" class="HPC3HueSlider HorizontalSlider" direction="horizontal" />
-															<Button id="HPColorsPatronHighAllySwatch" class="HPC3Swatch" style="background-color: #FFEFD7;" />
-															<Panel class="HPC3EntryBox"><TextEntry id="HPColorsPatronHighAllyHex" class="HPC3Hex" text="#FFEFD7" maxchars="7" /></Panel>
-														</Panel>
-														<Button id="HPColorsPatronHighAllyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
-														<Button id="HPColorsConditionPatronHighAlly" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
-													</Panel>
-												</Panel>
-												<Panel id="HPColorsPatronMidAllyRow" class="HPC3Row HPC3TypeColor">
-													<Panel class="HPC3RowBg" hittest="false" />
-													<Panel class="HPC3RowRule" hittest="false" />
-													<Label class="HPC3RowTitle" text="Middle health color" hittest="false" />
-													<Panel class="HPC3RowControls HPC3ControlsColor">
-														<Panel class="HPC3ColorGroup">
-															<Slider id="HPColorsPatronMidAllyHueSlider" class="HPC3HueSlider HorizontalSlider" direction="horizontal" />
-															<Button id="HPColorsPatronMidAllySwatch" class="HPC3Swatch" style="background-color: #FFEFD7;" />
-															<Panel class="HPC3EntryBox"><TextEntry id="HPColorsPatronMidAllyHex" class="HPC3Hex" text="#FFEFD7" maxchars="7" /></Panel>
-														</Panel>
-														<Button id="HPColorsPatronMidAllyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
-														<Button id="HPColorsConditionPatronMidAlly" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
-													</Panel>
-												</Panel>
-												<Panel id="HPColorsPatronLowAllyRow" class="HPC3Row HPC3TypeColor">
-													<Panel class="HPC3RowBg" hittest="false" />
-													<Panel class="HPC3RowRule" hittest="false" />
-													<Label class="HPC3RowTitle" text="Low health color" hittest="false" />
-													<Panel class="HPC3RowControls HPC3ControlsColor">
-														<Panel class="HPC3ColorGroup">
-															<Slider id="HPColorsPatronLowAllyHueSlider" class="HPC3HueSlider HorizontalSlider" direction="horizontal" />
-															<Button id="HPColorsPatronLowAllySwatch" class="HPC3Swatch" style="background-color: #FFEFD7;" />
-															<Panel class="HPC3EntryBox"><TextEntry id="HPColorsPatronLowAllyHex" class="HPC3Hex" text="#FFEFD7" maxchars="7" /></Panel>
-														</Panel>
-														<Button id="HPColorsPatronLowAllyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
-														<Button id="HPColorsConditionPatronLowAlly" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
-													</Panel>
-												</Panel>
-												<Panel id="HPColorsPatronLineOpacityAllyRow" class="HPC3Row HPC3TypeNumber">
-													<Panel class="HPC3RowBg" hittest="false" />
-													<Panel class="HPC3RowRule" hittest="false" />
-													<Label class="HPC3RowTitle" text="Line opacity" hittest="false" />
-													<Panel class="HPC3RowControls HPC3ControlsNumber">
-														<Panel class="HPC3SliderGroup">
-															<Slider id="HPColorsPatronLineOpacityAllySlider" class="HPC3Slider HorizontalSlider" direction="horizontal"><Panel class="HPC3DefaultNotch" style="margin-left: 100.0000%;" hittest="false" /></Slider>
-															<Panel class="HPC3NumberValue">
-																<Panel class="HPC3EntryBox"><TextEntry id="HPColorsPatronLineOpacityAllyEntry" class="HPC3NumberEntry" text="100" maxchars="8" /></Panel>
-																<Label class="HPC3Unit" text="%" hittest="false" />
-															</Panel>
-														</Panel>
-														<Button id="HPColorsPatronLineOpacityAllyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
-														<Button id="HPColorsConditionPatronLineOpacityAlly" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
-													</Panel>
-												</Panel>
-											</Panel>
-										</Panel>
-									</Panel>
-								</Panel>
-							</Panel>
 						</Panel>
 						<Panel id="HPColorsPageColorblind" class="HPC3Page">
 							<Label class="HPC3PageSearchTitle" text="COLORBLIND" />
@@ -6627,7 +6449,7 @@
 							<Button id="HPColorsPreviewCreditsButton" class="SecondaryButton light HPC3CreditsButton"><Label text="CREDITS" hittest="false" /></Button>
 							<Button id="HPColorsPreviewFeedbackButton" class="SecondaryButton light HPC3CreditsButton"><Label text="FEEDBACK" hittest="false" /></Button>
 							<Button id="HPColorsPreviewDonateButton" class="SecondaryButton light HPC3CreditsButton"><Label text="DONATE" hittest="false" /></Button>
-							<Label id="HPColorsPreviewVersion" class="HPC3PreviewVersion" text="v3.8.0-beta.5" hittest="false" />
+							<Label id="HPColorsPreviewVersion" class="HPC3PreviewVersion" text="v3.8.0-beta.6" hittest="false" />
 						</Panel>
 						<CitadelHTMLPanel id="HPColorsSupporterStrip" class="HPC3SupporterStrip" hittest="false" hittestchildren="false" acceptsfocus="false" />
 					</Panel>

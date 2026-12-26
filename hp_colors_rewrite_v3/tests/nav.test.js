@@ -55,7 +55,6 @@ const STRUCTURE = [
     ['Walkers', [['walkerOwn', EA], ['walkerHigh', EA], ['walkerMid', EA], ['walkerLow', EA], ['walkerLineOpacity', EA]], []],
     ['Base guardians', [['baseGuardianOwn', EA], ['baseGuardianHigh', EA], ['baseGuardianMid', EA], ['baseGuardianLow', EA], ['baseGuardianLineOpacity', EA]], []],
     ['Shrines', [['shrineOwn', EA], ['shrineHigh', EA], ['shrineMid', EA], ['shrineLow', EA], ['shrineLineOpacity', EA]], []],
-    ['Patrons', [['patronOwn', EA], ['patronHigh', EA], ['patronMid', EA], ['patronLow', EA], ['patronLineOpacity', EA]], []],
   ]],
 ];
 // Ungrouped rows form the page's lead card: its sub-nav shows the lead name and its id says General.

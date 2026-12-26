@@ -42,7 +42,7 @@
   };
   // The unit type the sample shows: the one whose settings were edited last. Keys are the renderer's unitTypes.
   var UNIT_TITLES = { smallCamp: "SMALL CAMP", mediumCamp: "MEDIUM CAMP", largeCamp: "LARGE CAMP", guardian: "GUARDIAN", walker: "WALKER",
-    baseGuardian: "BASE GUARDIAN", shrine: "SHRINE", patron: "PATRON" };
+    baseGuardian: "BASE GUARDIAN", shrine: "SHRINE" };
   var UNIT_SETTINGS = ["Own", "High", "Mid", "Low", "LineOpacity"];
   var SEQUENCE = [90, 72, 45, 20, 8, 28, 52, 78, 100];
   var STEP_SECONDS = 0.45;

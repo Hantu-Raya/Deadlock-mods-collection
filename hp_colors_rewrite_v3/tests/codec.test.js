@@ -49,7 +49,7 @@ const SLOTS = [
   [23, ...['Fixation', 'Malice', 'Screwjab', 'DjinnsMark', 'SerratedKnives', 'Barrage', 'PulseGrenade', 'ArcticBeam']
     .map((name, i) => [218 + i, 'statusScale' + name, 100])],
   [24, [226, 'enemyHpPositionX', 0], [227, 'allyHpPositionX', 0], [228, 'enemyHpPositionY', 0], [229, 'allyHpPositionY', 0]],
-  [25, [234, 'neutralColorMode', 'single'], [237, 'smallCampOwn', false], [241, 'smallCampLineOpacity', 100], [252, 'enemyGuardianOwn', false], [301, 'allyPatronLineOpacity', 100]],
+  [25, [234, 'neutralColorMode', 'single'], [237, 'smallCampOwn', false], [241, 'smallCampLineOpacity', 100], [252, 'enemyGuardianOwn', false], [291, 'allyShrineLineOpacity', 100]],
 ];
 test('record v13 to v25: each pinned slot keeps its id, key and default', () => {
   const { codec, contract } = boot();

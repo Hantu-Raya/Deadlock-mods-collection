@@ -19,6 +19,7 @@ const OFTEN = ['barColorEnabled', 'barColorTeamHigh', 'barStyle', 'barVisible', 
   'pickupTimersEnabled', 'pickupOffsetX', 'pickupOffsetY', 'levelsVisible', 'ultMode', 'accessoryAnchorEnabled', 'damageShakeEnabled', 'damageShakeStrength',
   'lineColorEnabled', 'lineOpacity', 'killMarkerWidth', 'killMarkerThreshold', 'barOutlineThickness', 'barOutlineOpacity', 'hpTextOutline', 'hpTextFont', 'hpTextTilt',
   'nameOutline', 'nameSize', 'criticalIndicatorVisible', 'criticalOffsetX', 'assassinateOffsetY', 'unkillableOffsetX', 'rejuvTilt', 'rejuvSize', 'rejuvOffsetX', 'pickupBackgroundDarkness', 'ultSize', 'ultimateTimerEnabled',
+  'neutralColorMode', ...['smallCamp', 'mediumCamp', 'largeCamp', 'guardian', 'walker', 'baseGuardian', 'shrine'].flatMap(type => [type + 'Own', type + 'LineOpacity']),
   'neutralHpPositionEnabled', 'neutralHpOffsetX', 'neutralHpTextMode', 'objectiveHpPositionEnabled', 'objectiveHpTilt', 'objectiveHpTextMode'];
 
 // ---- The model ----
@@ -38,6 +39,15 @@ function carrier(classes, settings) {
 }
 const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) + (parseInt(b.slice(i, i + 2), 16) - parseInt(a.slice(i, i + 2), 16)) * t)
   .toString(16).padStart(2, '0')).join('');
+// The camp size or building type of a bar and, with its Own colors on, its settings. The first matching class decides;
+// neutral_vault and the patron (boss_tier3) have no floating bar and no type.
+const UNIT_TYPES = { neutral: { smallCamp: ['neutral_weak'], mediumCamp: ['neutral_normal'], largeCamp: ['neutral_strong'] },
+  objective: { guardian: ['boss_tier1'], walker: ['boss_tier2'], baseGuardian: ['boss_barracks', 'barracks'], shrine: ['building', 'CLASS_DESTROYABLE_BUILDING'] } };
+function ownUnit(c, classes, from) {
+  const types = c.player ? {} : UNIT_TYPES[c.neutral ? 'neutral' : 'objective'];
+  const type = Object.keys(types).find(name => types[name].some(cls => classes.includes(cls)));
+  return type && from[type + 'Own'] ? { High: from[type + 'High'], Mid: from[type + 'Mid'], Low: from[type + 'Low'], lines: from[type + 'LineOpacity'] } : null;
+}
 function band(percent, shared, side, prefix, high) {
   const low = side[prefix + 'Low'], mid = side[prefix + 'Mid'], top = high || side[prefix + 'High'], { lowThreshold: l, highThreshold: h } = shared;
   if (percent <= l) return low;
@@ -67,9 +77,12 @@ function expectModel(fx, facts, settings, note) {
   const health = fill / Math.max(fill, 1 - excluded), percent = Math.floor(health * 100);
   const low = !c.neutral && s.pulseEnabled && percent <= s.pulseThreshold, barPulse = low && colors;
   const hidden = player && colors && (!s.barVisible || barPulse && s.pulseHideBar);
-  const bandColor = band(percent, shared, s, 'barColor', s.barColorTeamHigh && c.team);
+  const own = ownUnit(c, classes, c.neutral ? shared : s);
+  const bandColor = own ? band(percent, shared, { ...own, Mode: s.barColorMode }, '') : band(percent, shared, s, 'barColor', s.barColorTeamHigh && c.team);
+  const camp = { ...(own || { High: shared.neutralColor, Mid: shared.neutralColorMid, Low: shared.neutralColorLow }), Mode: shared.neutralColorMode };
+  const campColor = camp.Mode === 'single' ? camp.High : band(percent, shared, camp, '');
   const color = barPulse && s.pulseColorEnabled && s.pulseColorMode === 'fixed' ? s.pulseColor : bandColor;
-  is(fx.fill.style.washColor, colors ? c.neutral ? shared.neutralColor : color : '', 'fill');
+  is(fx.fill.style.washColor, colors ? c.neutral ? campColor : color : '', 'fill');
   is(fx.delta.style.washColor, colors ? s.barDeltaColor : '', 'delta');
   const full = colors && !c.neutral;
   is(fx.healing.style.washColor, full ? s.barHealingColor : '', 'healing');
@@ -100,7 +113,8 @@ function expectModel(fx, facts, settings, note) {
   assert.deepEqual([...fx.root.classes].filter(name => name.startsWith('HPColorsV3Shake')), shake, `shake (${note})`);
   is(fx.name.style.visibility, '', 'name visibility stays native');
   const lineColor = player && s.linesVisible && !classes.includes('spectating') && !old;
-  is(fx.lines.style.opacity, lineColor && s.lineOpacity !== 100 ? String(s.lineOpacity / 100) : '', 'line opacity');
+  is(fx.lines.style.opacity, lineColor && s.lineOpacity !== 100 ? String(s.lineOpacity / 100) :
+    own && own.lines !== 100 && !classes.includes('spectating') ? String(own.lines / 100) : '', 'line opacity');
   for (const line of fx.parts.engineLines) is(line.style.washColor, lineColor && s.lineColorEnabled && !c.neutral ? s.lineColor : '', 'line colour');
   is(fx.parts.otherLine.style.washColor, '#654321', 'only line panels are washed');
   if (barPulse) {
@@ -123,7 +137,13 @@ function expectModel(fx, facts, settings, note) {
     // On a canvas wider than the game's 200 css the stock spot itself can reach past the stage: there the number is held inside.
     const held = shared[unit + 'HpPositionEnabled'] && fx.root.actuallayoutwidth / fx.root.actualuiscale_x > 200;
     if (held) assert.ok((fx.value.style.transform || '').endsWith(`rotateZ(${shared[unit + 'HpTilt']}deg)`), 'unit HP number tilt ' + note);
-    else is(fx.value.style.transform, shared[unit + 'HpPositionEnabled']
+    else if (shared[unit + 'HpPositionEnabled'] && !String(fx.value.style.transform).startsWith(`translate3d(${px(shared[unit + 'HpOffsetX'])}, ${px(shared[unit + 'HpOffsetY'])},`)) {
+      // A number that its own spot or the moved bar would take out of the drawn area is held inside: by no more than both ask, tilt unchanged.
+      const at = /^translate3d\((-?[\d.]+)px, (-?[\d.]+)px, 0px\) rotateZ\((-?[\d.]+)deg\)$/.exec(fx.value.style.transform);
+      assert.ok(at && Number(at[3]) === shared[unit + 'HpTilt'], 'held unit HP number ' + note);
+      const asked = Math.hypot(shared[unit + 'HpOffsetX'], shared[unit + 'HpOffsetY']) + Math.hypot(shared[unit + 'PositionX'], shared[unit + 'PositionY']);
+      assert.ok(Math.hypot(at[1], at[2]) <= asked + 1, `held unit HP number ${at[0]} (${note})`);
+    } else is(fx.value.style.transform, shared[unit + 'HpPositionEnabled']
       ? `translate3d(${px(shared[unit + 'HpOffsetX'])}, ${px(shared[unit + 'HpOffsetY'])}, 0px) rotateZ(${shared[unit + 'HpTilt']}deg)` : '', 'unit HP number spot');
     flag(fx.root, 'HPColorsV3UnitHPAlways', shared[unit + 'HpTextMode'] === 'always');
     if (shared[unit + 'HpTextMode'] === 'always') {

@@ -661,9 +661,10 @@
   var bossClasses = objectiveClasses.concat(["midboss"]);
   var neutralClasses = ["team_neutral", "neutral_weak", "neutral_normal", "neutral_strong", "neutral_vault"];
   // Settings prefix of a unit type and its carrier classes; the first match wins, so a boss that is also a building
-  // keeps its own type. neutral_vault has no HP bar in the game and belongs to no type.
+  // keeps its own type. neutral_vault and boss_tier3 (the patron) have no floating HP bar in the
+  // game and belong to no type.
   var UNIT_TYPES = { neutral: [["smallCamp", ["neutral_weak"]], ["mediumCamp", ["neutral_normal"]], ["largeCamp", ["neutral_strong"]]],
-    objective: [["guardian", ["boss_tier1"]], ["walker", ["boss_tier2"]], ["patron", ["boss_tier3"]], ["baseGuardian", ["boss_barracks", "barracks"]],
+    objective: [["guardian", ["boss_tier1"]], ["walker", ["boss_tier2"]], ["baseGuardian", ["boss_barracks", "barracks"]],
       ["shrine", ["building", "CLASS_DESTROYABLE_BUILDING"]]] };
   function unitType(kindName, anyOf) {
     var types = UNIT_TYPES[kindName];

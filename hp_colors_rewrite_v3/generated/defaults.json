@@ -102,12 +102,7 @@
       "shrineHigh": "#00FF00",
       "shrineMid": "#FF7B00",
       "shrineLow": "#FD4949",
-      "shrineLineOpacity": 100,
-      "patronOwn": false,
-      "patronHigh": "#00FF00",
-      "patronMid": "#FF7B00",
-      "patronLow": "#FD4949",
-      "patronLineOpacity": 100
+      "shrineLineOpacity": 100
     },
     "ally": {
       "barColorEnabled": false,
@@ -199,12 +194,7 @@
       "shrineHigh": "#FFEFD7",
       "shrineMid": "#FFEFD7",
       "shrineLow": "#FFEFD7",
-      "shrineLineOpacity": 100,
-      "patronOwn": false,
-      "patronHigh": "#FFEFD7",
-      "patronMid": "#FFEFD7",
-      "patronLow": "#FFEFD7",
-      "patronLineOpacity": 100
+      "shrineLineOpacity": 100
     }
   },
   "shared": {

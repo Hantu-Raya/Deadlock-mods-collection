@@ -290,18 +290,8 @@
     "shrineMid",2,1,0,0,0,"","#FFEFD7",
     "shrineLow",2,1,0,0,0,"","#FFEFD7",
     "shrineLineOpacity",2,3,0,100,1,"",100,
-    "patronOwn",1,0,0,0,0,"",false,
-    "patronHigh",1,1,0,0,0,"","#00FF00",
-    "patronMid",1,1,0,0,0,"","#FF7B00",
-    "patronLow",1,1,0,0,0,"","#FD4949",
-    "patronLineOpacity",1,3,0,100,1,"",100,
-    "patronOwn",2,0,0,0,0,"",false,
-    "patronHigh",2,1,0,0,0,"","#FFEFD7",
-    "patronMid",2,1,0,0,0,"","#FFEFD7",
-    "patronLow",2,1,0,0,0,"","#FFEFD7",
-    "patronLineOpacity",2,3,0,100,1,"",100,
   ];
-  var LAYOUT = "3cfe79c7";
+  var LAYOUT = "f8f25248";
   var defaults = null, held = [];
   function check(row, value) {
     var type = rows[row + 2];
