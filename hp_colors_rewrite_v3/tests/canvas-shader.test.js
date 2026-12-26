@@ -1,6 +1,7 @@
 'use strict';
-// The vendored HP canvas shader: the staged files are exactly what the manifest pins, and a changed stock input is
-// reported with the command that regenerates them. No game install is needed.
+// The vendored HP canvas shader: the staged files are exactly what the manifest pins, they were exported from the
+// current settings/window.json and shader sources, and a changed stock input is reported with the command that
+// regenerates them. No game install is needed.
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
@@ -13,6 +14,9 @@ const root = path.resolve(__dirname, '..');
 const vendor = path.join(root, 'vendor/canvas-shader');
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const manifest = () => JSON.parse(fs.readFileSync(path.join(vendor, 'manifest.json'), 'utf8'));
+const contract = () => JSON.parse(fs.readFileSync(path.join(root, 'settings/window.json'), 'utf8'));
+const SOURCES = ['research/canvas-shader/canvas_window.hlsl', 'research/canvas-shader/canvas_shader.py',
+  'research/canvas-shader/canvas_vulkan.py'];
 const EXPECTED = [
   'dev/panorama_world_panel_default.vmat_c',
   'shaders/vfx/hpv3_canvas.ini',
@@ -60,6 +64,10 @@ function vpk(file, entries) {
 function fixture(t) {
   const dir = temp(t);
   fs.cpSync(vendor, path.join(dir, 'vendor/canvas-shader'), { recursive: true });
+  for (const file of ['settings/window.json', ...SOURCES]) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+    fs.copyFileSync(path.join(root, file), path.join(dir, file));
+  }
   const data = manifest();
   const paks = {};
   data.stock = data.stock.map(input => {
@@ -89,6 +97,33 @@ test('the staged files are the whole vendored shader, byte for byte as pinned', 
     'dev/panorama_world_panel_default.vmat_c', 'shaders/vfx/pbr_pc_50_features.vcs',
     'shaders/vfx/pbr_pc_50_ps.vcs', 'shaders/vfx/pbr_pc_50_vs.vcs', 'shaders/vfx/pbr_vulkan_50_features.vcs',
     'shaders/vfx/pbr_vulkan_50_ps.vcs', 'shaders/vfx/pbr_vulkan_50_vs.vcs']);
+});
+
+test('the export is of the current window contract and shader sources', () => {
+  const { build } = manifest();
+  assert.deepEqual(build.window, contract());
+  assert.deepEqual(build.sources.map(source => source.path), SOURCES);
+  for (const source of build.sources) {
+    assert.equal(source.sha256, hash(fs.readFileSync(path.join(root, source.path), 'utf8').replace(/\r\n/g, '\n')), source.path);
+  }
+});
+
+test('a window.json or shader source that differs from the export stops staging and names the command', t => {
+  const { dir, command } = fixture(t);
+  assert.equal(canvasShaderFiles(dir).length, EXPECTED.length);
+  for (const file of ['settings/window.json', ...SOURCES]) {
+    const target = path.join(dir, file), text = fs.readFileSync(target, 'utf8');
+    const changed = file.endsWith('.json') ? JSON.stringify({ ...JSON.parse(text), scaleSteps: 17 }) : text + '\n';
+    fs.writeFileSync(target, changed);
+    assert.throws(() => canvasShaderFiles(dir), error => error.message.includes(file) && error.message.includes(command), file);
+    fs.writeFileSync(target, text);
+  }
+  // Line ends are not a change.
+  for (const file of SOURCES) {
+    const target = path.join(dir, file);
+    fs.writeFileSync(target, fs.readFileSync(target, 'utf8').replace(/\r?\n/g, '\r\n'));
+  }
+  assert.equal(canvasShaderFiles(dir).length, EXPECTED.length);
 });
 
 test('a changed or missing vendored file stops staging and names the command', t => {

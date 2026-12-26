@@ -249,12 +249,12 @@
   // back until every part of the sample is in view, whichever setting moved it. It never slides: the hero in the middle is
   // what shows where a part is, and a slide made a moved bar and a moved whole HP look the same (tester, 3.8.0-beta.2).
   // Without the shader the game cuts at the canvas, so only what stays on it counts, and HERO keeps 1:1, where the stage
-  // is the canvas. A framed window-edition canvas is padded to the quad, so its margins give the padding back.
+  // is the canvas. A framed window-edition canvas is padded, so its margins give the padding back.
   var STILL = { x: 0, y: 0, padX: 0, padY: 0, canvasMoves: false, shown: function (box) { return box; } }; // no renderer yet
   // Where the hero sample can be, from the settings of its side; kept until those change (paints also come from Play).
   var boxOf = null, boxSide = "", box = null;
   function sampleBox(renderer) {
-    if (boxOf !== settings || boxSide !== side) { box = renderer.contentBox(settings, side, null, true); boxOf = settings; boxSide = side; }
+    if (boxOf !== settings || boxSide !== side) { box = renderer.contentBox(settings, side, true); boxOf = settings; boxSide = side; }
     return box;
   }
   function camera() {

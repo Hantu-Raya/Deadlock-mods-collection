@@ -489,7 +489,7 @@
 .HPC3Preview.HPC3PreviewUnavailable .HPC3PreviewSceneWindow, .HPC3Preview.HPC3PreviewUnavailable .HPC3PlayButton { opacity: 0.35; }
 
 /* Native critical state on preview ids (ShowCriticalState is the descendant WindowRoot form); core geometry
-   keeps the 13px inset and suppresses the stock scale animation. */
+   keeps the 13px inset and drops the stock flash animation; the scale of 1.2 stays. */
 .HPC3PreviewKindHero.health_critical .ShowCriticalState #HPColorsPreviewBar { margin-left: 20px; }
 .HPC3PreviewSideEnemy.health_critical .ShowCriticalState #HPColorsPreviewBar { background-color: rgb(47, 4, 4); }
 .HPC3PreviewSideEnemy.health_critical .ShowCriticalState #HPColorsPreviewBars {
@@ -851,7 +851,7 @@
 .HPC3NewPage.NoNews .HPC3NewEmpty { visibility: visible; }
 .HPC3NewPage.NoNews .HPC3NewHeader { visibility: collapse; }
 
-/* Window edition preview: the sample's frames span the drawn quad like the world overlay's (world.css), so parts the
+/* Window edition preview: the sample's frames are as wide as the world overlay's (world.css), so parts the
    window edition draws outside the stock canvas are not cut here. preview.js gives the padding back in the camera. */
 #HPColorsPreviewCanvas.HPColorsV3Window,
 #HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewCriticalAnchor,
@@ -863,27 +863,30 @@
 #HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewReadout,
 #HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewReadoutAnchor
 {
-	width: 1000px;
-	height: 1030px;
+	width: 1800px;
+	height: 1810px;
 	horizontal-align: left;
 	vertical-align: top;
-	margin: -410px 0px 0px -400px;
-	padding: 410px 400px 410px 400px;
+	margin: -800px 0px 0px -800px;
+	padding: 800px 800px 800px 800px;
 }
 
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewUnitStatus,
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewInfo,
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewBars
 {
-	width: 1000px;
-	height: 1030px;
+	width: 1800px;
+	height: 1810px;
 	horizontal-align: left;
 	vertical-align: top;
-	margin: -410px 0px 0px -400px;
-	padding: 410px 400px 410px 400px;
+	margin: -800px 0px 0px -800px;
+	padding: 800px 800px 800px 800px;
 }
 /* Centred bars: no side padding (world.css). */
-#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewBars { padding: 410px 0px 410px 0px; }
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewBars { padding: 800px 0px 800px 0px; }
+/* As in world.css: at critical health the bar grows about its own middle, not with its large frame. */
+.HPC3PreviewSideEnemy.health_critical .ShowCriticalState.HPColorsV3Window #HPColorsPreviewBars { pre-transform-scale2d: 1; }
+.HPC3PreviewSideEnemy.health_critical .ShowCriticalState.HPColorsV3Window #HPColorsPreviewBar { pre-transform-scale2d: 1.2; }
 
 #HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewCanvasBounds
 {

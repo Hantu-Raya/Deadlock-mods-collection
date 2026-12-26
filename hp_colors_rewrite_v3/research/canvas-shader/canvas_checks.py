@@ -1,35 +1,32 @@
-"""Offline self-check of canvas_shader.py: container checks and D3D11 WARP renders of stock against patched.
-Run with: python canvas_shader.py"""
-import ctypes as C, hashlib, struct
+"""Offline self-check of canvas_shader.py: container checks, D3D11 WARP renders of the patched shaders against stock and
+against a numpy reference of the region rules, and the Vulkan half (canvas_twins.py). Run with: python canvas_shader.py"""
+import ctypes as C
+import hashlib
+import struct
 
-from canvas_shader import (V, CANVAS, ENDIF, HIDE_FROM, IF, LD, MARK_X0, MAX_TEXELS, QUAD, RETC, STAGES, Vcs, _ps_window,
-                           _cubic, build, instruction_count, marker_colors3, patch_ps, patch_vs, stock, texture_register,
-                           walk)
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+import canvas_shader as S
+import canvas_twins
+import canvas_vulkan as VK
+
+CW, CH = S.CANVAS
+RGBA8, SRGB8, FLOAT4, UINT4 = 28, 29, 2, 3
+# Margins of the numbers below: a canvas texel is 1/255 = .0039.
+TOLERANCE = 0.01
 
 
-# ---- offline self-check ------------------------------------------------------------------------------------------------
-def _guid(t):
-    import uuid
-    return (C.c_ubyte * 16)(*uuid.UUID(t).bytes_le)
-
-
+# ---- the device --------------------------------------------------------------------------------------------------------
 class Gpu:
-    """A D3D11 WARP (software) device, enough to draw the stock and the patched world-panel quad."""
+    """A D3D11 device (driver 5 = WARP, the software rasteriser; 1 = the hardware adapter)."""
 
-    def __init__(s):
+    def __init__(s, driver=5):
         s.d3d = C.WinDLL("d3d11.dll")
         dev, ctx, level = C.c_void_p(), C.c_void_p(), C.c_uint()
-        hr = s.d3d.D3D11CreateDevice(None, 5, None, 0, None, 0, 7, C.byref(dev), C.byref(level), C.byref(ctx))
+        hr = s.d3d.D3D11CreateDevice(None, driver, None, 0, None, 0, 7, C.byref(dev), C.byref(level), C.byref(ctx))
         assert hr == 0, hex(hr & 0xFFFFFFFF)
-        s.dev, s.ctx = dev, ctx
-        s.made = []         # objects of the current draw, released after it
-
-    def release(s):
-        s.call(s.ctx, 110, [], ret=None)                     # ClearState
-        for obj in s.made:
-            s.call(obj, 2, [], ret=C.c_ulong)
-        s.made.clear()
-        s.call(s.ctx, 111, [], ret=None)                     # Flush
+        s.dev, s.ctx, s.level = dev, ctx, level.value
 
     @staticmethod
     def call(obj, index, types, *args, ret=C.c_long):
@@ -39,12 +36,14 @@ class Gpu:
             assert r >= 0, ("D3D11 call failed", index, hex(r & 0xFFFFFFFF))
         return r
 
+    def free(s, obj):
+        s.call(obj, 2, [], ret=C.c_ulong)
+
     def buffer(s, data, bind, stride=0):
         desc = (C.c_uint * 6)(len(data), 0, bind, 0, 0x40 if stride else 0, stride)
         init = (C.c_void_p * 2)(C.cast(C.c_char_p(data), C.c_void_p), None)
         out = C.c_void_p()
         s.call(s.dev, 3, [C.c_void_p] * 3, desc, init, C.byref(out))
-        s.made.append(out)
         return out
 
     def texture(s, w, h, fmt, data=None, pitch=0, bind=8, usage=0, cpu=0):
@@ -54,556 +53,775 @@ class Gpu:
             _fields_ = [("p", C.c_char_p), ("pitch", C.c_uint), ("slice", C.c_uint)]
         out = C.c_void_p()
         s.call(s.dev, 5, [C.c_void_p] * 3, desc, C.byref(Init(data, pitch, 0)) if data else None, C.byref(out))
-        s.made.append(out)
-        return out
-
-    def mipped(s, levels, fmt):
-        """A texture with the given RGBA8 mip chain (level 0 first)."""
-        class Init(C.Structure):
-            _fields_ = [("p", C.c_char_p), ("pitch", C.c_uint), ("slice", C.c_uint)]
-        h, w = levels[0].shape[:2]
-        desc = (C.c_uint * 11)(w, h, len(levels), 1, fmt, 1, 0, 0, 8, 0, 0)
-        data = (Init * len(levels))(*[Init(a.tobytes(), a.shape[1] * 4, 0) for a in levels])
-        out = C.c_void_p()
-        s.call(s.dev, 5, [C.c_void_p] * 3, desc, data, C.byref(out))
-        s.made.append(out)
         return out
 
     def view(s, resource, index=7):
         out = C.c_void_p()
         s.call(s.dev, index, [C.c_void_p] * 3, resource, None, C.byref(out))
-        s.made.append(out)
         return out
 
     def shader(s, blob, index):
         out = C.c_void_p()
         s.call(s.dev, index, [C.c_void_p, C.c_size_t, C.c_void_p, C.c_void_p], blob, len(blob), None, C.byref(out))
-        s.made.append(out)
         return out
 
+    def update(s, resource, data, pitch=0):
+        s.call(s.ctx, 48, [C.c_void_p, C.c_uint, C.c_void_p, C.c_char_p, C.c_uint, C.c_uint], resource, 0, None, data, pitch, 0, ret=None)
 
-def render(gpu, vs, ps, canvas, tex_reg, view=3.0, size=(600, 630), aspect=CANVAS[1] / CANVAS[0], fmt=28,
-           mips=(), repeat=1, tilt=(0.0, 0.0), inset=None):
-    """Draws the quad (stock half-size 100 x 100*aspect) into a float target that spans `view` stock quads each way,
-    with a CPU-written quad exactly like client.dll's (uv inset one texel). Returns (h, w, 4) floats.
-    fmt = DXGI format of the canvas (28 RGBA8, 29 RGBA8 sRGB); mips = canvas levels 1..; repeat = draws (timing).
-    tilt = (a, b): clip w = 1 + a * x + b * y, a quad seen at an angle. inset = (across, down): the uv border instead of one texel."""
-    import numpy as np
-    W, H = canvas.shape[1], canvas.shape[0]
-    hx, hy = 100.0, 100.0 * aspect
-    verts = b""
-    for cx, cy in ((-1, 1), (1, 1), (1, -1), (-1, 1), (1, -1), (-1, -1)):      # +y up = v 0
-        du, dv = inset or (1 / W, 1 / H)
-        u = du if cx < 0 else 1 - du
-        v = dv if cy > 0 else 1 - dv
-        verts += struct.pack("<3f2fI3f4f", cx * hx, cy * hy, 0, u, v, 0, 0, 0, -1, 1, 0, 0, 1)
-    second = struct.pack("<4II", 0, 0, 0, 0, 0) * 6
-    vec = lambda n, **rows: b"".join(struct.pack("<4f", *rows.get("r%d" % i, (0, 0, 0, 0))) for i in range(n))
-    cb_vs0 = vec(29)
-    cb1 = vec(29, r0=(1 / (hx * view), 0, 0, 0), r1=(0, 1 / (hy * view), 0, 0), r3=(*tilt, .5, 1), r17=(0, 0, 0, 1))
-    cb_ps0 = vec(41, r12=(0, 0, 1, 0), r25=(1, 0, 0, 0), r26=(0, 1, 0, 0), r27=(0, 0, 1, 0), r29=(1, 0, 0, 0),
-                 r30=(0, 1, 0, 0), r31=(0, 0, 1, 0), r40=(0, 0, 1, 0))
-    cbs = [gpu.buffer(d, 4) for d in (cb_vs0, cb1, cb_ps0, vec(6), vec(301))]
-    t0 = gpu.buffer(struct.pack("<12f", 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0), 8, 48)          # object transform
-    t1 = gpu.buffer(struct.pack("<8I", 0xFFFFFFFF, 0, 0, 0, 0, 0, 0, 0), 8, 32)              # instance: white, transform 0
-    vsh, psh = gpu.shader(vs, 12), gpu.shader(ps, 15)
+    def state(s, kind, desc):
+        out = C.c_void_p()
+        s.call(s.dev, kind, [C.c_char_p, C.c_void_p], desc, C.byref(out))
+        return out
 
-    class Elem(C.Structure):
-        _fields_ = [("name", C.c_char_p)] + [(n, C.c_uint) for n in ("index", "format", "slot", "offset", "cls", "step")]
-    wanted = {("POSITION", 0): (6, 0, 0), ("TEXCOORD", 0): (16, 0, 12), ("NORMAL", 0): (6, 0, 24),
-              ("TANGENT", 0): (2, 0, 36), ("BLENDINDICES", 0): (3, 1, 0), ("TEXCOORD", 13): (42, 1, 16)}
-    elems = (Elem * len(wanted))(*[Elem(n.encode(), i, f, sl, off, 0, 0) for (n, i), (f, sl, off) in wanted.items()])
-    layout = C.c_void_p()
-    gpu.call(gpu.dev, 11, [C.c_void_p, C.c_uint, C.c_char_p, C.c_size_t, C.c_void_p], elems, len(wanted), vs, len(vs), C.byref(layout))
-    gpu.made.append(layout)
-    ctex = gpu.mipped([canvas, *mips], fmt) if mips else gpu.texture(W, H, fmt, canvas.tobytes(), W * 4)
-    ones = gpu.texture(1, 1, 2, struct.pack("<4f", 1, 1, 1, 1), 16)
-    target = gpu.texture(*size, 2, bind=0x20)
-    staging = gpu.texture(*size, 2, bind=0, usage=3, cpu=0x20000)
-    rtv = gpu.view(target, 9)
-    sampler, raster = C.c_void_p(), C.c_void_p()
-    sdesc = struct.pack("<4IfII4fff", 0x15, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1000)
-    gpu.call(gpu.dev, 23, [C.c_char_p, C.c_void_p], sdesc, C.byref(sampler))
-    gpu.call(gpu.dev, 22, [C.c_char_p, C.c_void_p], struct.pack("<3Ii2f4I", 3, 1, 0, 0, 0, 0, 1, 0, 0, 0), C.byref(raster))
-    gpu.made += [sampler, raster]
-    ctx, P, U = gpu.ctx, C.c_void_p, C.c_uint
-    arr = lambda *x: (P * len(x))(*x)
-    one_ = lambda fn, slot, obj: gpu.call(ctx, fn, [U, U, P], slot, 1, arr(obj), ret=None)
-    gpu.call(ctx, 50, [P, P], rtv, (C.c_float * 4)(0, 0, 0, 0), ret=None)
-    gpu.call(ctx, 33, [U, P, P], 1, arr(rtv), None, ret=None)
-    gpu.call(ctx, 44, [U, P], 1, (C.c_float * 6)(0, 0, size[0], size[1], 0, 1), ret=None)
-    gpu.call(ctx, 43, [P], raster, ret=None)
-    gpu.call(ctx, 17, [P], layout, ret=None)
-    vbs = [gpu.buffer(verts, 1), gpu.buffer(second, 1)]
-    gpu.call(ctx, 18, [U, U, P, P, P], 0, 2, arr(*vbs), (U * 2)(52, 20), (U * 2)(0, 0), ret=None)
-    gpu.call(ctx, 24, [U], 4, ret=None)
-    gpu.call(ctx, 11, [P, P, U], vsh, None, 0, ret=None)
-    gpu.call(ctx, 9, [P, P, U], psh, None, 0, ret=None)
-    one_(7, 0, cbs[0])
-    one_(7, 1, cbs[1])
-    one_(16, 0, cbs[2])
-    one_(16, 1, cbs[1])
-    one_(16, 3, cbs[3])
-    one_(16, 4, cbs[4])
-    one_(25, 0, gpu.view(t0))
-    one_(25, 1, gpu.view(t1))
-    one_views = {tex_reg: ctex, 1: ones, tex_reg + 1: ones}                  # colour, refract depth, tint mask
-    for slot, res_ in one_views.items():
-        one_(8, slot, gpu.view(res_))
-    for slot in range(6):
-        one_(10, slot, sampler)
-    for _ in range(repeat):
-        gpu.call(ctx, 13, [U, U], 6, 0, ret=None)
-    gpu.call(ctx, 47, [P, P], staging, target, ret=None)
-
-    class Mapped(C.Structure):
-        _fields_ = [("p", C.c_void_p), ("pitch", C.c_uint), ("depth", C.c_uint)]
-    m = Mapped()
-    gpu.call(ctx, 14, [P, U, U, U, P], staging, 0, 1, 0, C.byref(m))
-    raw = C.string_at(m.p, m.pitch * size[1])
-    gpu.call(ctx, 15, [P, U], staging, 0, ret=None)
-    gpu.release()
-    return np.frombuffer(raw, np.float32).reshape(size[1], m.pitch // 16, 4)[:, :size[0]].copy()
+    def read(s, target, staging, size, dtype):
+        class Mapped(C.Structure):
+            _fields_ = [("p", C.c_void_p), ("pitch", C.c_uint), ("depth", C.c_uint)]
+        m = Mapped()
+        s.call(s.ctx, 47, [C.c_void_p, C.c_void_p], staging, target, ret=None)
+        s.call(s.ctx, 14, [C.c_void_p, C.c_uint, C.c_uint, C.c_uint, C.c_void_p], staging, 0, 1, 0, C.byref(m))
+        raw = C.string_at(m.p, m.pitch * size[1])
+        s.call(s.ctx, 15, [C.c_void_p, C.c_uint], staging, 0, ret=None)
+        return np.frombuffer(raw, dtype).reshape(size[1], m.pitch // 16, 4)[:, :size[0]].copy()
 
 
-def test_canvas(wsize=(400, 420)):
-    """Straight-alpha RGBA8 canvas: smooth colours over the stock content area, nothing in the marker rows."""
-    import numpy as np
-    W, H = wsize
-    y, x = np.mgrid[0:H, 0:W].astype(np.float64)
-    a = np.zeros((H, W, 4), np.uint8)
-    a[..., 0] = np.round(127 + 120 * np.sin(x / 23.0))
-    a[..., 1] = np.round(127 + 120 * np.sin(y / 31.0))
-    a[..., 2] = (x // 40 + y // 40) % 2 * 180 + 40
-    a[..., 3] = 255
-    a[int(H * 200 / 210):] = 0
+class Panel(Gpu):
+    """The world-panel draw: a flat quad written like client.dll's (uv inset one texel) with the canvas as g_tColor, into
+    a float target that shows the canvas css box `box` = (left, top, width, height)."""
+
+    def __init__(s, driver=5):
+        super().__init__(driver)
+        s.cache, s.canvases, s.targets = {}, {}, {}
+        vec = lambda n, **rows: b"".join(struct.pack("<4f", *rows.get("r%d" % i, (0, 0, 0, 0))) for i in range(n))
+        s.vec = vec
+        cb_ps0 = vec(41, r12=(0, 0, 1, 0), r25=(1, 0, 0, 0), r26=(0, 1, 0, 0), r27=(0, 0, 1, 0), r29=(1, 0, 0, 0),
+                     r30=(0, 1, 0, 0), r31=(0, 0, 1, 0), r40=(0, 0, 1, 0))
+        s.cb_vs0, s.cb1, s.cb_ps0 = s.buffer(vec(29), 4), s.buffer(vec(29), 4), s.buffer(cb_ps0, 4)
+        s.cb3, s.cb4 = s.buffer(vec(6), 4), s.buffer(vec(301), 4)
+        s.t0 = s.buffer(bytes(48), 8, 48)                                       # object transform
+        s.t1 = s.buffer(struct.pack("<8I", 0xFFFFFFFF, 0, 0, 0, 0, 0, 0, 0), 8, 32)     # instance: white, transform 0
+        s.quad = s.buffer(bytes(6 * 52), 1)
+        s.second = s.buffer(struct.pack("<4II", 0, 0, 0, 0, 0) * 6, 1)
+        s.srv = {"t0": s.view(s.t0), "t1": s.view(s.t1), "ones": s.view(s.texture(1, 1, FLOAT4, struct.pack("<4f", 1, 1, 1, 1), 16))}
+        s.sampler = s.state(23, struct.pack("<4IfII4fff", 0x15, 1, 1, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1000))
+        s.raster = s.state(22, struct.pack("<3Ii2f4I", 3, 1, 0, 0, 0, 0, 1, 0, 0, 0))
+
+    def compiled(s, blob, index):
+        if blob not in s.cache:
+            s.cache[blob] = s.shader(blob, index)
+        return s.cache[blob]
+
+    def layout(s, vs):
+        if ("layout", vs) not in s.cache:
+            class Elem(C.Structure):
+                _fields_ = [("name", C.c_char_p)] + [(n, C.c_uint) for n in ("index", "format", "slot", "offset", "cls", "step")]
+            where = {("POSITION", 0): (6, 0, 0), ("TEXCOORD", 0): (16, 0, 12), ("NORMAL", 0): (6, 0, 24),
+                     ("TANGENT", 0): (2, 0, 36), ("BLENDINDICES", 0): (3, 1, 0), ("TEXCOORD", 13): (42, 1, 16),
+                     ("TEXCOORD", 3): (6, 0, 24), ("COLOR", 1): (2, 0, 36)}
+            elems = []
+            for name, index, kind, _, _, _ in S.signature(vs, "ISGN"):
+                if not name.startswith("SV_"):
+                    fmt, slot, offset = where[name, index]
+                    if name == "NORMAL" and kind == 1:                       # a packed normal
+                        fmt = 42
+                    elems.append(Elem(name.encode(), index, fmt, slot, offset, 0, 0))
+            out = C.c_void_p()
+            s.call(s.dev, 11, [C.c_void_p, C.c_uint, C.c_char_p, C.c_size_t, C.c_void_p], (Elem * len(elems))(*elems), len(elems),
+                   vs, len(vs), C.byref(out))
+            s.cache["layout", vs] = out
+        return s.cache["layout", vs]
+
+    def canvas(s, pixels, fmt):
+        h, w = pixels.shape[:2]
+        if (w, h, fmt) not in s.canvases:
+            tex = s.texture(w, h, fmt)
+            s.canvases[w, h, fmt] = tex, s.view(tex)
+        tex, view = s.canvases[w, h, fmt]
+        s.update(tex, pixels.tobytes(), w * 4)
+        return view
+
+    def target(s, size, fmt):
+        if (size, fmt) not in s.targets:
+            tex = s.texture(*size, fmt, bind=0x20)
+            s.targets[size, fmt] = tex, s.view(tex, 9), s.texture(*size, fmt, bind=0, usage=3, cpu=0x20000)
+        return s.targets[size, fmt]
+
+    def draw(s, vs, ps, canvas, tex=4, box=(0.0, 0.0, CW, CH), size=(200, 210), fmt=RGBA8, shape=CH / CW, inset=None, tilt=(0.0, 0.0)):
+        """(height, width, 4) floats. shape = quad height / width (the canvas quad: 210 / 200); inset = the uv border
+        instead of one texel; tilt = (a, b): clip w = 1 + a * x + b * y, a quad seen at an angle."""
+        du, dv = inset or (1 / canvas.shape[1], 1 / canvas.shape[0])
+        hx, hy = 100.0, 100.0 * shape
+        verts = b""
+        for cx, cy in ((-1, 1), (1, 1), (1, -1), (-1, 1), (1, -1), (-1, -1)):      # +y up = v 0
+            u, v = du if cx < 0 else 1 - du, dv if cy > 0 else 1 - dv
+            verts += struct.pack("<3f2fI3f4f", cx * hx, cy * hy, 0, u, v, 0, 0, 0, -1, 1, 0, 0, 1)
+        # css = the canvas uv x (200, 210); the stock quad spans uv (du, dv)..(1 - du, 1 - dv)
+        kx, ky = CW * (1 - 2 * du) / (2 * hx), CH * (1 - 2 * dv) / (2 * hy)           # css an object unit
+        left, top, width, height = box
+        middle_x = (left + width / 2 - CW * du) / kx - hx
+        middle_y = hy - (top + height / 2 - CH * dv) / ky
+        s.update(s.quad, verts)
+        s.update(s.t0, struct.pack("<12f", 1, 0, 0, -middle_x, 0, 1, 0, -middle_y, 0, 0, 1, 0))
+        s.update(s.cb1, s.vec(29, r0=(2 * kx / width, 0, 0, 0), r1=(0, 2 * ky / height, 0, 0), r3=(*tilt, .5, 1), r17=(0, 0, 0, 1)))
+        view, (target, rtv, staging) = s.canvas(canvas, fmt), s.target(size, FLOAT4)
+        ctx, P, U = s.ctx, C.c_void_p, C.c_uint
+        arr = lambda *x: (P * len(x))(*x)
+        one = lambda fn, slot, obj: s.call(ctx, fn, [U, U, P], slot, 1, arr(obj), ret=None)
+        s.call(ctx, 110, [], ret=None)                                               # ClearState
+        s.call(ctx, 50, [P, P], rtv, (C.c_float * 4)(0, 0, 0, 0), ret=None)
+        s.call(ctx, 33, [U, P, P], 1, arr(rtv), None, ret=None)
+        s.call(ctx, 44, [U, P], 1, (C.c_float * 6)(0, 0, size[0], size[1], 0, 1), ret=None)
+        s.call(ctx, 43, [P], s.raster, ret=None)
+        s.call(ctx, 17, [P], s.layout(vs), ret=None)
+        s.call(ctx, 18, [U, U, P, P, P], 0, 2, arr(s.quad, s.second), (U * 2)(52, 20), (U * 2)(0, 0), ret=None)
+        s.call(ctx, 24, [U], 4, ret=None)
+        s.call(ctx, 11, [P, P, U], s.compiled(vs, 12), None, 0, ret=None)
+        s.call(ctx, 9, [P, P, U], s.compiled(ps, 15), None, 0, ret=None)
+        one(7, 0, s.cb_vs0)
+        one(7, 1, s.cb1)
+        one(16, 0, s.cb_ps0)
+        one(16, 1, s.cb1)
+        one(16, 3, s.cb3)
+        one(16, 4, s.cb4)
+        one(25, 0, s.srv["t0"])
+        one(25, 1, s.srv["t1"])
+        one(25, S.VERTEX_TEX, view)                                                  # the canvas, to the vertex stage
+        one(8, 1, s.srv["ones"])                                                     # refract depth
+        one(8, tex, view)
+        one(8, tex + 1, s.srv["ones"])                                               # tint mask
+        for slot in range(6):
+            one(10, slot, s.sampler)
+        s.call(ctx, 13, [U, U], 6, 0, ret=None)
+        return s.read(target, staging, size, np.float32)
+
+
+# ---- pictures, markers and the reference --------------------------------------------------------------------------------
+def picture(seed, width=400, kind=None):
+    """A straight RGBA8 canvas: "noise", "smooth", or "spots" (transparent with blobs, like a HUD); nothing in the marker rows."""
+    rng = np.random.default_rng(seed)
+    height = width * 210 // 200
+    kind = kind or ("noise", "smooth", "spots")[seed % 3]
+    y, x = np.mgrid[0:height, 0:width].astype(np.float64) * (400 / width)
+    a = np.zeros((height, width, 4), np.uint8)
+    if kind == "noise":
+        a[:] = rng.integers(0, 256, a.shape)
+    else:
+        a[..., 0] = np.round(127 + 120 * np.sin(x / 23.0))
+        a[..., 1] = np.round(127 + 120 * np.sin(y / 31.0))
+        a[..., 2] = (x // 40 + y // 40) % 2 * 180 + 40
+        a[..., 3] = 255
+        if kind == "spots":
+            hole = np.sin(x / 17.0) * np.sin(y / 19.0) < 0.1
+            a[hole] = 0
+    a[int(height * S.WINDOW["usableHeight"] / CH):] = 0
     return a
 
 
-def marked(canvas, n, X, Y, fade=1.0, colors=None, alpha_only=False):
-    """The canvas with the marker blocks of (n, X, Y), or `colors`, drawn in it; fade scales alpha and, unless
-    alpha_only, the colours."""
-    c = canvas.copy()
-    k = c.shape[1] / CANVAS[0]
-    for i, rgb in enumerate(colors or marker_colors3(n, X, Y)):
-        x0, x1 = int(round((MARK_X0 + 2 * i) * k)), int(round((MARK_X0 + 2 * i + 2) * k))
-        px = [int(round(v * (1 if alpha_only else fade))) for v in rgb]
-        c[int(round(208 * k)):int(round(210 * k)), x0:x1] = (*px, int(round(255 * fade)))
+def stamp(canvas, blocks, fade=1.0, mode="all"):
+    """The canvas with the marker blocks drawn in it. fade scales the blocks: "all" channels (premultiplied), "alpha"
+    only, or "light" = the colour in linear light and the alpha."""
+    c, k = canvas.copy(), canvas.shape[1] / CW
+    top, bottom = S.MARK_Y - S.MARK_SIZE / 2, S.MARK_Y + S.MARK_SIZE / 2
+    for i, levels in enumerate(blocks):
+        x0, x1 = (int(round((S.MARK_X0 + S.MARK_SIZE * j) * k)) for j in (i, i + 1))
+        rgb = np.array(levels, np.float64) * 85
+        if mode == "all":
+            rgb = rgb * fade
+        elif mode == "light":
+            rgb = to_srgb(to_linear(rgb / 255) * fade) * 255
+        c[int(round(top * k)):int(round(bottom * k)), x0:x1] = (*np.round(rgb).astype(np.uint8), round(255 * fade))
     return c
 
 
-def expected(stock_img, canvas, n, X, Y, view, sharp=True):
-    """What the window must show, from the canvas alone: the texels at the window uv (straight alpha in, premultiplied
-    out, like the stock shader), bilinear or, where the sharp filter runs, Catmull-Rom clamped to the inner 2x2;
-    nothing outside the inset. Returns (picture, pixels to compare, filter ran): the pixels away from the discard border
-    and, where the filter runs, not on a texel centre, where the clamp's 2x2 cell is decided by rounding."""
-    import numpy as np
+def to_linear(v):
+    return np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+
+
+def to_srgb(v):
+    return np.where(v <= 0.0031308, v * 12.92, 1.055 * np.maximum(v, 0) ** (1 / 2.4) - 0.055)
+
+
+def reference(canvas, regions, code, box, size, fmt=RGBA8):
+    """(picture, pixels to compare) of a valid marker, from the rules alone: every region puts its source rectangle at its
+    place, magnified by s (and across by 1 + stretch / 16), the first one on top; texels are read with Catmull-Rom over
+    4 x 4 clamped to the inner 2 x 2 (bilinear when a screen pixel spans more than 2 s texels) and never outside the
+    source; premultiplied "over"; the stock shader then multiplies the colour by alpha. Pixel centres are interpolated
+    as D3D11 does it, over the drawn rectangle (1 css around the places) with its corners snapped to 1/256 pixel.
+    Pixels on a region's edge, or where the clamp cell is decided by rounding, are not compared."""
     H, W = canvas.shape[:2]
-    h, w = stock_img.shape[:2]
-    s = 1 + n / 16
-    px = ((np.arange(w) + .5) / w * 2 - 1) * view                            # stock-quad units, -1..1
-    py = ((np.arange(h) + .5) / h * 2 - 1) * view
-    u = (1 / W + (px + 1) / 2 * (1 - 2 / W) - X / CANVAS[0]) / s             # window uv (v grows downwards)
-    v = (1 / H + (py + 1) / 2 * (1 - 2 / H) - Y / CANVAS[1]) / s
-    u, v = np.meshgrid(u, v)
-    inside = (u >= 1 / W) & (u <= 1 - 1 / W) & (v >= 1 / H) & (v < min(1 - 1 / H, HIDE_FROM / CANVAS[1]))
-    tx, ty = u * W - .5, v * H - .5
-    x0, y0 = np.floor(tx).astype(int), np.floor(ty).astype(int)
-    fx, fy = (tx - x0)[..., None], (ty - y0)[..., None]
-    c = canvas.astype(np.float64) / 255
+    texture = canvas.astype(np.float64) / 255
+    if fmt == SRGB8:
+        texture[..., :3] = to_linear(texture[..., :3])
+    pw, ph = size
+    left, top, width, height = box
+    around = places(regions, code)
 
-    def texel(dy, dx):                                                       # outside the texture: 0, as `ld` reads
-        yy, xx = y0 + dy, x0 + dx
-        ok = (yy >= 0) & (yy < H) & (xx >= 0) & (xx < W)
-        return c[np.clip(yy, 0, H - 1), np.clip(xx, 0, W - 1)] * ok[..., None]
+    def centres(count, start, extent, low, high):
+        a, b = (np.round((v - start) * count / extent * 256) / 256 for v in (low, high))
+        return low + (np.arange(count) + .5 - a) * (high - low) / (b - a)
+    X = centres(pw, left, width, around[0] - 1, around[2] + 1)
+    Y = centres(ph, top, height, around[1] - 1, around[3] + 1)
+    X, Y = np.meshgrid(X, Y)
+    s = 1 + code / S.SCALE_STEPS
+    texels = np.array([W / CW, H / CH])
+    sharp = bool(np.all(np.array([width / pw, height / ph]) * texels <= S.MAX_TEXELS * s))
+    out, solid = np.zeros((ph, pw, 4)), np.ones((ph, pw), bool)
+    if code == S.HIDDEN_CODE:
+        return out, solid
+    near_x, near_y = 0.02 * width / pw, 0.02 * height / ph
+    for place_x, place_y, x, y, w, h, stretch in regions:
+        source, extent = np.array([x, y], float), np.maximum([w, h], 1).astype(float)
+        across = extent[0] * s * (1 + stretch / S.STRETCH_STEPS)
+        down = extent[1] * s
+        qx, qy = (X - place_x) / across, (Y - place_y) / down
+        inside = (qx > 0) & (qx < 1) & (qy > 0) & (qy < 1)
+        edge_x = (np.abs(X - place_x) < near_x) | (np.abs(X - place_x - across) < near_x)
+        edge_y = (np.abs(Y - place_y) < near_y) | (np.abs(Y - place_y - down) < near_y)
+        solid &= ~((edge_x & (qy > -.01) & (qy < 1.01)) | (edge_y & (qx > -.01) & (qx < 1.01)))
+        where = inside & (out[..., 3] < 0.998)
+        at = source + np.stack([qx[where], qy[where]], axis=1) * extent
+        lo, hi = source * texels, np.minimum((source + extent) * texels, [W, H]) - 1
+        t = at * texels - 0.5
+        first = np.floor(t)
+        f = t - first
+        if sharp:
+            weights = [f * (-.5 + f * (1 - .5 * f)), 1 + f * f * (-2.5 + 1.5 * f), f * (.5 + f * (2 - 1.5 * f)), f * f * (-.5 + .5 * f)]
+        else:
+            weights = [0 * f, 1 - f, f, 0 * f]
+        total, inner = np.zeros((len(at), 4)), []
+        for j in range(4):
+            for i in range(4):
+                p = np.minimum(np.maximum(first + (i - 1, j - 1), lo), hi).astype(int)
+                c = texture[p[:, 1], p[:, 0]]
+                total += c * (weights[i][:, 0] * weights[j][:, 1])[:, None]
+                if i in (1, 2) and j in (1, 2):
+                    inner.append(c)
+        c = np.clip(total, np.minimum.reduce(inner), np.maximum.reduce(inner))
+        out[where] += c * (1 - out[where][:, 3:])
+        if sharp:
+            unsure = (np.minimum(f, 1 - f) < 2e-3).any(axis=1)
+            solid[where] &= ~unsure
+    drawn = (out > 0).any(axis=2)
+    out[..., :3] *= out[..., 3:]
+    out[~drawn] = 0
+    return out, solid
 
-    t = (texel(0, 0) * (1 - fx) + texel(0, 1) * fx) * (1 - fy) + (texel(1, 0) * (1 - fx) + texel(1, 1) * fx) * fy
-    texels_a_pixel = max(view / w * (W - 2) / s, view / h * (H - 2) / s)
-    ran = bool(sharp and n and texels_a_pixel <= MAX_TEXELS)
-    if ran:
-        weights = lambda f: (f * (-.5 + f * (1 - .5 * f)), 1 + f * f * (-2.5 + 1.5 * f),
-                             f * (.5 + f * (2 - 1.5 * f)), f * f * (-.5 + .5 * f))
-        wx, wy = weights(fx), weights(fy)
-        cubic = sum(wy[j] * sum(wx[i] * texel(j - 1, i - 1) for i in range(4)) for j in range(4))
-        inner = [texel(j, i) for j in (0, 1) for i in (0, 1)]
-        t = np.clip(cubic, np.minimum.reduce(inner), np.maximum.reduce(inner))
-    out = t.copy()
-    out[..., :3] *= t[..., 3:]
-    out[~inside] = 0
-    edge = np.zeros(inside.shape, bool)                                      # pixels next to the discard border
-    for ax in (0, 1):
-        for d in (1, -1):
-            edge |= inside != np.roll(inside, d, ax)
-    if ran:
-        edge |= (np.abs(tx - np.round(tx)) < .01) | (np.abs(ty - np.round(ty)) < .01)
-    return out, ~edge, ran
+
+def places(regions, code):
+    """(left, top, right, bottom) around every place."""
+    s = 1 + code / S.SCALE_STEPS
+    boxes = [(X, Y, X + max(w, 1) * s * (1 + st / S.STRETCH_STEPS), Y + max(h, 1) * s) for X, Y, x, y, w, h, st in regions]
+    b = np.array(boxes)
+    return b[:, 0].min(), b[:, 1].min(), b[:, 2].max(), b[:, 3].max()
+
+
+def random_case(seed):
+    """(regions, code, box, size): 1..8 regions with any scale code, stretch, places left of and above the canvas and
+    over each other, some sources reaching past the canvas; a box around them at 0.3..4 css a pixel."""
+    rng = np.random.default_rng(seed)
+    code = int(rng.choice([0, 0, rng.integers(1, 17), rng.integers(1, 63)]))
+    count = int(rng.integers(1, 9))
+    cluster = rng.integers(-300, 300, 2)
+    regions = []
+    for _ in range(count):
+        w, h = (int(v) * 2 for v in rng.integers(1, 61, 2))
+        x, y = int(rng.integers(0, (200 - w) // 2 + 1)) * 2, int(rng.integers(0, (206 - h) // 2 + 1)) * 2
+        if rng.random() < 0.05:                                            # past the canvas: only a broken script does this
+            x, w = 2 * int(rng.integers(80, 100)), 2 * int(rng.integers(20, 60))
+        X, Y = (int(v) for v in (cluster + rng.integers(-60, 60, 2) if rng.random() < 0.5 else rng.integers(-400, 500, 2)))
+        stretch = int(rng.choice([0, 0, rng.integers(0, 16)]))
+        regions.append((X, Y, x, y, w, h, stretch))
+    l, t, r, b = places(regions, code)
+    l, t, r, b = l - 4, t - 4, r + 4, b + 4
+    css = max(float(rng.uniform(0.3, 2.5)), (r - l) / 420, (b - t) / 420)
+    s = 1 + code / S.SCALE_STEPS
+    if abs(css - s) < 0.02 * s:                                            # the sharp filter's threshold
+        css *= 1.05
+    size = (int(np.ceil((r - l) / css)), int(np.ceil((b - t) / css)))
+    return regions, code, (float(l) + float(rng.uniform(0, css)), float(t) + float(rng.uniform(0, css)), size[0] * css, size[1] * css), size
+
+
+# ---- the checks ----------------------------------------------------------------------------------------------------------
+def same(a, b):
+    return a.tobytes() == b.tobytes()
+
+
+class Shaders:
+    """Stock and patched DX11 blobs of a build report."""
+
+    def __init__(s, rep):
+        sv, sp = rep["vs"]["patched"][0], rep["ps"]["patched"][0]
+        s.vs_all, s.ps_all = sv[2], sp[2]
+        s.new_vs_all, s.new_ps_all = sv[3], sp[3]
+        s.tex = [S.texture_register(rep["ps"]["stock"], sp[1][0], j) for j in range(len(sp[2]))]
+        s.vs0, s.ps0, s.vs, s.ps = sv[2][0], sp[2][0], sv[3][0], sp[3][0]
 
 
 def selftest():
-    import numpy as np
     ok = True
 
     def check(cond, text):
         nonlocal ok
         ok &= bool(cond)
-        print(("  ok   " if cond else "  FAIL ") + text)
+        print(("  ok   " if cond else "  FAIL ") + text, flush=True)
 
-    gpu_probe = Gpu()
-    files = stock()
-    zdict = V.load_dictionary()[0]
+    files = S.stock()
     print("stock files")
     for p, d in files.items():
         print("  %-46s %10d B  sha256 %s" % (p, len(d), hashlib.sha256(d).hexdigest()[:16]))
-    rep, full_rep = {}, {}
-    small = build(files=files, report=rep)
-    build(files=files, shrink=False, report=full_rep)
-    container_checks(gpu_probe, zdict, small, rep, full_rep, check)
-    window_checks(gpu_probe, rep, check)
-
+    rep, full_rep, vk_rep = {}, {}, {}
+    small = S.build(files=files, report=rep)
+    S.build(files=files, shrink=False, report=full_rep)
+    vulkan = VK.build_vulkan(report=vk_rep)
+    gpu = Panel()
+    shaders = Shaders(rep)
+    container_checks(rep, full_rep, vk_rep, {**small, **vulkan}, check)
+    blob_checks(gpu, shaders, vk_rep, check)
+    stock_checks(gpu, shaders, check)
+    region_checks(gpu, shaders, check)
+    corruption_checks(gpu, shaders, check)
+    fade_checks(gpu, shaders, check)
+    quad_checks(gpu, shaders, check)
+    sharpness_checks(gpu, shaders, check)
+    canvas_twins.check_twins(gpu, check)
     print("\n" + ("ALL CHECKS PASSED" if ok else "SOME CHECKS FAILED"))
     return ok
 
 
-def container_checks(gpu_probe, zdict, small, rep, full_rep, check):
-    for stage in STAGES:
-        sh = rep[stage]["stock"]
-        print("\n%s: %d static combos, %d frames" % (stage, len(sh.ids), len(sh.entries)))
-        for entry, ids, old, new in rep[stage]["patched"]:
-            e = sh.entries[entry]
-            fr = sh.new[entry][0]
-            print("  patched frame %d (combos %s): file offset %d, stock %d B -> %d B uncompressed; new %d B -> %d B"
-                  % (entry, ",".join(hex(i) for i in ids), sh.res + int(e["m_nOffs"]), int(e["m_nSize"]),
-                     int(e["m_offs"][-1]), len(fr), sum(map(len, new))))
-            sc = sh.combos[sh.ids.index(ids[0])]
-            print("  dynamic combo -> blob: " + ", ".join("%d->%d" % (int(a), int(b)) for a, b in zip(sc["m_dynamicComboIDs"], sc["m_byteCodeIndex"])))
-            off = 0
-            for j, (a, b) in enumerate(zip(old, new)):
-                print("    blob %2d  @%-6d %6d -> %6d B   %3d -> %3d instructions" %
-                      (j, off, len(a), len(b), instruction_count(a), instruction_count(b)))
-                off += len(a)
-            for b in new:
-                gpu_probe.shader(b, 12 if stage == "vs" else 15)
-            check(True, "%d patched blobs accepted by D3D11 Create%sShader" % (len(new), "Vertex" if stage == "vs" else "Pixel"))
-        print("  kept stock: frames %s; stubbed: %d" % (sorted(rep[stage]["kept"]), rep[stage]["stubbed"]))
-        for label, r, shrink in (("shrunk", rep, True), ("full", full_rep, False)):
-            data = r[stage]["bytes"]
-            out = Vcs(data, zdict)
-            patched = {x[0] for x in r[stage]["patched"]}
-            kept = set(r[stage]["kept"]) if shrink else set(range(len(sh.entries))) - patched
-            check(out.ids == sh.ids and len(out.entries) == len(sh.entries), "%s: combo tables kept (%d B file, %d B resource)" % (label, len(data), out.res))
-            check(all(out.frame(k) == sh.frame(k) for k in kept), "%s: %d untouched frames byte-identical to stock" % (label, len(kept)))
-            # untouched frames are identical bytes; the rewritten ones are opened and checked blob by blob
+def differences(a, b, at=()):
+    """Paths at which two KV3 trees differ; the byte-code bookkeeping a build rewrites is left out."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        code = "m_nOffs" in a
+        out = [] if a.keys() == b.keys() else [at]
+        return out + [p for k in a.keys() & b.keys() if not (code and k in ("m_nOffs", "m_nSize", "m_offs", "m_hash"))
+                      for p in differences(a[k], b[k], at + (k,))]
+    if isinstance(a, list) and isinstance(b, list):
+        out = [] if len(a) == len(b) else [at]
+        return out + [p for i, (x, y) in enumerate(zip(a, b)) for p in differences(x, y, at + (i,))]
+    return [] if a == b else [at]
+
+
+def bound(sh, combo_id, vulkan):
+    """Every dynamic combo of a vertex static combo lists the canvas (DX11: t4; Vulkan: dword IDX and the bindless table)."""
+    sc = sh.combos[sh.ids.index(combo_id)]
+    V = sh.kv.root["m_variableDescriptionArray"]
+    arr = [int(x) for x in sc["m_dynamicComboVars"]]
+    good = True
+    for r in sc["m_dynamicComboVarsRef"]:
+        first, count = int(r["m_indexAndRegisterOffsetStart"]), int(r["m_indexAndRegisterOffsetCount"])
+        L = arr[first:first + count]
+        colour = [x & 0xFFFF for x in L if V[x >> 16 & 0xFFF]["m_szName"] == "g_tColor"]
+        good &= colour == [VK.IDX if vulkan else S.VERTEX_TEX] and (not vulkan or L.count(VK.BIND) == 1)
+    return good and (not vulkan or int(sc["m_bStaticCB"]) == 0)
+
+
+def container_checks(rep, full_rep, vk_rep, built, check):
+    dx, vk = S.V.load_dictionary()[0], S.V.load_dictionary(dict_id=VK.DICT_ID)[0]
+    for label, report, cls, zdict in (("DX11", rep, S.Vcs, dx), ("DX11 full", full_rep, S.Vcs, dx), ("Vulkan", vk_rep, VK.VcsVulkan, vk)):
+        for stage, r in report.items():
+            sh = r["stock"]
+            print("\n%s %s: %d static combos, %d frames" % (label, stage, len(sh.ids), len(sh.entries)))
+            out = cls(r["bytes"], zdict)
+            patched = {x[0] for x in r["patched"]}
+            for entry, ids, old, new in r["patched"]:
+                print("  patched frame %d (combos %s): %d blobs, %d -> %d B uncompressed"
+                      % (entry, ",".join(hex(i) for i in ids), len(new), sum(map(len, old)), sum(map(len, new))))
+                check(out.blobs(entry) == new, "the written frame holds the patched blobs")
+                if stage == "vs":
+                    check(all(bound(out, i, label == "Vulkan") for i in ids), "every dynamic combo lists the canvas for the vertex stage")
+            kept = set(r["kept"]) if label != "DX11 full" else set(range(len(sh.entries))) - patched
+            check(out.ids == sh.ids and len(out.entries) == len(sh.entries), "combo tables kept (%d B file)" % len(r["bytes"]))
+            check(all(out.frame(k) == sh.frame(k) for k in kept), "%d untouched frames byte-identical to stock" % len(kept))
             bad, seen = 0, set()
-            rewritten = sorted(set(range(len(out.entries))) - kept)
-            for k in rewritten:
+            for k in sorted(set(range(len(out.entries))) - kept):
                 key = out.frame(k), tuple(int(x) for x in out.entries[k]["m_offs"])
-                if key in seen:
-                    bl = None
-                else:
+                if key not in seen:
                     seen.add(key)
-                    bl = out.blobs(k)
-                    bad += any(V.dxbc_checksum(b) != b[4:20] for b in set(bl))
-                    md5 = [hashlib.md5(b).digest() for b in bl]
-                    bad += md5 != [h["m_nHashChar"] for h in out.entries[k]["m_hash"]]
-            check(bad == 0, "%s: %d rewritten frames open; m_offs, m_hash (MD5) and DXBC checksums agree" % (label, len(rewritten)))
-            check(_strip(out.kv.root) == _strip(sh.kv.root), "%s: DATA equals stock except m_nOffs/m_nSize/m_offs/m_hash" % label)
-    for p, d in small.items():
-        print("  -> %-46s %9d B" % (p, len(d)))
-
-
-def exit_costs():
-    """(prologue instructions executed, texture loads) for each early return of the window shader, then for a drawn
-    pixel with a marker and for one without (the block behind `if white block` skipped)."""
-    ins = [code for _, code, _ in walk([0, 0] + _ps_window(10, 4, HIDE_FROM))]
-    out, loads = [], 0
-    for k, code in enumerate(ins):
-        loads += code == LD
-        if code == RETC:
-            out.append((k + 1, loads))
-    inner = [k for k, code in enumerate(ins) if code == IF][1]
-    end = [k for k, code in enumerate(ins) if code == ENDIF][0]
-    skipped = end - inner - 1
-    return out, (len(ins), loads), (len(ins) - skipped, loads - ins[inner:end].count(LD))
-
-
-def window_checks(gpu, rep, check):
-    import numpy as np, time
-    sv, sp = rep["vs"]["patched"][0], rep["ps"]["patched"][0]
-    vs0, ps0, vsw, psw = sv[2][0], sp[2][0], sv[3][0], sp[3][0]
-    tex = texture_register(rep["ps"]["stock"], sp[1][0], 0)
-    late = patch_ps(ps0, tex, early=False)
-    plain = test_canvas()
-    rng = np.random.default_rng(1)
-    noise = rng.integers(0, 256, (420, 400, 4), dtype=np.uint8)
-    # The pixel shader is checked on a quad that ends inside the target or on its edge: past it WARP interpolates the uv up
-    # to 0.03 texel off, with the stock pixel shader too. The shipped quad is checked at view 6, which holds all of it.
-    shipped, vsw = vsw, patch_vs(vs0, (4.03, 3.02))
-    view, size, one = 3.0, (1200, 1260), (1194, 1254)          # `one`: one target pixel = one canvas texel
-    wide_one = (1990, 2090)                                    # the same at view 5
-    whole = (2388, 2508)                                       # the same at view 6: logical -500..700 x -525..735
-
-    def draw(ps, canvas, sz=size, vs=vsw, t=tex, v=view, **kw):
-        return render(gpu, vs, ps, canvas, t, v, sz, **kw)
-
-    def stock_draw(canvas, sz=size, t=tex, ps=ps0, v=view, **kw):
-        return render(gpu, vs0, ps, canvas, t, v, sz, **kw)
-
-    def same(a, b):
-        return a.tobytes() == b.tobytes()
-
-    def against_canvas(n, X, Y, canvas=plain, fade=1.0, sz=size, v=view, vs=vsw):
-        c = marked(canvas, n, X, Y, fade)
-        img = draw(psw, c, sz, vs=vs, v=v)
-        want, solid, _ = expected(img, c, n, X, Y, v)
-        err = np.abs(img - want).max(axis=2)[solid]
-        return float(err.max()), float((err > .008).mean()), int((img[..., 3] > 0).sum())
-
-    print("\nD3D11 WARP, VS quad growth %g x %g" % QUAD)
-    # 1. no marker: the stock picture. The window pixel shader must equal the stock pixel shader bit for bit on the
-    # same (grown) quad; against the stock QUAD only the rasteriser's interpolation of a larger quad can differ.
-    sizes = [one, size, (933, 977), (517, 389), (301, 977), (150, 157)]
-    ps_same, exact, covered, worst = 0, [], 0, {"smooth": 0.0, "noise": 0.0}
-    for sz in sizes:
-        for label, c in (("smooth", plain), ("noise", noise)):
-            a, b, grown = stock_draw(c, sz), draw(psw, c, sz), draw(ps0, c, sz)
-            drawn = np.abs(b).sum(axis=2) > 0
-            ps_same += same(b[drawn], grown[drawn])
-            covered += bool(((np.abs(a).sum(axis=2) > 0) == drawn).all())
-            exact.append(same(a, b))
-            worst[label] = max(worst[label], float(np.abs(a - b).max()))
-    total = 2 * len(sizes)
-    check(ps_same == total, "no marker: byte-equal to the STOCK pixel shader on the same grown quad, %d/%d renders" % (ps_same, total))
-    check(exact[0] and exact[1], "no marker, 1 pixel = 1 texel: float32 target byte-equal to the stock shaders and quad")
-    check(covered == total, "no marker: same pixels covered as the stock quad, %d/%d" % (covered, total))
-    check(worst["smooth"] < .004 and worst["noise"] < .02,
-          "no marker, other sizes: %d/%d renders byte-equal; grown-quad interpolation differs by at most %.4f (smooth "
-          "canvas), %.4f (random noise)" % (sum(exact), total, worst["smooth"], worst["noise"]))
-    check(all(same(draw(psw, c, whole, vs=shipped, v=6.0), stock_draw(c, whole, v=6.0)) for c in (plain, noise)),
-          "no marker, the shipped quad (growth %g x %g), 1 pixel = 1 texel: byte-equal to the stock shaders and quad" % QUAD)
-
-    # 2. invalid markers: wrong parity, each of the 27 data bits flipped, wrong reference or check block
-    ref = stock_draw(marked(plain, 10, -40, 12), one)        # the blocks are canvas content to the stock shader
-    good = marker_colors3(10, -40, 12)
-    bad = 0
-    total = 0
-    for block in range(1, 10):
-        for ch in range(3):
-            colors = [list(x) for x in good]
-            colors[block][ch] ^= 255
-            c = marked(plain, 10, -40, 12, colors=[tuple(x) for x in colors])
-            total += 1
-            bad += not same(draw(psw, c, one), stock_draw(c, one))
-    check(bad == 0, "each of %d flipped marker bits (parity and spare bit included) gives the stock picture byte for byte" % total)
-    colors = [list(x) for x in good]
-    colors[6][2] ^= 255                                      # spare set and parity "repaired": still invalid
-    colors[2][2] ^= 255
-    c = marked(plain, 10, -40, 12, colors=[tuple(x) for x in colors])
-    check(same(draw(psw, c, one), stock_draw(c, one)), "spare bit set with matching parity: stock picture byte for byte")
-    for block, rgb in ((0, (0, 0, 0)), (0, (255, 0, 0)), (10, (255, 255, 255)), (10, (0, 0, 255)), (10, (0, 0, 0))):
-        colors = list(good)
-        colors[block] = rgb
-        c = marked(plain, 10, -40, 12, colors=colors)
-        check(same(draw(psw, c, one), stock_draw(c, one)), "block %d = %s: stock picture byte for byte" % (block, rgb))
-    check(not same(draw(psw, marked(plain, 10, -40, 12), one), ref), "control: the valid marker does change the picture")
-
-    # 2b. the dead band: a channel between 1/4 and 3/4 of block 0's, or a tinted block 0, is no marker
-    def tried(colors):
-        c = marked(plain, 10, -40, 12, colors=[tuple(x) for x in colors])
-        return draw(psw, c, one), stock_draw(c, one)
-    bad, total = 0, 0
-    for block in range(11):
-        for ch in range(3):
-            for level in (80, 128, 175):                     # .31, .50, .69 of 255
-                colors = [list(x) for x in good]
-                colors[block][ch] = level
-                total += 1
-                bad += not same(*tried(colors))
-    check(bad == 0, "dead band: %d markers with one channel of one block at .31, .50 or .69 give the stock picture" % total)
-    exact = draw(psw, marked(plain, 10, -40, 12), one)
-    near_exact = [[204 if v else 51 for v in rgb] for rgb in good]
-    near_exact[0] = [255, 255, 255]
-    check(same(tried(near_exact)[0], exact), "high channels at .80 and low at .20 decode: byte-equal to the exact marker")
-    tinted = [list(x) for x in good]
-    tinted[0] = [255, 255, 200]
-    check(same(tried(tinted)[0], exact), "block 0 channels within 1/4 of each other (255,255,200): still decodes")
-    tinted[0] = [255, 255, 180]
-    check(same(*tried(tinted)), "block 0 channels further apart (255,255,180): stock picture byte for byte")
-
-    # 3. every scale code, at a density where the sharp filter runs for all of them and one where it starts at n = 10
-    for sz, label in (((1800, 1890), "magnified"), ((500, 525), "filter from n = 4 up")):
-        errs = [against_canvas(n, -60, -90, noise, sz=sz) for n in range(31)]
-        check(all(e < .02 and f < .001 and drawn > 1000 for e, f, drawn in errs),
-              "scale codes n = 0..30 at (-60,-90), %s, random-noise canvas, against the canvas: max error %.4f, min "
-              "pixels drawn %d" % (label, max(e for e, _, _ in errs), min(d for _, _, d in errs)))
-    for n, X, Y in ((31, 0, 0), (31, -60, -90), (31, 511, -512)):
-        img = draw(psw, marked(plain, n, X, Y))
-        check(img.max() == 0 and img.min() == 0, "n = 31 at (%d,%d): nothing drawn (max %g)" % (X, Y, img.max()))
-
-    # 4. both ends of both ranges (beyond the quad, so on a test quad grown 12 times), then every bit on its own
-    huge = patch_vs(vs0, (12.0, 12.0))
-    errs = [against_canvas(30, X, Y, v=12.0, vs=huge) for X in (-512, 511) for Y in (-512, 511)]
-    check(all(e < .02 and f < .001 and d > 100 for e, f, d in errs),
-          "X, Y in {-512, 511}, n = 30 (4 renders, quad x12): max error %.4f, min pixels drawn %d"
-          % (max(e for e, _, _ in errs), min(d for _, _, d in errs)))
-    values = [0, 1, 2, 4, 8, 16, 32, 64, 128, 256, -512, -1, 511, 341, -342]
-    errs = [against_canvas(30, X, Y, v=12.0, vs=huge) for X, Y in zip(values, values[::-1])]
-    check(all(e < .02 and f < .001 and d > 100 for e, f, d in errs),
-          "walking-one and alternating 10-bit values of X and Y (%d pairs): max error %.4f, min pixels drawn %d"
-          % (len(values), max(e for e, _, _ in errs), min(d for _, _, d in errs)))
-
-    # 4b. the reach: a window in each corner of logical -400..600 x -410..620 is complete on the shipped quad
-    opaque = np.full((420, 400, 4), 255, np.uint8)
-    narrow = patch_vs(vs0, (4.03, QUAD[1]))
-    for n in (0, 16, 30):
-        s = 1 + n / 16
-        for X in (-400, int(600 - 200 * s)):
-            for Y in (-410, int(620 - 206 * s)):
-                c = marked(opaque, n, X, Y)
-                img = draw(psw, c, whole, vs=shipped, v=6.0)
-                want, solid, _ = expected(img, c, n, X, Y, 6.0)
-                drawn, meant = img[..., 3] > 0, want[..., 3] > 0
-                check(bool((drawn == meant)[solid].all()) and int(meant.sum()) > 10000,
-                      "reach: n = %2d window at (%4d,%4d) is drawn whole (%d pixels)" % (n, X, Y, int(drawn.sum())))
-    c = marked(opaque, 0, -400, 0)
-    check(int((draw(psw, c, whole, vs=narrow, v=6.0)[..., 3] > 0).sum()) < int((draw(psw, c, whole, vs=shipped, v=6.0)[..., 3] > 0).sum()),
-          "control: the previous width (growth 4.03) cuts the window at x = -400")
-
-    # 5. s = 1, moved: texel-exact
-    stock_noise = stock_draw(noise, wide_one, v=5.0)
-    premul = lambda c: np.concatenate([(c[..., :3] / 255.0) * (c[..., 3:] / 255.0), c[..., 3:] / 255.0], axis=2)
-    worst, shifted = 0.0, 0
-    moves = [(-60, -90), (37, 111), (-1, -1), (1, 1), (-300, -210), (300, 210), (0, -60), (-137, 0)]
-
-    def moved_exact(img, c, X, Y, ref):
-        """(largest difference from the canvas texels, byte-equal to `ref` shifted by (2X, 2Y))"""
-        j, i = np.mgrid[0:wide_one[1], 0:wide_one[0]]
-        tx, ty = i - 795 - 2 * X, j - 835 - 2 * Y            # canvas texel under the pixel centre at view 5
-        inside = (tx >= 1) & (tx <= 398) & (ty >= 1) & (ty <= 411)
-        want = np.where(inside[..., None], premul(c)[np.clip(ty, 0, 419), np.clip(tx, 0, 399)], 0)
-        both = inside & (j - 2 * Y >= 0) & (j - 2 * Y < wide_one[1]) & (i - 2 * X >= 0) & (i - 2 * X < wide_one[0])
-        moved = ref[np.clip(j - 2 * Y, 0, wide_one[1] - 1), np.clip(i - 2 * X, 0, wide_one[0] - 1)]
-        return float(np.abs(img - want).max()), same(img[both], moved[both]) and int(both.sum()) > 500
-
-    for X, Y in moves:
-        c = marked(noise, 0, X, Y)
-        diff, equal = moved_exact(draw(psw, c, wide_one, v=5.0), c, X, Y, stock_noise)
-        worst, shifted = max(worst, diff), shifted + equal
-    check(worst < 1e-6, "s = 1 moved (%d positions, random-noise canvas, 1 pixel = 1 texel): every pixel is its canvas "
-          "texel, max diff %.2g" % (len(moves), worst))
-    check(shifted == len(moves), "... and byte-equal to the stock render shifted by 2X, 2Y pixels: %d/%d" % (shifted, len(moves)))
-
-    # 6. fading: the marker decodes from the faded panel, the output is the same as with the opaque marker
-    content = noise
-    for fmt, label in ((28, "UNORM"), (29, "sRGB")):
-        full = draw(psw, marked(content, 10, -40, 12), one, fmt=fmt)
-        fades = (.75, .5, .3, .15, .03, 2 / 255, 1 / 255)
-        eq = [same(draw(psw, marked(content, 10, -40, 12, f), one, fmt=fmt), full) for f in fades]
-        eq.append(same(draw(psw, marked(content, 10, -40, 12, .03, alpha_only=True), one, fmt=fmt), full))
-        check(all(eq), "fade on a %s canvas, marker alpha .75 .. 1/255 premultiplied and .03 straight: byte-equal to "
-              "the opaque marker %d/%d" % (label, sum(eq), len(eq)))
-    for f in (.5, .1, 1 / 255):
-        c = np.round(plain * f).astype(np.uint8)
-        e, frac, drawn = against_canvas(10, -40, 12, c, f)
-        check(e < .02 and frac < .001 and drawn > 1000, "whole canvas at alpha %.4f: window decodes, max error %.5f" % (f, e))
-    c = marked(plain, 10, -40, 12, 0.0)
-    check(same(draw(psw, c, one), stock_draw(c, one)), "alpha 0 (nothing to read): stock picture byte for byte")
-
-    # 7. other surfaces and the see-through blobs
-    c = marked(plain, 31, 0, 0)
-    check(same(render(gpu, vsw, psw, c, tex, view, size, aspect=1.2), render(gpu, vs0, ps0, c, tex, view, size, aspect=1.2)),
-          "quad of another shape, even with an n = 31 marker: byte-equal to stock")
-    for j in range(1, len(sp[2])):
-        t = texture_register(rep["ps"]["stock"], sp[1][0], j)
-        old, new = sp[2][j], sp[3][j]
-        check(same(draw(new, plain, one, t=t), stock_draw(plain, one, t=t, ps=old)),
-              "see-through blob %d, no marker: byte-equal to stock" % j)
-        ref = stock_draw(noise, wide_one, t=t, ps=old, v=5.0)
-        img = draw(new, marked(noise, 0, -60, -90), wide_one, t=t, v=5.0)
-        _, equal = moved_exact(img, marked(noise, 0, -60, -90), -60, -90, ref)
-        check(equal, "see-through blob %d, s = 1 moved: byte-equal to its stock render shifted" % j)
-        c = marked(noise, 16, -40, 11)
-        a, b = draw(new, c, t=t), draw(patch_ps(old, t, sampler=None), c, t=t)
-        check(a[..., 3].max() > .5 and np.abs(a - b).max() > .02,
-              "see-through blob %d, s = 2: the sharp filter runs (differs from bilinear by %.3f)" % (j, np.abs(a - b).max()))
-        check(draw(new, marked(plain, 31, 0, 0), t=t).max() == 0, "see-through blob %d, n = 31: nothing drawn" % j)
-
-    # 8. the early return never changes a pixel, also with derivatives in use (mip levels 1.. are solid red)
-    mips = []
-    for k in range(1, 9):
-        m = np.zeros((max(1, 420 >> k), max(1, 400 >> k), 4), np.uint8)
-        m[..., 0] = m[..., 3] = 255
-        mips.append(m)
-    cases = [None, (0, -60, -90), (0, 37, 111), (10, -40, 12), (30, -300, -210), (0, 255, -256), (16, 150, 200), (31, 0, 0)]
-    eq, total, clean = 0, 0, 0
-    for case in cases:
-        c = plain if case is None else marked(plain, *case)
-        for sz in (size, (517, 389), (150, 157), (61, 67)):
-            total += 1
-            eq += same(draw(psw, c, sz, mips=mips), draw(late, c, sz, mips=mips))
-        big = (1800, 1890)                                   # magnified at every s: only level 0 may be read
-        clean += same(draw(psw, c, big, mips=mips), draw(psw, c, big))
-    check(eq == total, "early return vs discard only, mipped canvas, targets down to 61x67: byte-equal %d/%d" % (eq, total))
-    tight = patch_ps(ps0, tex, margin=0.0)
-    eq, total, caught = 0, 0, 0
-    for tilt in ((0.0, 0.0), (.0015, -.001), (-.0012, .0016)):
-        for case in cases:
-            c = plain if case is None else marked(plain, *case)
-            for sz in (size, (517, 389), (301, 311), (150, 157), (61, 67)):
-                want = draw(late, c, sz, mips=mips, tilt=tilt)
-                if tilt != (0.0, 0.0):
-                    total += 1
-                    eq += same(draw(psw, c, sz, mips=mips, tilt=tilt), want)
-                caught += not same(draw(tight, c, sz, mips=mips, tilt=tilt), want)
-    check(eq == total, "... the same on two tilted (perspective) quads: byte-equal %d/%d" % (eq, total))
-    check(caught > 0, "control: with margin 0 the same comparison finds %d differing renders, so the margin is needed" % caught)
-    check(clean == len(cases), "magnified, mipped canvas: no other mip level read at any window edge (%d/%d)" % (clean, len(cases)))
-
-    # 9. cost
-    exits, full_path, bare_path = exit_costs()
-    for label, (k, ld) in zip(("far outside stock quad, no white block",
-                               "far outside stock quad and window x",
-                               "far outside what the full marker draws"), exits):
-        print("  exit: %-42s after %3d prologue instructions, %2d ld" % (label, k, ld))
-    print("  drawn pixel with a marker: %d prologue instructions, %d ld, then the stock shader" % full_path)
-    print("  drawn pixel without one:   %d prologue instructions, %d ld, then the stock shader" % bare_path)
-    out_code = [code for _, code, _ in walk([0, 0] + _cubic(12, tex, [0x00100046, 4])[0])]
-    print("  sharp filter on top (s > 1 only): %d instructions, %d ld; its `if` costs one instruction otherwise"
-          % (len(out_code), out_code.count(LD)))
-    stock_count = [instruction_count(b) for b in sp[2]]
-    print("  pixel shader instructions, stock -> patched: %s -> %s"
-          % (stock_count, [instruction_count(b) for b in sp[3]]))
-
-    # 10. edge contrast of the sharp filter
-    import canvas_sharpness as sharpness
-    rows = sharpness.measure(gpu, rep)
+                    blobs = out.blobs(k)
+                    if label != "Vulkan":
+                        bad += any(S.V.dxbc_checksum(b) != b[4:20] for b in set(blobs))
+                    bad += [hashlib.md5(b).digest() for b in blobs] != [h["m_nHashChar"] for h in out.entries[k]["m_hash"]]
+            check(bad == 0, "the rewritten frames open; m_offs and m_hash (MD5)%s agree" % ("" if label == "Vulkan" else " and DXBC checksums"))
+            stock_root = cls(sh.raw, zdict).kv.root
+            changed = differences(out.kv.root, stock_root)
+            if stage == "vs":
+                patched_combos = {sh.ids.index(i) for x in r["patched"] for i in x[1]}
+                allowed = lambda p: (p[0] == "m_variableDescriptionArray"
+                                     and stock_root[p[0]][p[1]]["m_szName"] in ("g_tJitterMask", "g_tNprOutlineMask")) \
+                    or (p[0] == "m_staticComboData" and p[1] in patched_combos)
+                check(changed and all(map(allowed, changed)), "DATA differs from stock only in the renamed variables and the "
+                      "patched combo's tables (%d fields)" % len(changed))
+            else:
+                check(not changed, "DATA equals stock except m_nOffs/m_nSize/m_offs/m_hash")
     print()
-    sharpness.report(rows)
-    on = [(got["shipped"], got["bilinear"]) for _, n, texels, got in rows if texels <= MAX_TEXELS]
-    gains = [a[0] / b[0] - 1 for a, b in on]
-    check(min(gains) >= .05, "sharp filter where it runs (%d of %d cases): edge contrast %+.1f %% .. %+.1f %% over bilinear"
-          % (len(on), len(rows), 100 * min(gains), 100 * max(gains)))
-    check(max(a[2] for a, _ in on) < 1e-3, "sharp filter: no pixel leaves the range of its 2x2 texels (worst %.5f)"
-          % max(a[2] for a, _ in on))
-    big, rep_n = (1600, 1680), 12
-
-    def timed(vs, ps, canvas):
-        ts = []
-        for _ in range(5):
-            t = time.perf_counter()
-            render(gpu, vs, ps, canvas, tex, view, big, repeat=rep_n)
-            ts.append(time.perf_counter() - t)
-        return sorted(ts)[2] * 1000
-    timed(vs0, ps0, plain)
-    print("  WARP time, %d draws into %dx%d (CPU rasteriser: ratios only, not GPU cost)" % (rep_n, *big))
-    for label, c in (("no marker", plain), ("marker, s = 1 moved", marked(plain, 0, -60, -90))):
-        print("    %-22s stock quad %5.0f ms | grown quad: early return %5.0f ms, discard only %5.0f ms"
-              % (label, timed(vs0, ps0, c), timed(vsw, psw, c), timed(vsw, late, c)))
+    for p, d in built.items():
+        print("  -> %-52s %9d B" % (p, len(d)))
 
 
-def _strip(x):
-    """KV3 tree without the fields a build rewrites."""
-    if isinstance(x, dict):
-        return {k: _strip(v) for k, v in x.items() if k not in ("m_nOffs", "m_nSize", "m_offs", "m_hash") or "m_nOffs" not in x}
-    if isinstance(x, list):
-        return [_strip(v) for v in x]
-    return x
+def blob_checks(gpu, sh, vk_rep, check):
+    print("\nshader blobs")
+    for j, (a, b) in enumerate(zip(sh.vs_all, sh.new_vs_all)):
+        gpu.compiled(b, 12)
+        print("  vertex %2d  %6d -> %6d B  %3d -> %3d instructions" % (j, len(a), len(b), S.instruction_count(a), S.instruction_count(b)))
+    for j, (a, b) in enumerate(zip(sh.ps_all, sh.new_ps_all)):
+        gpu.compiled(b, 15)
+        print("  pixel  %2d  %6d -> %6d B  %3d -> %3d instructions" % (j, len(a), len(b), S.instruction_count(a), S.instruction_count(b)))
+    check(len(sh.new_vs_all) == 16 and len(sh.new_ps_all) == 3, "D3D11 creates all %d vertex and %d pixel shaders" % (len(sh.new_vs_all), len(sh.new_ps_all)))
+    bad = []
+    for j, vs in enumerate(sh.new_vs_all):
+        out = {(n, i): (kind, reg, mask) for n, i, kind, reg, mask, _ in S.signature(vs, "OSGN")}
+        for k, ps in enumerate(sh.new_ps_all):
+            for name, index, kind, reg, mask, _ in S.signature(ps, "ISGN"):
+                if name != "TEXCOORD":
+                    continue
+                have = out.get((name, index))
+                if not have or have[0] != kind or have[1] != reg or mask & ~have[2]:
+                    bad.append((j, k, name, index))
+        regs = [reg for _, _, _, reg, _, _ in S.signature(vs, "OSGN")]
+        stock_regs = [reg for _, _, _, reg, _, _ in S.signature(sh.vs_all[j], "OSGN")]
+        if len(set(regs)) != len(regs) or regs[:len(stock_regs)] != stock_regs or max(stock_regs) >= S.REGISTER:
+            bad.append((j, "registers", regs))
+    check(not bad, "every pixel input of every pair comes from a vertex output with the same semantic, register and type; "
+          "no register used twice %s" % bad[:4])
+    # every variant that reads a position draws the same rectangle; those that link with these pixel blobs the same picture
+    # (the motion-vector variants keep their motion where these pixel shaders read the position)
+    canvas = stamp(picture(1), S.marker([(-40, 12, 20, 30, 100, 60, 3), (90, 140, 0, 0, 60, 40, 0)], 9))
+    box, size = (-60.0, -10.0, 340.0, 300.0), (340, 300)
+    solid = S.V.compile_hlsl("float4 main() : SV_Target0 { return 1; }", target="ps_5_0")[0]
+    area = gpu.draw(sh.vs, solid, canvas, box=box, size=size)
+    want = gpu.draw(sh.vs, sh.ps, canvas, box=box, size=size)
+    stock_want = gpu.draw(sh.vs0, sh.ps0, canvas, box=box, size=size)
+    wrong, linked, placed, silent = [], [], [], []
+    for j, (old, new) in enumerate(zip(sh.vs_all, sh.new_vs_all)):
+        if not S.reroute_inputs(S.shex(old), {0: 0})[0]:
+            silent.append(j)
+            continue
+        placed.append(j)
+        if not same(gpu.draw(new, solid, canvas, box=box, size=size), area):
+            wrong.append(j)
+        if same(gpu.draw(old, sh.ps0, canvas, box=box, size=size), stock_want):
+            linked.append(j)
+            if not same(gpu.draw(new, sh.ps, canvas, box=box, size=size), want):
+                wrong.append(j)
+    check(not wrong and len(placed) == 12 and len(linked) > 1 and area.any(),
+          "vertex variants %s draw variant 0's rectangle, %s also its picture byte for byte; %s read no position (flag 0 and "
+          "zeros) %s" % (placed, linked, silent, wrong))
+    for stage, locations, storage in (("vs", VK.LOCATIONS, "Output"), ("ps", VK.LOCATIONS, "Input")):
+        for _, _, old, new in vk_rep[stage]["patched"]:
+            found = [set(locations) <= set(VK.Module(VK.spirv_of(b)).locations(storage)) for b in new]
+            free = [not set(locations) & set(VK.Module(VK.spirv_of(b)).locations(storage)) for b in old]
+            for b in new:
+                VK.validate(VK.spirv_of(b))
+            check(all(found) and all(free), "Vulkan %s: %d modules pass spirv-val, locations %d..%d were free and are used"
+                  % (stage, len(new), locations[0], locations[-1]))
+
+
+def stock_checks(gpu, sh, check):
+    """Without a valid marker the picture is stock, byte for byte."""
+    print("\nwithout a marker (D3D11 WARP)")
+    rng = np.random.default_rng(3)
+    canvases = {"smooth": picture(0, kind="smooth"), "noise": picture(0, kind="noise"), "small": picture(2, 200),
+                "noise marker rows": picture(1, kind="noise")}
+    canvases["noise marker rows"][412:] = rng.integers(0, 256, (8, 400, 4))
+    valid = stamp(picture(0, kind="noise"), S.marker([(-40, 12, 20, 30, 100, 60, 3)], 9))
+    boxes = [((0.0, 0.0, CW, CH), (200, 210)), ((0.0, 0.0, CW, CH), (400, 420)), ((0.0, 0.0, CW, CH), (933, 977)),
+             ((-100.0, -90.0, 420.0, 400.0), (317, 301))]
+    total, equal, drawn = 0, 0, 0
+    for name, canvas in canvases.items():
+        for box, size in boxes:
+            for fmt in (RGBA8, SRGB8):
+                for tilt in ((0.0, 0.0), (.0015, -.001)):
+                    j = total % len(sh.ps_all)
+                    kw = dict(box=box, size=size, fmt=fmt, tilt=tilt, tex=sh.tex[j])
+                    a, b = gpu.draw(sh.vs0, sh.ps_all[j], canvas, **kw), gpu.draw(sh.vs, sh.new_ps_all[j], canvas, **kw)
+                    total, equal, drawn = total + 1, equal + same(a, b), drawn + (a[..., 3] > 0).any()
+    check(equal == total and drawn == total, "4 canvases without a marker (random content, random marker rows) x 4 targets x "
+          "RGBA8/sRGB x flat/tilted, over all pixel blobs: byte-equal to stock %d/%d" % (equal, total))
+    total, equal = 0, 0
+    shapes = {"400 x 240 quad": dict(shape=240 / 400), "square quad": dict(shape=1.0), "200 x 260 quad": dict(shape=1.3),
+              "canvas shape, other uv": dict(inset=(.1, .002))}
+    for name, shape in shapes.items():
+        for canvas in (canvases["noise"], valid):
+            for j in range(len(sh.ps_all)):
+                kw = dict(box=(-60.0, -60.0, 320.0, 330.0), size=(320, 330), tex=sh.tex[j], **shape)
+                a, b = gpu.draw(sh.vs0, sh.ps_all[j], canvas, **kw), gpu.draw(sh.vs, sh.new_ps_all[j], canvas, **kw)
+                total, equal = total + 1, equal + same(a, b)
+    check(equal == total, "other world-panel quads (%s), with and without a valid marker in the texture: byte-equal to stock "
+          "%d/%d" % (", ".join(shapes), equal, total))
+    control = not same(gpu.draw(sh.vs, sh.ps, valid), gpu.draw(sh.vs0, sh.ps0, valid))
+    check(control, "control: the same marker on the canvas quad does change the picture")
+
+
+def region_checks(gpu, sh, check):
+    print("\nrandom markers against the numpy reference (D3D11 WARP)")
+    worst, compared, drawn, bad, cases, over = 0.0, 0, 0, [], 240, 0
+    sharp_cases, counts = 0, set()
+    for seed in range(cases):
+        regions, code, box, size = random_case(seed)
+        width = (400, 400, 200, 600)[seed % 4] if seed % 7 else 400
+        fmt = SRGB8 if seed % 5 == 0 else RGBA8
+        j = seed % len(sh.ps_all)
+        canvas = stamp(picture(seed, width), S.marker(regions, code))
+        img = gpu.draw(sh.vs, sh.new_ps_all[j], canvas, box=box, size=size, fmt=fmt, tex=sh.tex[j])
+        want, solid = reference(canvas, regions, code, box, size, fmt)
+        err = np.abs(img - want).max(axis=2)[solid]
+        worst, compared, drawn = max(worst, float(err.max())), compared + solid.sum(), drawn + (img[..., 3] > 0).sum()
+        sharp_cases += bool(np.all(np.array([box[2] / size[0], box[3] / size[1]]) * width / CW <= S.MAX_TEXELS * (1 + code / 16)))
+        counts.add(len(regions))
+        # WARP may round a corner to the neighbouring 1/256 pixel: up to one texel's difference over 256, a texel a pixel
+        limit = TOLERANCE + max(box[2] / size[0], box[3] / size[1]) * width / CW / 256
+        over += int((err >= TOLERANCE).sum())
+        if err.max() >= limit:
+            bad.append((seed, float(err.max()), int((err >= limit).sum())))
+    check(not bad and drawn > 100000 and counts == set(range(1, 9)),
+          "%d random markers (1..8 regions, all scale codes, stretch, negative places, overlaps, sources past the canvas; "
+          "%d with the sharp filter): max error %.5f over %d pixels (%d over %g, all within one rasteriser snap step), %d "
+          "drawn %s" % (cases, sharp_cases, worst, compared, over, TOLERANCE, drawn, bad[:5]))
+    # the first region is on top
+    canvas = np.zeros((420, 400, 4), np.uint8)
+    canvas[0:100, 0:100] = (255, 0, 0, 255)
+    canvas[0:100, 100:200] = (0, 255, 0, 255)
+    red, green = (20, 20, 0, 0, 40, 40, 0), (40, 40, 50, 0, 40, 40, 0)
+    good = True
+    for order, top in (((red, green), (1, 0, 0, 1)), ((green, red), (0, 1, 0, 1))):
+        img = gpu.draw(sh.vs, sh.ps, stamp(canvas, S.marker(list(order))), box=(0.0, 0.0, CW, CH), size=(200, 210))
+        good &= np.allclose(img[41:59, 41:59], top, atol=TOLERANCE) and np.allclose(img[21, 21], (1, 0, 0, 1), atol=TOLERANCE) \
+            and np.allclose(img[79, 79], (0, 1, 0, 1), atol=TOLERANCE)
+    eight = [(30 + 0 * k, 30, 50 if k else 0, 0, 40, 40, 0) for k in range(8)]
+    img = gpu.draw(sh.vs, sh.ps, stamp(canvas, S.marker(eight)))
+    good &= np.allclose(img[31:69, 31:69], (1, 0, 0, 1), atol=TOLERANCE)
+    check(good, "the first region is on top (both orders, and 8 regions on one place show only the first)")
+    hidden = 0
+    for regions in ([red], [red, green] * 2, [(-900 + 230 * k, 30 * k, 0, 0, 200, 200, k) for k in range(8)]):
+        for box in ((0.0, 0.0, CW, CH), (-1100.0, -1100.0, 2400.0, 2400.0)):
+            img = gpu.draw(sh.vs, sh.ps, stamp(picture(1), S.marker(regions, S.HIDDEN_CODE)), box=box, size=(300, 300))
+            hidden += not np.any(img)
+    check(hidden == 6, "hidden code %d: nothing drawn, %d/6" % (S.HIDDEN_CODE, hidden))
+
+
+def accepted(blocks):
+    """Whether the decoding rule takes these block levels: the check over the head and as many regions as the head says
+    (blocks past the marker are empty canvas) equals blocks 5, 6, and the version fits."""
+    value = [c[0] | c[1] << 2 | c[2] << 4 for c in blocks] + [0] * 80
+    head = value[3] | value[4] << 6
+    check = 0
+    for i in [3, 4] + list(range(7, 7 + 9 * ((head & 7) + 1))):
+        check = (check * 5 + value[i] + 1) & 4095
+    return check == (value[5] | value[6] << 6) and head >> 9 == S.VERSION
+
+
+def collision_rate(markers):
+    """Of every wrong value of the two head blocks of `markers` random markers: how many the rule still takes."""
+    taken = total = 0
+    for seed in range(markers):
+        regions, code, _, _ = random_case(seed)
+        blocks = S.marker(regions, code)
+        for block in (3, 4):
+            for v in range(64):
+                levels = (v & 3, v >> 2 & 3, v >> 4 & 3)
+                if levels != blocks[block]:
+                    total += 1
+                    taken += accepted(blocks[:block] + [levels] + blocks[block + 1:])
+    return taken, total
+
+
+def corruption_checks(gpu, sh, check):
+    print("\nbroken markers (D3D11 WARP)")
+    canvas = picture(5, kind="smooth")
+    regions = [(30, 40, 0, 0, 80, 60, 0), (-20, 120, 100, 80, 60, 50, 4), (100, 10, 40, 120, 70, 40, 0)]
+    good = S.marker(regions, 3)
+    kw = dict(box=(0.0, 0.0, CW, 204.0), size=(100, 102))            # the marker rows are outside the box
+    stock_img = gpu.draw(sh.vs0, sh.ps0, stamp(canvas, good), **kw)
+    good_img = gpu.draw(sh.vs, sh.ps, stamp(canvas, good), **kw)
+    check(not same(stock_img, good_img), "control: the whole marker changes the picture")
+
+    def drawn(blocks):
+        img = gpu.draw(sh.vs, sh.ps, stamp(canvas, blocks), **kw)
+        return "stock" if same(img, stock_img) else "good" if same(img, good_img) else "other"
+    level = lambda v: (v & 3, v >> 2 & 3, v >> 4 & 3)
+    value = lambda c: c[0] | c[1] << 2 | c[2] << 4
+    total, passed = 0, []
+    for block in range(3, len(good)):
+        for v in range(64):
+            if v != value(good[block]):
+                total += 1
+                if drawn(good[:block] + [level(v)] + good[block + 1:]) != "stock":
+                    passed.append((block, v))
+    check(not passed, "every value of every single block of a 3-region marker (%d cases): stock %s" % (total, passed[:5]))
+    total, passed, disagree = 0, [], []
+    for seed in range(12):
+        some, code, _, _ = random_case(1000 + seed)
+        blocks = S.marker(some, code)
+        for block in (3, 4):
+            for v in range(64):
+                if v != value(blocks[block]):
+                    total += 1
+                    broken = blocks[:block] + [level(v)] + blocks[block + 1:]
+                    img = gpu.draw(sh.vs, sh.ps, stamp(canvas, broken), **kw)
+                    took = not same(img, stock_img)
+                    if took:
+                        passed.append((seed, block, v))
+                    if took != accepted(broken) and not (accepted(broken) and same(img, stock_img)):
+                        disagree.append((seed, block, v))
+    check(not disagree and len(passed) <= total // 500, "every value of the two head blocks of 12 other markers (%d cases): "
+          "stock except %d the check itself lets through (a wrong region count changes what is summed) %s %s"
+          % (total, len(passed), passed[:5], disagree[:5]))
+    taken, of = collision_rate(3000)
+    check(taken / of < 1 / 1000, "  note by the rule alone, over 3000 markers: %d of %d wrong head blocks pass (1 in %d); every "
+          "other single block is always caught" % (taken, of, of // max(taken, 1)))
+    outcomes = {"stock": 0, "good": 0, "other": 0}
+    for block in range(3):
+        for v in range(64):
+            outcomes[drawn(good[:block] + [level(v)] + good[block + 1:])] += 1
+    check(not outcomes["other"] and outcomes["stock"], "the three reference blocks as each of the 64 colours: %d stock, %d the "
+          "right picture, %d anything else" % (outcomes["stock"], outcomes["good"], outcomes["other"]))
+    rng = np.random.default_rng(7)
+    outcomes = {"stock": 0, "good": 0, "other": 0}
+    pairs = 3000
+    for _ in range(pairs):
+        a, b = rng.choice(np.arange(3, len(good)), 2, replace=False)
+        blocks = list(good)
+        for k in (a, b):
+            blocks[k] = level(int((value(blocks[k]) + rng.integers(1, 64)) % 64))
+        outcomes[drawn(blocks)] += 1
+    check(outcomes["other"] <= pairs // 200, "%d random double corruptions: %d stock, %d right, %d other (a 12-bit check lets "
+          "some through)" % (pairs, outcomes["stock"], outcomes["good"], outcomes["other"]))
+    # the structural case: two neighbours in check order changed by +1 and -5 keep the check
+    for block in range(7, len(good) - 1):
+        if value(good[block]) < 63 and value(good[block + 1]) >= 5:
+            blocks = list(good)
+            blocks[block], blocks[block + 1] = level(value(good[block]) + 1), level(value(good[block + 1]) - 5)
+            print("  note neighbouring blocks %d and %d changed by +1 and -5 keep the check: the picture is \"%s\""
+                  % (block, block + 1, drawn(blocks)))
+            break
+
+
+def fade_checks(gpu, sh, check):
+    print("\nfaded markers (D3D11 WARP)")
+    canvas = picture(4, kind="smooth")
+    regions, code = [(30, 40, 0, 0, 80, 60, 0), (60, 90, 100, 80, 60, 50, 4)], 5
+    blocks = S.marker(regions, code)
+    box, size = (0.0, 0.0, CW, 204.0), (100, 102)
+    for fmt, label in ((RGBA8, "plain"), (SRGB8, "sRGB")):
+        kw = dict(box=box, size=size, fmt=fmt)
+        stock_img = gpu.draw(sh.vs0, sh.ps0, canvas, **kw)
+        for mode in ("all", "light", "alpha"):
+            decoded, wrong, lowest_all = [], [], None
+            for step in range(255, -1, -1):
+                f = step / 255
+                c = stamp(canvas, blocks, f, mode)
+                img = gpu.draw(sh.vs, sh.ps, c, **kw)
+                if same(img, stock_img):
+                    continue
+                want, solid = reference(c, regions, code, box, size, fmt)
+                if np.abs(img - want).max(axis=2)[solid].max() < TOLERANCE:
+                    decoded.append(step)
+                else:
+                    wrong.append(step)
+            whole = 256
+            while whole - 1 in decoded:
+                whole -= 1
+            check(not wrong and whole <= 0.04 * 255 + 1, "%s canvas, marker faded (%s): right at every alpha from 255 down to "
+                  "%d/255 (%.1f %%), below that right or stock (%d decode), never anything else %s"
+                  % (label, {"all": "premultiplied", "light": "in linear light", "alpha": "alpha only"}[mode], whole,
+                     100 * whole / 255, len([d for d in decoded if d < whole]), wrong[:5]))
+    good = 0
+    for f in (1.0, 0.5, 0.2, 0.1, 0.04):
+        c = np.round(stamp(canvas, blocks) * f).astype(np.uint8)
+        img = gpu.draw(sh.vs, sh.ps, c, box=box, size=size)
+        want, solid = reference(c, regions, code, box, size)
+        good += np.abs(img - want).max(axis=2)[solid].max() < TOLERANCE and img[..., 3].max() > f * 0.9
+    check(good == 5, "the whole canvas faded to 100, 50, 20, 10 and 4 %%: the regions are drawn, %d/5" % good)
+
+
+def quad_checks(gpu, sh, check):
+    print("\nthe drawn quad (D3D11 WARP)")
+    solid_ps = S.V.compile_hlsl("float4 main() : SV_Target0 { return 1; }", target="ps_5_0")[0]
+    canvas_plain = picture(1)
+    wrong, excess, area = 0, 0, 0
+    for seed in range(60):
+        regions, code, box, size = random_case(2000 + seed)
+        img = gpu.draw(sh.vs, solid_ps, stamp(canvas_plain, S.marker(regions, code)), box=box, size=size)
+        covered = img[..., 3] > 0.5
+        l, t, r, b = places(regions, code)
+        X = box[0] + (np.arange(size[0]) + .5) * box[2] / size[0]
+        Y = box[1] + (np.arange(size[1]) + .5) * box[3] / size[1]
+        X, Y = np.meshgrid(X, Y)
+        near = 0.02 * box[2] / size[0]
+        want = (X > l - 1) & (X < r + 1) & (Y > t - 1) & (Y < b + 1)
+        unsure = (np.abs(X - l + 1) < near) | (np.abs(X - r - 1) < near) | (np.abs(Y - t + 1) < near) | (np.abs(Y - b - 1) < near)
+        wrong += int(((covered != want) & ~unsure).sum())
+        area += int(covered.sum())
+        excess += int(covered.sum() - ((X > l) & (X < r) & (Y > t) & (Y < b)).sum())
+    check(wrong == 0, "60 random markers: the rasterised area is the box around the places plus 1 css on each side, %d "
+          "pixels differ (%d covered, %d of them in the 1 css rim)" % (wrong, area, excess))
+
+
+def content():
+    """HP-like content, 200 x 100 css at 32 px a css: numbers, a name, a segmented bar, outlines, rings."""
+    m = 32
+    img = Image.new("RGBA", (200 * m, 100 * m), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    px = lambda *v: [round(x * m) for x in v]
+    font = lambda css: ImageFont.truetype("C:/Windows/Fonts/arialbd.ttf", round(css * m))
+    text = lambda x, y, t, size, fill: d.text(px(x, y), t, font=font(size), fill=fill, stroke_width=round(.7 * m),
+                                              stroke_fill=(10, 10, 10, 255))
+    text(34.3, 8.2, "Lady Geist  Lv 27", 11, (255, 255, 255, 255))
+    text(52.6, 22.7, "1874 / 2450", 14, (255, 240, 200, 255))
+    text(40.1, 62.4, "+128  0:42  3.5s", 9, (140, 230, 255, 255))
+    d.rectangle(px(26.4, 42.3, 174.2, 56.6), fill=(12, 12, 12, 255))
+    d.rectangle(px(27.4, 43.3, 137.7, 55.6), fill=(220, 60, 50, 255))
+    d.rectangle(px(137.7, 43.3, 173.2, 55.6), fill=(70, 30, 30, 255))
+    for k in range(1, 12):
+        x = 27.4 + 12.15 * k
+        d.rectangle(px(x, 43.3, x + .9, 55.6), fill=(12, 12, 12, 255))
+    for k in range(4):
+        x = 34.2 + 17.3 * k
+        d.ellipse(px(x, 76.3, x + 12.6, 88.9), outline=(240, 240, 240, 255), width=round(1.1 * m), fill=(60, 110, 200, 255))
+    d.line(px(120.0, 92.0, 172.0, 74.0), fill=(255, 210, 60, 255), width=round(1.3 * m))
+    return img
+
+
+def content_canvas(width=400):
+    """The canvas with content(), premultiplied, at width / 200 texels a css."""
+    a = np.asarray(content(), np.float64) / 255
+    a[..., :3] *= a[..., 3:]
+    f = 32 * 200 // width
+    h, w = a.shape[0] // f, a.shape[1] // f
+    small = a[:h * f, :w * f].reshape(h, f, w, f, 4).mean(axis=(1, 3))
+    out = np.zeros((width * 210 // 200, width, 4), np.uint8)
+    out[:h, :w] = np.round(np.clip(small, 0, 1) * 255)
+    return out
+
+
+def contrast(img, ref):
+    """Root mean square of img's luminance gradient where ref has an edge, over ref's."""
+    lum = lambda x: x[..., :3] @ np.array([.299, .587, .114]) + (1 - x[..., 3]) * .35
+    grad = lambda x: np.hypot(np.diff(x, axis=1)[:-1], np.diff(x, axis=0)[:, :-1])
+    a, b = grad(lum(img)), grad(lum(ref))
+    edge = b > .05
+    return float(np.sqrt((a[edge] ** 2).mean() / (b[edge] ** 2).mean()))
+
+
+def sharpness_checks(gpu, sh, check):
+    print("\nmagnified, a region at s = 1 against stock (D3D11 WARP)")
+    canvas = content_canvas()
+    marked = stamp(canvas, S.marker([(0, 0, 0, 0, 200, 100, 0)]))
+    gains, over = [], 0.0
+    for density in (1.0, 1.5, 2.4, 4.0, 8.0):                      # screen pixels a css
+        size = (round(200 * density), round(100 * density))
+        kw = dict(box=(0.0, 0.0, 200.0, 100.0), size=size)
+        stock_img, ours = gpu.draw(sh.vs0, sh.ps0, canvas, **kw), gpu.draw(sh.vs, sh.ps, marked, **kw)
+        gains.append((density, contrast(ours, stock_img) - 1))
+        # no drawn pixel leaves the range of the four texels around it
+        u = (np.arange(size[0]) + .5) / size[0] * 400 - .5
+        v = (np.arange(size[1]) + .5) / size[1] * 200 - .5
+        x, y = np.floor(u).astype(int), np.floor(v).astype(int)
+        c = canvas.astype(np.float64) / 255
+        four = np.stack([c[np.clip(y + j, 0, 419)][:, np.clip(x + i, 0, 399)] for j in (0, 1) for i in (0, 1)])
+        lo, hi = four.min(axis=0), four.max(axis=0)
+        lo[..., :3] *= lo[..., 3:]
+        hi[..., :3] *= hi[..., 3:]
+        over = max(over, float(np.maximum(ours - hi, lo - ours)[1:-1, 1:-1].max()))
+    text = ", ".join("%g px/css %+.1f %%" % (d, 100 * g) for d, g in gains)
+    check(all(g >= -0.01 for _, g in gains), "edge contrast over stock: %s" % text)
+    check(over < 2e-3, "no pixel leaves the range of its 2 x 2 texels (worst %.5f)" % over)

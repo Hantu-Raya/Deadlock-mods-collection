@@ -1,10 +1,9 @@
 """GPU time of the HP overlays on the hardware D3D11 adapter: timestamp queries around N overlay draws.
-Run with: python canvas_gpu.py [out.json]. It builds the shaders in memory and writes nothing into vendor/.
+Run with: python canvas_gpu.py [out.json]. It builds the DX11 shaders in memory and writes nothing into vendor/.
 It waits while deadlock.exe runs. Constants, formats and the sampler are the harness's, not the game's.
 
-Cases: stock shaders on the stock quad; ours without a marker, at s = 1 moved, s = 1.8125 and s = 2.875; and, to see
-where the no-marker cost comes from, ours on the stock-sized quad, ours with an earlier exit (NOT exported) and a
-shader that leaves at once outside the stock picture (NOT exported; it cannot read a marker: the floor).
+Cases: stock; ours without a marker (the default); one region (the whole canvas) moved; 4 regions far apart; 8 regions
+spread over 750 x 600 css. All at s = 1, 1.03 screen px a css at 1080p and twice that at 2160p.
 """
 import ctypes as C
 import json
@@ -16,11 +15,7 @@ import time
 import numpy as np
 
 import canvas_shader as S
-from canvas_shader import (ADD, AND, CANVAS, DCL_TEMPS, DDX, DDY, DISCARD, ENDIF, FTOI, IF, LD, LT, MARK_X0, MARK_Y, MOV,
-                           MUL, NOT, NZ, OR, RESINFO, RETC, V, _TEX2D, _edit, _prologue, absv, build, dst, imm, is_dcl,
-                           neg, one, op, patch_vs, res, src, stock, texture_register, vin, walk)
-from canvas_checks import Gpu, marked
-from canvas_sharpness import canvas_for, master
+from canvas_checks import Gpu, content_canvas, stamp
 
 WARM, BLOCK, ROUNDS = 20, 30, 8                      # warm-up and measured frames a block; blocks a case
 REPEAT = 4     # times the whole set of overlays is drawn between the two timestamps (the GPU stays busy); divided out
@@ -39,65 +34,10 @@ def wait_for_no_game():
     return waited
 
 
-# ---- the two shaders that are only measured ----------------------------------------------------------------------
-def _early_prologue(tex, read_block):
-    """Code put in front of the pixel shader's first instruction: a flagged pixel more than two pixels outside the
-    stock quad leaves at once; with read_block only when block 0 is black (else the normal code runs)."""
-    p = op(DDX, dst(9, "xy"), vin(1, "xyxx")) + op(DDY, dst(9, "zw"), vin(1, "xxxy"))
-    p += op(ADD, dst(9, "xy"), absv(src(9, "xyxx")), absv(src(9, "zwzz")))
-    p += op(MUL, dst(9, "xy"), src(9, "xyxx"), imm(2.0, 2.0, 0.0, 0.0))
-    p += op(ADD, dst(1, "xy"), vin(1, "xyxx"), imm(-.5, -.5, 0.0, 0.0))
-    p += op(ADD, dst(1, "xy"), absv(src(1, "xyxx")), neg(src(9, "xyxx")))
-    p += op(LT, dst(1, "xy"), imm(.5, .5, 0.0, 0.0), src(1, "xyxx"))
-    p += op(OR, dst(1, "x"), src(1, "x"), src(1, "y"))
-    p += op(LT, dst(0, "x"), imm(.5), vin(0, "w"))
-    p += op(AND, dst(1, "x"), src(1, "x"), src(0, "x"))
-    if not read_block:
-        return p + op(DISCARD, one(1, "x"), flags=NZ) + op(RETC, one(1, "x"), flags=NZ)
-    p += op(IF, one(1, "x"), flags=NZ)
-    p += op(RESINFO, dst(2, "xy"), [0x00004001, 0], res(tex), ext=_TEX2D)
-    p += op(MUL, dst(2, "xy"), src(2, "xyxx"), imm((MARK_X0 + 1) / CANVAS[0], MARK_Y / CANVAS[1], 0.0, 0.0))
-    p += op(FTOI, dst(2, "xy"), src(2, "xyxx"))
-    p += op(MOV, dst(2, "zw"), imm(0, 0, 0, 0))
-    p += op(LD, dst(1, "xyzw"), src(2), res(tex), ext=_TEX2D)
-    p += op(LT, dst(1, "x"), imm(.0001), src(1, "x"))
-    p += op(NOT, dst(1, "x"), src(1, "x"))
-    p += op(DISCARD, one(1, "x"), flags=NZ) + op(RETC, one(1, "x"), flags=NZ)
-    return p + op(ENDIF)
-
-
-def with_early_exit(blob, tex, read_block, stock_blob=False):
-    """`blob` (a pixel shader: patched, or stock with stock_blob) with _early_prologue in front."""
-    def insert(w):
-        i = next(i for i, code, _ in walk(w) if not is_dcl(code))
-        for j, code, _ in walk(w):
-            if code == DCL_TEMPS:
-                w[j + 1] = max(w[j + 1], 10)
-        return w[:i] + _early_prologue(tex, read_block) + w[i:]
-
-    if stock_blob:                                       # also declare v0.w, the flag the vertex shader writes
-        def tokens(w):
-            head, _, body, _ = _prologue(w, 0, 98, 0, lambda n: [])
-            return insert(head + body)
-        return _edit(blob, "ISGN", ("TEXCOORD", 0, 0, 0xF, 0xF), tokens)
-    chunks = []
-    for cc, d in V.dxbc_chunks(blob):
-        if cc in ("SHEX", "SHDR"):
-            w = insert(list(struct.unpack("<%dI" % (len(d) // 4), d)))
-            w[1] = len(w)
-            d = struct.pack("<%dI" % len(w), *w)
-        chunks.append((cc, d))
-    return V.dxbc_build(chunks)
-
-
 # ---- the device ----------------------------------------------------------------------------------------------------
 class Hardware(Gpu):
     def __init__(s):
-        s.d3d = C.WinDLL("d3d11.dll")
-        dev, ctx, level = C.c_void_p(), C.c_void_p(), C.c_uint()
-        hr = s.d3d.D3D11CreateDevice(None, 1, None, 0, None, 0, 7, C.byref(dev), C.byref(level), C.byref(ctx))
-        assert hr == 0, hex(hr & 0xFFFFFFFF)
-        s.dev, s.ctx, s.level, s.made = dev, ctx, level.value, []
+        super().__init__(driver=1)
 
     def adapter(s):
         dxgi, adapter = C.c_void_p(), C.c_void_p()
@@ -161,7 +101,7 @@ class Scene:
         one_(16, 0, cb_ps0)
         one_(16, 3, cb3)
         one_(16, 4, cb4)
-        one_(25, 1, gpu.view(t1))
+        one_(25, 1, gpu.view(t1))                              # VS t0 is the object transform, set per overlay
         one_(8, 1, ones)
         one_(8, tex + 1, ones)
         for slot in range(6):
@@ -201,6 +141,7 @@ class Scene:
         for i, t in enumerate(s.transforms):
             s.one_(25, 0, t)
             s.one_(8, s.tex, s.canvases[canvas][i])
+            s.one_(25, S.VERTEX_TEX, s.canvases[canvas][i])      # the canvas, to the vertex stage
             gpu.call(ctx, 13, [U, U], 6, 0, ret=None)
 
     def data(s, query, kind):
@@ -242,22 +183,28 @@ class Scene:
         return s.data(s.stats, C.c_uint64 * 11)[7]
 
 
+# (X, Y, x, y, w, h, stretch): the pieces of content_canvas() are the name, the number, the bar, the lower line, rings, ...
+CASES = {
+    "stock": None,
+    "no marker": None,
+    "1 region moved": [(-60, -90, 0, 0, 200, 206, 0)],
+    "4 far apart": [(-220, -160, 30, 6, 140, 16, 0), (300, -140, 24, 40, 154, 20, 0), (-200, 270, 48, 20, 106, 20, 0),
+                    (290, 260, 30, 74, 72, 18, 0)],
+    "8 over 750x600": [(-275, -195, 30, 6, 140, 16, 0), (335, -195, 24, 40, 154, 20, 0), (-275, 385, 48, 20, 106, 20, 0),
+                       (403, 387, 30, 74, 72, 18, 0), (-275, 90, 38, 60, 100, 14, 0), (375, 90, 104, 72, 70, 22, 0),
+                       (40, -195, 24, 40, 154, 20, 0), (30, 385, 48, 20, 106, 20, 0)],
+}
+
+
 def main(argv):
     rep = {}
-    build(files=stock(), report=rep)
+    S.build(files=S.stock(), report=rep)
     sv, sp = rep["vs"]["patched"][0], rep["ps"]["patched"][0]
-    vs0, ps0, vsw, psw = sv[2][0], sp[2][0], sv[3][0], sp[3][0]
-    tex = texture_register(rep["ps"]["stock"], sp[1][0], 0)
-    shaders = {"stock": (vs0, ps0), "ours": (vsw, psw), "stockquad": (patch_vs(vs0, (1.0, 1.0)), psw),
-               "early": (vsw, with_early_exit(psw, tex, True)),
-               "floor": (vsw, with_early_exit(ps0, tex, False, stock_blob=True))}
-    m = master()
-    plain = canvas_for(m, 0)
-    canvases = {"none": plain, "moved": marked(plain, 0, -60, -90),
-                "s18": marked(canvas_for(m, 13), 13, -81, -85), "s29": marked(canvas_for(m, 30), 30, -188, -197)}
-    cases = [("a stock", "stock", "none"), ("b no marker", "ours", "none"), ("c s=1 moved", "ours", "moved"),
-             ("d s=1.8125", "ours", "s18"), ("e s=2.875", "ours", "s29"), ("b stock-size quad", "stockquad", "none"),
-             ("b earlier exit", "early", "none"), ("b floor", "floor", "none")]
+    tex = S.texture_register(rep["ps"]["stock"], sp[1][0], 0)
+    shaders = {"stock": (sv[2][0], sp[2][0]), "ours": (sv[3][0], sp[3][0])}
+    plain = content_canvas()
+    canvases = {name: stamp(plain, S.marker(regions)) if regions else plain for name, regions in CASES.items()}
+    cases = [(name, "stock" if name == "stock" else "ours", name) for name in CASES]
     gpu = Hardware()
     name = gpu.adapter()
     print("adapter: %s, feature level %x" % (name, gpu.level))
@@ -295,7 +242,7 @@ def main(argv):
                 result["scenarios"].append(row)
                 print("%s, %d overlays, %s (waited %d s)" % (row["size"], count, "stacked" if stacked else "spread", waited))
                 for k, v in row["cases"].items():
-                    print("  %-20s %7.3f ms  [%.3f .. %.3f]  %6.2f M PS  n=%d"
+                    print("  %-16s %7.3f ms  [%.3f .. %.3f]  %6.2f M PS  n=%d"
                           % (k, v["median"], v["p10"], v["p90"], v["ps_invocations"] / 1e6, v["frames"]))
                 sys.stdout.flush()
     if argv:

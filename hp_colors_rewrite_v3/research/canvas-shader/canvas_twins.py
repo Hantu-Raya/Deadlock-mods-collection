@@ -1,169 +1,218 @@
-"""The window rules exist twice: as DX11 tokens (canvas_shader.py) and as HLSL for Vulkan (canvas_window.hlsl). This
-check draws both on the same canvases with D3D11 WARP and compares every pixel, so a change to one that is not made to
-the other fails here.
+"""The Vulkan parts, run offline: canvas_window.hlsl compiled by DXC (what canvas_vulkan.py links into Valve's module) is
+turned back into HLSL by SPIRV-Cross and drawn on D3D11 WARP next to the same source compiled by fxc, on the same
+canvases. Also: both halves are built from this one source with the same numbers, and the SPIR-V parts pass spirv-val.
 
     python canvas_twins.py [cases] [first seed]      prints each difference; exit code 1 if there is any
 
-Both sides wrap one plain vertex and pixel shader: the DX11 side is patched with patch_vs and patch_ps, the other side
-calls the HLSL parts. What it does not cover: Valve's shader around the rules and the SPIR-V linking (spirv-val and the
-live check do).
+What it does not cover: Valve's shader around the parts and the linking (spirv-val checks the linked modules; only the
+game runs them). SPIRV-Cross is the spirv-cross.dll of the Source 2 Viewer CLI in .tmp, or SPIRV_CROSS=<dll>; without
+one, only the compile and validation checks run.
 """
-import random
+import ctypes as C
+import glob
+import os
 import struct
 import sys
 
 import numpy as np
 
-import canvas_checks as K
-import canvas_shader as C
+import canvas_shader as S
 import canvas_vulkan as VK
 
-TEX = 4
-BASE = """
-cbuffer view : register(b1) { float4 row_x, row_y, row_z, row_w; };
-Texture2D<float4> canvas : register(t%d);
-SamplerState s : register(s0);
-struct Link { float3 at : TEXCOORD0; float4 uv : TEXCOORD1; };
-""" % TEX
-VERTEX = BASE + """
-struct Out { FLAG at : TEXCOORD0; float4 uv : TEXCOORD1; float4 pos : SV_Position; };
-#ifdef PART_GROW
-#define main grow
-#include_part
-#undef main
-#endif
-Out vertex(float3 p : POSITION, float2 uv : TEXCOORD0) {
+SEMANTIC_TYPES = {1: "uint4", 2: "int4", 3: "float4"}
+
+
+def spirv_cross():
+    """The SPIRV-Cross C library, or None."""
+    paths = [os.environ.get("SPIRV_CROSS", "")] + sorted(glob.glob(os.path.join(VK.ROOT, ".tmp", "*", "spirv-cross.dll")))
+    for p in paths:
+        if p and os.path.isfile(p):
+            return C.CDLL(p)
+    return None
+
+
+def to_hlsl(lib, spv):
+    """Shader Model 5.0 HLSL of a SPIR-V module."""
+    context, ir, compiler, options, text = C.c_void_p(), C.c_void_p(), C.c_void_p(), C.c_void_p(), C.c_char_p()
+    ok = lambda result: result == 0 or sys.exit("SPIRV-Cross failed: %d" % result)
+    lib.spvc_context_create.argtypes = [C.c_void_p]
+    lib.spvc_context_parse_spirv.argtypes = [C.c_void_p, C.c_void_p, C.c_size_t, C.c_void_p]
+    lib.spvc_context_create_compiler.argtypes = [C.c_void_p, C.c_int, C.c_void_p, C.c_int, C.c_void_p]
+    lib.spvc_compiler_create_compiler_options.argtypes = [C.c_void_p, C.c_void_p]
+    lib.spvc_compiler_options_set_uint.argtypes = [C.c_void_p, C.c_int, C.c_uint]
+    lib.spvc_compiler_install_compiler_options.argtypes = [C.c_void_p, C.c_void_p]
+    lib.spvc_compiler_compile.argtypes = [C.c_void_p, C.c_void_p]
+    lib.spvc_context_destroy.argtypes = [C.c_void_p]
+    words = (C.c_uint32 * (len(spv) // 4)).from_buffer_copy(spv)
+    ok(lib.spvc_context_create(C.byref(context)))
+    ok(lib.spvc_context_parse_spirv(context, words, len(words), C.byref(ir)))
+    ok(lib.spvc_context_create_compiler(context, 2, ir, 1, C.byref(compiler)))        # HLSL, takes the IR
+    ok(lib.spvc_compiler_create_compiler_options(compiler, C.byref(options)))
+    ok(lib.spvc_compiler_options_set_uint(options, 0x4000000 | 13, 50))               # HLSL_SHADER_MODEL
+    ok(lib.spvc_compiler_install_compiler_options(compiler, options))
+    ok(lib.spvc_compiler_compile(compiler, C.byref(text)))
+    out = text.value.decode()
+    lib.spvc_context_destroy(context)
+    return out
+
+
+def feeder(part, corners):
+    """A vertex shader that hands the part its inputs from a constant buffer, one register each: `corners` sets of them
+    (1: a full-screen triangle; 4: a rectangle whose clip position is in one more register)."""
+    inputs = [(name, index, kind, reg) for name, index, kind, reg, _, _ in S.signature(part, "ISGN") if not name.startswith("SV_")]
+    inputs.sort(key=lambda e: e[3])
+    assert [e[3] for e in inputs] == list(range(len(inputs))), inputs
+    fields = "".join("    %s v%d : %s%d;\n" % (SEMANTIC_TYPES[kind], reg, name, index) for name, index, kind, reg in inputs)
+    stride = len(inputs) + (corners > 1)
+    body = "".join("    o.v%d = %s(data[at + %d]);\n" % (reg, "asfloat" if kind == 3 else "", reg) for _, _, kind, reg in inputs)
+    if corners == 1:
+        position = "float4(id == 1 ? 3 : -1, id == 2 ? 3 : -1, 0.5, 1)"
+        at = "0"
+    else:
+        position = "asfloat(data[at + %d])" % len(inputs)
+        at = "corner[id] * %d" % stride
+    code = """cbuffer c : register(b0) { uint4 data[64]; };
+struct Out {
+%s    float4 pos : SV_Position;
+};
+static const uint corner[6] = { 0, 1, 3, 0, 3, 2 };
+Out main(uint id : SV_VertexID) {
     Out o;
-#ifdef PART_GROW
-    float4 gp, gu;
-    grow(p, uv, gp, gu);
-    p = gp.xyz; uv = gu.xy;
-    o.at = float4(p, gp.w);
-#else
-    o.at = p;
-#endif
-    o.uv = uv.xyxy;
-    o.pos = float4(dot(row_x.xyz, p), dot(row_y.xyz, p), 0.5, 1.0 + dot(row_w.xy, p.xy));
+    uint at = %s;
+%s    o.pos = %s;
     return o;
 }
-"""
-PIXEL = BASE + """
-#include_part
-float4 pixel(FLAG at : TEXCOORD0, float4 uv : TEXCOORD1) : SV_Target {
-#ifdef TWIN
-    float4 w, sharp;
-    window_rules(uv, at.w, w, sharp);
-    uv = w;
-#endif
-    if (at.x + at.y + at.z > 1e9) discard;             // never true: Valve's shader reads all of these too
-    if (uv.z > 1000.0) discard;
-    if (uv.w > 1000.0) discard;
-    float4 c = canvas.Sample(s, uv.xy);
-#ifdef TWIN
-    float4 colour;
-    cubic_rules(c, uv.xy, sharp, colour);
-    c = colour;
-#endif
-    return float4(c.rgb * c.a, c.a);
-}
-"""
+""" % (fields, at, body, position)
+    return S.V.compile_hlsl(code, target="vs_5_0")[0], [reg for _, _, _, reg in inputs]
 
 
-def _numbers():
-    num = lambda x: repr(float(x))
-    return {"CANVAS_W": num(C.CANVAS[0]), "CANVAS_H": num(C.CANVAS[1]), "MARK_X0": num(C.MARK_X0), "MARK_Y": num(C.MARK_Y),
-            "HIDE_FROM": num(C.HIDE_FROM), "QUAD_X": num(C.QUAD[0]), "QUAD_Y": num(C.QUAD[1]), "MAX_TEXELS": num(C.MAX_TEXELS),
-            "SCALE_STEPS": num(C.SCALE_STEPS), "HIDDEN_CODE": num(C.HIDDEN_CODE)}
-
-
-def _part(name, rename):
-    """One part of canvas_window.hlsl for the D3D compiler, which has no select(): the same code, other spelling."""
-    with open(VK.HLSL, encoding="utf-8") as f:
-        text = f.read()
-    start = text.index("#ifdef PART_%s\n" % name)
-    body = text[text.index("\n", start) + 1:text.index("#endif", start)]
-    return body.replace("void main(", "void %s(" % rename).replace("select(", "SELECT(").replace("Texture2D<float4> canvas;", "")
-
-
-def _temps(blob, least=12):
-    """The blob declaring at least `least` temps: patch_ps expects Valve's shader, which has them."""
+def run(gpu, vs, ps, constants, canvas, size, formats):
+    """Draws the feeder's triangles with `ps` into targets of `formats`; returns their contents."""
+    P, U = C.c_void_p, C.c_uint
+    ctx = gpu.ctx
+    arr = lambda *x: (P * len(x))(*x)
+    cb = gpu.buffer(constants.ljust(1024, b"\0"), 4)
+    view = gpu.canvas(canvas, 28)
+    targets = []
+    for k, fmt in enumerate(formats):
+        tex = gpu.texture(*size, fmt, bind=0x20)
+        targets.append((tex, gpu.view(tex, 9), gpu.texture(*size, fmt, bind=0, usage=3, cpu=0x20000), fmt))
+    gpu.call(ctx, 110, [], ret=None)
+    for _, rtv, _, _ in targets:
+        gpu.call(ctx, 50, [P, P], rtv, (C.c_float * 4)(0, 0, 0, 0), ret=None)
+    gpu.call(ctx, 33, [U, P, P], len(targets), arr(*[t[1] for t in targets]), None, ret=None)
+    gpu.call(ctx, 44, [U, P], 1, (C.c_float * 6)(0, 0, size[0], size[1], 0, 1), ret=None)
+    gpu.call(ctx, 43, [P], gpu.raster, ret=None)
+    gpu.call(ctx, 24, [U], 4, ret=None)
+    gpu.call(ctx, 11, [P, P, U], gpu.compiled(vs, 12), None, 0, ret=None)
+    gpu.call(ctx, 9, [P, P, U], gpu.compiled(ps, 15), None, 0, ret=None)
+    gpu.call(ctx, 7, [U, U, P], 0, 1, arr(cb), ret=None)
+    gpu.call(ctx, 8, [U, U, P], 0, 1, arr(view), ret=None)
+    gpu.call(ctx, 13, [U, U], 6 if len(formats) == 2 else 3, 0, ret=None)
     out = []
-    for name, data in C.V.dxbc_chunks(blob):
-        if name in ("SHEX", "SHDR"):
-            w = list(struct.unpack("<%dI" % (len(data) // 4), data))
-            for i, code, _ in C.walk(w):
-                if code == C.DCL_TEMPS:
-                    w[i + 1] = max(w[i + 1], least)
-            data = struct.pack("<%dI" % len(w), *w)
-        out.append((name, data))
-    return C.V.dxbc_build(out)
+    for tex, rtv, staging, fmt in targets:
+        out.append(gpu.read(tex, staging, size, np.uint32 if fmt == 3 else np.float32))
+    gpu.call(ctx, 110, [], ret=None)
+    for tex, rtv, staging, _ in targets:
+        for obj in (rtv, staging, tex):
+            gpu.free(obj)
+    gpu.free(cb)
+    return out
 
 
-def twins():
-    """((DX11 vertex, pixel), (HLSL vertex, pixel)), all as DXBC."""
-    numbers = _numbers()
-    shared = "#define SELECT(a, b, c) ((a) ? (b) : (c))\n"
-    compile_ = lambda src, entry, target, **d: C.V.compile_hlsl(src, entry, target, defines={**numbers, **d})[0]
-    plain_v = compile_(VERTEX.replace("#include_part", ""), "vertex", "vs_5_0", FLAG="float3")
-    plain_p = compile_(PIXEL.replace("#include_part", ""), "pixel", "ps_5_0", FLAG="float3")
-    left = C.patch_vs(plain_v), C.patch_ps(_temps(plain_p), TEX)
-    vertex = VERTEX.replace("#include_part", _part("GROW", "grow"))
-    pixel = PIXEL.replace("#include_part", shared + _part("WINDOW", "window_rules") + _part("CUBIC", "cubic_rules"))
-    right = (compile_(vertex, "vertex", "vs_5_0", FLAG="float4", PART_GROW="1"),
-             compile_(pixel, "pixel", "ps_5_0", FLAG="float4", TWIN="1"))
-    return left, right
+def parts(lib):
+    """{"fxc": (vertex, pixel), "dxc": (vertex, pixel)} as pixel shaders of canvas_window.hlsl, and the SPIR-V."""
+    spirv = [VK.compile_part(p) for p in ("VERTEX", "PIXEL")]
+    for spv in spirv:
+        VK.validate(spv)
+    with open(S.HLSL, encoding="ascii") as f:
+        source = f.read()
+    out = {"fxc": [S.V.compile_hlsl(source, target="ps_5_0", defines=S.defines(p))[0] for p in ("VERTEX", "PIXEL")]}
+    if lib:
+        out["dxc"] = [S.V.compile_hlsl(to_hlsl(lib, spv), target="ps_5_0")[0] for spv in spirv]
+    return out, spirv
 
 
-def case(seed):
-    """(description, canvas, arguments of render) of one random picture: every window a renderer can ask for, broken and
-    faded markers, no marker, other texture sizes, near and far views, tilted quads and quads of another shape."""
-    r = random.Random(seed)
-    size = r.choice([(400, 420), (400, 420), (400, 420), (200, 210), (600, 630)])
-    canvas = K.test_canvas(size)
-    if r.random() < .5:
-        canvas = np.random.default_rng(seed).integers(0, 256, (size[1], size[0], 4), dtype=np.uint8)
-        canvas[int(size[1] * 206 / 210):] = 0
-    kind = r.choice(["marker"] * 6 + ["none", "broken", "broken"])
-    n, X, Y = r.choice([0, 0, r.randrange(32), r.randrange(17)]), r.randint(-512, 511), r.randint(-512, 511)
-    if r.random() < .7:
-        X, Y = r.randint(-300, 300), r.randint(-210, 210)
+def pipeline(gpu, compiled, canvas, box, size):
+    """One compiler's parts from the canvas to the picture: the vertex part for the four corners of the canvas quad, the
+    pixel part over the rectangle they span. Returns (the corners' 8 outputs, colour, spot)."""
+    vertex, pixel = compiled
+    vs, _ = feeder(vertex, 1)
+    W, H = canvas.shape[1], canvas.shape[0]
+    corners = []
+    for cx, cy in ((-1, 1), (1, 1), (-1, -1), (1, -1)):
+        u, v = 1 / W if cx < 0 else 1 - 1 / W, 1 / H if cy > 0 else 1 - 1 / H
+        constants = struct.pack("<4f4f", cx * 100.0, cy * 105.0, 0, 0, u, v, 0, 0)
+        got = run(gpu, vs, vertex, constants, canvas, (1, 1), [2] * 6 + [3] * 2)
+        corners.append([g[0, 0] for g in got])
+    vs, registers = feeder(pixel, 4)
+    data = b""
+    left, top, width, height = box
+    for place, spot, q0, q1, q2, q3, r0, r1 in corners:
+        given = [spot, place, q0, q1, q2, q3, r0, r1]               # A, B, C0..C5 of the pixel part
+        css = spot[:2] * S.CANVAS
+        clip = np.array([(css[0] - left) / width * 2 - 1, 1 - (css[1] - top) / height * 2, 0.5, 1], np.float32)
+        data += b"".join(np.asarray(given[r]).tobytes() for r in registers) + clip.tobytes()
+    colour, spot = run(gpu, vs, pixel, data, canvas, size, [2, 2])
+    return corners, colour, spot
+
+
+def cases(seed):
+    """(description, canvas, box, size): random markers as canvas_checks draws them, broken ones, hidden ones and none."""
+    import canvas_checks as K
+    rng = np.random.default_rng(seed)
+    regions, code, box, size = K.random_case(seed)
+    kind = str(rng.choice(["marker"] * 6 + ["broken", "broken", "hidden", "none"]))
+    canvas = K.picture(seed, int(rng.choice([400, 400, 200, 600])))
     if kind != "none":
-        colours = [list(c) for c in C.marker_colors3(n, X, Y)]
+        blocks = S.marker(regions, S.HIDDEN_CODE if kind == "hidden" else code)
         if kind == "broken":
-            for _ in range(r.randint(1, 3)):             # often the white and the magenta block, which start and end it
-                colours[r.choice([0, 10, r.randrange(11)])][r.randrange(3)] = r.choice([0, 40, 100, 128, 150, 200, 235, 255])
-        canvas = K.marked(canvas, n, X, Y, fade=r.choice([1.0, 1.0, .6, .2, .05, .01]), colors=colours)
-    options = {"view": r.choice([1.0, 1.5, 3.0, 5.0]), "size": r.choice([(300, 315), (597, 627), (411, 200), (90, 97)])}
-    if r.random() < .3:
-        options["tilt"] = (r.uniform(-.002, .002), r.uniform(-.002, .002))
-    if r.random() < .1:
-        options["aspect"] = r.choice([1.0, 1.3])         # not the canvas quad: both must leave it alone
-    elif r.random() < .1:
-        options["inset"] = r.choice([(.1, .002), (.002, .1)])                      # the canvas shape on another texture: the same
-    return "seed %d %s n=%d X=%d Y=%d %s %s" % (seed, kind, n, X, Y, size, options), canvas, options
+            k = int(rng.integers(3, len(blocks)))
+            blocks[k] = tuple((v + 1) % 4 for v in blocks[k])
+        canvas = K.stamp(canvas, blocks, float(rng.choice([1.0, 1.0, 0.4, 0.05])))
+    return "seed %d %s, %d regions, code %d, box %s %s" % (seed, kind, len(regions), code, np.round(box), size), canvas, box, size
 
 
-def compare(gpu, pair, seed, tolerance=2 / 255):
-    """(description, pixels only one side draws, pixels whose colour differs, pixels drawn)"""
-    text, canvas, options = case(seed)
-    a, b = (K.render(gpu, vs, ps, canvas, TEX, **options) for vs, ps in pair)
-    drawn_a, drawn_b = a[..., 3] > 0, b[..., 3] > 0
-    both = drawn_a & drawn_b
-    return text, int((drawn_a != drawn_b).sum()), int((np.abs(a - b).max(axis=2)[both] > tolerance).sum()), int(both.sum())
+def check_twins(gpu, check, count=80, first=1):
+    print("\nthe Vulkan parts (DXC) against the DX11 ones (fxc), one source")
+    lib = spirv_cross()
+    compiled, spirv = parts(lib)
+    check(all(spv[:4] == VK.MAGIC for spv in spirv), "both parts of %s compile with DXC (%d and %d B of SPIR-V, the same "
+          "defines as fxc) and pass spirv-val" % (os.path.basename(S.HLSL), len(spirv[0]), len(spirv[1])))
+    if not lib:
+        print("  skipped: no spirv-cross.dll, the SPIR-V parts were not run")
+        return
+    bad, drawn, moved, worst = [], 0, 0, 0.0
+    for seed in range(first, first + count):
+        text, canvas, box, size = cases(seed)
+        a_corners, a_colour, a_spot = pipeline(gpu, compiled["fxc"], canvas, box, size)
+        b_corners, b_colour, b_spot = pipeline(gpu, compiled["dxc"], canvas, box, size)
+        vertex = True
+        for a, b in zip(a_corners, b_corners):
+            vertex &= all(np.allclose(x, y, rtol=1e-5, atol=1e-4) for x, y in zip(a[:6], b[:6]))
+            vertex &= all(np.array_equal(x, y) for x, y in zip(a[6:], b[6:]))
+        # the two compilers round differently: a pixel centre exactly on an edge may fall on either side
+        differ = (np.abs(a_colour - b_colour).max(axis=2) > 2 / 255) | (np.abs(a_spot - b_spot).max(axis=2) > 2 / 255)
+        pixels = int((a_colour[..., 3] > 0).sum())
+        drawn, moved = drawn + pixels, moved + (a_corners[0][0][3] > 0)
+        if not vertex or differ.sum() > max(4, pixels // 500):
+            bad.append((text, "vertex outputs differ" if not vertex else "%d pixels differ" % differ.sum()))
+        worst = max(worst, differ.sum() / max(pixels, 1))
+    check(not bad and drawn > 100000 and moved > count // 2,
+          "%d canvases drawn with both (%d with a valid marker): vertex outputs equal, %d pixels drawn, at most %.4f %% of "
+          "one case's pixels differ %s" % (count, moved, drawn, 100 * worst, bad[:3]))
 
 
 def main(argv):
-    count, first = int(argv[0]) if argv else 300, int(argv[1]) if len(argv) > 1 else 1
-    gpu, pair, bad, drawn, edge = K.Gpu(), twins(), 0, 0, 0
-    for seed in range(first, first + count):
-        text, border, colour, both = compare(gpu, pair, seed)
-        drawn, edge = drawn + both, edge + border
-        # The two compilers round differently: a pixel centre exactly on the window's edge may fall on either side.
-        if colour or border > max(4, both // 1000):
-            bad += 1
-            print("DIFFERENT %s: %d pixels drawn by one side only, %d other colours, %d drawn" % (text, border, colour, both))
-    print("%d cases, %d pixels drawn by both, %d on an edge drawn by one side only, %d cases differ" % (count, drawn, edge, bad))
-    return 1 if bad else 0
+    import canvas_checks as K
+    ok = True
+
+    def check(cond, text):
+        nonlocal ok
+        ok &= bool(cond)
+        print(("  ok   " if cond else "  FAIL ") + text)
+    check_twins(K.Panel(), check, int(argv[0]) if argv else 300, int(argv[1]) if len(argv) > 1 else 1)
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

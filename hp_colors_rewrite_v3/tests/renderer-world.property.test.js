@@ -10,7 +10,7 @@ const { fixture, position } = require('./renderer-fixture');
 const { layOut } = require('./renderer-layout-model');
 const { enableCanvasWindow } = require('../tools/stage-scripts');
 const { replay, seeded, publisher, randomSettings, randomFacts, applyFacts, addClasses, engine, OBJECTIVES, BOSSES, NPCS, NEUTRALS } = require('./renderer-property');
-const { quad } = require('../settings/window.json'), PAD = [-quad.left, -quad.top]; // a window frame's padding
+const { frame } = require('../settings/window.json'), PAD = [-frame.left, -frame.top]; // a window frame's padding
 
 const { net: world, menu, config, controls, publish, stock, change } = publisher();
 const OFTEN = ['barColorEnabled', 'barColorTeamHigh', 'barStyle', 'barVisible', 'pulseEnabled', 'pulseThreshold', 'pulseColorEnabled', 'pulseColorMode',
@@ -351,6 +351,16 @@ function samePlacement(got, want, note) {
   }
 }
 
+// Where a box of the layout is on the screen: drawn from the one region of the window that holds it whole (the marker's
+// values, [screen x, y, canvas x, y, w, h, sideways stretch]; canvas-window.test.js decodes the marker itself).
+function onScreen(drawn, box, note) {
+  if (!drawn || !drawn.marker) return box;
+  const s = drawn.s, at = [(box[0] - drawn.x) / s, (box[1] - drawn.y) / s, (box[2] - drawn.x) / s, (box[3] - drawn.y) / s];
+  const own = drawn.marker.regions.filter(r => at[0] >= r[2] - 0.3 && at[1] >= r[3] - 0.3 && at[2] <= r[2] + r[4] + 0.3 && at[3] <= r[3] + r[5] + 0.3);
+  assert.equal(own.length, 1, `${note}: whole in one region ${at.map(v => v.toFixed(1))} ${JSON.stringify(drawn.marker.regions)}`);
+  const [X, Y, x, y, , , stretch] = own[0], k = 1 + stretch / 16;
+  return [X + (at[0] - x) * s * k, Y + (at[1] - y) * s, X + (at[2] - x) * s * k, Y + (at[3] - y) * s];
+}
 for (const window of STAGED_WINDOW ? [true] : [false, true]) {
   test(`PROP bar size (${window ? 'window' : 'default'} edition): one paint places a sharp bar at the set size and spot, whatever size it had`, () => {
     const fx = fixture({ network: world, transformScript: window ? windowSource : undefined, classes: ['player', 'enemy'] });
@@ -383,20 +393,31 @@ for (const window of STAGED_WINDOW ? [true] : [false, true]) {
         const chain = [fx.primary, fx.stack, fx.info, fx.status];
         const left = chain.reduce((sum, panel) => sum + panel.actualxoffset, 0) / css - framed[0] + tx;
         const top = chain.reduce((sum, panel) => sum + panel.actualyoffset, 0) / css - framed[1] + ty;
-        const width = fx.primary.actuallayoutwidth / css, height = fx.primary.actuallayoutheight / css;
-        // No edition holds a bar back: in the window edition even the widest one fits the drawn area at every offset.
-        const x = barOffsetX;
+        const laid = [left, top, left + fx.primary.actuallayoutwidth / css, top + fx.primary.actuallayoutheight / css];
+        // In a region the shader draws the bar elsewhere, and stretches one wider than the canvas back to its width.
+        const drawn = window ? fx.api.windowFor(settings, 'enemy', true) : null;
+        const shown = onScreen(drawn, laid, note), width = shown[2] - shown[0], height = shown[3] - shown[1];
+        // Only a bar about as wide as the canvas or wider is squeezed, counted with its outline, the shake's room and the fifth
+        // an enemy's bar grows at critical health.
+        if (width / (laid[2] - laid[0]) > 1.001) assert.ok(1.2 * barWidth * (1 + 2 * side.barOutlineThickness / 79) + 40 > 200 * drawn.s, note + ': squeezed although it fits the canvas');
+        // No edition holds a bar back: in the window edition even the widest one is drawn whole at every offset.
         for (const [got, want, what] of [[width, barWidth, 'width'], [height, barHeight, 'height'],
-          [left + width / 2, 106.5 + x, 'centre x'], [top + height / 2, 74 + barOffsetY, 'centre y']]) {
+          [shown[0] + width / 2, 106.5 + barOffsetX, 'centre x'], [shown[1] + height / 2, 74 + barOffsetY, 'centre y']]) {
           assert.ok(Math.abs(got - want) < 0.01, `${note}: ${what} ${got}, not ${want}`);
         }
         // The HP number hangs off the measured bar, so it shows whether the measurement was read back right.
         const [rowX, rowY] = position(fx.row.style.transform), q = { left: 1, center: 0.5, right: 0 }[side.hpTextAlign];
         const rowWidth = fx.row.actuallayoutwidth / css, rowHeight = fx.row.actuallayoutheight / css;
-        const anchorX = 106.5 + x + 33.5 + 8 * (q - 1), rowLeft = anchorX - q * rowWidth, wantY = 74 + barOffsetY - 8;
+        const anchorX = 106.5 + barOffsetX + 33.5 + 8 * (q - 1), rowLeft = anchorX - q * rowWidth, wantY = 74 + barOffsetY - 8;
         // The row sits at its align side of the 200 wide canvas; the translation is measured from there.
-        if (rowLeft >= 0 && rowLeft + rowWidth <= 200) assert.ok(Math.abs(rowX - (anchorX - q * 200)) < 0.01, `${note}: HP number x ${rowX}, not ${anchorX - q * 200}`);
-        if (wantY >= 0 && wantY + rowHeight <= 210) assert.ok(Math.abs(rowY - wantY) < 0.01, `${note}: HP number y ${rowY}, not ${wantY}`);
+        const number = onScreen(drawn, [q * 200 - q * rowWidth + rowX, rowY, q * 200 - q * rowWidth + rowX + rowWidth, rowY + rowHeight], note + ', HP number');
+        // The default edition keeps the number on the canvas; the window edition has it at its place at every offset.
+        // RENDERER (minor): in a region the number is held inside the height reserved for its text, 1.4 x its size. This
+        // model's row is taller (25 css for 21), so the number can sit that much higher.
+        const short = window ? Math.max(0, rowHeight - Math.ceil(side.hpTextSize * 1.4)) : 0;
+        const inX = rowLeft >= 0 && rowLeft + rowWidth <= 200, inY = wantY >= 0 && wantY + rowHeight <= 210;
+        if (window || inX) assert.ok(Math.abs(number[0] - rowLeft) < 0.01, `${note}: HP number x ${number[0]}, not ${rowLeft}`);
+        if (window || inY) assert.ok(number[1] - wantY < 0.01 && wantY - number[1] < short + 0.01, `${note}: HP number y ${number[1]}, not ${wantY}`);
       });
     } finally { fx.api.stop(); }
   });

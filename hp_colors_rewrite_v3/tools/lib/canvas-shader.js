@@ -1,23 +1,40 @@
 'use strict';
 // The private HP canvas shader (DX11 and Vulkan, window mode) in vendor/canvas-shader/: the files a build stages, and whether the
-// installed game still has the stock files they were made from. manifest.json pins both by sha256 and holds the
-// command that regenerates the folder.
+// installed game still has the stock files they were made from. manifest.json pins the files, the stock inputs and
+// the shader sources by sha256, holds the settings/window.json it was exported with and the command that regenerates
+// the folder.
 const fs = require('node:fs');
 const path = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
 const { sha256, isHex64 } = require('./pin');
 const { parseVpk, entryData } = require('../vpk-check');
 const source2 = require('../../../tools/source2');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const DIR = 'vendor/canvas-shader';
+const WINDOW = 'settings/window.json';
+// What research/canvas-shader/canvas_shader.py export builds the files from, besides the window contract.
+const SOURCES = ['canvas_window.hlsl', 'canvas_shader.py', 'canvas_vulkan.py'].map(name => 'research/canvas-shader/' + name);
 
 function readManifest(root) {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, DIR, 'manifest.json'), 'utf8'));
   const listed = list => Array.isArray(list) && list.length > 0 &&
     list.every(file => typeof file.path === 'string' && !file.path.split('/').includes('..') && isHex64(file.sha256));
   if (typeof manifest.regenerate !== 'string' || !listed(manifest.files) || !listed(manifest.stock) ||
-      !manifest.stock.every(file => typeof file.vpk === 'string')) throw new Error('Invalid ' + DIR + '/manifest.json');
+      !manifest.stock.every(file => typeof file.vpk === 'string') || !listed(manifest.build?.sources) ||
+      !isDeepStrictEqual(manifest.build.sources.map(file => file.path), SOURCES) ||
+      typeof manifest.build.window !== 'object') throw new Error('Invalid ' + DIR + '/manifest.json');
   return manifest;
+}
+
+// Throws when the contract or a shader source changed after the export. Sources are compared with LF line ends.
+function checkExportedFrom(root, manifest) {
+  const stale = what => { throw new Error(`${what} differs from what ${DIR} was exported with; regenerate with: ${manifest.regenerate}`); };
+  if (!isDeepStrictEqual(JSON.parse(fs.readFileSync(path.join(root, WINDOW), 'utf8')), manifest.build.window)) stale(WINDOW);
+  for (const source of manifest.build.sources) {
+    const text = fs.readFileSync(path.join(root, source.path), 'latin1').replace(/\r\n/g, '\n');
+    if (sha256(Buffer.from(text, 'latin1')) !== source.sha256) stale(source.path);
+  }
 }
 
 // The repo reader is strict about our own paks and rejects two things Valve's carry: a public key and signature after
@@ -44,6 +61,7 @@ function readGameVpk(file) {
 // [{ path, source, bytes }]: path inside the VPK, the vendored file to copy from, and its verified bytes.
 function canvasShaderFiles(root = ROOT) {
   const manifest = readManifest(root);
+  checkExportedFrom(root, manifest);
   return manifest.files.map(file => {
     const source = path.join(root, DIR, ...file.path.split('/'));
     let bytes;

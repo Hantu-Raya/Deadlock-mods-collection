@@ -92,9 +92,11 @@ _Avoid_: Per-preset scope mode.
 
 **Stage**: `#HPColorsV3Stage`, the owned panel holding the stock world root's children.
 
-**Canvas window**: The part of the logical plane the HP canvas shows, { s, x, y }, chosen from settings and side. Coordinates stay those of the stock 200 x 210 canvas.
+**Canvas window**: The parts of the logical plane the HP canvas shows, one scale and up to eight regions, chosen from settings and side. Coordinates stay those of the stock 200 x 210 canvas.
 
-**Marker**: Ten small blocks at the bottom of the canvas that tell the window shader the scale and where to draw.
+**Region**: A rectangle of the HP canvas that the window shader draws at its own place on the screen; up to eight per bar.
+
+**Marker**: Small blocks at the bottom of the canvas that tell the window shader the scale and the regions.
 
 **Window edition**: The build with the window shader, for DX11 and Vulkan (`build.js --canvas-window`). The default edition has no shader.
 

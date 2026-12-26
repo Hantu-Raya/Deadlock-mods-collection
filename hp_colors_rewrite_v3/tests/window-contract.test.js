@@ -25,24 +25,46 @@ function leaves(value, at = []) {
 
 test('every copy of the window contract agrees with settings/window.json', () => assert.deepEqual(windowDifferences(ROOT), []));
 
-test('changing any number of the contract alone is refused, by the shader and by at least one hand-written copy', t => {
-  const root = copy(t), file = path.join(root, FILES.contract);
+// The manifest is written by the shader export: give the copy one that matches, so that only the change under test differs.
+function matchingManifest(root) {
+  const file = path.join(root, FILES.manifest), manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+  manifest.build.window = readWindow(root);
+  fs.writeFileSync(file, JSON.stringify(manifest));
+  return root;
+}
+// The hand-written files that hold a copy of each number (beside the shader's manifest, which holds all of them). The
+// renderer pads both sides alike, so the frame's right and bottom edges are written in the stylesheets only.
+function copies(at) {
+  if (/^canvas/.test(at)) return ['renderer', 'menu.css', 'world.css'];
+  if (/^frame\.(left|top)$/.test(at)) return ['renderer', 'menu.css', 'world.css'];
+  if (/^frame\./.test(at)) return ['menu.css', 'world.css'];
+  return ['renderer'];
+}
+
+test('changing any number of the contract alone is refused, by the shader and by every hand-written copy of it', t => {
+  const root = matchingManifest(copy(t)), file = path.join(root, FILES.contract);
+  assert.deepEqual(windowDifferences(root), [], 'the copy itself agrees');
+  const names = leaves(readWindow(ROOT)).map(at => at.join('.'));
   for (const at of leaves(readWindow(ROOT))) {
     const next = readWindow(ROOT), owner = at.slice(0, -1).reduce((value, key) => value[key], next);
     owner[at.at(-1)]++;
     fs.writeFileSync(file, JSON.stringify(next));
     const found = windowDifferences(root).join('\n'), name = at.join('.');
     assert.match(found, /manifest\.json/, name);
-    // The block count is read by the layout patch, not copied.
-    if (name !== 'marker.blocks') assert.match(found, /renderer\.js/, name);
+    if (at[0] === 'frame') assert.match(found, /window\.json frame is/, name + ': the frame is centred on the canvas');
+    for (const [copyName, says] of Object.entries({ renderer: /renderer\.js/, 'world.css': /world\.css/, 'menu.css': /menu\.css/ })) {
+      assert.equal(says.test(found), copies(name).includes(copyName), name + ' and ' + copyName + ':\n' + found);
+    }
   }
+  for (const name of ['frame.right', 'version', 'regions.most', 'regions.origin', 'marker.head', 'marker.region', 'hiddenCode']) assert.ok(names.includes(name), name);
 });
 
 test('a copy that drifts is named', t => {
-  const root = copy(t);
-  for (const [file, from, to, says] of [['renderer', 'QUAD_LEFT = -400', 'QUAD_LEFT = -401', /QUAD_LEFT is -401/], ['renderer', 'MARKER_LINE = 209', 'MARKER_ROW = 209', /MARKER_LINE is undefined/],
-    ['world', 'margin: -410px 0px 0px -400px;', 'margin: -410px 0px 0px -399px;', /world\.css window frame margin/], ['menu', '#HPColorsPreviewReadoutAnchor\n{\n\twidth: 1000px;', '#HPColorsPreviewReadoutAnchor\n{\n\twidth: 1001px;', /menu\.css window frame width/]]) {
-    const target = path.join(root, FILES[file]), text = fs.readFileSync(target, 'utf8');
+  const root = matchingManifest(copy(t));
+  for (const [file, from, to, says] of [['renderer', 'FRAME_PAD_X = 800', 'FRAME_PAD_X = 801', /FRAME_PAD_X is 801/], ['renderer', 'MARKER_LINE = 209', 'MARKER_ROW = 209', /MARKER_LINE is undefined/],
+    ['renderer', 'REGIONS_MOST = 8', 'REGIONS_MOST = 7', /REGIONS_MOST is 7/], ['renderer', 'MARKER_VERSION = 5', 'MARKER_VERSION = 4', /MARKER_VERSION is 4/],
+    ['world', 'margin: -800px 0px 0px -800px;', 'margin: -800px 0px 0px -799px;', /world\.css window frame margin/], ['menu', '#HPColorsPreviewReadoutAnchor\n{\n\twidth: 1800px;', '#HPColorsPreviewReadoutAnchor\n{\n\twidth: 1801px;', /menu\.css window frame width/]]) {
+    const target = path.join(root, FILES[file]), text = fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n');
     assert.equal(text.split(from).length, 2, from);
     fs.writeFileSync(target, text.replace(from, to));
     const found = windowDifferences(root);

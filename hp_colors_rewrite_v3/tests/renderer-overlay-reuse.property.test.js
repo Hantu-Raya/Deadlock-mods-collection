@@ -10,7 +10,7 @@ const { latestPublishedConfig } = require('./boot-layout');
 const { computed } = require('./style-cascade');
 const { seeded, randomSettings } = require('./renderer-property');
 const { enableCanvasWindow } = require('../tools/stage-scripts');
-const { quad } = require('../settings/window.json'), PAD = [-quad.left, -quad.top]; // a window frame's padding
+const { frame } = require('../settings/window.json'), PAD = [-frame.left, -frame.top]; // a window frame's padding
 
 // The window edition is the repo's renderer with its switch on (as canvas-window.test.js builds it): a staged tree's
 // renderer may be minified, and a staged window tree is that edition only.
@@ -71,7 +71,9 @@ function expectNumber(fx, spec, note) {
 const OFTEN = ['hpPositionX', 'hpPositionY', 'neutralPositionX', 'neutralPositionY', 'objectivePositionX', 'objectivePositionY',
   'neutralHpPositionEnabled', 'neutralHpOffsetX', 'neutralHpOffsetY', 'neutralHpTilt', 'objectiveHpPositionEnabled', 'objectiveHpOffsetX',
   'objectiveHpOffsetY', 'objectiveHpTilt', 'hpTextVisible', 'hpTextAlign', 'hpTextFormat', 'hpTextTilt', 'nameAlign', 'nameOffsetX', 'nameTilt',
-  'barStyle', 'barWidth', 'barOffsetY', 'levelOffsetX'];
+  'barStyle', 'barWidth', 'barOffsetY', 'levelOffsetX',
+  // What spreads a hero's parts into regions.
+  'barOffsetX', 'ultOffsetX', 'staminaOffsetY', 'rejuvOffsetX', 'criticalOffsetX', 'killBountyOffsetY'];
 const KEYS = ['width', 'height', 'maxWidth', 'marginLeft', 'marginTop', 'marginRight', 'marginBottom', 'padding', 'horizontalAlign',
   'verticalAlign', 'textAlign', 'flowChildren', 'transform', 'preTransformScale2d', 'transformOrigin', 'uiScale', 'zIndex', 'visibility',
   'opacity', 'overflow', 'washColor', 'fontSize', 'fontFamily', 'textShadow', 'animationName', 'animationDuration'];
@@ -113,6 +115,14 @@ function picture(fx) {
   const marker = fx.root.FindChild('HPColorsV3CanvasMarker');
   const panels = { root: fx.root, stage: fx.stage, motion: fx.motion, readout: fx.anchor.GetParent(), anchor: fx.anchor, row: fx.row,
     value: fx.value, status: fx.status, info: fx.info, stack: fx.stack, name: fx.name, marker };
+  // A hero's level, ultimate, status row, stamina, rejuvenator and labels: placed by the script in every region layout.
+  if (fx.h.root.classes.has('player')) {
+    for (const [name, panel] of Object.entries({ level: fx.level, ult: fx.ult, effects: fx.root.FindChildTraverse('StatusEffects'), stamina: fx.stamina,
+      rejuv: fx.root.FindChildTraverse('RejuvenatorActive'), critical: fx.root.FindChildTraverse('CriticalIndicator'),
+      assassinate: fx.root.FindChildTraverse('AssassinateIndicator'), unkillable: fx.root.FindChildTraverse('UnkillableIndicator') })) {
+      if (panel) panels[name] = panel;
+    }
+  }
   const seen = {};
   for (const [name, panel] of Object.entries(panels)) {
     const styles = {};
@@ -126,7 +136,9 @@ function picture(fx) {
   seen.root.classes = Array.from(fx.root.classes).filter(c => c.startsWith('HPColorsV3')).sort().join(' ');
   seen.info.children = fx.info.Children().map(child => child.id || child.paneltype).join(' ');
   if (computed(marker, 'visibility') === 'visible') {
-    seen.marker.blocks = marker.Children().map(block => [block.style.backgroundColor, block.style.width, block.style.marginLeft, block.style.marginTop].join('|'));
+    // A reused overlay keeps the blocks of earlier, larger layouts, collapsed: what is lit has to match.
+    seen.marker.blocks = marker.Children().filter(block => block.style.visibility !== 'collapse')
+      .map(block => [block.style.backgroundColor, block.style.width, block.style.marginLeft, block.style.marginTop].join('|'));
   }
   return seen;
 }

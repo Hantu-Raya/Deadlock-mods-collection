@@ -1,30 +1,27 @@
 """The private copy of pbr.vfx for the HP overlay's world panel (DX11; canvas_vulkan.py is the Vulkan half), and the
 export of vendor/canvas-shader/.
 
-The vertex shader grows the flat 200:210 quad; the pixel shader draws the canvas through a window it reads from marker
-blocks in the canvas. Nothing is written under the game folder; the stock files are read from its VPKs.
+The shader source is canvas_window.hlsl, one for both APIs. The vertex shader reads the marker the script draws into
+the canvas and draws one rectangle around every region; the pixel shader puts the regions at their places. fxc builds
+the two parts and they are spliced into Valve's bytecode; the vertex shader also gets the canvas in its resource
+table. Nothing is written under the game folder; the stock files are read from its VPKs.
 
-    python canvas_shader.py export [dir]    write the window build and manifest.json (default: vendor/canvas-shader)
+    python canvas_shader.py export [dir]    write the DX11 and Vulkan files and manifest.json (default: vendor/canvas-shader)
     python canvas_shader.py                 the offline self-check (canvas_checks.py, D3D11 WARP, Windows)
 
 Needs lz4 and zstandard (the self-check also numpy and Pillow), an installed game, and
-detailed_postgame/scripts/shader/vcs_tool.py.
+detailed_postgame/scripts/shader/vcs_tool.py; export also needs the tools canvas_vulkan.py names.
 
-    files = build()                         what ships: {path in the VPK: bytes}
-    marker_colors3(n=10, X=-40, Y=12)       the eleven block colours the layout draws
+    files = build()                  the DX11 half of what ships: {path in the VPK: bytes}
+    marker(regions, code)            the block colours of a marker: what the script draws
 
-Window: s = 1 + n / 16, the canvas picture's top left corner at logical css (X, Y), so
-    uv = (uv_stock - (X / 200, Y / 210)) / s; n = 31 draws nothing. The quad reaches logical x -400..600, y -410..620.
-Marker: eleven 2x2 css blocks in canvas rows 208..210, block i at x = 89 + 2i: 0 white, 1 n bits 0..2, 2 n bits 3, 4
-    and parity (xor of all n, X, Y bits), 3-5 X bits 0..8, 6 X bit 9, Y bit 9, spare 0, 7-9 Y bits 0..8, 10 magenta.
-    X and Y are 10-bit two's complement. Against the same channel of block 0, a channel is 1 above 3/4 and 0 below
-    1/4; anything between, or a block 0 whose channels differ by more than 1/4, makes the marker invalid. Without a
-    valid marker the picture is stock; with one css row 206 and everything below it is not drawn.
-Sampling: s = 1 is the stock sample. s > 1, while a screen pixel spans at most MAX_TEXELS canvas texels, is a
-    Catmull-Rom filter over 4x4 texels clamped to the minimum and maximum of the inner 2x2, on the texels as the stock
-    sampler reads them (same alpha handling, no halo).
-A pixel more than two pixels outside what will be drawn is discarded and returns at once: its whole 2x2 quad is
-discarded then, so no surviving pixel takes a derivative from it.
+Marker (settings/window.json; canvas css px): blocks of size x size css in one line, left edge and centre line
+marker.left / marker.line, four levels a channel (0, 85, 170, 255), 6 bits a block, red low. Blocks 0..2: white and
+the greys 170 and 85; 3, 4: regions - 1 | scale code << 3 | version << 9; 5, 6: a 12-bit check of the head and region
+blocks; then marker.region blocks a region: X + origin | (Y + origin) << 11 | stretch << 22, and x / 2 | y / 2 << 7
+| w / 2 << 14 | h / 2 << 21. (X, Y) is the place on the screen, (x, y, w, h) the source; scale s = 1 + code /
+scaleSteps, the region is w * s * (1 + stretch / stretchSteps) css wide; hiddenCode draws nothing. The first region
+is on top. Without a valid marker the picture is stock.
 """
 import collections, ctypes as C, hashlib, json, os, struct, sys
 import lz4.block as LZ
@@ -39,25 +36,52 @@ STAGES = {"vs": "shaders/vfx/pbr_pc_50_vs.vcs", "ps": "shaders/vfx/pbr_pc_50_ps.
 FEATURES = "shaders/vfx/pbr_pc_50_features.vcs"
 MATERIAL = "dev/panorama_world_panel_default.vmat_c"
 OUR_FEATURES = ("S_UNLIT", "S_TRANSLUCENT")          # the static combos F_UNLIT + F_TRANSLUCENT turn on
-with open(os.path.join(HERE, "..", "..", "settings", "window.json"), encoding="utf-8") as _f:
-    WINDOW = json.load(_f)                           # the window contract, shared with the renderer and stylesheets
+PROJECT = os.path.normpath(os.path.join(HERE, "..", ".."))
+WINDOW_FILE = os.path.join(PROJECT, "settings", "window.json")
+HLSL = os.path.join(HERE, "canvas_window.hlsl")
+SOURCES = ("canvas_window.hlsl", "canvas_shader.py", "canvas_vulkan.py")     # what the manifest pins
+
+
+def read_window():
+    with open(WINDOW_FILE, encoding="utf-8") as f:
+        return json.load(f)
+
+
+WINDOW = read_window()                               # the window contract, shared with the script and stylesheets
 CANVAS = tuple(map(float, WINDOW["canvas"]))
-MARK_X0, MARK_Y = float(WINDOW["marker"]["left"]), float(WINDOW["marker"]["line"])                        # left edge of block 0, centre line of the blocks (css)
-SCALE_STEPS, HIDDEN_CODE = float(WINDOW["scaleSteps"]), float(WINDOW["hiddenCode"])  # s = 1 + n / steps
-HIDE_FROM = float(WINDOW["usableHeight"])                                    # canvas rows from here down are not shown while a marker is valid
-# Quad growth (across, down) for logical -400..600 x -410..620. Exactly 5 x 4.905 would fall short: the game insets the
-# quad's uv by one texel, so the stock quad spans only 0.5..199.5 x 0.5..209.5 css and needs at least
-# 500 / 99.5 = 5.0251 across and 515 / 104.5 = 4.9282 down.
-QUAD = (5.04, 4.94)
-assert QUAD[0] * (CANVAS[0] / 2 - 0.5) >= max(CANVAS[0] / 2 - WINDOW["quad"]["left"], WINDOW["quad"]["right"] - CANVAS[0] / 2)
-assert QUAD[1] * (CANVAS[1] / 2 - 0.5) >= max(CANVAS[1] / 2 - WINDOW["quad"]["top"], WINDOW["quad"]["bottom"] - CANVAS[1] / 2)
+MARK, REGIONS = WINDOW["marker"], WINDOW["regions"]
+MARK_X0, MARK_Y, MARK_SIZE = float(MARK["left"]), float(MARK["line"]), float(MARK["size"])
+SCALE_STEPS, HIDDEN_CODE, VERSION = float(WINDOW["scaleSteps"]), int(WINDOW["hiddenCode"]), int(WINDOW["version"])
+ORIGIN, STRETCH_STEPS = int(REGIONS["origin"]), int(REGIONS["stretchSteps"])
+# What the block layout fixes: 3 bits of region count and eight interpolator slots, 11 bits a place, 4 a stretch, the
+# head's version and check blocks, the 54 bits of a region.
+assert REGIONS["most"] == 8 and ORIGIN == 1024 and STRETCH_STEPS == 16 and MARK["head"] == 7 and MARK["region"] == 9
+assert 0 <= VERSION < 8 and 0 <= HIDDEN_CODE < 64
 MAX_TEXELS = 2.0        # the sharp filter runs while a screen pixel spans at most this many canvas texels per axis
 NAME = "hpv3_canvas"
-VENDOR = os.path.join(HERE, "..", "..", "vendor", "canvas-shader")
+VENDOR = os.path.join(PROJECT, "vendor", "canvas-shader")
 COMMAND = "python hp_colors_rewrite_v3/research/canvas-shader/canvas_shader.py export"
 STOCK_VPK = {FEATURES: "citadel/shaders_pc_dir.vpk", STAGES["vs"]: "citadel/shaders_pc_dir.vpk",
              STAGES["ps"]: "citadel/shaders_pc_dir.vpk", MATERIAL: "citadel/pak01_dir.vpk"}
-f32 = lambda x: struct.unpack("<I", struct.pack("<f", x))[0]
+
+
+def marker(regions, code=0, version=VERSION):
+    """[(r, g, b) levels 0..3] of every block of a marker, left to right. regions = 1..8 of (X, Y, x, y, w, h, stretch):
+    place on the screen, source in the canvas (even css), stretch code."""
+    assert 1 <= len(regions) <= 8 and 0 <= code < 64 and 0 <= version < 8
+    body = []
+    for X, Y, x, y, w, h, stretch in regions:
+        assert -ORIGIN <= X < ORIGIN and -ORIGIN <= Y < ORIGIN and 0 <= stretch < STRETCH_STEPS, (X, Y, stretch)
+        assert all(0 <= v < 256 and not v % REGIONS["grid"] for v in (x, y, w, h)), (x, y, w, h)
+        bits = (X + ORIGIN) | (Y + ORIGIN) << 11 | stretch << 22
+        bits |= (x // 2 | y // 2 << 7 | w // 2 << 14 | h // 2 << 21) << 26
+        body += [bits >> 6 * k & 63 for k in range(MARK["region"])]
+    head = (len(regions) - 1) | code << 3 | version << 9
+    symbols, check = [head & 63, head >> 6] + body, 0
+    for v in symbols:
+        check = (check * 5 + v + 1) & 4095
+    level = lambda v: (v & 3, v >> 2 & 3, v >> 4 & 3)
+    return [(3, 3, 3), (2, 2, 2), (1, 1, 1)] + [level(v) for v in symbols[:2] + [check & 63, check >> 6] + body]
 
 
 # ---- game files ----------------------------------------------------------------------------------------------------
@@ -101,16 +125,17 @@ class Vpk:
 
 
 def stock():
-    """{path: bytes} of the five stock files the build starts from."""
+    """{path: bytes} of the stock files the DX11 build starts from."""
     sh, pak = Vpk(GAME + "citadel/shaders_pc_dir.vpk"), Vpk(GAME + "citadel/pak01_dir.vpk")
     out = {p: sh.read(p) for p in (FEATURES, *STAGES.values())}
     out[MATERIAL] = pak.read(MATERIAL)
     return out
 
 
-# ---- KV3 v5 (the DATA block of a .vcs): read with the position of every number and byte string ------------------------
+# ---- KV3 v5 (the DATA block of a .vcs): read with the position of every number, byte string and field type ------------
 _HN = ["comp", "dict_frame", "c1", "c4", "c8", "ctypes", "cobj_arr", "utotal", "ctotal", "blocks", "blobbytes", "c2",
        "sizeblk", "u1", "z1", "u2", "z2", "c1b", "c2b", "c4b", "c8b", "unk13", "objb", "arrb", "unk16"]
+_CONSTANT_INT = {0: 26, 1: 27}      # KV3 types that are the integer itself
 
 
 class Int(int):
@@ -119,6 +144,14 @@ class Int(int):
 
 class Blob(bytes):
     pos = 0             # offset in the binary-blob buffer
+
+
+class Obj(dict):
+    """A KV3 object that remembers, for each field, where its type byte is in buffer 2."""
+
+    def __init__(s):
+        super().__init__()
+        s.typepos = {}
 
 
 _al = lambda n, a: (n + a - 1) // a * a
@@ -218,10 +251,12 @@ class Kv3:
             if t == 8:
                 return [val(rtype(), st, other) for _ in range(take(st, 4, "<i")[0])]
             if t == 9:
-                r = {}
+                r = Obj()
                 for _ in range(next(lengths)):
                     k = take(st, 4, "<i")[0]
-                    r[strs[k] if k != -1 else ""] = val(rtype(), st, other)
+                    key = strs[k] if k != -1 else ""
+                    r.typepos[key] = types[0]
+                    r[key] = val(rtype(), st, other)
                 return r
             if t in (10, 24, 25):
                 n = take(st, 4, "<i")[0] if t == 10 else take(st, 1, "<B")[0]
@@ -233,6 +268,13 @@ class Kv3:
         root = val(rtype(), main, aux)
         assert blob_at[0] == len(bb) and main[4][0] == main[4][1] and aux[4][0] == aux[4][1], "KV3 not fully read"
         return root
+
+    def set_constant(s, obj, key, value):
+        """Changes a field that is stored as the constant 0 or 1: the value is its type byte."""
+        p, b = obj.typepos[key], bytearray(s.b2)
+        assert b[p] & 0x3F == _CONSTANT_INT[int(obj[key])], (key, b[p])
+        b[p] = b[p] & ~0x3F | _CONSTANT_INT[value]
+        s.b2 = bytes(b)
 
     def pack(s, ints, blobs):
         """DATA bytes with numbers {Int: value} and byte strings {Blob: bytes of the same length} replaced."""
@@ -304,7 +346,8 @@ class Vcs:
         s.mult = [int(x["m_nComboIndexValue"]) for x in r["m_staticComboArray"]]
         s.radix = [int(x["m_nMax"]) - int(x["m_nMin"]) + 1 for x in r["m_staticComboArray"]]
         s.feature = [int(x["m_iFeatureIndex"]) >= 0 for x in r["m_staticComboArray"]]
-        s.new = {}          # entry -> (frame bytes, m_offs, hashes)
+        s.new = {}          # entry -> (frame, m_offs, m_hash)
+        s.extra = []        # [(Int, value)]: changes of the combo tables
 
     def values(s, combo_id):
         return {n: combo_id // m % r for n, m, r in zip(s.names, s.mult, s.radix)}
@@ -329,8 +372,8 @@ class Vcs:
 
     def blobs(s, k):
         fr, off = s.frame(k), [int(x) for x in s.entries[k]["m_offs"]]
-        marker, usize, csize = struct.unpack_from("<iII", fr, 0)
-        assert marker == -3 and csize + 12 == len(fr) and usize == off[-1], (k, marker, usize, csize, len(fr))
+        marker_, usize, csize = struct.unpack_from("<iII", fr, 0)
+        assert marker_ == -3 and csize + 12 == len(fr) and usize == off[-1], (k, marker_, usize, csize, len(fr))
         data = Z.ZstdDecompressor(dict_data=s.zdict).decompress(fr[12:], max_output_size=usize)
         return [data[off[j]:off[j + 1]] for j in range(len(off) - 1)]
 
@@ -344,7 +387,7 @@ class Vcs:
         return struct.pack("<iII", -3, len(data), len(z)) + z, offs, [hashlib.md5(b).digest() for b in blobs]
 
     def build(s):
-        ints, hashes, body, at = [], [], bytearray(), {}
+        ints, hashes, body, at = list(s.extra), [], bytearray(), {}
         for k, e in enumerate(s.entries):
             fr, offs, md5 = s.new.get(k) or (s.frame(k), None, None)
             key = fr if k in s.new else k
@@ -359,14 +402,80 @@ class Vcs:
         return _swap_data(s.raw[:s.res], s.kv.pack(ints, hashes)) + bytes(body)
 
 
+# ---- the resource tables of a patched static combo ----------------------------------------------------------------------
+def rename_in_place(kv, old, new, donor):
+    """Renames old -> new (not longer); the freed bytes lengthen the unused name `donor`, so no offset moves."""
+    b, o, n, d = kv.b1, old + b"\0", new + b"\0", donor + b"\0"
+    assert b.count(o) == 1 and b.count(d) == 1 and len(n) <= len(o)
+    kv.b1 = b.replace(o, n).replace(d, donor + b"_" * (len(o) - len(n)) + b"\0")
+    assert len(kv.b1) == len(b)
+
+
+def variable(sh, name, combo_id=None):
+    """(index, description) of the first variable of a .vcs with this name; combo_id: of the one this static combo uses
+    (a name can have several descriptions)."""
+    V_ = sh.kv.root["m_variableDescriptionArray"]
+    found = [k for k, v in enumerate(V_) if v["m_szName"] == name]
+    if combo_id is not None:
+        used = {int(x) >> 16 & 0xFFF for x in sh.combos[sh.ids.index(combo_id)]["m_dynamicComboVars"]}
+        found = [k for k in found if k in used]
+        assert len(found) == 1, (name, combo_id, found)
+    assert found, name
+    return found[0], V_[found[0]]
+
+
+def combo_rows(sc, change):
+    """[(Int, value)] that rewrite every dynamic combo's variable list (rows share lists) of static combo `sc` by
+    change(list, first constant) -> (list, first constant)."""
+    arr, new, at, ints = sc["m_dynamicComboVars"], [], {}, []
+    for r in sc["m_dynamicComboVarsRef"]:
+        s0, n0, f0 = (int(r[k]) for k in ("m_indexAndRegisterOffsetStart", "m_indexAndRegisterOffsetCount", "m_nFirstConstantElement"))
+        L, f1 = change([int(x) for x in arr[s0:s0 + n0]], f0)
+        L = tuple(L)
+        if L not in at:
+            at[L] = len(new)
+            new += L
+        ints += [(r["m_indexAndRegisterOffsetStart"], at[L]), (r["m_indexAndRegisterOffsetCount"], len(L)),
+                 (r["m_nFirstConstantElement"], f1)]
+    assert len(new) <= len(arr), (len(new), len(arr))
+    return ints + [(arr[i], x) for i, x in enumerate(new)]
+
+
+VERTEX_TEX = 4                      # t register of the canvas in every vertex blob (stock uses t0..t3)
+
+
+def bind_canvas(sh, combo_id, like, reg=VERTEX_TEX):
+    """Puts the material's colour texture (`like`: the pixel shader's description of g_tColor) into the resource table
+    of a vertex static combo at t<reg>: the unused g_tJitterMask becomes g_tColor and joins every variable list. The
+    combined list m_allVars keeps its length: the unused g_vTexCoord2ScaleByModelOrigin leaves it."""
+    V_ = sh.kv.root["m_variableDescriptionArray"]
+    k, var = variable(sh, "g_tJitterMask")
+    rename_in_place(sh.kv, b"g_tJitterMask", b"g_tColor", b"g_tNprOutlineMask")
+    fields = ("m_nContextStateAffectedByVariable", "m_nTypeSpecificBits", "m_outputTextureFormat")
+    ints = [(var[f], int(like[f])) for f in fields]
+    sc, entry = sh.combos[sh.ids.index(combo_id)], k << 16 | reg
+    kind = lambda x: int(V_[x >> 16]["m_registerType"])
+
+    def row(L, first_constant):
+        c = next(i for i, x in enumerate(L) if kind(x) != 4)
+        assert not any(x & 0xFFFF == reg for x in L[:c])
+        return L[:c] + [entry] + L[c:], first_constant + 1
+    ints += combo_rows(sc, row)
+    every = sc["m_allVars"]
+    A = [int(x) for x in every["m_indexAndRegisterOffsetArray"]]
+    i = next(i for i, x in enumerate(A) if kind(x) == 4)
+    drop = max(j for j, x in enumerate(A) if V_[x >> 16]["m_szName"] == "g_vTexCoord2ScaleByModelOrigin")
+    B = A[:i] + [entry] + A[i:drop] + A[drop + 1:]
+    ints += [(every["m_indexAndRegisterOffsetArray"][j], x) for j, x in enumerate(B)]
+    ints.append((every["m_nFirstConstantElement"], int(every["m_nFirstConstantElement"]) + 1))
+    sh.extra += ints
+
+
 # ---- DXBC shader tokens ------------------------------------------------------------------------------------------------
 _C = {"x": 0, "y": 1, "z": 2, "w": 3}
-ADD, AND, DISCARD, DIV, DP3, ENDIF, FTOI, IF, LD, LT, MAD, MIN, DCL_TEMPS = 0, 1, 13, 14, 16, 21, 27, 31, 45, 49, 50, 51, 104
-MOV, MOVC, MUL, OR, RESINFO, XOR = 54, 55, 56, 60, 61, 87
-EQ, NOT, RETC, DDX, DDY = 24, 59, 63, 122, 124                               # DDX, DDY: deriv_rt*_coarse
+DCL_RESOURCE, DCL_INPUT, DCL_INPUT_PS, DCL_OUTPUT, DCL_TEMPS = 88, 95, 98, 101, 104
+MOV, MOVC, RET, RETC, SAMPLE = 54, 55, 62, 63, 69
 NZ = 0x40000
-_TEX2D = (0x800000C2, 0x00155543)          # extended opcode: Texture2D, float4
-IADD, ROUND_NI, SAMPLE, MAX, GE = 30, 65, 69, 52, 29
 
 
 def _swz(s):
@@ -383,21 +492,17 @@ odst = lambda r, m: [0x00102002 | (_mask(m) << 4), r]
 src = lambda r, s="xyzw": [0x00100006 | (_swz(s) << 4), r]
 one = lambda r, c: [0x0010000A | (_C[c] << 4), r]
 vin = lambda r, s="xyzw": [0x00101006 | (_swz(s) << 4), r]
-res = lambda t: [0x00107E46, t]
 
 
 def imm(*v):
     v = (list(v) * 4)[:4] if len(v) == 1 else (list(v) + [0, 0, 0])[:4]
+    f32 = lambda x: struct.unpack("<I", struct.pack("<f", x))[0]
     return [0x00004002] + [x & 0xFFFFFFFF if isinstance(x, int) else f32(x) for x in v]
 
 
-neg = lambda o: [o[0] | 0x80000000, 0x41] + o[1:]
-absv = lambda o: [o[0] | 0x80000000, 0x81] + o[1:]
-
-
-def op(code, *operands, flags=0, ext=()):
-    body = list(ext) + [t for o in operands for t in o]
-    return [code | flags | ((1 + len(body)) << 24) | (0x80000000 if ext else 0)] + body
+def op(code, *operands, flags=0):
+    body = [t for o in operands for t in o]
+    return [code | flags | ((1 + len(body)) << 24)] + body
 
 
 def walk(w):
@@ -440,22 +545,25 @@ def _operand(w, j, found):
     return j
 
 
+def _operands(w, i, ln):
+    """[(token, operand kind, index dimensions, first index token or None)] of the instruction at i."""
+    j, ext, found = i + 1, w[i] >> 31, []
+    while ext:
+        ext = w[j] >> 31
+        j += 1
+    while j < i + ln:
+        j = _operand(w, j, found)
+    assert j == i + ln, ("operand walk", w[i] & 0x7FF)
+    return found
+
+
 def reroute_inputs(w, regs):
     """Make every read of input register v# in code (not declarations) read temp regs[#]; returns a count a register."""
     hits = collections.Counter()
     for i, code, ln in walk(w):
         if is_dcl(code):
             continue
-        j = i + 1
-        ext = w[i] >> 31
-        while ext:
-            ext = w[j] >> 31
-            j += 1
-        found = []
-        while j < i + ln:
-            j = _operand(w, j, found)
-        assert j == i + ln, ("operand walk", code)
-        for at, kind, dims, first in found:
+        for at, kind, dims, first in _operands(w, i, ln):
             if kind == 1 and dims == 1 and first is not None and w[first] in regs:
                 hits[w[first]] += 1
                 w[at] &= ~(0xFF << 12)
@@ -463,322 +571,9 @@ def reroute_inputs(w, regs):
     return hits
 
 
-def _sig(data, semantic, index, reg, mask, rw):
-    """Signature chunk with the component mask of one element widened."""
-    d = bytearray(data)
-    for k in range(struct.unpack_from("<I", d, 0)[0]):
-        p = 8 + 24 * k
-        name_at, idx, _, _, r = struct.unpack_from("<IIIII", d, p)
-        if d[name_at:d.index(b"\0", name_at)].decode() == semantic and idx == index:
-            assert r == reg and d[p + 20] == 0x7, (semantic, index, r, d[p + 20])
-            d[p + 20], d[p + 21] = mask, rw
-            return bytes(d)
-    raise KeyError(semantic)
-
-
-def _edit(blob, sig, sig_args, edit_tokens):
-    chunks = V.dxbc_chunks(blob)
-    out = []
-    for cc, d in chunks:
-        if cc == sig:
-            d = _sig(d, *sig_args)
-        elif cc in ("SHEX", "SHDR"):
-            w = list(struct.unpack("<%dI" % (len(d) // 4), d))
-            w = edit_tokens(w)
-            w[1] = len(w)
-            d = struct.pack("<%dI" % len(w), *w)
-        out.append((cc, d))
-    return V.dxbc_build(out)
-
-
-def _prologue(w, extra_temps, dcl_code, reg, build):
-    """Widen the declaration of register `reg` to xyzw, add temps, put build(first new temp) before the first
-    instruction. Returns (tokens before, prologue, tokens after, first new temp)."""
-    base = None
-    widened = 0
-    first = None
-    for i, code, ln in walk(w):
-        if code == DCL_TEMPS:
-            base = w[i + 1]
-            w[i + 1] += extra_temps
-        if code == dcl_code and w[i + 2] == reg:
-            assert (w[i + 1] >> 4) & 0xF == 0x7, hex(w[i + 1])
-            w[i + 1] |= 0x80
-            widened += 1
-        if not is_dcl(code) and first is None:
-            first = i
-    assert base is not None and widened == 1 and first is not None
-    return w[:first], build(base), w[first:], base
-
-
-def patch_vs(blob, k=QUAD, ratio=CANVAS[1] / CANVAS[0], tol=0.003, uvtol=0.02):
-    """A flat quad of the canvas shape (|x| * ratio = |y|, uv in a corner) grows k = (across, down) times about its
-    centre; its uv is extended to match, so it stays in stock-quad units, and o0.w = 1 flags it. Any other surface is
-    multiplied by 1, keeps its uv and gets o0.w = 0. The D_CS_VERTEX_ANIMATION blobs never read the vertex position (a compute shader
-    supplies it), which a world-panel quad cannot use: they only get o0.w = 0, so the pixel shader stays stock."""
-    def code(n):
-        pos, uv = n, n + 1
-        p = []
-        p += op(MUL, dst(0, "xy"), absv(vin(0, "xy")), imm(ratio, 1.0, 0.0, 0.0))
-        p += op(ADD, dst(0, "x"), src(0, "x"), neg(src(0, "y")))
-        p += op(MUL, dst(0, "z"), src(0, "y"), imm(tol))
-        p += op(LT, dst(0, "z"), absv(src(0, "x")), src(0, "z"))
-        p += op(ADD, dst(1, "xy"), vin(1, "xy"), imm(-.5, -.5, 0.0, 0.0))
-        p += op(ADD, dst(1, "xy"), absv(src(1, "xy")), imm(-.5, -.5, 0.0, 0.0))
-        p += op(LT, dst(1, "xy"), absv(src(1, "xy")), imm(uvtol, uvtol, 0.0, 0.0))
-        p += op(AND, dst(0, "z"), src(0, "z"), src(1, "x"))
-        p += op(AND, dst(0, "z"), src(0, "z"), src(1, "y"))                  # r0.z = this is the canvas quad
-        p += op(MOVC, dst(1, "xyzw"), src(0, "zzzz"), imm(k[0], k[1], 1.0, 1.0), imm(1.0, 1.0, 1.0, 1.0))
-        p += op(MUL, dst(pos, "xyzw"), vin(0, "xyz"), src(1, "xyzz"))
-        p += op(ADD, dst(uv, "xy"), vin(1, "xy"), imm(-.5, -.5, 0.0, 0.0))
-        p += op(MAD, dst(uv, "xy"), src(uv, "xy"), imm(k[0], k[1], 0.0, 0.0), imm(.5, .5, 0.0, 0.0))
-        p += op(MOVC, dst(uv, "xy"), src(0, "z"), src(uv, "xy"), vin(1, "xy"))
-        p += op(MOV, dst(uv, "zw"), src(uv, "xxxy"))
-        p += op(AND, odst(0, "w"), src(0, "z"), imm(1.0))
-        return p
-
-    def tokens(w):
-        if not reroute_inputs(list(w), {0: 0})[0]:
-            head, pro, body, _ = _prologue(w, 0, 101, 0, lambda n: op(MOV, odst(0, "w"), imm(0.0)))
-            return head + pro + body
-        head, pro, body, n = _prologue(w, 2, 101, 0, code)                   # 101 = dcl_output
-        tail = head + body
-        hits = reroute_inputs(tail, {0: n, 1: n + 1})
-        assert hits[0] >= 1 and hits[1] >= 1, hits
-        return tail[:len(head)] + pro + tail[len(head):]
-    return _edit(blob, "OSGN", ("TEXCOORD", 0, 0, 0xF, 0x0), tokens)
-
-
-def _ps_window(n, tex, hide_from, early=True, margin=2.0, max_texels=MAX_TEXELS):
-    """Prologue of the pixel shader. n = the uv temp, n + 1 = (n, X, Y), n + 2 = (sharp filter wanted, texture size),
-    read by the filter at the stock sample. Reads go in three stages,
-    and after each a pixel that is surely not drawn leaves (early=False keeps only the discard, for the self-check):
-    1: more than `margin` pixels outside the stock quad and no white block 0; 2: also outside horizontally;
-    3: outside what the full marker says. margin * fwidth >= one pixel, so the whole 2x2 quad is outside.
-    Stages 2 and 3 only run when block 0 is white: without a marker a drawn pixel costs one read."""
-    uv, num, sharp = n, n + 1, n + 2
-    near, diff = n + 3, n + 4     # the filter's temps are free in the prologue: nearest any channel is to half
-    assert n >= 10, n                                                        # r0..r9 are free here (nothing is live)
-    col = lambda i: (MARK_X0 + 2 * i + 1) / CANVAS[0]                        # centre of block i
-    p = []
-    p += op(DDX, dst(9, "xy"), vin(1, "xyxx"))                               # before any branch
-    p += op(DDY, dst(9, "zw"), vin(1, "xxxy"))
-    p += op(ADD, dst(9, "xy"), absv(src(9, "xyxx")), absv(src(9, "zwzz")))   # r9.xy = fwidth in stock uv
-    p += op(MUL, dst(9, "zw"), src(9, "xxxy"), imm(0.0, 0.0, margin, margin))     # r9.zw = margin in stock uv
-    p += op(LT, dst(0, "x"), imm(.5), vin(0, "w"))
-    p += op(MOV, dst(uv, "xyzw"), vin(1, "xyzw"))
-    p += op(MOV, dst(sharp, "xyzw"), imm(0, 0, 0, 0))
-    p += op(IF, one(0, "x"), flags=NZ)
-
-    def leave(reg, comp):
-        q = op(DISCARD, one(reg, comp), flags=NZ)
-        return q + op(RETC, one(reg, comp), flags=NZ) if early else q
-
-    p += op(RESINFO, dst(1, "xy"), [0x00004001, 0], res(tex), ext=_TEX2D)    # r1.xy = canvas texture size
-    p += op(DIV, dst(1, "zw"), imm(1.0), src(1, "xxxy"))                     # r1.zw = inset = 1 / size
-    p += op(ADD, dst(2, "xy"), imm(1.0, 1.0, 0.0, 0.0), neg(src(1, "zwzz")))      # r2.xy = 1 - inset
-    p += op(ADD, dst(3, "xy"), src(1, "zwzz"), neg(src(9, "zwzz")))
-    p += op(LT, dst(3, "xy"), vin(1, "xyxx"), src(3, "xyxx"))
-    p += op(ADD, dst(3, "zw"), src(2, "xxxy"), src(9, "zzzw"))
-    p += op(LT, dst(3, "zw"), src(3, "zzzw"), vin(1, "xxxy"))
-    p += op(OR, dst(3, "xy"), src(3, "xyxx"), src(3, "zwzz"))
-    p += op(OR, dst(0, "y"), src(3, "x"), src(3, "y"))                       # r0.y = far outside the stock quad
-    p += op(MUL, dst(4, "xyzw"), src(1, "x"), imm(col(1), col(2), col(3), col(4)))
-    p += op(FTOI, dst(4, "xyzw"), src(4))                                    # r4, r5 = columns of blocks 1..8 (9, 10 below)
-    p += op(MUL, dst(5, "xyzw"), src(1, "x"), imm(col(5), col(6), col(7), col(8)))
-    p += op(FTOI, dst(5, "xyzw"), src(5))
-    p += op(MUL, dst(6, "xyzw"), src(1, "xyxx"), imm(col(0), MARK_Y / CANVAS[1], 0.0, 0.0))
-    p += op(FTOI, dst(6, "xyzw"), src(6))                                    # r6 = (column, row, 0, mip 0)
-
-    def load():
-        return op(LD, dst(3, "xyzw"), src(6, "xyww"), res(tex), ext=_TEX2D)
-
-    # stage 1: the white block
-    p += load()
-    p += op(MUL, dst(7, "xyz"), src(3, "xyzx"), imm(.5))                     # r7 = half of block 0, a channel
-    p += op(MAX, dst(0, "z"), src(7, "x"), src(7, "y"))
-    p += op(MAX, dst(0, "z"), src(0, "z"), src(7, "z"))
-    p += op(MUL, dst(0, "z"), src(0, "z"), imm(.75))
-    p += op(LT, dst(3, "xyz"), src(0, "zzzz"), src(7, "xyzx"))               # there, and its channels agree
-    p += op(AND, dst(0, "w"), src(3, "x"), src(3, "y"))
-    p += op(AND, dst(0, "w"), src(0, "w"), src(3, "z"))                      # r0.w = a marker may be there
-    p += op(NOT, dst(0, "z"), src(0, "w"))
-    p += op(AND, dst(0, "z"), src(0, "z"), src(0, "y"))
-    p += leave(0, "z")
-    p += op(IF, one(0, "w"), flags=NZ)                                       # a marker may be there
-
-    def distance(first_of_all=False):
-        """near.xyz = the least distance of any block's channel from half of block 0's."""
-        q = op(ADD, dst(diff, "xyz"), src(3, "xyzx"), neg(src(7, "xyzx")))
-        if first_of_all:
-            return q + op(MOV, dst(near, "xyz"), absv(src(diff, "xyzx")))
-        return q + op(MIN, dst(near, "xyz"), src(near, "xyzx"), absv(src(diff, "xyzx")))
-
-    def bits(column, weights, first_of_all=False):
-        """Loads one block; r8.xyz collects the xor of all bits, r3.xyz = the bits times their weights."""
-        q = op(MOV, dst(6, "x"), column) + load() + distance(first_of_all)
-        q += op(LT, dst(3, "xyz"), src(7, "xyzx"), src(3, "xyzx"))
-        q += op(MOV, dst(8, "xyz"), src(3, "xyzx")) if first_of_all else op(XOR, dst(8, "xyz"), src(8, "xyzx"), src(3, "xyzx"))
-        return q + op(AND, dst(3, "xyz"), src(3, "xyzx"), imm(*weights, 0.0))
-
-    def number(out, columns):
-        """Bits 0..8 of a number from three blocks into num.<out>."""
-        q = []
-        for k, column in enumerate(columns):
-            q += bits(column, [float(1 << (3 * k + b)) for b in range(3)])
-            q += op(DP3, dst(0, "z"), src(3, "xyzx"), imm(1.0, 1.0, 1.0, 0.0))
-            q += op(ADD, dst(num, out), src(num, out), src(0, "z")) if k else op(MOV, dst(num, out), src(0, "z"))
-        return q
-
-    def column(i):
-        return op(MUL, dst(0, "z"), src(1, "x"), imm(col(i))) + op(FTOI, dst(6, "x"), src(0, "z"))
-
-    # stage 2: n and X, then the horizontal reach of the window
-    p += bits(one(4, "x"), (1.0, 2.0, 4.0), first_of_all=True)
-    p += op(DP3, dst(num, "x"), src(3, "xyzx"), imm(1.0, 1.0, 1.0, 0.0))
-    p += bits(one(4, "y"), (8.0, 16.0, 0.0))                                 # blue is the parity bit
-    p += op(DP3, dst(0, "z"), src(3, "xyzx"), imm(1.0, 1.0, 1.0, 0.0))
-    p += op(ADD, dst(num, "x"), src(num, "x"), src(0, "z"))                  # num.x = n
-    p += number("y", [one(4, "z"), one(4, "w"), one(5, "x")])                # num.y = X bits 0..8
-    p += op(MOV, dst(6, "x"), one(5, "y")) + load() + distance()             # block 6: the sign bits and a spare one
-    p += op(LT, dst(3, "xyz"), src(7, "xyzx"), src(3, "xyzx"))
-    p += op(XOR, dst(8, "xyz"), src(8, "xyzx"), src(3, "xyzx"))
-    p += op(NOT, dst(0, "z"), src(3, "z"))
-    p += op(AND, dst(0, "w"), src(0, "w"), src(0, "z"))                      # the spare bit must be 0
-    p += op(AND, dst(3, "xy"), src(3, "xyxx"), imm(-512.0, -512.0, 0.0, 0.0))    # bit 9 of X and of Y
-    p += op(ADD, dst(num, "y"), src(num, "y"), src(3, "x"))
-    p += op(MOV, dst(num, "w"), src(3, "y"))
-    p += op(ADD, dst(2, "z"), src(num, "x"), imm(SCALE_STEPS))
-    p += op(DIV, dst(2, "z"), imm(SCALE_STEPS), src(2, "z"))                        # r2.z = 1 / s, exactly 1 for n = 0
-    p += op(MUL, dst(0, "z"), src(num, "y"), imm(1 / CANVAS[0]))
-    p += op(ADD, dst(0, "z"), vin(1, "x"), neg(src(0, "z")))
-    p += op(MUL, dst(uv, "x"), src(0, "z"), src(2, "z"))                     # window u
-    p += op(MUL, dst(3, "x"), src(9, "x"), src(2, "z"))                      # margin in window uv
-    p += op(ADD, dst(3, "y"), src(1, "z"), neg(src(3, "x")))
-    p += op(LT, dst(3, "y"), src(uv, "x"), src(3, "y"))
-    p += op(ADD, dst(3, "z"), src(2, "x"), src(3, "x"))
-    p += op(LT, dst(3, "z"), src(3, "z"), src(uv, "x"))
-    p += op(OR, dst(0, "z"), src(3, "y"), src(3, "z"))
-    p += op(AND, dst(0, "z"), src(0, "z"), src(0, "y"))
-    p += leave(0, "z")
-    # stage 3: Y, the magenta block, parity
-    p += number("z", [one(5, "z"), one(5, "w")])                             # num.z = Y bits 0..5
-    p += column(9)
-    p += load() + distance()
-    p += op(LT, dst(3, "xyz"), src(7, "xyzx"), src(3, "xyzx"))
-    p += op(XOR, dst(8, "xyz"), src(8, "xyzx"), src(3, "xyzx"))
-    p += op(AND, dst(3, "xyz"), src(3, "xyzx"), imm(64.0, 128.0, 256.0, 0.0))
-    p += op(DP3, dst(0, "z"), src(3, "xyzx"), imm(1.0, 1.0, 1.0, 0.0))
-    p += op(ADD, dst(num, "z"), src(num, "z"), src(0, "z"))
-    p += op(ADD, dst(num, "z"), src(num, "z"), src(num, "w"))                # num.z = Y
-    p += column(10)
-    p += load() + distance()
-    p += op(LT, dst(3, "xyz"), src(7, "xyzx"), src(3, "xyzx"))
-    p += op(NOT, dst(3, "y"), src(3, "y"))
-    p += op(MUL, dst(diff, "xyz"), src(7, "xyzx"), imm(.5))                  # no channel within 1/4 of half
-    p += op(LT, dst(diff, "xyz"), src(diff, "xyzx"), src(near, "xyzx"))
-    p += op(AND, dst(3, "xyz"), src(3, "xyzx"), src(diff, "xyzx"))
-    p += op(AND, dst(0, "w"), src(0, "w"), src(3, "x"))
-    p += op(AND, dst(0, "w"), src(0, "w"), src(3, "y"))
-    p += op(AND, dst(0, "w"), src(0, "w"), src(3, "z"))
-    p += op(XOR, dst(0, "z"), src(8, "x"), src(8, "y"))
-    p += op(XOR, dst(0, "z"), src(0, "z"), src(8, "z"))
-    p += op(NOT, dst(0, "z"), src(0, "z"))
-    p += op(AND, dst(0, "w"), src(0, "w"), src(0, "z"))                      # r0.w = marker valid
-    p += op(MUL, dst(0, "z"), src(num, "z"), imm(1 / CANVAS[1]))
-    p += op(ADD, dst(0, "z"), vin(1, "y"), neg(src(0, "z")))
-    p += op(MUL, dst(uv, "y"), src(0, "z"), src(2, "z"))                     # window v
-    p += op(MIN, dst(2, "y"), src(2, "y"), imm(hide_from / CANVAS[1]))
-    p += op(MUL, dst(3, "xy"), src(9, "xyxx"), src(2, "z"))
-    p += op(ADD, dst(3, "zw"), src(1, "zzzw"), neg(src(3, "xxxy")))
-    p += op(LT, dst(3, "zw"), src(uv, "xxxy"), src(3, "zzzw"))
-    p += op(ADD, dst(4, "xy"), src(2, "xyxx"), src(3, "xyxx"))
-    p += op(LT, dst(4, "xy"), src(4, "xyxx"), src(uv, "xyxx"))
-    p += op(OR, dst(3, "zw"), src(3, "zzzw"), src(4, "xxxy"))
-    p += op(OR, dst(3, "z"), src(3, "z"), src(3, "w"))                       # r3.z = far outside the window
-    p += op(LT, dst(4, "xy"), src(uv, "xyxx"), src(1, "zwzz"))
-    p += op(LT, dst(4, "z"), src(2, "x"), src(uv, "x"))
-    p += op(GE, dst(4, "w"), src(uv, "y"), src(2, "y"))                      # the lower edge itself is not drawn
-    p += op(OR, dst(4, "xy"), src(4, "xyxx"), src(4, "zwzz"))
-    p += op(OR, dst(4, "x"), src(4, "x"), src(4, "y"))                       # r4.x = outside the window
-    p += op(EQ, dst(3, "w"), src(num, "x"), imm(HIDDEN_CODE))                       # n = 31: nothing
-    p += op(OR, dst(3, "z"), src(3, "z"), src(3, "w"))
-    p += op(OR, dst(4, "x"), src(4, "x"), src(3, "w"))
-    p += op(MOVC, dst(3, "z"), src(0, "w"), src(3, "z"), src(0, "y"))
-    p += leave(3, "z")
-    p += op(ENDIF)
-    p += op(LT, dst(5, "xy"), vin(1, "xyxx"), src(1, "zwzz"))
-    p += op(ADD, dst(5, "zw"), imm(0.0, 0.0, 1.0, 1.0), neg(src(1, "zzzw")))
-    p += op(LT, dst(5, "zw"), src(5, "zzzw"), vin(1, "xxxy"))
-    p += op(OR, dst(5, "xy"), src(5, "xyxx"), src(5, "zwzz"))
-    p += op(OR, dst(5, "x"), src(5, "x"), src(5, "y"))                       # r5.x = outside the stock quad
-    p += op(MOVC, dst(4, "x"), src(0, "w"), src(4, "x"), src(5, "x"))
-    p += op(DISCARD, one(4, "x"), flags=NZ)
-    p += op(MOVC, dst(uv, "xy"), src(0, "w"), src(uv, "xyxx"), vin(1, "xyxx"))    # no marker: the stock uv, bit for bit
-    p += op(MOVC, dst(uv, "zw"), src(0, "w"), src(uv, "xxxy"), vin(1, "zzzw"))
-    # sharp filter: a valid marker with s > 1, at most max_texels canvas texels a pixel
-    p += op(MUL, dst(3, "xy"), src(9, "xyxx"), src(1, "xyxx"))
-    p += op(MUL, dst(3, "xy"), src(3, "xyxx"), src(2, "zzzz"))               # r3.xy = texels a pixel
-    p += op(LT, dst(3, "xy"), imm(max_texels, max_texels, 0.0, 0.0), src(3, "xyxx"))
-    p += op(OR, dst(3, "x"), src(3, "x"), src(3, "y"))
-    p += op(NOT, dst(3, "x"), src(3, "x"))
-    p += op(LT, dst(3, "y"), imm(0.0), src(num, "x"))                        # n > 0 (only set with a marker)
-    p += op(AND, dst(3, "x"), src(3, "x"), src(3, "y"))
-    p += op(NOT, dst(3, "y"), src(4, "x"))                                   # a discarded pixel still runs on
-    p += op(AND, dst(3, "x"), src(3, "x"), src(3, "y"))                      # but is not filtered
-    p += op(AND, dst(sharp, "x"), src(3, "x"), src(0, "w"))
-    p += op(MOV, dst(sharp, "yz"), src(1, "xxyx"))
-    p += op(ENDIF)
-    return p
-
-
-def _cubic(t, tex, uv):
-    """(code before the stock sample, result register): Catmull-Rom over 4x4 texels, clamped to the inner 2x2, at
-    the sample's own address operand `uv`, run when t.x is set; t.yz = texture size. Uses temps t + 1 .. t + 11."""
-    out, a, at, xs, ys, wx, wy, row, lo, hi, tx = range(t + 1, t + 12)
-    p = []
-    p += op(IF, one(t, "x"), flags=NZ)
-    p += op(MAD, dst(a, "xy"), uv, src(t, "yzyy"), imm(-.5, -.5, 0.0, 0.0))  # texel space
-    p += op(ROUND_NI, dst(a, "zw"), src(a, "xxxy"))
-    p += op(ADD, dst(a, "xy"), src(a, "xyxx"), neg(src(a, "zwzz")))          # a.xy = fraction, a.zw = first inner texel
-    p += op(FTOI, dst(at, "xy"), src(a, "zwzz"))
-    p += op(IADD, dst(xs, "xyzw"), src(at, "xxxx"), imm(-1, 0, 1, 2))
-    p += op(IADD, dst(ys, "xyzw"), src(at, "yyyy"), imm(-1, 0, 1, 2))
-    for weights, c in ((wx, "x"), (wy, "y")):
-        p += op(MAD, dst(weights, "xyzw"), src(a, c * 4), imm(-.5, 1.5, -1.5, .5), imm(1.0, -2.5, 2.0, -.5))
-        p += op(MAD, dst(weights, "xyzw"), src(weights), src(a, c * 4), imm(-.5, 0.0, .5, 0.0))
-        p += op(MAD, dst(weights, "xyzw"), src(weights), src(a, c * 4), imm(0.0, 1.0, 0.0, 0.0))
-    p += op(MOV, dst(at, "xyzw"), imm(0, 0, 0, 0))                           # ld address: x, y, 0, mip 0
-    for j, jc in enumerate("xyzw"):
-        p += op(MOV, dst(at, "y"), one(ys, jc))
-        for i, ic in enumerate("xyzw"):
-            p += op(MOV, dst(at, "x"), one(xs, ic))
-            p += op(LD, dst(tx, "xyzw"), src(at), res(tex), ext=_TEX2D)
-            if i:
-                p += op(MAD, dst(row, "xyzw"), src(tx), src(wx, ic * 4), src(row))
-            else:
-                p += op(MUL, dst(row, "xyzw"), src(tx), src(wx, ic * 4))
-            if j in (1, 2) and i in (1, 2):
-                if (j, i) == (1, 1):
-                    p += op(MOV, dst(lo, "xyzw"), src(tx)) + op(MOV, dst(hi, "xyzw"), src(tx))
-                else:
-                    p += op(MIN, dst(lo, "xyzw"), src(lo), src(tx)) + op(MAX, dst(hi, "xyzw"), src(hi), src(tx))
-        if j:
-            p += op(MAD, dst(out, "xyzw"), src(row), src(wy, jc * 4), src(out))
-        else:
-            p += op(MUL, dst(out, "xyzw"), src(row), src(wy, jc * 4))
-    p += op(MAX, dst(out, "xyzw"), src(out), src(lo))
-    p += op(MIN, dst(out, "xyzw"), src(out), src(hi))
-    p += op(ENDIF)
-    return p, out
-
-
-CUBIC_TEMPS = 12        # t (the flag) and the eleven of _cubic
-
-
-def _replace_sample(w, tex, t, sampler):
-    """Puts sampler(t, tex, address operand) before the one `sample` of texture `tex` and, after it, takes its result
-    instead of the stock one when t.x is set."""
+def _replace_sample(w, tex, take, instead):
+    """After the one `sample` of texture `tex`: the result is temp `instead` (with the resource's swizzle) when temp
+    take.x is set."""
     found = []
     for i, code, ln in walk(w):
         if code != SAMPLE:
@@ -795,48 +590,212 @@ def _replace_sample(w, tex, t, sampler):
     assert len(found) == 1, ("samples of t%d" % tex, len(found))
     i, ln, ends = found[0]
     assert not w[i] & 0x2000, "saturating sample"
-    dest, address, resource = (w[ends[k]:ends[k + 1]] for k in range(3))
-    before, out = sampler(t, tex, list(address))
-    swizzled = [0x00100006 | (resource[0] & 0xFF0), out]
-    after = op(MOVC, list(dest), src(t, "xxxx"), swizzled, src(dest[1]))
-    return w[:i] + before + w[i:i + ln] + after + w[i + ln:]
+    dest, resource = w[ends[0]:ends[1]], w[ends[2]:ends[3]]
+    swizzled = [0x00100006 | (resource[0] & 0xFF0), instead]
+    after = op(MOVC, list(dest), src(take, "xxxx"), swizzled, src(dest[1]))
+    return w[:i + ln] + after + w[i + ln:]
 
 
-def patch_ps(blob, tex, hide_from=HIDE_FROM, early=True, margin=2.0, sampler=_cubic, max_texels=MAX_TEXELS):
-    """tex = the t# of g_tColor in this blob. Flagged surfaces (v0.w) sample through the window; the rest is stock.
-    early and margin (self-check variants of the early return) and sampler and max_texels (None = keep bilinear; the
-    self-check's comparison) are not used by build()."""
-
-    def tokens(w):
-        assert any(c == 88 and w[i + 2] == tex and (w[i] >> 11) & 0x1F == 3 for i, c, _ in walk(w)), "no Texture2D at t%d" % tex
-        head, pro, body, n = _prologue(w, 2 + CUBIC_TEMPS, 98, 0,            # 98 = dcl_input_ps
-                                       lambda n: _ps_window(n, tex, hide_from, early, margin, max_texels))
-        tail = head + body
-        hits = reroute_inputs(tail, {1: n})
-        assert hits[1] >= 3, hits
-        if sampler:
-            tail = _replace_sample(tail, tex, n + 2, sampler)
-        return tail[:len(head)] + pro + tail[len(head):]
-    return _edit(blob, "ISGN", ("TEXCOORD", 0, 0, 0xF, 0xF), tokens)
+def shex(blob):
+    d = dict(V.dxbc_chunks(blob))["SHEX"]
+    return list(struct.unpack("<%dI" % (len(d) // 4), d))
 
 
 def instruction_count(blob):
-    d = dict(V.dxbc_chunks(blob))["SHEX"]
-    return sum(not is_dcl(c) for _, c, _ in walk(struct.unpack("<%dI" % (len(d) // 4), d)))
+    return sum(not is_dcl(c) for _, c, _ in walk(shex(blob)))
 
 
-def marker_colors3(n, X, Y):
-    """The eleven block colours (r, g, b in 0/255), left to right from css (89, 208), 2x2 css each.
-    n = scale code (s = 1 + n / 16; 31 = draw nothing), X, Y = the window's top left corner in logical css."""
-    n, X, Y = int(n), int(round(X)), int(round(Y))
-    assert 0 <= n <= 31 and -512 <= X <= 511 and -512 <= Y <= 511, (n, X, Y)
-    X, Y = X & 0x3FF, Y & 0x3FF
-    parity = bin(n | X << 5 | Y << 15).count("1") & 1
-    rgb = lambda *b: tuple(255 * (v & 1) for v in b)
-    triple = lambda v, k: rgb(v >> 3 * k, v >> (3 * k + 1), v >> (3 * k + 2))
-    return ([(255, 255, 255), triple(n, 0), rgb(n >> 3, n >> 4, parity)]
-            + [triple(X, k) for k in range(3)] + [rgb(X >> 9, Y >> 9, 0)] + [triple(Y, k) for k in range(3)]
-            + [(255, 0, 255)])
+def signature(blob, chunk):
+    """[(semantic, index, component type, register, mask, read/write mask)] of ISGN or OSGN."""
+    d = dict(V.dxbc_chunks(blob))[chunk]
+    out = []
+    for k in range(struct.unpack_from("<I", d, 0)[0]):
+        name, index, _, kind, reg, mask, rw = struct.unpack_from("<IIIIIBB", d, 8 + 24 * k)
+        out.append((d[name:d.index(b"\0", name)].decode(), index, kind, reg, mask, rw))
+    return out
+
+
+# ---- the parts of canvas_window.hlsl, spliced into Valve's bytecode ---------------------------------------------------
+# The parts' interpolators: o10..o15 / v10..v15. The motion-vector variants fill o5..o9 (TEXCOORD7, TEXCOORD8, position
+# and clip distance), so both the register and the semantic index start above them.
+REGISTER = 10
+SEMANTIC = 9                        # TEXCOORD9..14
+KINDS = (3, 3, 3, 3, 1, 1)          # their component types: four float4 (linear), two uint4 (flat)
+
+
+def defines(part):
+    """The numbers both compilers give canvas_window.hlsl."""
+    num = lambda x: repr(float(x))
+    return {"CANVAS_W": num(CANVAS[0]), "CANVAS_H": num(CANVAS[1]), "MARK_X0": num(MARK_X0), "MARK_Y": num(MARK_Y),
+            "MARK_SIZE": num(MARK_SIZE), "HEAD": str(MARK["head"]), "REGION": str(MARK["region"]), "VERSION": str(VERSION),
+            "SCALE_STEPS": num(SCALE_STEPS), "HIDDEN_CODE": str(HIDDEN_CODE), "ORIGIN": str(ORIGIN),
+            "GRID": num(REGIONS["grid"]), "STRETCH_STEPS": num(STRETCH_STEPS), "MAX_TEXELS": num(MAX_TEXELS),
+            "PART_" + part: "1"}
+
+
+def compile_part(part):
+    """DXBC of a part, by fxc: "VERTEX" as a vertex shader, "PIXEL" as a pixel shader."""
+    with open(HLSL, encoding="ascii") as f:
+        text = f.read()
+    extra = {"DXBC_VERTEX": "1"} if part == "VERTEX" else {}
+    return V.compile_hlsl(text, target="vs_5_0" if part == "VERTEX" else "ps_5_0", defines={**defines(part), **extra})[0]
+
+
+def splice(part, base, inputs, outputs, tex):
+    """A compiled part as tokens for another shader: its temps start at `base`; inputs/outputs {register: (operand
+    kind, register)}, kind 0 temp, 1 input, 2 output; its one texture becomes t<tex>. Returns (tokens, temps used)."""
+    w, temps, code = shex(part), 0, []
+    for i, c, ln in walk(w):
+        if c == DCL_TEMPS:
+            temps = w[i + 1]
+        if is_dcl(c):
+            assert c in (88, 95, 96, 98, 101, 103, 104, 106), ("declaration", c)
+            continue
+        if c == RET:
+            assert i + ln == len(w), "return inside"
+            continue
+        t = w[i:i + ln]
+        for at, kind, dims, first in _operands(t, 0, ln):
+            if kind == 0:
+                t[first] += base
+            elif kind in (1, 2):
+                k, r = (inputs if kind == 1 else outputs)[t[first]]
+                t[at], t[first] = t[at] & ~(0xFF << 12) | k << 12, r
+            elif kind == 7:
+                assert t[first] == 0
+                t[first] = tex
+            else:
+                assert kind in (13, 14), ("operand kind", kind)
+        code += t
+    return code, temps
+
+
+def add_elements(data, rw):
+    """A signature chunk with the parts' TEXCOORDs at their registers."""
+    n = struct.unpack_from("<I", data, 0)[0]
+    els = [list(struct.unpack_from("<IIIIIBBH", data, 8 + 24 * k)) for k in range(n)]
+    names = [data[e[0]:data.index(b"\0", e[0])].decode() for e in els]
+    assert all(e[4] < REGISTER for e in els), "the parts' registers are taken"
+    assert not any(n == "TEXCOORD" and SEMANTIC <= e[1] < SEMANTIC + len(KINDS) for n, e in zip(names, els)), "semantics taken"
+    els += [[0, SEMANTIC + k, 0, kind, REGISTER + k, 0xF, rw, 0] for k, kind in enumerate(KINDS)]
+    names += ["TEXCOORD"] * len(KINDS)
+    base, pool, at = 8 + 24 * len(els), b"", {}
+    for s in names:
+        if s not in at:
+            at[s] = base + len(pool)
+            pool += s.encode() + b"\0"
+    pool += b"\xab" * (-len(pool) % 4)
+    out = struct.pack("<II", len(els), 8)
+    for e, s in zip(els, names):
+        out += struct.pack("<IIIIIBBH", at[s], *e[1:])
+    return out + pool
+
+
+def _widen(data, mask, rw):
+    """Signature chunk with the masks of TEXCOORD0 (register 0, xyz) widened."""
+    d = bytearray(data)
+    for k in range(struct.unpack_from("<I", d, 0)[0]):
+        p = 8 + 24 * k
+        name, index, _, _, reg = struct.unpack_from("<IIIII", d, p)
+        if d[name:d.index(b"\0", name)] == b"TEXCOORD" and index == 0:
+            assert reg == 0 and d[p + 20] == 0x7, (reg, d[p + 20])
+            d[p + 20], d[p + 21] = mask, rw
+            return bytes(d)
+    raise KeyError("TEXCOORD0")
+
+
+def _rebuild(blob, chunk, signature_of, tokens_of):
+    out = []
+    for cc, d in V.dxbc_chunks(blob):
+        if cc == chunk:
+            d = signature_of(d)
+        elif cc == "SHEX":
+            w = tokens_of(list(struct.unpack("<%dI" % (len(d) // 4), d)))
+            w[1] = len(w)
+            d = struct.pack("<%dI" % len(w), *w)
+        out.append((cc, d))
+    return V.dxbc_build(out)
+
+
+def _declare(w, dcl_code, new):
+    """Widens the declaration of register 0 from xyz to xyzw and adds the declarations `new` before dcl_temps."""
+    widened = 0
+    for i, c, _ in walk(w):
+        if c == dcl_code and w[i + 2] == 0:
+            assert (w[i + 1] >> 4) & 0xF == 0x7, hex(w[i + 1])
+            w[i + 1] |= 0x80
+            widened += 1
+    assert widened == 1
+    at = next(i for i, c, _ in walk(w) if c == DCL_TEMPS)
+    return w[:at] + new + w[at:]
+
+
+def _temps(w):
+    return next(w[i + 1] for i, c, _ in walk(w) if c == DCL_TEMPS)
+
+
+def _set_temps(w, n):
+    for i, c, _ in walk(w):
+        if c == DCL_TEMPS:
+            w[i + 1] = n
+
+
+def patch_vs(blob, part, tex=VERTEX_TEX):
+    """Part VERTEX in front of the stock code, which reads the part's position and uv instead of its own inputs; o0.w =
+    the flag, o10..o15 = the regions. The D_CS_VERTEX_ANIMATION blobs never read the vertex position (a compute shader
+    supplies it), which a world-panel quad cannot use: they only write flag 0 and zeros."""
+    def tokens(w):
+        base = _temps(w)
+        reads = reroute_inputs(list(w), {0: 0})[0]
+        for i, c, _ in walk(w):
+            if c == DCL_RESOURCE or c in (161, 162):
+                assert w[i + 2] != tex, "t%d is taken" % tex
+            if c == DCL_INPUT and w[i + 2] == 1 and reads:
+                assert (w[i + 1] >> 4) & 0xF == 0x3, "the uv input is not float2"
+        w = _declare(w, DCL_OUTPUT, [t for k in range(len(KINDS)) for t in (0x03000065, 0x001020F2, REGISTER + k)])
+        first = next(i for i, c, _ in walk(w) if not is_dcl(c))
+        if not reads:
+            zeros = op(MOV, odst(0, "w"), imm(0.0))
+            for k in range(len(KINDS)):
+                zeros += op(MOV, odst(REGISTER + k, "xyzw"), imm(0, 0, 0, 0))
+            return w[:first] + zeros + w[first:]
+        place, spot = base, base + 1
+        code, n = splice(part, base + 2, {0: (1, 0), 1: (1, 1)},
+                         {0: (0, place), 1: (0, spot), **{2 + k: (2, REGISTER + k) for k in range(len(KINDS))}}, tex)
+        hits = reroute_inputs(w, {0: place, 1: spot})
+        assert hits[0] and hits[1]
+        w = w[:first] + code + op(MOV, odst(0, "w"), src(place, "wwww")) + w[first:]
+        _set_temps(w, base + 2 + n)
+        # the canvas: dcl_resource_texture2d (float) t<tex>, after the other resources
+        at = max(i + ln for i, c, ln in walk(w) if c in (DCL_RESOURCE, 161, 162))
+        return w[:at] + [0x04001858, 0x00107000, tex, 0x00005555] + w[at:]
+    return _rebuild(blob, "OSGN", lambda d: add_elements(_widen(d, 0xF, 0), 0), tokens)
+
+
+def patch_ps(blob, tex, part):
+    """tex = the t# of g_tColor in this blob. Part PIXEL in front of the stock code: where it says so, the stock code
+    samples at the part's uv and the g_tColor sample is the part's colour; a pixel with nothing is discarded and returns."""
+    def tokens(w):
+        base = _temps(w)
+        assert any(c == DCL_RESOURCE and w[i + 2] == tex and (w[i] >> 11) & 0x1F == 3 for i, c, _ in walk(w)), "no Texture2D at t%d" % tex
+        dcls = []
+        for k, kind in enumerate(KINDS):                    # dcl_input_ps linear / constant v#.xyzw
+            dcls += [0x03001062 if kind == 3 else 0x03000862, 0x001010F2, REGISTER + k]
+        w = _declare(w, DCL_INPUT_PS, dcls)
+        first = next(i for i, c, _ in walk(w) if not is_dcl(c))
+        colour, spot, uv = base, base + 1, base + 2
+        code, n = splice(part, base + 3, {0: (1, 1), 1: (1, 0), **{2 + k: (1, REGISTER + k) for k in range(len(KINDS))}},
+                         {0: (0, colour), 1: (0, spot)}, tex)
+        hits = reroute_inputs(w, {1: uv})
+        assert hits[1] >= 3, hits
+        w = _replace_sample(w, tex, spot, colour)
+        code += op(MOV, dst(uv, "xyzw"), vin(1, "xyzw"))
+        code += op(MOVC, dst(uv, "xy"), src(spot, "xxxx"), src(spot, "yzyy"), vin(1, "xyxx"))
+        code += op(RETC, one(spot, "w"), flags=NZ)
+        w = w[:first] + code + w[first:]
+        _set_temps(w, base + 3 + n)
+        return w
+    return _rebuild(blob, "ISGN", lambda d: add_elements(_widen(d, 0xF, 0xF), 0xF), tokens)
 
 
 # ---- which combos ------------------------------------------------------------------------------------------------------
@@ -893,27 +852,38 @@ def plan(sh, stage, want=OUR_FEATURES):
     return patch, {k: v for k, v in keep.items() if k not in patch}
 
 
-def build(k=QUAD, name=NAME, shrink=True, hide_from=HIDE_FROM, files=None, report=None):
-    """{path in the VPK: bytes}: the private shader (features, vs, ps, empty .ini) and the material that names it.
+def colour_variable(sh):
+    """The pixel shader's description of g_tColor, in the static combos our material uses."""
+    ids = next(iter(plan(sh, "ps")[0].values()))
+    found = [variable(sh, "g_tColor", i) for i in ids]
+    assert len({k for k, _ in found}) == 1, found
+    return found[0][1]
 
-    k = how many times (across, down) the vertex shader grows the quad. shrink=False keeps every other frame byte
-    for byte. report = a dict that receives what was patched."""
+
+def build(name=NAME, shrink=True, files=None, report=None):
+    """{path in the VPK: bytes}: the private DX11 shader (features, vs, ps, empty .ini) and the material that names it.
+
+    shrink=False keeps every other frame byte for byte. report = a dict that receives what was patched."""
     files = files or stock()
     zdict = V.load_dictionary()[0]
     stub = stubs() if shrink else None
     out = {"shaders/vfx/%s.ini" % name: b"", "shaders/vfx/%s_pc_50_features.vcs" % name: files[FEATURES],
            MATERIAL: material(files[MATERIAL], name)}
     info = report if report is not None else {}
-    for stage, path in STAGES.items():
-        sh = Vcs(files[path], zdict)
+    parts = {"vs": compile_part("VERTEX"), "ps": compile_part("PIXEL")}
+    shaders = {stage: Vcs(files[path], zdict) for stage, path in STAGES.items()}
+    colour = colour_variable(shaders["ps"])
+    for stage, sh in shaders.items():
         patch, keep = plan(sh, stage)
         rows = []
         for entry, ids in patch.items():
             old = sh.blobs(entry)
             if stage == "vs":
-                new = [patch_vs(b, k) for b in old]
+                new = [patch_vs(b, parts[stage]) for b in old]
+                assert len(ids) == 1, ids
+                bind_canvas(sh, ids[0], colour)
             else:
-                new = [patch_ps(b, texture_register(sh, ids[0], j), hide_from) for j, b in enumerate(old)]
+                new = [patch_ps(b, texture_register(sh, ids[0], j), parts[stage]) for j, b in enumerate(old)]
             sh.new[entry] = sh.make_frame(new)
             rows.append((entry, ids, old, new))
         stubbed = 0
@@ -933,9 +903,22 @@ def build(k=QUAD, name=NAME, shrink=True, hide_from=HIDE_FROM, files=None, repor
     return out
 
 
+def source_hashes():
+    """What the export was made from, besides window.json: sha256 of each source with LF line ends."""
+    out = []
+    for name in SOURCES:
+        with open(os.path.join(HERE, name), "rb") as f:
+            data = f.read().replace(b"\r\n", b"\n")
+        out.append({"path": os.path.relpath(os.path.join(HERE, name), PROJECT).replace("\\", "/"),
+                    "sha256": hashlib.sha256(data).hexdigest()})
+    return out
+
+
 def export(outdir=VENDOR):
-    """Writes the window build (shrunk, DX11 and Vulkan) and manifest.json: sha256 of every file and of the stock inputs."""
+    """Writes the window build (shrunk, DX11 and Vulkan) and manifest.json: sha256 of every file, of the sources and of
+    the stock inputs."""
     import canvas_vulkan
+    sources = source_hashes()
     files, vulkan = stock(), canvas_vulkan.stock_vulkan()
     out = {**build(files=files), **canvas_vulkan.build_vulkan(files=vulkan)}
     source = {**STOCK_VPK, **{p: canvas_vulkan.VPK for p in vulkan}}
@@ -943,11 +926,12 @@ def export(outdir=VENDOR):
     sha = lambda d: hashlib.sha256(d).hexdigest()
     with open(GAME + "citadel/steam.inf", encoding="utf-8-sig") as f:
         client = next(int(line.split("=")[1]) for line in f if line.startswith("ClientVersion="))
+    assert read_window() == WINDOW and source_hashes() == sources, "window.json or a source changed during the export"
     manifest = {
         "regenerate": COMMAND,
         "clientVersion": client,
-        "build": {"shader": NAME, "window": WINDOW, "quadGrowth": list(QUAD), "sharpFilterMaxTexels": MAX_TEXELS,
-                  "shrink": True, "platform": "DX11 pc_50, Vulkan vulkan_50"},
+        "build": {"shader": NAME, "window": WINDOW, "sharpFilterMaxTexels": MAX_TEXELS, "shrink": True,
+                  "platform": "DX11 pc_50, Vulkan vulkan_50", "sources": sources},
         "files": [{"path": p, "size": len(d), "sha256": sha(d)} for p, d in sorted(out.items())],
         "stock": [{"vpk": source[p], "path": p, "size": len(d), "sha256": sha(d)} for p, d in sorted(files.items())],
     }

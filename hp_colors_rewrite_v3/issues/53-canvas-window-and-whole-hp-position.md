@@ -19,16 +19,18 @@
 - **Arrival:** for 0.5 s after an overlay's classes change and are incomplete, it is re-checked every 0.1 s; the window edition draws nothing meanwhile if a side moves its HP.
 
 - **Status row:** the game's row is one centred line that never wraps. The window edition scales it into the room of six icons of the largest set size, by its own width, so hidden icons drop out.
-- **Hold:** every hero part a setting can move is held whole inside one window (the largest is 575 x 592). Parts on the bar go equally far from it wherever it is (beta 2, tester report: with one fixed limit, bar and icon at the far left left the icon 2 px); the others go as far as that window allows.
+- **Regions (beta 4, replaces the one window of beta 1 to 3):** a layout that leaves the stock canvas is split into up to eight rectangles of the canvas, each drawn at its own place. Parts no longer hold each other back and stay sharp when they are far apart. Contract in [SPEC](../docs/SPEC.md#canvas-window-contract).
 
 ## Known limits
 
 - Neutral camps and objectives keep their stock bar: frames on it were tried and moved and squashed it in game (2026-12-25). Only their custom HP number is re-placed, held inside the canvas or, in the window edition, the reach.
 - A moved hero bar holding both team tags at once (a unit changing hands) keeps the old place until the one-second class poll: reading the other tag every tick goes over the idle budget (203.4 / 205.6). A plain side change, and objectives, are seen in one tick.
 - Idle operations per second, worst counted scenario (limit 200), default / window edition: 186.3 / 194.7, with a moved hero bar 197.7 / 199.9.
-- GPU cost of the window edition (2026-12-26, quad 1000 x 1030, RX 9070, extra ms per frame against stock, 12 overlays): 1080p default +0.08, moved +0.10, 316 bar +0.15, largest scale +0.23; 4K default +0.38, moved +0.51, 316 bar +0.75, largest scale +0.99. The 800 x 630 quad of beta 1: 4K default +0.15, largest scale +0.78. No weak graphics card was measured.
+- GPU cost of the window edition: [BUILD](../docs/BUILD.md#window-edition). In the game (1280 x 720, RX 9070, 9 enemies) no FPS difference between beta 3 and beta 4 could be shown. No weak, NVIDIA or Intel card was measured.
 - Window edition has a DX11 and a Vulkan shader (Vulkan added 2026-12-26).
-- A whole-HP move gives way where a part would leave the shader's quad: a bar at -200 with its icon at the far left moves 13 px more to the left.
+- Far apart is still not free: a layout with many moved parts is drawn at about 75 to 95 % of full sharpness, the widest and tallest bar at 73 % (beta 3: 55 %).
+- An enemy bar about 165 to 200 wide is squeezed a little sideways, so that it is not cut when it grows at critical health.
+- An overlay the game hands to another unit can show the old layout for up to about 0.16 s (class check six times a second).
 - With "Number / percent", the worst-case text shifts the window at default sizes (same size on screen).
 - An overlay with a unit class the renderer does not know is hidden for 0.5 s after a spawn when a side moves its HP (window edition).
 - Culling still follows the stock quad: a moved HP vanishes early at the screen edge.

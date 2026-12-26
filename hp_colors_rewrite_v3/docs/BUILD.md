@@ -83,12 +83,13 @@ With `--project qollock` the same option builds the QOLLOCK window edition, `hp_
 
 The shader has a DX11 and a Vulkan half; both are in the pak. The default pak has no shader and no material. Regenerating them needs DXC and SPIRV-Tools (paths in `research/canvas-shader/canvas_vulkan.py`).
 
-**GPU cost** (measured 2026-12-26 on an RX 9070, extra ms per frame against stock, 12 overlays):
+**GPU cost** (measured 2026-12-26 on an RX 9070 outside the game, extra ms per frame against stock at 4K, 12 overlays):
 
-| Resolution | Default settings | Moved HP | 316 bar | Largest scale |
-| --- | --- | --- | --- | --- |
-| 1080p | +0.08 | +0.10 | +0.15 | +0.23 |
-| 4K | +0.38 | +0.51 | +0.75 | +0.99 |
+| Layout | beta 3 | regions |
+| --- | --- | --- |
+| Default settings | +0.38 | +0.03 |
+| Bar and ultimate far apart | +1.05 | +0.07 |
+| Eight regions over 750 x 600 | not measured | +0.13 |
 
 No weak graphics card was measured.
 

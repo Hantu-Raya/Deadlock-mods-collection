@@ -1,8 +1,10 @@
 {
   "canvas": [200, 210],
-  "quad": { "left": -400, "top": -410, "right": 600, "bottom": 620 },
+  "frame": { "left": -800, "top": -800, "right": 1000, "bottom": 1010 },
   "usableHeight": 206,
   "scaleSteps": 16,
-  "hiddenCode": 31,
-  "marker": { "blocks": 11, "left": 89, "line": 209, "size": 2 }
+  "hiddenCode": 63,
+  "version": 5,
+  "regions": { "most": 8, "grid": 2, "origin": 1024, "stretchSteps": 16 },
+  "marker": { "left": 20, "line": 209, "size": 2, "head": 7, "region": 9 }
 }

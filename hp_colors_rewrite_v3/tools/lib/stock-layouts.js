@@ -148,7 +148,7 @@ function patchOverlay(stock) {
 
 // Canvas window: the stock root's children move into one owned stage (the window and the whole-HP position move it).
 // Outside it, drawn on top: the SHOW BOUNDS rim (the canvas itself) and, last, the marker the window shader reads.
-const MARKER_BLOCKS = readWindow(path.join(__dirname, '../..')).marker.blocks;
+const MARKER = readWindow(path.join(__dirname, '../..')).marker, MARKER_BLOCKS = MARKER.head + MARKER.region; // one region; the renderer adds more
 function stagePanels(overlay) {
   const rootOpen = '<Panel class="WindowRoot" hittest="false">';
   const staged = patchStock(overlay, rootOpen, rootOpen + '\n\t\t<Panel id="HPColorsV3Stage" hittest="false">');
