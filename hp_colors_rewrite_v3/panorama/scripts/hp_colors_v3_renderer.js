@@ -302,7 +302,7 @@
     add(100 + pips.x - pips.half, 30 + pips.y, 100 + pips.x + pips.half, pips.bottom + pips.y);
     begin("effects");
     var asked = rowMove(side, shared), row = heldRow(REACH, shared, asked[0], asked[1]);
-    add(100 + row[0] - row[2], row[1], 100 + row[0] + row[2], row[1] + row[3] + 20); // 20 lower under .HideName (citadel_status_effect.css); REGION_GAP holds a pulse of 1.2
+    add(100 + row[0] - row[2], row[1], 100 + row[0] + row[2], row[1] + row[3] + 20); // 20 lower under .HideName (citadel_status_effect.css); for the icons' pulse see ICON_PULSE
     STATUS_LABELS.forEach(function (key, index) {
       if (!shared[key + "IndicatorVisible"]) return;
       begin(key);
@@ -333,6 +333,7 @@
   var DRAW_ORDER = ["effects", "bar", "ult", "native", "level", "name", "value", "pulse", "stamina", "rejuv", "bounty", "critical", "assassinate", "unkillable"];
   var SWINGING = { bar: true, ult: true, level: true, name: true, native: true, value: true, pulse: true }; // turned by the damage shake
   var CRITICAL_GROWTH = 1.2;                               // stock pre-transform-scale2d of a critical enemy's bars
+  var ICON_PULSE = 8;                                      // the strongest pulse of a 30 px status icon (1.3 x 1.15) passes its row by 7.4
   var REGION_GAP = 3;                                      // room around a part: outlines, icon pulses, the sharp filter
   // The groups from front to back, or null when no order of whole groups shows every touching pair of parts as the canvas
   // would: a badge between a bar and its number cannot be drawn from one group that holds those two.
@@ -400,9 +401,12 @@
   }
   // One grouping at one scale. The shake turns the motion frame about its stock pivot, one way only (0 to -strength
   // degrees), so where a part swings to depends on where it was put: the room for it is found by placing again.
-  function placeGroups(groups, s, turn) {
+  function placeGroups(groups, s, turn, pulse) {
     var across = STOCK_CANVAS_WIDTH / REGION_GRID, down = USABLE_HEIGHT / REGION_GRID, cos = Math.sqrt(1 - turn * turn);
-    var room = groups.map(function () { return [REGION_GAP, REGION_GAP, REGION_GAP, REGION_GAP]; }); // left, top, right, bottom
+    var room = groups.map(function (group) {               // left, top, right, bottom
+      var gap = pulse && group.parts.indexOf("effects") >= 0 ? ICON_PULSE : REGION_GAP;
+      return [gap, gap, gap, gap];
+    });
     for (var round = 0; round < 6; round++) {
       var total = 0, regions = groups.map(function (group, i) {
         var X = Math.floor(group.x0 - room[i][0]), Y = Math.floor(group.y0 - room[i][1]);
@@ -439,10 +443,11 @@
     var bar = boxes.filter(function (box) { return box.parts[0] === "bar" && box.x1 - box.x0 + 2 * REGION_GAP > STOCK_CANVAS_WIDTH; });
     var boxOf = {};
     boxes.forEach(function (box) { boxOf[box.parts[0]] = box; });
+    // The status icons get room for their strongest pulse where the canvas has it, never at the cost of sharpness.
+    function placed(groups, s) { return placeGroups(groups, s, turn, true) || placeGroups(groups, s, turn, false); }
     var sets = groupings(boxes), apart = bar.length ? groupings(boxes, bar[0]) : [];
     for (var code = 0; code < most; code++) for (var count = 1; count <= Math.min(REGIONS_MOST, boxes.length); count++) {
-      var s = 1 + code / SCALE_STEPS, regions = placeGroups(sets[count], s, turn);
-      if (!regions && apart[count]) regions = placeGroups(apart[count], s, turn);
+      var s = 1 + code / SCALE_STEPS, regions = placed(sets[count], s) || apart[count] && placed(apart[count], s);
       if (regions) return { code: code, regions: regions };
     }
     return null;
@@ -2378,8 +2383,8 @@
   // `windowHeld` is what is on the panels; a copy on the root outlives a script reinclusion (start reads it back).
   var windowWanted = null, hiding = false, holdGeometry = 0, windowHeld = null;
   // The layout has one region's blocks; the rest are made when a window first needs them.
-  function makeBlocks(block, count) {
-    var made = 0;
+  function makeBlocks(block, marker) {
+    var made = 0, count = MARKER_HEAD + MARKER_REGION * marker.regions.length;
     for (var have = block.GetChildCount(); have + made < count; made++) {
       var extra = $.CreatePanel("Panel", block, "");
       extra.AddClass("HPColorsV3MarkerBlock"); extra.hittest = false;
@@ -2397,7 +2402,7 @@
     function set(panel, name, value) { panel.style[name] = value; writes++; }
     // The blocks first: when one cannot be made nothing is written, and the next tick tries again.
     var colors = marker ? markerColors(marker) : [], boxes = [];
-    if (valid(block) && (marker || held.marked)) { writes += makeBlocks(block, colors.length); boxes = block.Children(); }
+    if (valid(block) && (marker || held.marked)) { if (marker) writes += makeBlocks(block, marker); boxes = block.Children(); }
     if (held.s !== next.s) set(root, "uiScale", next.s === 1 ? "100%" : (100 / next.s).toFixed(4) + "%");
     if (held.s !== next.s || held.framed !== next.framed) { holdGeometry = 1; settleGeometry = true; }
     if (valid(stage) && (shifted || held.shifted)) { set(stage, "marginLeft", pixels(next.left)); set(stage, "marginTop", pixels(next.top)); }
@@ -2501,7 +2506,7 @@
     appliedPlan = null;
     // Before any part moves: parts packed into regions mean nothing without their marker. A failure here gives the game's bar.
     var marker = next.window && next.window.marker, block = marker && marker.regions.length > 1 ? root.FindChild(ID_MARKER) : null;
-    if (valid(block)) makeBlocks(block, MARKER_HEAD + MARKER_REGION * marker.regions.length);
+    if (valid(block)) makeBlocks(block, marker);
     var target = { root: root, parts: cache, ledger: ledger, settle: false, rediscover: false };
     try {
       var writes = applyTo(target, next);

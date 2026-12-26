@@ -971,6 +971,31 @@ test('window edition: the draw order of the parts is the one of the real overlay
   const native = painted({ ...parts(ally), native: ally.value });
   assert.deepEqual(order.filter(part => native.includes(part)), native, 'an ally with the game\'s HP number');
 });
+test('window edition: the game\'s own HP number of an ally is drawn at its place, whole through the damage shake', () => {
+  const box = [56, 62, 142, 100];                          // the label at its stock margins, 66 px from the top and 70 px from the right
+  for (const strength of [3, 10]) for (const settings of [{ rejuvOffsetX: -200 }, { 'ally.nameAlign': 'left', rejuvOffsetX: 200 },
+    { 'ally.nameOffsetY': -200, criticalOffsetX: 200 }, { rejuvOffsetX: 200, rejuvOffsetY: 200, assassinateOffsetX: -200 }]) {
+    const fx = bar({ classes: ['player', 'friend'], settings: { 'ally.hpTextVisible': false, damageShakeEnabled: true, damageShakeStrength: strength, ...settings } });
+    settle(fx);
+    const shown = visible(fx), note = JSON.stringify(settings) + ' shake ' + strength;
+    assert.ok(shown.regions.length > 1, note);
+    const packed = shift(box, [70 - px(fx.value.style.marginRight), px(fx.value.style.marginTop) - 66]);
+    near(shown.place(packed, note), box, note);
+    const home = shown.regionOf(packed, note)[0];
+    for (const angle of [-strength, strength]) {           // the motion frame turns about (100, 85)
+      const corners = [[0, 1], [2, 1], [0, 3], [2, 3]].map(([i, j]) => spin([packed[i] - 100, packed[j] - 85], angle));
+      const xs = corners.map(c => c[0] + 100), ys = corners.map(c => c[1] + 85);
+      const turned = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      assert.equal(shown.regionOf(turned, note + ' turned ' + angle)[0], home, note);
+    }
+  }
+});
+test('window edition: status icons have 8 px for their strongest pulse where the canvas has room', () => {
+  const fx = bar({ settings: { rejuvOffsetX: -200 } });
+  settle(fx);
+  const [x0, y0, x1, y1] = BOXES.status(fx);
+  visible(fx).place([x0 - 7.4, y0 - 7.4, x1 + 7.4, y1 + 7.4], 'nurse leech pulse');
+});
 test('window edition: percent text has room for the five digits shown before the health is known', () => {
   const fx = bar({ settings: { 'enemy.hpTextFormat': 'percent', 'enemy.hpTextSize': 32, 'enemy.hpTextOffsetX': -334, 'enemy.hpTextOutline': 0, 'enemy.hpTextTilt': 0 } });
   settle(fx);
