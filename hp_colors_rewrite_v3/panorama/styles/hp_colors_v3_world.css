@@ -887,12 +887,16 @@
 {
 	visibility: collapse;
 }
-/* Only the current primary's grid carries the ledger-owned active class. */
+/* Only the current primary's grid carries the ledger-owned active class. The boxes cover the stock 69 px fill box, not
+   the 79 px panel (its left end lies under the ultimate badge): a row ends in a 1.5% gap, so the grid is 70 px, the
+   renderer's PIP_GRID_WIDTH. */
 .WindowRoot.HPColorsV3BarOld.HPColorsV3BarPips #UnitHealthbar #HPColorsV3PipGrid.HPColorsV3PipGridActive,
 #HPColorsPreviewCanvas.HPColorsV3BarOld.HPColorsV3BarPips #HPColorsPreviewBar #HPColorsPreviewPipGrid.HPColorsV3PipGridActive
 {
 	visibility: visible;
-	width: 100%;
+	width: 70px;
+	horizontal-align: left;
+	margin-left: 6px;
 	vertical-align: bottom;
 	margin-bottom: 2.5px;
 	overflow: noclip;

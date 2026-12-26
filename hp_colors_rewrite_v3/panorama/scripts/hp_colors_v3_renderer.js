@@ -30,7 +30,7 @@
   var REQUEST_FAILURE_LIMIT = 3;          // unanswered config requests before giving up
   // DEFAULTS: schema defaults the planner compares against to see whether a row is still stock (tests pin them).
   var DEFAULT_STAMINA_WIDTH = 11, DEFAULT_STAMINA_HEIGHT = 4.48, DEFAULT_NAME_SIZE = 14;
-  var DEFAULT_NAME_OUTLINE = 5, DEFAULT_HP_TEXT_OUTLINE = 5, DEFAULT_BAR_OFFSET_Y = -3.8;
+  var DEFAULT_NAME_OUTLINE = 5, DEFAULT_HP_TEXT_OUTLINE = 5, DEFAULT_BAR_OFFSET_Y = -3.8, DEFAULT_BADGE_OFFSET_X = 7.4, DEFAULT_BADGE_OFFSET_Y = -2.9;
   var DEFAULT_SHAKE_STRENGTH = 3, DEFAULT_LINE_OPACITY = 100;
   function schemaDefaults() {
     return { staminaWidth: DEFAULT_STAMINA_WIDTH, staminaHeight: DEFAULT_STAMINA_HEIGHT, nameSize: DEFAULT_NAME_SIZE,
@@ -143,16 +143,22 @@
     var back = spin(held[0] - text.ox, held[1] - text.oy, -text.tilt);
     return [text.ox + back[0], text.oy + back[1]];
   }
-  // How far anchored badges rise with the OLD rows.
-  function badgeLift(shared, rows, barHeight, sy) {
-    return rows && shared.accessoryAnchorEnabled ? (rows * PIP_ROW_PX / 2 - barHeight / 2 + 2.5) * sy : 0;
+  // How far anchored badges move up and left beside OLD boxes (null: no boxes, stock place). At their default offsets
+  // they sit at the middle of the visible boxes and the ultimate ends 1 px before the first one. `rows` as counted, over
+  // four compress; under the lowest boxes lie the grid's 2.5 px margin and the gap of its row, a fifth of the row.
+  function badgeLift(side, shared, rows, barHeight) {
+    if (!rows || !shared.accessoryAnchorEnabled) return null;
+    var sx = side.barWidth / STOCK_BAR_WIDTH, sy = side.barHeight / STOCK_BAR_HEIGHT, tall = Math.min(rows, PIP_TALL_ROWS) * PIP_ROW_PX;
+    var discEnd = STOCK_ULT.x + (STOCK_ULT.width + shared.ultSize) / 2 + DEFAULT_BADGE_OFFSET_X + STOCK_BAR_WIDTH * (1 - sx) / 2;
+    return { left: Math.max(0, discEnd + 1 - (ADOPTED_BAR_X - side.barWidth / 2 + PIP_GRID_LEFT * sx)),
+      up: STOCK_LEVEL.y + DEFAULT_BADGE_OFFSET_Y - ADOPTED_BAR_Y + (tall / 2 + tall / rows / 10 - barHeight / 2 + 2.5) * sy };
   }
   // The centre of the level or ultimate badge, from its native `bounds` and the bar's native width and centre height.
   function badgeCentre(prefix, side, shared, bounds, barWidth, barY, lift) {
     var anchored = shared.accessoryAnchorEnabled, sx = side.barWidth / STOCK_BAR_WIDTH, sy = side.barHeight / STOCK_BAR_HEIGHT;
     var offsets = prefix === "level" ? side : shared, stockY = bounds.y + bounds.height / 2;
-    return [bounds.x + barWidth * (1 - sx) / 2 + offsets[prefix + "OffsetX"] * (anchored ? 1 : sx) + (anchored ? side.barOffsetX : 0) + bounds.width / 2,
-      (anchored ? stockY + side.barOffsetY - lift : barY + (stockY - barY) * sy) + offsets[prefix + "OffsetY"] * (anchored ? 1 : sy)];
+    return [bounds.x + barWidth * (1 - sx) / 2 + offsets[prefix + "OffsetX"] * (anchored ? 1 : sx) + (anchored ? side.barOffsetX : 0) - (lift ? lift.left : 0) + bounds.width / 2,
+      (anchored ? stockY + side.barOffsetY - (lift ? lift.up : 0) : barY + (stockY - barY) * sy) + offsets[prefix + "OffsetY"] * (anchored ? 1 : sy)];
   }
   // The ultimate badge keeps its native place until something moves it.
   function ultMoved(side, shared, lift) {
@@ -259,7 +265,7 @@
     }
     // Anchored badges rise with the HP rows, one row may even lower them: unknown count, one row and the most.
     (rows && shared.accessoryAnchorEnabled ? [0, 1, rows] : [0]).forEach(function (count) {
-      var lift = badgeLift(shared, count, STOCK_BAR_HEIGHT, sy);
+      var lift = badgeLift(side, shared, count, STOCK_BAR_HEIGHT);
       function badge(prefix, bounds, moved) {
         var ext = badgeExtent(shared, prefix), at = moved ? heldBadge(shared, prefix, badgeCentre(prefix, side, shared, bounds, STOCK_BAR_WIDTH, ADOPTED_BAR_Y, lift))
           : [bounds.x + bounds.width / 2, bounds.y];
@@ -1507,7 +1513,7 @@
       if (statusScaleClasses.length > 0) classes.root.HPColorsV3FxOn = true;
     }
     // Anchored level/ultimate badges follow the grid's vertical centre, not the hidden bar's.
-    var gridLift = badgeLift(config.shared, pipRows, barHeight, sy);
+    var gridLift = badgeLift(side, config.shared, Math.ceil(pipCount / PIPS_PER_ROW), barHeight);
     var badgeAt = function (prefix, bounds) {
       var at = surface.badge(config.shared, prefix, badgeCentre(prefix, side, config.shared, bounds, g.primary.width, cy, gridLift));
       return { marginLeft: pixels(at[0] - bounds.width / 2), marginTop: pixels(at[1] - bounds.height / 2) };
@@ -1553,7 +1559,7 @@
       // cannot light a box.
       var hpOf = function (value) { return Math.round(value * total * 10) / 10; };
       var layerColor = function (part, key) { return styles[part] && styles[part][key] || ""; };
-      oldPlan = { count: pipCount, max: total, hp: hpOf(input.fillCoverage), primaryWidth: g.primary.width,
+      oldPlan = { count: pipCount, max: total, hp: hpOf(input.fillCoverage),
         fill: styles.fill ? styles.fill.washColor : "", layers: [], outline: null, marker: null };
       [["shield", "backgroundColor"], ["armor", "backgroundColor"], ["healing", "washColor"], ["delta", "washColor"]].forEach(function (entry) {
         var span = input.old.spans[entry[0]];
@@ -1844,7 +1850,7 @@
   }
   // BAR STYLE OLD grid: 10 boxes per row (1,000 HP), rows grow up, over four compress; layers clip rows like the
   // engine's HP layers. Boxes are our own children: write-only caches replace the ledger.
-  var PIP_HP = 100, PIPS_PER_ROW = 10, ROW_HP = 1000, PIP_ROW_PX = 6, PIP_TALL_ROWS = 4, PIP_WIDTH_PERCENT = 8.5;
+  var PIP_HP = 100, PIPS_PER_ROW = 10, ROW_HP = 1000, PIP_ROW_PX = 6, PIP_TALL_ROWS = 4, PIP_WIDTH_PERCENT = 8.5, PIP_GRID_LEFT = 6, PIP_GRID_WIDTH = 70; // px, world.css
   var PIP_LAYERS = ["Shield", "Armor", "Healing", "Delta"];
   var EMPTY_CLIP = "rect(0%, 0%, 100%, 0%)";
   function oldBoxPosition(index, rows, hp) {
@@ -1934,14 +1940,14 @@
       clip(name, entry, span.left, span.right);
     });
     // Rims are solid px backers (box ± thickness) under the empty boxes; only a row-count change rewrites them.
-    var rim = old.outline, outlineKey = rim ? [layout, old.primaryWidth, rim.thickness, rim.opacity, rim.color].join("|") : "off";
+    var rim = old.outline, outlineKey = rim ? [layout, rim.thickness, rim.opacity, rim.color].join("|") : "off";
     if (state.outline !== outlineKey) {
       put(parts.pipOutline, state.applied.Outline, "visibility", rim ? "visible" : "collapse");
       if (rim) {
         put(parts.pipOutline, state.applied.Outline, "opacity", rim.opacity);
         var rims = layer("Outline", true, true), t = rim.thickness;
-        var rowStep = Math.min(rows, PIP_TALL_ROWS) * PIP_ROW_PX / rows, columnStep = old.primaryWidth / PIPS_PER_ROW;
-        var hpWidth = old.primaryWidth * PIP_WIDTH_PERCENT / 100 / PIP_HP;
+        var rowStep = Math.min(rows, PIP_TALL_ROWS) * PIP_ROW_PX / rows, columnStep = PIP_GRID_WIDTH / PIPS_PER_ROW;
+        var hpWidth = PIP_GRID_WIDTH * PIP_WIDTH_PERCENT / 100 / PIP_HP;
         rims.rows.forEach(function (row, r) {
           put(row.panel, row.applied, "visibility", r < rows ? "visible" : "collapse");
           if (r >= rows) return;

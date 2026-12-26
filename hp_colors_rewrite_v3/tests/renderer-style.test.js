@@ -169,11 +169,11 @@ test('ticket 19: OLD releases line color/opacity, keeps hidden lines as gaps and
   assert.equal(fx.root.BHasClass('HPColorsV3Outline'),false);assert.equal(computed(fx.outline,'visibility'),'collapse');
   let rims=oldGrid.rims(pipLayer(fx,'Outline'));
   assert.equal(pipLayer(fx,'Outline').style.visibility,'visible');assert.equal(rims.length,10);
-  oldGrid.near(rims[0].x,-1,'rim 0 x');oldGrid.near(rims[0].y,-1,'rim y');oldGrid.near(rims[3].x,22.7,'rim 3 x');
-  oldGrid.near(rims[0].w,8.715,'rim w');oldGrid.near(rims[0].h,6.8,'rim h');assert.equal(rims[0].color,'#10130D');
+  oldGrid.near(rims[0].x,-1,'rim 0 x');oldGrid.near(rims[0].y,-1,'rim y');oldGrid.near(rims[3].x,20,'rim 3 x');
+  oldGrid.near(rims[0].w,7.95,'rim w');oldGrid.near(rims[0].h,6.8,'rim h');assert.equal(rims[0].color,'#10130D');
   fx.edit('barOutlineThickness',2);fx.edit('barOutlineCustomColor',true);fx.edit('barOutlineColor','#112233');fx.edit('barOutlineOpacity',50);
   rims=oldGrid.rims(pipLayer(fx,'Outline'));
-  oldGrid.near(rims[0].w,10.715,'2px rim');assert.equal(rims[0].color,'#112233');assert.equal(pipLayer(fx,'Outline').style.opacity,'0.5');
+  oldGrid.near(rims[0].w,9.95,'2px rim');assert.equal(rims[0].color,'#112233');assert.equal(pipLayer(fx,'Outline').style.opacity,'0.5');
   const rimWrites=()=>oldGrid.descendants(pipLayer(fx,'Outline')).reduce((sum,panel)=>sum+panel.styleWrites.length,0);
   const before=rimWrites();fx.setHealth(80);fx.advance(150);
   assert.equal(rimWrites(),before,'health never rewrites rims');
@@ -198,11 +198,21 @@ test('ticket 19 audit: anchored level and ultimate badges follow the OLD grid ce
   const top=panel=>parseFloat(panel.style.marginTop),left=panel=>panel.style.marginLeft;
   const v1={level:top(fx.level),ult:top(fx.ult),levelX:left(fx.level),ultX:left(fx.ult)};
   fx.edit('barStyle','old');fx.advance(150);
-  // Four capped rows: (4*6/2 - 18/2 + 2.5) * 0.8 = 4.4px up; horizontal placement is unchanged.
-  oldGrid.near(top(fx.level),v1.level-4.4,'level');oldGrid.near(top(fx.ult),v1.ult-4.4,'ultimate');
-  assert.equal(left(fx.level),v1.levelX);assert.equal(left(fx.ult),v1.ultX);
-  // One row: the grid centre sits 2.8px below the hidden bar's centre.
-  engineLines(fx,1000);fx.advance(1600);oldGrid.near(top(fx.level),v1.level+2.8,'one-row level');oldGrid.near(top(fx.ult),v1.ult+2.8,'one-row ultimate');
+  // From the drawn geometry (canvas px; the bar panel is 79 x 18 with its centre at 106.5, 74 before its offset): both
+  // badges sit at the middle of the visible boxes, and the ultimate's disc ends left of the first box.
+  for(const [w,h] of [[116.92,14.4],[200,40],[316,72],[47.4,10.8]]) {
+    fx.edit('barWidth',w);fx.edit('barHeight',h);
+    for(const [hp,rows] of [[4246,5],[785,1],[1570,2],[2750,3],[3925,4],[6670,7],[12000,12]]) {
+      engineLines(fx,hp);fx.advance(1600);
+      const tall=Math.min(rows,4)*6,first=18-2.5-tall,last=18-2.5-tall/rows/5,middle=74-3.8+((first+last)/2-9)*h/18;
+      const at=[w,h,rows].join(' '),boxLeft=106.5-w/2+6*w/79;
+      oldGrid.near(top(fx.level)+21/2,middle,at+' level',0.02);oldGrid.near(top(fx.ult)+20/2,middle,at+' ultimate',0.02);
+      const disc=parseFloat(left(fx.ult))+20;
+      assert.ok(disc<=boxLeft-0.99,at+' the ultimate covers the first box: '+disc+' > '+boxLeft);
+      assert.ok(parseFloat(left(fx.level))+21<=disc-20,at+' the level stays left of the ultimate');
+    }
+  }
+  fx.edit('barWidth',116.92);fx.edit('barHeight',14.4);
   // Anchoring off: badges scale with the bar instead and ignore the grid, as in v2.
   fx.edit('accessoryAnchorEnabled',false);const unanchored={level:top(fx.level),ult:top(fx.ult)};
   fx.edit('barStyle','none');assert.equal(top(fx.level),unanchored.level);assert.equal(top(fx.ult),unanchored.ult);
@@ -260,6 +270,20 @@ test('ticket 19 audit: a lost box cache deletes the previous boxes before repain
   });
   expectGrid(fx,2350,'after cache loss');expectFill(oldGrid.boxes(pipLayer(fx,'Fill')),2350,1175,'fill after cache loss');
   assert.equal(oldGrid.rims(pipLayer(fx,'Outline')).length,24);
+});
+// The 79 px bar panel is wider than what V1 shows of it: boxes over the whole panel put the first one under the ultimate badge.
+test('OLD boxes start and end where the V1 bar does, each inside its own rim, in the world and in the preview',()=>{
+  const fx=fixture();engineLines(fx,1000);fx.advance(600);fx.edit('barStyle','old');fx.advance(150);
+  const find=id=>fx.menu.harness.contextPanel.FindChildTraverse(id),px=(panel,key)=>parseFloat(computed(panel,key));
+  runInVm(find('HPColorsMenuButton').GetAttributeString('onactivate',''),fx.menu.context);
+  for(const [name,inner,grid,empty,outline] of [['world',fx.inner,fx.primary.FindChild('HPColorsV3PipGrid'),pipLayer(fx,'Empty'),pipLayer(fx,'Outline')],
+    ['preview',...['BarInner','PipGrid','PipEmpty','PipOutline'].map(part=>find('HPColorsPreview'+part))]]) {
+    const left=px(grid,'marginLeft'),width=px(grid,'width'),boxes=oldGrid.boxes(empty),rims=oldGrid.rims(outline);
+    assert.equal(computed(grid,'width'),width+'px',name+' px width');assert.equal(computed(grid,'horizontalAlign'),'left',name);
+    assert.equal(left,px(inner,'marginLeft'),name+' first box');assert.equal(boxes.length,10);assert.equal(rims.length,10);
+    oldGrid.near(left+width*(boxes[9].x+boxes[9].w)/100,px(inner,'marginLeft')+px(inner,'width'),name+' last box',0.1);
+    boxes.forEach((box,i)=>{oldGrid.near(rims[i].x,width*box.x/100-1,name+' rim x'+i);oldGrid.near(rims[i].w,width*box.w/100+2,name+' rim w'+i);});
+  }
 });
 test('ticket 19: preview OLD/V2 boxes and masks match the world bar for the same max HP and health',()=>{
   const fx=fixture();engineLines(fx,1000);fx.setHealth(75);fx.advance(600);fx.edit('barStyle','old');fx.advance(150);

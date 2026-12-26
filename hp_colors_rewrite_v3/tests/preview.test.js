@@ -491,9 +491,10 @@ test('ticket 19 audit: preview anchored level and ultimate badges follow the OLD
   const level = m.find('HPColorsPreviewLevel'), ult = m.find('HPColorsPreviewUltPanel'), top = panel => parseFloat(panel.style.marginTop);
   const v1 = { level: top(level), ult: top(ult) };
   m.fire('HPColorsBarStyleOptionOld', 'onactivate');
-  // Hero sample 1000 HP = one row: (1*6/2 - 18/2 + 2.5) * 0.8 = -2.8, so the badges sit 2.8px lower.
-  assert.ok(Math.abs(top(level) - (v1.level + 2.8)) < 0.002, 'level ' + top(level));
-  assert.ok(Math.abs(top(ult) - (v1.ult + 2.8)) < 0.002, 'ultimate ' + top(ult));
+  // Hero sample 1000 HP = one row: its boxes' middle is (3 + 0.6 - 9 + 2.5) * 0.8 = -2.32 from the bar's, which the
+  // default badge offset misses by 1.1: the badges sit 1.22px lower.
+  assert.ok(Math.abs(top(level) - (v1.level + 1.22)) < 0.002, 'level ' + top(level));
+  assert.ok(Math.abs(top(ult) - (v1.ult + 1.22)) < 0.002, 'ultimate ' + top(ult));
   const plan = m.h.$.HPColorsV3Renderer.plan(m.preview().facts, m.settings());
   assert.equal(level.style.marginTop, plan.styles.level.marginTop); assert.equal(ult.style.marginTop, plan.styles.ult.marginTop);
   m.fire('HPColorsBarStyleOptionNone', 'onactivate');
