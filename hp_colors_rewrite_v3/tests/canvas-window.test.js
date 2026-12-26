@@ -940,7 +940,44 @@ test('window edition: the widest and tallest bar, with room to grow at critical 
   assertShown(fx, ['bar', 'level', 'ult', 'name'], 'widest bar');
 });
 
-// Back to front, from the game's own overlay: the status row is under the bars' container (z-index 10).
+// The order the overlay's own tree and stylesheets paint these panels in: at the first common parent the lower z-index
+// first, then the earlier child.
+function painted(panels) {
+  const chain = panel => { const list = []; for (let at = panel; at; at = at.GetParent()) list.unshift(at); return list; };
+  const layer = panel => Number(computed(panel, 'zIndex')) || 0;
+  return Object.keys(panels).sort((a, b) => {
+    const p = chain(panels[a]), q = chain(panels[b]);
+    let i = 0;
+    while (p[i] && p[i] === q[i]) i++;
+    assert.ok(p[i] && q[i], a + ' and ' + b + ' are not inside each other');
+    return layer(p[i]) - layer(q[i]) || p[i].GetParent().Children().indexOf(p[i]) - p[i].GetParent().Children().indexOf(q[i]);
+  });
+}
+test('window edition: the draw order of the parts is the one of the real overlay', () => {
+  // The project's own source: the staged scripts a build tests are minified and have lost the name.
+  const source = fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8');
+  const order = JSON.parse(/var DRAW_ORDER = (\[[^\]]+\]);/.exec(source)[1]);
+  const find = (fx, id) => fx.root.FindChildTraverse(id);
+  const parts = fx => ({ effects: find(fx, 'StatusEffects'), bar: fx.primary, ult: fx.ult, name: fx.name, stamina: find(fx, 'StaminaContainer'), rejuv: find(fx, 'RejuvenatorActive'),
+    critical: find(fx, 'CriticalIndicator'), assassinate: find(fx, 'AssassinateIndicator'), unkillable: find(fx, 'UnkillableIndicator') });
+  const enemy = bar({ settings: { killBountyEnabled: true, rejuvOffsetX: -200, criticalOffsetX: 100, assassinateOffsetX: 100, unkillableOffsetX: 100 } });
+  bounty(enemy); settle(enemy);
+  const own = painted({ ...parts(enemy), level: enemy.level, value: enemy.value, bounty: find(enemy, 'HPColorsV3BountyAnchor') });
+  assert.deepEqual(order.filter(part => part !== 'native' && part !== 'pulse'), own, 'an enemy with the mod\'s HP number');
+  assert.equal(order.indexOf('pulse'), order.indexOf('value') + 1, 'the pulse place holds the same label');
+  // An ally without the mod's number: the game's own label stays where the game has it.
+  const ally = bar({ classes: ['player', 'friend'], settings: { 'ally.hpTextVisible': false, rejuvOffsetX: -200 } });
+  settle(ally);
+  const native = painted({ ...parts(ally), native: ally.value });
+  assert.deepEqual(order.filter(part => native.includes(part)), native, 'an ally with the game\'s HP number');
+});
+test('window edition: percent text has room for the five digits shown before the health is known', () => {
+  const fx = bar({ settings: { 'enemy.hpTextFormat': 'percent', 'enemy.hpTextSize': 32, 'enemy.hpTextOffsetX': -334, 'enemy.hpTextOutline': 0, 'enemy.hpTextTilt': 0 } });
+  settle(fx);
+  const at = drawnShift(fx.row), q = { right: 1, center: 0.5, left: 0 }[fx.row.style.horizontalAlign], width = 5 * 0.6 * 32;
+  visible(fx).place([at[0] + q * (200 - width), at[1], at[0] + q * (200 - width) + width, at[1] + 1.4 * 32], '99999 at size 32');
+});
+// Back to front; the test above holds this order against the real overlay.
 const LAYERS = ['status', 'bar', 'ult', 'level', 'name', 'hpText', 'rejuv', 'critical', 'assassinate', 'unkillable'];
 test('window edition: parts that overlap on the screen are stacked as on one canvas, whichever regions hold them', () => {
   let seed = 20261226;
@@ -979,18 +1016,17 @@ test('window edition: an enemy bar has room to grow by a fifth at critical healt
     visible(fx).place([x0 - dx, y0 - dy, x1 + dx, y1 + dy], 'critical bar ' + JSON.stringify(settings));
   }
 });
-test('window edition: at critical health the bar grows about its own middle, in the world and in the menu preview', () => {
+test('at critical health a customized hero bar grows about its own middle, on every canvas, in the world and in the menu preview', () => {
   const outer = new MockPanel('Panel', null, 'carrier'), scale = panel => computed(panel, 'preTransformScale2d');
-  for (const [carrier, root, ids] of [
-    ['player enemy', 'WindowRoot HPColorsV3Core HPColorsV3Layout', ['HPColorsV3MotionFrame', 'UnitHealthbarsContainer', 'UnitHealthbar']],
-    ['HPC3PreviewKindHero HPC3PreviewSideEnemy', 'HPColorsV3Core HPColorsV3Layout', ['HPColorsPreviewMotion', 'HPColorsPreviewBars', 'HPColorsPreviewBar']],
-  ]) {
-    for (const [window, stack, bar] of [[false, '1.2', undefined], [true, '1', '1.2']]) {
+  for (const [carrier, ids] of [['player enemy', ['HPColorsV3MotionFrame', 'UnitHealthbarsContainer', 'UnitHealthbar']],
+    ['HPC3PreviewKindHero HPC3PreviewSideEnemy', ['HPColorsPreviewMotion', 'HPColorsPreviewBars', 'HPColorsPreviewBar']]]) {
+    // The mod off (the game's own growth), the stock canvas and a window.
+    for (const [state, stack, bar] of [['', '1.2', undefined], ['HPColorsV3Core HPColorsV3Layout', '1', '1.2'], ['HPColorsV3Core HPColorsV3Layout HPColorsV3Window', '1', '1.2']]) {
       const top = new MockPanel('Panel', outer, ''), canvas = new MockPanel('Panel', top, ids[0].includes('Preview') ? 'HPColorsPreviewCanvas' : '');
       for (const name of (carrier + ' health_critical').split(' ')) top.AddClass(name);
-      for (const name of (root + ' ShowCriticalState' + (window ? ' HPColorsV3Window' : '')).split(' ')) canvas.AddClass(name);
+      for (const name of ('WindowRoot ShowCriticalState ' + state).trim().split(' ')) canvas.AddClass(name);
       const panels = ids.reduce((list, id) => list.concat(new MockPanel('Panel', list.at(-1) || canvas, id)), []);
-      assert.deepEqual([scale(panels[1]), scale(panels[2])], [stack, bar], ids[1] + (window ? ' in a window' : ' on the stock canvas'));
+      assert.deepEqual([scale(panels[1]), scale(panels[2])], [stack, bar], ids[1] + ' ' + (state || 'mod off'));
     }
   }
 });
@@ -1011,7 +1047,7 @@ test('window edition: a marker that lost blocks is written again', () => {
   fx.advance(1700);
   assert.deepEqual(decode(fx), before);
 });
-test('window edition: a block that cannot be made leaves the old window whole, and the next tick makes it', () => {
+test('window edition: a block that cannot be made gives the game\'s own bar, never parts without their marker, and a later tick makes it', () => {
   const fx = bar({ settings: {} });
   settle(fx);
   const make = fx.h.$.CreatePanel;
@@ -1025,6 +1061,8 @@ test('window edition: a block that cannot be made leaves the old window whole, a
   assert.ok(failed > 0, 'the marker needed blocks');
   assert.notEqual(fx.marker.style.visibility, 'visible', 'no marker without its blocks');
   assert.ok(['', undefined, '100%'].includes(fx.root.style.uiScale), 'no scale without its marker');
+  assert.equal(fx.root.BHasClass('HPColorsV3Window'), false, 'no frames without the marker');
+  assert.ok(['', undefined, null, 'none'].includes(fx.primary.style.transform), 'the bar is not at a packed place: ' + fx.primary.style.transform);
   fx.h.$.CreatePanel = make;
   fx.advance(1700);
   assert.ok(decode(fx).regions.length > 1);

@@ -4,7 +4,7 @@ Player-facing notes, newest first. The version is `settings/record.json` `releas
 
 ## Next release (in development)
 
-Test builds: 3.8.0-beta.1 to 3.8.0-beta.4 (2026-12-26, window edition, also for QOLLOCK). Beta 2: icons, HP text and labels get equally far from the bar wherever the bar is, in a larger drawn area; the menu preview zooms out for moved parts. Beta 3: the preview only zooms, about the hero; in beta 2 it also slid, which hid part of a move. Beta 4: far-apart parts stay sharp (each is drawn on its own piece of the HP canvas) and no longer hold each other back; the window costs the graphics card less; a moved enemy bar stays in place when it grows at critical health.
+Test builds: 3.8.0-beta.1 to 3.8.0-beta.4 (2026-12-26, window edition, also for QOLLOCK). Beta 2: icons, HP text and labels get equally far from the bar wherever the bar is, in a larger drawn area; the menu preview zooms out for moved parts. Beta 3: the preview only zooms, about the hero; in beta 2 it also slid, which hid part of a move. Beta 4: far-apart parts stay sharp (each is drawn on its own piece of the HP canvas) and no longer hold each other back; the window costs the graphics card less; an enemy bar stays in place when it grows at critical health.
 
 - **Added:** *Whole HP horizontal position* and *Whole HP vertical position* (Bar, Size and position; slots 226-229, record v24) move a hero's whole HP. Parts pushed past the HP canvas are cut, except in the separate window edition (DX11 and Vulkan). Camps and objectives have the same two settings on the Units page (slots 230-233). See [ticket 53](issues/53-canvas-window-and-whole-hp-position.md).
 - Fixed: the health lines and the ends of a wide or tall health bar are sharp instead of blurred.

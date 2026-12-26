@@ -143,12 +143,15 @@ float4 weights(float f)
 }
 
 // Catmull-Rom over 4 x 4 texels, clamped to the inner 2 x 2 (no halo); bilinear when the picture is much smaller.
+// The colour may pass the opacity only by as much as it does in one of those texels (added light): the picture is
+// premultiplied, and clamping each channel alone made corners too bright.
 // lo..hi: the texels of the region. They stay inside the texture: Vulkan leaves a fetch outside it undefined.
 float4 pick(float2 at, float2 lo, float2 hi, bool sharp)
 {
     float2 t = at - 0.5, first = floor(t), f = t - first;
     float4 wx = sharp ? weights(f.x) : float4(0.0, 1.0 - f.x, f.x, 0.0), wy = sharp ? weights(f.y) : float4(0.0, 1.0 - f.y, f.y, 0.0);
     float4 sum = 0.0, least = 0.0, most = 0.0;
+    float3 added = 0.0;
     [unroll] for (int j = 0; j < 4; j++)
     {
         float4 row = 0.0;
@@ -160,11 +163,13 @@ float4 pick(float2 at, float2 lo, float2 hi, bool sharp)
             {
                 least = i == 1 && j == 1 ? c : min(least, c);
                 most = i == 1 && j == 1 ? c : max(most, c);
+                added = max(added, c.rgb - c.a);
             }
         }
         sum += row * wy[j];
     }
-    return min(max(sum, least), most);
+    sum = min(max(sum, least), most);
+    return float4(min(sum.rgb, sum.a + added), sum.a);
 }
 
 // colour = what to use instead of the stock sample; spot = (1: use it, uv for the rest of the shader, 1: nothing here).

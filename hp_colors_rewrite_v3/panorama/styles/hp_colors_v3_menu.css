@@ -885,8 +885,8 @@
 /* Centred bars: no side padding (world.css). */
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewBars { padding: 800px 0px 800px 0px; }
 /* As in world.css: at critical health the bar grows about its own middle, not with its large frame. */
-.HPC3PreviewSideEnemy.health_critical .ShowCriticalState.HPColorsV3Window #HPColorsPreviewBars { pre-transform-scale2d: 1; }
-.HPC3PreviewSideEnemy.health_critical .ShowCriticalState.HPColorsV3Window #HPColorsPreviewBar { pre-transform-scale2d: 1.2; }
+.HPC3PreviewSideEnemy.health_critical .ShowCriticalState.HPColorsV3Layout #HPColorsPreviewBars { pre-transform-scale2d: 1; }
+.HPC3PreviewSideEnemy.health_critical .ShowCriticalState.HPColorsV3Layout #HPColorsPreviewBar { pre-transform-scale2d: 1.2; }
 
 #HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewCanvasBounds
 {

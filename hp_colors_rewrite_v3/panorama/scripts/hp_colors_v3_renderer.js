@@ -254,13 +254,9 @@
     if (side.barVisible || !side.barColorEnabled) {
       begin("bar");
       var bar = barExtent(side, shared), barX = ADOPTED_BAR_X + side.barOffsetX, barY = ADOPTED_BAR_Y + side.barOffsetY;
-      // An enemy's bar grows by a fifth at critical health; in a window about its own middle (world.css).
+      // An enemy's bar grows by a fifth at critical health, about its own middle (world.css).
       var grow = sideName === "enemy" ? CRITICAL_GROWTH : 1;
       add(barX - bar.half * grow, barY - bar.up * grow, barX + bar.half * grow, barY + bar.down * grow);
-      // The stock canvas grows it about the canvas middle instead.
-      var midX = STOCK_CANVAS_WIDTH / 2, midY = STOCK_CANVAS_HEIGHT / 2;
-      box.stock = joined(box, { x0: midX + (barX - bar.half - midX) * grow, y0: midY + (barY - bar.up - midY) * grow,
-        x1: midX + (barX + bar.half - midX) * grow, y1: midY + (barY + bar.down - midY) * grow, parts: [] });
     }
     if (side.nameVisible) {
       begin("name");
@@ -286,7 +282,7 @@
         addText(text, width, height, turns);
       });
     } else if (sideName === "ally") {
-      begin("value");                                       // the game's own number, shown while the ally takes damage
+      begin("native");                                      // the game's own number, shown while the ally takes damage
       add(56, 62, 142, 100);
     }
     // Anchored badges rise with the HP rows, one row may even lower them: unknown count, one row and the most.
@@ -334,8 +330,8 @@
   // ====== REGIONS: parts too far apart for one sharp window each get their own place in the canvas ======
   // The shader draws up to REGIONS_MOST rectangles of the canvas, each at its own place on the screen, so the gaps
   // between parts cost no canvas and the picture stays as sharp as stock. Decided from settings alone.
-  var DRAW_ORDER = ["effects", "bar", "ult", "level", "name", "value", "pulse", "stamina", "rejuv", "bounty", "critical", "assassinate", "unkillable"];
-  var SWINGING = { bar: true, ult: true, level: true, name: true, value: true, pulse: true }; // turned by the damage shake
+  var DRAW_ORDER = ["effects", "bar", "ult", "native", "level", "name", "value", "pulse", "stamina", "rejuv", "bounty", "critical", "assassinate", "unkillable"];
+  var SWINGING = { bar: true, ult: true, level: true, name: true, native: true, value: true, pulse: true }; // turned by the damage shake
   var CRITICAL_GROWTH = 1.2;                               // stock pre-transform-scale2d of a critical enemy's bars
   var REGION_GAP = 3;                                      // room around a part: outlines, icon pulses, the sharp filter
   // The groups from front to back, or null when no order of whole groups shows every touching pair of parts as the canvas
@@ -492,7 +488,7 @@
     var side = config.side[name], move = positionOf(config, name);
     var boxes = side ? partBoxes(config, name) : null, box, turn = 0, reach = side ? REACH : UNIT_REACH;
     if (side) {
-      box = boxes.map(function (part) { return part.stock || part; }).reduce(joined);
+      box = boxes.reduce(joined);
       turn = config.shared.damageShakeEnabled ? Math.sin(config.shared.damageShakeStrength * Math.PI / 180) : 0;
     } else {
       box = { x0: 0, y0: 0, x1: STOCK_CANVAS_WIDTH, y1: USABLE_HEIGHT };
@@ -501,7 +497,6 @@
     var code = 0, x = 0, y = 0, moved = !!(move[0] || move[1]);
     // While its number stays on the canvas a unit moves by the marker alone, at s = 1: nothing can touch its stock bar.
     if (!(box.x0 >= 0 && box.y0 >= 0 && box.x1 <= STOCK_CANVAS_WIDTH && box.y1 <= (moved ? USABLE_HEIGHT : STOCK_CANVAS_HEIGHT))) {
-      if (side) box = boxes.reduce(joined);
       // Room for the tilted shake; not part of the fit test, so a stock-sized layout keeps the stock window.
       var spanX = Math.max(Math.abs(box.x0 - PIVOT_X), Math.abs(box.x1 - PIVOT_X)), spanY = Math.max(Math.abs(box.y0 - PIVOT_Y), Math.abs(box.y1 - PIVOT_Y));
       var x0 = Math.floor(Math.max(reach.x0, box.x0 - turn * spanY)), x1 = Math.ceil(Math.min(reach.x1, box.x1 + turn * spanY));
@@ -532,7 +527,7 @@
     regions.forEach(function (region) {
       var X = region.X, Y = region.Y, k = 1 + region.stretch / STRETCH_STEPS, left = region.x * s, top = region.y * s;
       region.group.parts.forEach(function (part) {
-        to[part] = [left - X, top - Y];
+        to[part === "native" ? "value" : part] = [left - X, top - Y]; // the same label, elsewhere in the tree
       });
       if (!region.stretch) return;
       var middle = (region.group.x0 + region.group.x1) / 2;
@@ -2382,6 +2377,15 @@
   // panels is kept on the root (it outlives a script reinclusion); only a change writes.
   // `windowHeld` is what is on the panels; a copy on the root outlives a script reinclusion (start reads it back).
   var windowWanted = null, hiding = false, holdGeometry = 0, windowHeld = null;
+  // The layout has one region's blocks; the rest are made when a window first needs them.
+  function makeBlocks(block, count) {
+    var made = 0;
+    for (var have = block.GetChildCount(); have + made < count; made++) {
+      var extra = $.CreatePanel("Panel", block, "");
+      extra.AddClass("HPColorsV3MarkerBlock"); extra.hittest = false;
+    }
+    return made;
+  }
   function writeWindow() {
     if (!valid(root)) return 0;
     var next = hiding ? HIDDEN_WINDOW : windowWanted || IDENTITY_WINDOW, marker = next.marker;
@@ -2392,11 +2396,8 @@
     var writes = 0, stage = root.FindChild(ID_STAGE), block = root.FindChild(ID_MARKER);
     function set(panel, name, value) { panel.style[name] = value; writes++; }
     // The blocks first: when one cannot be made nothing is written, and the next tick tries again.
-    var colors = marker ? markerColors(marker) : [], boxes = valid(block) && (marker || held.marked) ? block.Children() : [];
-    for (var more = boxes.length; boxes.length && more < colors.length; more++) { // the layout has one region's blocks
-      var extra = $.CreatePanel("Panel", block, "");
-      extra.AddClass("HPColorsV3MarkerBlock"); extra.hittest = false; boxes.push(extra); writes++;
-    }
+    var colors = marker ? markerColors(marker) : [], boxes = [];
+    if (valid(block) && (marker || held.marked)) { writes += makeBlocks(block, colors.length); boxes = block.Children(); }
     if (held.s !== next.s) set(root, "uiScale", next.s === 1 ? "100%" : (100 / next.s).toFixed(4) + "%");
     if (held.s !== next.s || held.framed !== next.framed) { holdGeometry = 1; settleGeometry = true; }
     if (valid(stage) && (shifted || held.shifted)) { set(stage, "marginLeft", pixels(next.left)); set(stage, "marginTop", pixels(next.top)); }
@@ -2498,6 +2499,9 @@
       return 0;
     }
     appliedPlan = null;
+    // Before any part moves: parts packed into regions mean nothing without their marker. A failure here gives the game's bar.
+    var marker = next.window && next.window.marker, block = marker && marker.regions.length > 1 ? root.FindChild(ID_MARKER) : null;
+    if (valid(block)) makeBlocks(block, MARKER_HEAD + MARKER_REGION * marker.regions.length);
     var target = { root: root, parts: cache, ledger: ledger, settle: false, rediscover: false };
     try {
       var writes = applyTo(target, next);

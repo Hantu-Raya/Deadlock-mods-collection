@@ -243,7 +243,7 @@ def to_srgb(v):
 def reference(canvas, regions, code, box, size, fmt=RGBA8):
     """(picture, pixels to compare) of a valid marker, from the rules alone: every region puts its source rectangle at its
     place, magnified by s (and across by 1 + stretch / 16), the first one on top; texels are read with Catmull-Rom over
-    4 x 4 clamped to the inner 2 x 2 (bilinear when a screen pixel spans more than 2 s texels) and never outside the
+    4 x 4 clamped to the inner 2 x 2, the colour above the opacity only as far as in one of those (bilinear when a screen pixel spans more than 2 s texels) and never outside the
     source; premultiplied "over"; the stock shader then multiplies the colour by alpha. Pixel centres are interpolated
     as D3D11 does it, over the drawn rectangle (1 css around the places) with its corners snapped to 1/256 pixel.
     Pixels on a region's edge, or where the clamp cell is decided by rounding, are not compared."""
@@ -296,6 +296,8 @@ def reference(canvas, regions, code, box, size, fmt=RGBA8):
                 if i in (1, 2) and j in (1, 2):
                     inner.append(c)
         c = np.clip(total, np.minimum.reduce(inner), np.maximum.reduce(inner))
+        added = np.maximum(np.maximum.reduce([v[:, :3] - v[:, 3:] for v in inner]), 0)
+        c[:, :3] = np.minimum(c[:, :3], c[:, 3:] + added)
         out[where] += c * (1 - out[where][:, 3:])
         if sharp:
             unsure = (np.minimum(f, 1 - f) < 2e-3).any(axis=1)
@@ -590,6 +592,13 @@ def region_checks(gpu, sh, check):
     img = gpu.draw(sh.vs, sh.ps, stamp(canvas, S.marker(eight)))
     good &= np.allclose(img[31:69, 31:69], (1, 0, 0, 1), atol=TOLERANCE)
     check(good, "the first region is on top (both orders, and 8 regions on one place show only the first)")
+    # single pixels of a premultiplied picture: never brighter than opaque, though the colour is multiplied by alpha after us
+    rng = np.random.default_rng(5)
+    canvas = np.array([(0, 0, 0, 0), (0, 0, 0, 255), (255, 0, 0, 255), (255, 255, 255, 255)], np.uint8)[rng.integers(0, 4, (420, 400))]
+    canvas[412:] = 0
+    img = gpu.draw(sh.vs, sh.ps, stamp(canvas, S.marker([(0, 0, 0, 0, 200, 206, 0)])), box=(0.0, 0.0, 100.0, 100.0), size=(733, 733))
+    excess = float((img[..., :3] - img[..., 3:] ** 2).max())
+    check(excess < TOLERANCE, "single premultiplied pixels stay within their opacity: excess %.4f" % excess)
     hidden = 0
     for regions in ([red], [red, green] * 2, [(-900 + 230 * k, 30 * k, 0, 0, 200, 200, k) for k in range(8)]):
         for box in ((0.0, 0.0, CW, CH), (-1100.0, -1100.0, 2400.0, 2400.0)):
