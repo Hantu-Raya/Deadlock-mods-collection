@@ -12,7 +12,7 @@ const { root, news, record, schema, pascal, copy, dateOf, targetRows, pageOf, it
 const DAY = 24 * 60 * 60 * 1000;
 
 test('ticket 36: news.json holds the 3.8.0, 3.7.0, 3.6.0, 3.5.0, 3.4.0, 3.3.0 and 3.2.0 items, each with a target row or page', () => {
-  assert.equal(record.release, '3.8.0-beta.2', 'the one release pin; a beta shows the news of its release, and the fix releases 3.7.1 to 3.7.4 have none');
+  assert.equal(record.release, '3.8.0-beta.3', 'the one release pin; a beta shows the news of its release, and the fix releases 3.7.1 to 3.7.4 have none');
   const v380 = ['whole-hp-position', 'unit-hp-position'];
   const v370 = ['status-effect-sizes', 'hp-percent'];
   const v360 = ['kill-bounty', 'deferred-damage-color', 'status-effects'];

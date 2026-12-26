@@ -1346,16 +1346,33 @@ test('window edition preview: the camera pulls back for a moved bar or icon, so 
       const [at] = view.onStage([box]);
       assert.ok(at[0] >= -1 && at[1] >= -1 && at[2] <= 285 && at[3] <= 299, `${note}: ${name} ${at.map(Math.round)} leaves the 284 x 298 stage`);
     }
-    // The hero stays under the canvas: his middle on canvas x 100 at the canvas's zoom (menu.css: 316.8 wide at 142 %).
-    const model = view.menu.harness.contextPanel.FindChildTraverse('HPColorsPreviewHeroModel').style, [[canvasMiddle]] = view.onStage([[100, 0, 100, 0]]);
-    assert.ok(Math.abs(px(model.marginLeft) + px(model.width) / 2 - 0.6 * zoom() / 142 - canvasMiddle) < 0.6, `${note}: the hero is off the canvas's middle`);
-    assert.ok(Math.abs(px(model.width) - 316.8 * zoom() / 142) < 0.6, note + ': and at its zoom');
   }
-  // About the hero alone, a bar and icon at the far left would shrink to 29 %.
-  for (const [key, value] of [['barOffsetX', -200], ['barOffsetY', 1.9], ['ultOffsetX', -333.4], ['ultOffsetY', 1.1]]) view.set(key, value);
-  assert.ok(zoom() > 45, 'still readable: ' + zoom());
   for (const [key, value] of [['barOffsetX', 0], ['barOffsetY', -3.8], ['ultOffsetX', 7.4], ['ultOffsetY', -2.9]]) view.set(key, value);
   assert.equal(view.look(), stock, 'the default camera is back');
+});
+
+// Tester report, 3.8.0-beta.2: past half size the camera also slid, so a bar at -200 looked the same with and without a
+// whole HP at -200, and the hero left the picture.
+test('window edition preview: the hero stays in the middle and every bar is as far from him as in the game', () => {
+  const view = preview(true), hero = view.menu.harness.contextPanel.FindChildTraverse('HPColorsPreviewHeroModel').style, looks = new Map();
+  let rest = null; // the unmoved bar, seen and real: the two fixtures lay it at slightly different heights
+  for (const wholeX of [0, -200, 200]) for (const barX of [0, -100, -200, 200]) for (const [wholeY, barY] of [[0, -3.8], [-210, 210], [210, -210]]) {
+    const moves = { hpPositionX: wholeX, hpPositionY: wholeY, barOffsetX: barX, barOffsetY: barY }, note = JSON.stringify(moves);
+    for (const [key, value] of Object.entries(moves)) view.set(key, value);
+    const zoom = (px(view.wrapper.style.uiScale) || 142) / 100, box = BOXES.bar({ primary: view.canvas.FindChildTraverse('HPColorsPreviewBar') });
+    const [at] = view.onStage([box]), seen = [(at[0] + at[2]) / 2 / zoom - 100 * 1.42 / zoom, (at[1] + at[3]) / 2 / zoom - 105 * 1.42 / zoom];
+    if (hero.width) assert.ok(Math.abs(px(hero.marginLeft) + px(hero.width) / 2 - 142 - 0.6 * zoom / 1.42) < 0.2, note + ': the hero left the middle');
+    const fx = bar({ settings: Object.fromEntries(Object.entries(moves).map(([key, value]) => ['enemy.' + key, value])) });
+    settle(fx);
+    const window = visible(fx), by = window.marker ? [window.marker.x - window.x0, window.marker.y - window.y0] : [0, 0], real = BOXES.bar(fx);
+    const want = [(real[0] + real[2]) / 2 + by[0] - 100, (real[1] + real[3]) / 2 + by[1] - 105];
+    rest = rest || [seen[0] - want[0], seen[1] - want[1]];
+    assert.ok(Math.abs(rest[0]) < 0.6 && Math.abs(rest[1]) < 2, 'unmoved: ' + rest);
+    assert.ok(Math.abs(seen[0] - want[0] - rest[0]) < 0.6 && Math.abs(seen[1] - want[1] - rest[1]) < 0.6, `${note}: bar ${seen.map(n => n.toFixed(1))} from the hero, in the game ${want.map(n => n.toFixed(1))}`);
+    looks.set(note, at.map(Math.round).join());
+  }
+  assert.notEqual(looks.get(JSON.stringify({ hpPositionX: -200, hpPositionY: 0, barOffsetX: -200, barOffsetY: -3.8 })),
+    looks.get(JSON.stringify({ hpPositionX: 0, hpPositionY: 0, barOffsetX: -200, barOffsetY: -3.8 })), 'the two moves together look different from one');
 });
 
 test('shaderless preview: a moved hero keeps the 1:1 stage, which is the canvas the game cuts at', { skip: shaderless }, () => {
