@@ -25,7 +25,8 @@ test('parseArgs mirrors the wrapper switches', () => {
   assert.throws(() => build.parseArgs(['--project', 'v4']), /Unknown project/);
   assert.throws(() => build.parseArgs(['--project', 'showrank', '--check-upstream']), /v3 project only/);
   assert.equal(build.parseArgs(['--project', 'v3', '--canvas-window']).canvasWindow, true);
-  for (const project of ['qollock', 'all']) assert.throws(() => build.parseArgs(['--project', project, '--canvas-window']), /--project v3 only/);
+  assert.equal(build.parseArgs(['--project', 'qollock', '--canvas-window']).canvasWindow, true);
+  for (const project of ['showrank', 'all']) assert.throws(() => build.parseArgs(['--project', project, '--canvas-window']), /--project v3 or qollock only/);
   assert.throws(() => build.parseArgs(['--project', 'v3', '--skip-suite']), /Unknown argument/);
   assert.throws(() => build.parseArgs(['--project']), /needs a value/);
   assert.equal(build.parseArgs(['--help']).help, true);

@@ -5,7 +5,7 @@
 // checks. It replaced the retired PowerShell build wrappers and produces the same pak.
 //
 //   node hp_colors_rewrite_v3/tools/build.js --project v3|qollock|showrank|all --skip-deploy
-//        [--debug] [--allow-pin-mismatch] [--installed-steam-inf <steam.inf>] [--check-upstream (v3 only)] [--canvas-window (v3 only)]
+//        [--debug] [--allow-pin-mismatch] [--installed-steam-inf <steam.inf>] [--check-upstream (v3 only)] [--canvas-window (v3 or qollock)]
 //
 // All three lanes are build-only: a build without --skip-deploy is refused.
 const path = require('node:path');
@@ -48,7 +48,7 @@ function parseArgs(argv) {
   opts.projects = expandProjects(opts.project);
   // --check-upstream is a v3 (canonical) step; with 'all' it applies to the v3 build.
   if (opts.checkUpstream && !opts.projects.includes('v3')) throw new Error('--check-upstream applies to the v3 project only.');
-  if (opts.canvasWindow && opts.projects.join() !== 'v3') throw new Error('--canvas-window (the window edition) builds --project v3 only.');
+  if (opts.canvasWindow && !['v3', 'qollock'].includes(opts.projects.join())) throw new Error('--canvas-window (the window edition) builds --project v3 or qollock only.');
   return opts;
 }
 
@@ -154,7 +154,8 @@ function stageCanvasWindow(deps, paths, s, debug, env) {
 }
 
 function viewerDecompile(deps, viewer, input, output, error) {
-  const result = deps.spawnSync(viewer, ['-i', input, '-o', output, '-d'], { stdio: ['inherit', 'ignore', 'inherit'], windowsHide: true });
+  // The viewer cannot read the private shaders and writes exceptions.txt to its working folder: keep that in the stage.
+  const result = deps.spawnSync(viewer, ['-i', path.resolve(input), '-o', path.resolve(output), '-d'], { cwd: path.dirname(path.resolve(output)), stdio: ['inherit', 'ignore', 'inherit'], windowsHide: true });
   const status = checkSpawn(result, 'Source2Viewer');
   if (status !== 0) throw new Error(`${error} ${status}`);
 }
@@ -312,6 +313,12 @@ async function buildProjectSteps(name, opts, deps, root, config, mark, state) {
   mark('suite');
   state.suite = runV3Suite(deps, paths, s.stageSource, mode, env) || null;
   if (state.suite) mark.note(state.suite === 'cached' ? 'cache hit: identical inputs passed before' : 'ran; per-test times in suite.tap');
+  // Before the lane's suite, which then runs on the scripts that ship, and before the lane's own staged scripts join.
+  let raw = null;
+  if (opts.canvasWindow) {
+    mark('window edition');
+    raw = stageCanvasWindow(deps, paths, s, opts.debug, env);
+  }
   if (config.lane) {
     mark('lane suite');
     runLaneTests(deps, config.lane, env, path.join(s.stage, 'lane-suite.tap'));
@@ -319,11 +326,6 @@ async function buildProjectSteps(name, opts, deps, root, config, mark, state) {
 
   // Compile input: the staged v3 tree with the lane's layouts laid over it.
   if (s.stageLane) fsx.cpSync(path.join(s.stageLane, 'panorama'), path.join(s.stageSource, 'panorama'), { recursive: true, force: true });
-  let raw = null;
-  if (opts.canvasWindow) {
-    mark('window edition');
-    raw = stageCanvasWindow(deps, paths, s, opts.debug, env);
-  }
   await buildVpk(deps, { source: s.stageSource, vpk: s.vpk, logs: s.stage, outputs: config.assets, forbidden: config.forbidden, raw, label: config.label, tools, mark });
 
   if (hooks.checkPacked) hooks.checkPacked({ deps, config, viewer, s });
