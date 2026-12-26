@@ -27,8 +27,8 @@ function nativeSnapshot(fx) {
   (function walk(panel) {
     if (panel.id==='HPColorsV3PipGrid') return; // Renderer-created OLD boxes; asserted collapsed separately.
     if (panel.id==='HPColorsV3EventRelay') return; // Config transport, owned by the bridge lifecycle.
-    // The mock stores a cleared (null) inline value as ''; both mean unset.
-    out.push([panel.id,JSON.stringify(Object.fromEntries(Object.entries({...panel.style}).filter(([,value])=>value!==''&&value!==undefined))),[...panel.classes].sort().join(' '),panel.parent&&panel.parent.id]);
+    // The mock stores a cleared (null) inline value as ''; both mean unset. The order of writes is not a style.
+    out.push([panel.id,JSON.stringify(Object.fromEntries(Object.entries({...panel.style}).filter(([,value])=>value!==''&&value!==undefined).sort(([a],[b])=>a<b?-1:1))),[...panel.classes].sort().join(' '),panel.parent&&panel.parent.id]);
     panel.children.forEach(walk);
   })(fx.h.root);
   return JSON.stringify(out);
@@ -559,7 +559,7 @@ test('ticket 22: SHOW BOUNDS resets with a restarted menu and with a stopped ren
   toggleBounds(fx.menu);net.advance(150);assert.equal(fx.root.BHasClass('HPColorsV3Bounds'),true);
   // Validation sees only settings: a showBounds key inside settings is not a setting at all.
   const bogus=JSON.parse(JSON.stringify(latestPublishedConfig(fx.menu.harness).settings));bogus.shared.showBounds=true;
-  assert.equal(fx.h.$.HPColorsV3WorldSettings.validate(bogus),true);
+  assert.equal(fx.menu.harness.$.HPColorsV3Settings.validate(bogus),true);
   assert.equal(Object.hasOwn(fx.menu.harness.$.HPColorsV3Settings.defaults.shared,'showBounds'),false,'no schema row');
   fx.api.stop();assert.equal(fx.root.BHasClass('HPColorsV3Bounds'),false,'stop releases');
   fx.api.start();net.advance(2000);assert.equal(fx.root.BHasClass('HPColorsV3Bounds'),true,'a restarted world asks again and gets the session state');

@@ -2,7 +2,7 @@
 // Shared topbar/world timer fixture: the real Escape menu, topbar and world layouts wired through the
 // sibling relay. Used by timers.test.js and by variant lanes that compose their own menu/topbar.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {loadLayout,createVmContext,runInVm,MockPanel,sourceRoot,latestPublishedConfig}=require('./boot-layout');
+const {loadLayout,createVmContext,runInVm,MockPanel,sourceRoot,latestPublishedConfig,toWire,fromWire}=require('./boot-layout');
 const evidence=[];
 function setup(options={}) {
  // options.load: another composition of the Escape menu and topbar (variant lanes); options.decorateRow
@@ -10,7 +10,7 @@ function setup(options={}) {
  // its stock HeroName label ({s:hero_name}); options.topClass adds a class to the topbar root before boot.
  const load=options.load||loadLayout,menu=load('hud_escape_menu.xml'),top=load('citadel_hud_top_bar.xml'),world=loadLayout('unit_status_overlay_v2.xml',{skipScripts:options.noHook?['hp_colors_v3_timers','hp_colors_v3_timers_world']:[]});
  const all=[menu,top,world],traffic=[];
- function broadcast(raw){const message=JSON.parse(raw);traffic.push(message);for(const b of all){if(b===top&&message.magic==='HP_COLORS_V3_CONFIG'&&options.dropTopConfig&&options.dropTopConfig())continue;for(const e of [...b.harness.handlerEntries])if(e.channel==='ClientUI_FireOutput')e.fn(raw);}}
+ function broadcast(whole){const raw=toWire(whole),message=JSON.parse(raw);traffic.push(fromWire(message));for(const b of all){if(b===top&&message.magic==='HP_COLORS_V3_CONFIG'&&options.dropTopConfig&&options.dropTopConfig())continue;for(const e of [...b.harness.handlerEntries])if(e.channel==='ClientUI_FireOutput')e.fn(raw);}}
  for(const b of [menu,top])b.harness.$.DispatchEvent=(event,raw)=>{b.harness.dispatches.push([event,raw]);if(event==='ClientUI_FireOutput')broadcast(raw);return true;};
  const h=world.harness,r=h.contextPanel;r.type=r.paneltype='ClientUIDialogPanel';h.root.id='world-carrier';h.root.classes=['CLASS_PLAYER','enemy'];
  const name=r.FindChild('HPColorsV3Stage').FindChild('name');name.text='REMOTE';

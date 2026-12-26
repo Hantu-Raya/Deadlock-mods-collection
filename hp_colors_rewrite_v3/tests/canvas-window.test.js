@@ -9,10 +9,11 @@ const { fixture, network, mountMenu, editMenu, engineStamina } = require('./rend
 const { runInVm, MockPanel } = require('./boot-layout');
 const { computed } = require('./style-cascade');
 const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { seeded } = require('./renderer-property');
 
 const STAGED_WINDOW = process.env.HPV3_CANVAS_WINDOW === '1';
 const RENDERER = 'panorama/scripts/hp_colors_v3_renderer.js';
-const { sourceRoot } = require('./boot-layout');
+const { sourceRoot, latestPublishedConfig } = require('./boot-layout');
 // The window edition of the source renderer (the staged window tree already is one).
 const WINDOW = STAGED_WINDOW ? undefined : (relative, source) => relative.endsWith('hp_colors_v3_renderer.js')
   ? enableCanvasWindow(fs.readFileSync(path.join(__dirname, '..', RENDERER), 'utf8')) : source;
@@ -20,7 +21,7 @@ const shaderless = STAGED_WINDOW ? 'the staged tree is the window edition' : fal
 const QUAD = { x0: -300, y0: -210, x1: 500, y1: 420 };
 
 // Settings are set in the menu before the world bar loads; `frames` models how a padded window frame moves the
-// measured offset of its child, as the engine does (status, info: 0; the stock column inside the padded info: +pad).
+// measured offset of its child, as the engine does (status, info, stack: 0; a hero's bar inside the padded stack: +pad).
 function bar({ settings = {}, window = true, net = network(), ...options } = {}) {
   const transformScript = window ? WINDOW : undefined;
   if (!net.menu) mountMenu(net, { transformScript });
@@ -34,10 +35,11 @@ function bar({ settings = {}, window = true, net = network(), ...options } = {})
   // Frame padding as the engine lays it in the window frames.
   for (const [key, pad] of [['actualxoffset', 300], ['actualyoffset', 210]]) {
     const padding = () => !fx.root.BHasClass('HPColorsV3Window') ? 0 : pad * 2;
-    Object.defineProperty(fx.stack, key, { configurable: true, set() {}, get: padding });
     // A unit's UnitStatus stays in the stage, so its offset holds the stage frame's padding (a hero's is reparented).
     const status = fx.status;
-    let base = status[key];
+    let base = status[key], bare = fx.primary[key];
+    Object.defineProperty(fx.primary, key, { configurable: true, set: value => { bare = value; },
+      get: () => bare + (status.GetParent() === fx.stage ? 0 : padding()) });
     Object.defineProperty(status, key, { configurable: true, set: value => { base = value; },
       get: () => base + (status.GetParent() === fx.stage ? padding() : 0) });
   }
@@ -102,9 +104,9 @@ function drawnShift(panel) {
 // Where the painted styles put each part, in logical css, from the stock sizes of the game's own overlay.
 const BOXES = {
   bar(fx) {
-    const scale = /^(\S+), (\S+)$/.exec(fx.stack.style.preTransformScale2d);
-    const [sx, sy] = [Number(scale[1]), Number(scale[2])], [tx, ty] = moved(fx.stack);
-    return [100 + (67 - 100) * sx + tx, 105 + (65 - 105) * sy + ty, 100 + (146 - 100) * sx + tx, 105 + (83 - 105) * sy + ty];
+    // The bar panel scales itself (79 x 18): it stays centred on 106.5 and its top on 65, both in its parent's css.
+    const sx = parseFloat(fx.primary.style.uiScaleX) / 100, sy = parseFloat(fx.primary.style.uiScaleY) / 100, [tx, ty] = moved(fx.primary);
+    return [106.5 - 39.5 * sx + tx, 65 + ty, 106.5 + 39.5 * sx + tx, 65 + 18 * sy + ty];
   },
   name(fx) {
     const at = drawnShift(fx.name), width = 50;
@@ -612,6 +614,103 @@ test('window edition: extremes set together, the widest bar included, still keep
   }
 });
 
+// Every slider anywhere in its range, together: each part a setting can move or grow is whole inside the drawn window.
+const turnedRect = ([x0, y0, x1, y1], degrees) => {
+  const a = (degrees || 0) * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), hw = (x1 - x0) / 2, hh = (y1 - y0) / 2;
+  const x = (x0 + x1) / 2, y = (y0 + y1) / 2, w = hw * c + hh * s, h = hw * s + hh * c;
+  return [x - w, y - h, x + w, y + h];
+};
+const RANDOM_ROWS = ['barWidth', 'barHeight', 'barOutlineThickness', 'nameSize', 'nameTilt', 'hpTextSize', 'hpTextTilt', 'rejuvSize', 'rejuvTilt',
+  'killBountySize', 'killBountyTilt', 'ultSize', 'staminaWidth', 'staminaHeight', 'staminaShape', 'accessoryAnchorEnabled', 'ultimateTimerEnabled',
+  'barStyle', 'barOutlineEnabled', 'nameAlign', 'hpTextAlign'];
+test('PROP window: any combination of settings keeps every part whole, drawn and inside the quad', () => {
+  const net = network(), menu = mountMenu(net, { transformScript: WINDOW }), config = latestPublishedConfig(menu.harness);
+  const controls = menu.harness.$.HPColorsV3Settings.controls.filter(control => control.side !== 'ally');
+  const fx = bar({ net, prepare: (parts, h) => engineStamina(parts, h) });
+  fx.stamina = fx.stage.FindChild('StaminaContainer');
+  let revision = config.revision + 1000;
+  seeded(300, rng => {
+    const settings = structuredClone(config.settings), side = settings.side.enemy, shared = settings.shared;
+    for (const control of controls) {
+      if (!OFFSETS.includes(control.key) && !RANDOM_ROWS.includes(control.key)) continue;
+      const values = control.side === 'shared' ? shared : side;
+      if (control.type === 'boolean') values[control.key] = rng.chance(0.5);
+      else if (control.type === 'enum') values[control.key] = rng.pick(control.options).value;
+      else {
+        const [low, high] = control.bounds, steps = Math.round((high - low) / control.step);
+        values[control.key] = Math.round((low + (rng.chance(0.3) ? rng.pick([0, steps]) : rng.int(steps + 1)) * control.step) * 100) / 100;
+      }
+    }
+    Object.assign(shared, { killBountyEnabled: true, pickupTimersEnabled: true });
+    Object.assign(side, { barVisible: true, nameVisible: true, hpTextVisible: true, hpTextFormat: 'number', levelsVisible: true, staminaColorEnabled: true,
+      pulseEnabled: false });
+    // Any name up to the widest the game lays out, and any number up to five digits of its font.
+    const nameWidth = 20 + rng.int(151), rowWidth = (1 + rng.int(3)) * side.hpTextSize;
+    fx.measure(fx.name, nameWidth, Math.max(20, side.nameSize * 1.4));
+    fx.measure(fx.row, rowWidth, 1.3 * side.hpTextSize);
+    net.broadcast(JSON.stringify({ ...config, revision: ++revision, settings }));
+    fx.advance(160);
+    // Applied at once; the next advance would let the world timers take the sample bounty away again.
+    fx.api.setTimerFacts({ pickupAllowed: true, ultimateAngle: null, bounty: 1250 });
+    const window = visible(fx), by = window.marker ? [window.marker.x - window.x0, window.marker.y - window.y0] : [0, 0];
+    const edge = side.barOutlineEnabled ? side.barOutlineThickness : 0, sx = side.barWidth / 79, sy = side.barHeight / 18;
+    const [bx0, by0, bx1, by1] = BOXES.bar(fx);
+    const nameAt = drawnShift(fx.name), nameWeight = { right: 1, center: 0.5, left: 0 }[fx.name.style.horizontalAlign] ?? 0.5;
+    const nameHeight = Math.max(20, side.nameSize * 1.4);
+    const nameLeft = nameAt ? nameAt[0] + nameWeight * 200 - nameWeight * nameWidth : 100 - nameWidth / 2, nameTop = 45 + (nameAt ? nameAt[1] : 0);
+    const rowAt = drawnShift(fx.row), q = { right: 1, center: 0.5, left: 0 }[fx.row.style.horizontalAlign];
+    const rowLeft = rowAt[0] + q * 200 - q * rowWidth;
+    const rejuv = shift([147, 68, 147, 68], moved(fx.root.FindChildTraverse('RejuvenatorActive').GetParent())), half = shared.rejuvSize / 2;
+    const pill = shared.killBountySize / 17, bounty = moved(fx.stage.FindChild('HPColorsV3BountyAnchor'));
+    const grow = shared.ultimateTimerEnabled ? shared.ultSize / 20 : 1;
+    const [ux0, uy0, ux1, uy1] = PARTS.ult(fx), ux = (ux0 + ux1) / 2, uy = uy0 + 30;
+    const arrow = side.staminaShape === 'arrow', pipWidth = arrow ? 8 * side.staminaWidth / 11 : side.staminaWidth;
+    const pipHeight = arrow ? 12 * side.staminaHeight / 4.48 : side.staminaHeight, pips = 4 * (pipWidth + 2);
+    const boxes = {
+      bar: [bx0 - edge * sx, by0 - edge * sy, bx1 + edge * sx, by1 + edge * sy],
+      name: turnedRect([nameLeft, nameTop, nameLeft + nameWidth, nameTop + nameHeight], shared.nameTilt),
+      hpText: turnedRect([rowLeft, rowAt[1], rowLeft + rowWidth, rowAt[1] + 1.3 * side.hpTextSize], side.hpTextTilt),
+      level: PARTS.level(fx), ult: [ux - 16 * grow, uy - 7.5 - 22.5 * grow, ux + 16 * grow, uy - 7.5 + 22.5 * grow],
+      stamina: shift([100 - pips, 30, 100 + pips, 67 + Math.max(0, pipHeight - 12)], moved(fx.stamina)),
+      status: PARTS.status(fx), critical: PARTS.critical(fx), assassinate: PARTS.assassinate(fx), unkillable: PARTS.unkillable(fx),
+      rejuv: turnedRect([rejuv[0] - half, rejuv[1] - half, rejuv[2] + half, rejuv[3] + half], shared.rejuvTilt),
+      bounty: turnedRect([100 + bounty[0] - 40 * pill, bounty[1], 100 + bounty[0] + 40 * pill, bounty[1] + 24 * pill], shared.killBountyTilt),
+    };
+    for (const [name, [x0, y0, x1, y1]] of Object.entries(boxes)) {
+      const where = `${name} ${JSON.stringify([x0, y0, x1, y1].map(Math.round))} of ${JSON.stringify(window)}`;
+      assert.ok(x0 >= window.x0 - 1 && y0 >= window.y0 - 1 && x1 <= window.x1 + 1 && y1 <= window.y1 + 1, where + ': outside the window');
+      assert.ok(x0 + by[0] >= QUAD.x0 - 1 && y0 + by[1] >= QUAD.y0 - 1 && x1 + by[0] <= QUAD.x1 + 1 && y1 + by[1] <= QUAD.y1 + 1,
+        where + ' moved by ' + by + ': outside the quad');
+    }
+  });
+});
+
+// The window is sized for a 70 px wide camp number; the game's is narrower (49 x 33 at full scale, live 2026-12-25).
+test('PROP window: a turned camp number narrower than the window assumed stays whole and inside the quad', () => {
+  const net = network(), config = latestPublishedConfig(mountMenu(net, { transformScript: WINDOW }).harness);
+  const api = bar({ net }).api;
+  seeded(400, rng => {
+    const settings = structuredClone(config.settings), shared = settings.shared, between = (low, high) => low + rng.int(high - low + 1);
+    Object.assign(shared, { neutralEnabled: true, neutralHpPositionEnabled: true, neutralHpOffsetX: between(-200, 200),
+      neutralHpOffsetY: between(-210, 210), neutralHpTilt: between(-360, 360), neutralPositionX: between(-200, 200), neutralPositionY: between(-210, 210) });
+    const k = rng.pick([0.8, 1]), vw = 49 * k, vh = 33 * k, unit = { k, j: k, x: 100 - 50 * k, y: 65, w: 100 * k, h: 40 * k, vw, vh };
+    const box = { x: 0, y: 0, width: 100, height: 40 }, none = { width: 0, height: 0 };
+    const geometry = { canvas: { width: 200, height: 210 }, status: box, info: box, stack: box, primary: box, inner: box, name: none, unit };
+    const plan = api.plan({ eligible: true, kind: 'npc', side: 'neutral', geometry, row: none, flags: {}, fraction: 0.5, fillCoverage: 0.5,
+      laid: true, level: 0, stamina: [], pickups: [] }, settings, null);
+    const window = plan.window || { x: 0, y: 0, s: 1, marker: null };
+    const [, x, y, tilt] = /translate3d\((-?[\d.]+)px, (-?[\d.]+)px, 0px\) rotateZ\((-?[\d.]+)deg\)/.exec(plan.styles.value.transform).map(Number);
+    // The label sits 10 px inside the unit box's right edge; its offset is turned by the tilt, in the unit's scale.
+    const by = spin([x * k, y * k], tilt), cx = unit.x + unit.w - 10 * k - vw / 2 + by[0], cy = unit.y + k + vh / 2 + by[1];
+    const [x0, y0, x1, y1] = turnedRect([cx - vw / 2, cy - vh / 2, cx + vw / 2, cy + vh / 2], tilt);
+    const px = window.marker ? window.marker.x - window.x : 0, py = window.marker ? window.marker.y - window.y : 0;
+    const where = JSON.stringify([x0, y0, x1, y1].map(Math.round)) + ' of ' + JSON.stringify(window);
+    assert.ok(x0 >= window.x - 1 && y0 >= window.y - 1 && x1 <= window.x + 200 * window.s + 1 && y1 <= window.y + (window.marker ? 206 : 210) * window.s + 1,
+      where + ': outside the window');
+    assert.ok(x0 + px >= QUAD.x0 - 1 && y0 + py >= QUAD.y0 - 1 && x1 + px <= QUAD.x1 + 1 && y1 + py <= QUAD.y1 + 1, where + ': outside the quad');
+  });
+});
+
 test('window edition: combat content (status icons, barrier text, critical label, bounty) never changes s, x or y', () => {
   for (const classes of [['player', 'enemy'], ['player', 'friend']]) {
     for (const settings of [{}, { statusScaleFixation: 250, killBountyEnabled: true, 'enemy.barWidth': 316, 'ally.hpPositionY': -90 }]) {
@@ -901,10 +1000,10 @@ test('window edition: margins and marker come from one set of whole numbers insi
 
 // ====== RESTORE PATHS ======
 // Cleared with null: proven by releases shipped builds already make, or through their base property (margin, font,
-// animation, border). Anything else must be restored by writing a value (EXPLICIT_STOCK or the captured inline one).
+// animation, border, uiScale). Anything else must be restored by writing a value (EXPLICIT_STOCK or the captured inline one).
 const NULL_CLEARABLE = ['animationDuration', 'animationName', 'backgroundColor', 'border', 'brightness', 'clip', 'fontFamily', 'fontSize',
   'height', 'marginLeft', 'marginRight', 'marginTop', 'opacity', 'padding', 'preTransformScale2d', 'textShadow', 'transform',
-  'transformOrigin', 'visibility', 'washColor', 'width'];
+  'transformOrigin', 'uiScaleX', 'uiScaleY', 'visibility', 'washColor', 'width'];
 test('every style the renderer leases has a valid restore path', () => {
   const net = network();
   mountMenu(net, { transformScript: WINDOW });
@@ -978,7 +1077,7 @@ for (const [name, { classes, kind, gate }] of Object.entries(RELEASE_UNITS)) {
       assert.equal(reused.root.style.uiScale || '100%', '100%', note + ': hero scale');
       assert.equal(decode(reused), null, note + ': hero marker');
       assert.deepEqual([px(reused.stage.style.marginLeft), px(reused.stage.style.marginTop)], [0, 0], note + ': hero stage');
-      assert.ok(reused.stack.style.transform, note + ': the hero is painted');
+      assert.ok(reused.primary.style.transform, note + ': the hero is painted');
       reused.h.root.classes = classes; settle(reused);
       assert.equal(overlayState(reused), before, note + ': and back');
       repaints(reused, kind, note + ': and back');
@@ -1000,6 +1099,24 @@ test('a restore that throws still leaves no overlay shifted or scaled', () => {
       assert.deepEqual([px(fx.stage.style.marginLeft), px(fx.stage.style.marginTop)], [0, 0], note);
       assert.notEqual(fx.marker.style.visibility, 'visible', note);
     }
+  }
+});
+
+// The engine drops a child that lies wholly outside its parent's box, noclip or not (ENGINE.md): one stock-sized frame
+// above the bar and a far bar is gone while its badges stay (seen live 2026-12-26, every bar style).
+test('window edition: every frame around a hero bar spans the quad, so a bar at its far offsets is drawn', () => {
+  for (const barStyle of ['none', 'original', 'old']) for (const [x, y] of [[-200, -210], [200, 210]]) {
+    const fx = bar({ settings: { barStyle, 'enemy.barWidth': 200, 'enemy.barOffsetX': x, 'enemy.barOffsetY': y } });
+    settle(fx);
+    const seen = [];
+    for (let frame = fx.primary.GetParent(); frame && frame !== fx.root; frame = frame.GetParent()) {
+      seen.push(frame.id);
+      assert.deepEqual(['width', 'height', 'horizontalAlign', 'verticalAlign'].map(key => computed(frame, key)), ['800px', '630px', 'left', 'top'],
+        barStyle + ' ' + x + ' ' + y + ' ' + frame.id);
+    }
+    assert.ok(seen.includes('UnitHealthbarsContainer') && seen.includes('HPColorsV3MotionFrame'), seen.join());
+    // Side padding would push every bar wider than the padded box to the right (seen live 2026-12-26).
+    assert.equal(computed(fx.stack, 'padding'), '210px 0px 210px 0px', 'the bars centre on the stock middle');
   }
 });
 
@@ -1133,6 +1250,20 @@ function preview(window) {
   return { menu, run, canvas, wrapper, onStage, look, set: (key, value) => { editMenu(menu, key, value); run(); } };
 }
 const ENDS = [[-200, 0], [200, 0], [0, -210], [0, 210], [-200, -210], [200, 210], [-80, -100], [0, -100]];
+
+test('window edition preview: every frame around the sample bar reaches past the stock canvas like the world bar\'s', () => {
+  for (const barStyle of ['none', 'old']) {
+    const view = preview(true);
+    for (const [key, value] of [['barStyle', barStyle], ['barWidth', 200], ['barOffsetX', 200], ['barOffsetY', 210]]) view.set(key, value);
+    const seen = [];
+    for (let frame = view.canvas.FindChildTraverse('HPColorsPreviewBar').GetParent(); frame && frame !== view.wrapper; frame = frame.GetParent()) {
+      seen.push(frame.id);
+      assert.ok(px(computed(frame, 'width')) >= 600 && computed(frame, 'height') === '630px', barStyle + ' ' + frame.id + ' ' + computed(frame, 'width'));
+    }
+    assert.ok(seen.includes('HPColorsPreviewBars'), seen.join());
+    assert.equal(computed(view.canvas.FindChildTraverse('HPColorsPreviewBars'), 'padding'), '210px 0px 210px 0px');
+  }
+});
 
 test('window edition preview: every whole-HP position end keeps the sample in the stage', () => {
   const view = preview(true), stock = view.look();

@@ -327,7 +327,7 @@ async function buildProjectSteps(name, opts, deps, root, config, mark, state) {
   await buildVpk(deps, { source: s.stageSource, vpk: s.vpk, logs: s.stage, outputs: config.assets, forbidden: config.forbidden, raw, label: config.label, tools, mark });
 
   if (hooks.checkPacked) hooks.checkPacked({ deps, config, viewer, s });
-  deps.log(config.complete(opts.canvasWindow ? mode + ' window edition (DX11 only: no HP bars under -vulkan)' : mode, s.vpk));
+  deps.log(config.complete(opts.canvasWindow ? mode + ' window edition (DX11 and Vulkan)' : mode, s.vpk));
   deps.log(config.deployMessage);
   return s.vpk;
 }

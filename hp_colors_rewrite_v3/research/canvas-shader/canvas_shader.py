@@ -1,4 +1,5 @@
-"""The private copy of pbr.vfx for the HP overlay's world panel (DX11), and the export of vendor/canvas-shader/.
+"""The private copy of pbr.vfx for the HP overlay's world panel (DX11; canvas_vulkan.py is the Vulkan half), and the
+export of vendor/canvas-shader/.
 
 The vertex shader grows the flat 200:210 quad; the pixel shader draws the canvas through a window it reads from marker
 blocks in the canvas. Nothing is written under the game folder; the stock files are read from its VPKs.
@@ -38,13 +39,18 @@ STAGES = {"vs": "shaders/vfx/pbr_pc_50_vs.vcs", "ps": "shaders/vfx/pbr_pc_50_ps.
 FEATURES = "shaders/vfx/pbr_pc_50_features.vcs"
 MATERIAL = "dev/panorama_world_panel_default.vmat_c"
 OUR_FEATURES = ("S_UNLIT", "S_TRANSLUCENT")          # the static combos F_UNLIT + F_TRANSLUCENT turn on
-CANVAS = (200.0, 210.0)
-MARK_X0, MARK_Y = 89.0, 209.0                        # left edge of block 0, centre line of the blocks (css)
-HIDE_FROM = 206.0                                    # canvas rows from here down are not shown while a marker is valid
+with open(os.path.join(HERE, "..", "..", "settings", "window.json"), encoding="utf-8") as _f:
+    WINDOW = json.load(_f)                           # the window contract, shared with the renderer and stylesheets
+CANVAS = tuple(map(float, WINDOW["canvas"]))
+MARK_X0, MARK_Y = float(WINDOW["marker"]["left"]), float(WINDOW["marker"]["line"])                        # left edge of block 0, centre line of the blocks (css)
+SCALE_STEPS, HIDDEN_CODE = float(WINDOW["scaleSteps"]), float(WINDOW["hiddenCode"])  # s = 1 + n / steps
+HIDE_FROM = float(WINDOW["usableHeight"])                                    # canvas rows from here down are not shown while a marker is valid
 # Quad growth (across, down) for logical -300..500 x -210..420. Exactly 4 x 3 would fall short: the game insets the
 # quad's uv by one texel, so the stock quad spans only 0.5..199.5 x 0.5..209.5 css and needs at least
 # 400 / 99.5 = 4.0201 across and 315 / 104.5 = 3.0144 down.
 QUAD = (4.03, 3.02)
+assert QUAD[0] * (CANVAS[0] / 2 - 0.5) >= max(CANVAS[0] / 2 - WINDOW["quad"]["left"], WINDOW["quad"]["right"] - CANVAS[0] / 2)
+assert QUAD[1] * (CANVAS[1] / 2 - 0.5) >= max(CANVAS[1] / 2 - WINDOW["quad"]["top"], WINDOW["quad"]["bottom"] - CANVAS[1] / 2)
 MAX_TEXELS = 2.0        # the sharp filter runs while a screen pixel spans at most this many canvas texels per axis
 NAME = "hpv3_canvas"
 VENDOR = os.path.join(HERE, "..", "..", "vendor", "canvas-shader")
@@ -642,8 +648,8 @@ def _ps_window(n, tex, hide_from, early=True, margin=2.0, max_texels=MAX_TEXELS)
     p += op(AND, dst(3, "xy"), src(3, "xyxx"), imm(-512.0, -512.0, 0.0, 0.0))    # bit 9 of X and of Y
     p += op(ADD, dst(num, "y"), src(num, "y"), src(3, "x"))
     p += op(MOV, dst(num, "w"), src(3, "y"))
-    p += op(ADD, dst(2, "z"), src(num, "x"), imm(16.0))
-    p += op(DIV, dst(2, "z"), imm(16.0), src(2, "z"))                        # r2.z = 1 / s, exactly 1 for n = 0
+    p += op(ADD, dst(2, "z"), src(num, "x"), imm(SCALE_STEPS))
+    p += op(DIV, dst(2, "z"), imm(SCALE_STEPS), src(2, "z"))                        # r2.z = 1 / s, exactly 1 for n = 0
     p += op(MUL, dst(0, "z"), src(num, "y"), imm(1 / CANVAS[0]))
     p += op(ADD, dst(0, "z"), vin(1, "x"), neg(src(0, "z")))
     p += op(MUL, dst(uv, "x"), src(0, "z"), src(2, "z"))                     # window u
@@ -695,7 +701,7 @@ def _ps_window(n, tex, hide_from, early=True, margin=2.0, max_texels=MAX_TEXELS)
     p += op(GE, dst(4, "w"), src(uv, "y"), src(2, "y"))                      # the lower edge itself is not drawn
     p += op(OR, dst(4, "xy"), src(4, "xyxx"), src(4, "zwzz"))
     p += op(OR, dst(4, "x"), src(4, "x"), src(4, "y"))                       # r4.x = outside the window
-    p += op(EQ, dst(3, "w"), src(num, "x"), imm(31.0))                       # n = 31: nothing
+    p += op(EQ, dst(3, "w"), src(num, "x"), imm(HIDDEN_CODE))                       # n = 31: nothing
     p += op(OR, dst(3, "z"), src(3, "z"), src(3, "w"))
     p += op(OR, dst(4, "x"), src(4, "x"), src(3, "w"))
     p += op(MOVC, dst(3, "z"), src(0, "w"), src(3, "z"), src(0, "y"))
@@ -928,19 +934,22 @@ def build(k=QUAD, name=NAME, shrink=True, hide_from=HIDE_FROM, files=None, repor
 
 
 def export(outdir=VENDOR):
-    """Writes the window build (shrunk) and manifest.json: sha256 of every file and of the stock inputs."""
-    files = stock()
-    out = build(files=files)
+    """Writes the window build (shrunk, DX11 and Vulkan) and manifest.json: sha256 of every file and of the stock inputs."""
+    import canvas_vulkan
+    files, vulkan = stock(), canvas_vulkan.stock_vulkan()
+    out = {**build(files=files), **canvas_vulkan.build_vulkan(files=vulkan)}
+    source = {**STOCK_VPK, **{p: canvas_vulkan.VPK for p in vulkan}}
+    files = {**files, **vulkan}
     sha = lambda d: hashlib.sha256(d).hexdigest()
     with open(GAME + "citadel/steam.inf", encoding="utf-8-sig") as f:
         client = next(int(line.split("=")[1]) for line in f if line.startswith("ClientVersion="))
     manifest = {
         "regenerate": COMMAND,
         "clientVersion": client,
-        "build": {"shader": NAME, "markerBlocks": 11, "quadGrowth": list(QUAD), "sharpFilterMaxTexels": MAX_TEXELS,
-                  "shrink": True, "platform": "DX11 pc_50"},
+        "build": {"shader": NAME, "window": WINDOW, "quadGrowth": list(QUAD), "sharpFilterMaxTexels": MAX_TEXELS,
+                  "shrink": True, "platform": "DX11 pc_50, Vulkan vulkan_50"},
         "files": [{"path": p, "size": len(d), "sha256": sha(d)} for p, d in sorted(out.items())],
-        "stock": [{"vpk": STOCK_VPK[p], "path": p, "size": len(d), "sha256": sha(d)} for p, d in sorted(files.items())],
+        "stock": [{"vpk": source[p], "path": p, "size": len(d), "sha256": sha(d)} for p, d in sorted(files.items())],
     }
     for path, data in out.items():
         target = os.path.join(outdir, *path.split("/"))

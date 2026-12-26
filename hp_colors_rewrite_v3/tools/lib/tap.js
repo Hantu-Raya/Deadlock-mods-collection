@@ -27,7 +27,8 @@ function parseYamlBlock(lines) {
     if (rest === '' || /^[|>][-+]?$/.test(rest.trim())) {
       const body = [];
       while (i + 1 < lines.length && (lines[i + 1] === '' || /^\s/.test(lines[i + 1]))) body.push(lines[++i]);
-      const indent = Math.min(...body.filter(line => line.trim()).map(line => /^\s*/.exec(line)[0].length), Infinity);
+      // reduce, not Math.min(...): a huge diff has more lines than a call takes arguments.
+      const indent = body.reduce((min, line) => line.trim() ? Math.min(min, /^\s*/.exec(line)[0].length) : min, Infinity);
       const text = body.map(line => line.slice(Number.isFinite(indent) ? indent : 0)).join('\n').replace(/\s+$/, '');
       out[key] = rest === '' && !text ? null : text;
     } else out[key] = yamlScalar(rest);
@@ -105,7 +106,14 @@ function describeFailure(test) {
 }
 
 const truncate = (text, max) => text.length > max ? text.slice(0, max - 1) + '…' : text;
-const oneLine = value => (typeof value === 'string' ? value : JSON.stringify(value)).replace(/\s+/g, ' ').trim();
+// The reporter omits a diff side that is undefined, and JSON.stringify gives nothing for undefined, functions and
+// symbols and throws on a BigInt or a cycle: a failure must be printed whatever it holds.
+const printable = value => {
+  if (typeof value === 'string') return value;
+  try { const json = JSON.stringify(value); if (json !== undefined) return json; } catch { /* BigInt or cycle */ }
+  return String(value);
+};
+const oneLine = value => printable(value).replace(/\s+/g, ' ').trim();
 
 function formatSummary(tap, { code = null, files = null, seconds = null, max = 160 } = {}) {
   const totals = tap.totals, out = [];
@@ -114,8 +122,8 @@ function formatSummary(tap, { code = null, files = null, seconds = null, max = 1
   for (const key of ['skipped', 'todo', 'cancelled']) if (count(key)) parts.push(key + ' ' + count(key));
   out.push(parts.join('  ') + (files != null ? '  (' + files + ' file' + (files === 1 ? '' : 's') + (seconds != null ? ', ' + seconds.toFixed(1) + ' s' : '') + ')' : ''));
   tap.failures.forEach((failure, index) => {
-    out.push('', (index + 1) + ') ' + failure.name + (failure.site ? '  [' + failure.site + ']' : ''));
-    const message = failure.message.split('\n').map(line => line.trim()).filter(Boolean);
+    out.push('', (index + 1) + ') ' + (failure.name || '(unnamed test)') + (failure.site ? '  [' + failure.site + ']' : ''));
+    const message = String(failure.message ?? '').split('\n').map(line => line.trim()).filter(Boolean);
     // Deep-equality diffs: the first line plus the changed (+/-) lines, not the unchanged context.
     const changed = message.filter(line => /^[+-] /.test(line) && !/^\+ actual - expected/.test(line));
     const head = (changed.length ? [message[0], ...changed.slice(0, 4)] : message.slice(0, 3)).map(line => truncate(line, max));

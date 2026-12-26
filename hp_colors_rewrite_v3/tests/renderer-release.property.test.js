@@ -13,7 +13,7 @@ const { net, config, controls, publish, stock, change } = publisher();
 // Inline values another script or the game may have set before the mod paints.
 const NATIVE = {
   status: { width: '125px', marginTop: '70px', animationName: 'none' }, info: { verticalAlign: 'center' },
-  stack: { transform: 'translate3d(2px, 3px, 0px)', preTransformScale2d: '1.1, 1.1' }, primary: { marginLeft: '7px', opacity: '0.72', backgroundColor: '#123456' },
+  stack: { transform: 'translate3d(2px, 3px, 0px)' }, primary: { transform: 'translate3d(1px, 2px, 0px)', uiScaleX: '110%', uiScaleY: '90%', marginLeft: '7px', opacity: '0.72', backgroundColor: '#123456' },
   fill: { washColor: '#010203', animationDuration: '2.3s', animationName: 'nativeFill' }, healing: { washColor: '#112233' }, delta: { washColor: '#223344' },
   shield: { backgroundColor: '#334455' }, armor: { backgroundColor: '#445566' }, lines: { opacity: '0.6' },
   value: { washColor: '#556677', fontFamily: 'VALVEPulp', fontSize: '19px', textShadow: '1px 2px 3px 4 #ABCDEF', padding: '2px', marginLeft: '8px',
@@ -113,7 +113,7 @@ test('PROP release: mod off after any history leaves the stock bar', () => {
       fx.h.root.classes = [...classes]; stock.h.root.classes = [...classes];
       for (const [part, key] of [['name', 'transform'], ['name', 'visibility'], ['name', 'horizontalAlign'], ['value', 'visibility'], ['value', 'opacity'],
         ['fill', 'washColor'], ['fill', 'animationName'], ['delta', 'washColor'], ['shield', 'backgroundColor'], ['name', 'fontSize'], ['primary', 'marginLeft'],
-        ['primary', 'opacity'], ['status', 'animationName'], ['stack', 'animationName'], ['stack', 'preTransformScale2d']]) {
+        ['primary', 'opacity'], ['status', 'animationName'], ['stack', 'animationName'], ['stack', 'preTransformScale2d'], ['primary', 'transform']]) {
         if ((native[part] || {})[key] !== undefined || part === 'primary' && empty || part === 'name' && key === 'horizontalAlign') continue;
         assert.equal(computed(fx[part], key), computed(stock[part], key), `${part} ${key} follows the game for ${classes.join(' ')} ${note()}`);
       }

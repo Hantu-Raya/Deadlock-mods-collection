@@ -705,6 +705,24 @@ test('a default-valued row that has a rule shows its reset control and the reset
   assert.deepEqual(f.api().getRules()[cell], f.rule);
 });
 
+test('every dialog of the layout has its entry in the menu\'s dialog registry, with real buttons and openers', () => {
+  // Source text is read from the authored lane (a build runs this suite against minified staged scripts).
+  const source = fs.readFileSync(path.resolve(__dirname, '../panorama/scripts/hp_colors_v3_menu.js'), 'utf8');
+  const root = loadLayout('hud_escape_menu.xml').harness.contextPanel, dialogs = root.FindChildrenWithClassTraverse('HPC3Dialog').map(panel => panel.id);
+  const registry = source.slice(source.indexOf('var DIALOGS = ['), source.indexOf('];', source.indexOf('var DIALOGS = [')) + 2);
+  const DISMISS = prefix => [prefix + 'CloseButton', prefix + 'EscClose', prefix + 'Backdrop'];
+  const entries = new Function('DISMISS', 'closePicker', 'closeCondition', registry + ' return DIALOGS;')(DISMISS, () => {}, () => {});
+  assert.ok(dialogs.length >= 9, dialogs.join());
+  assert.deepEqual(entries.map(entry => entry.panel).sort(), [...dialogs].sort());
+  const ids = new Set([...entries.map(entry => entry.id), 'gesture']);
+  for (const entry of entries) {
+    for (const button of entry.buttons) assert.ok(root.FindChildTraverse(button), entry.id + ' button ' + button);
+    if (entry.focus) assert.ok(root.FindChildTraverse(entry.focus), entry.id + ' opener ' + entry.focus);
+    for (const id of entry.closes || []) assert.ok(ids.has(id), entry.id + ' closes an unknown dialog ' + id);
+    assert.equal(!!entry.isOpen, !!entry.forget, entry.id + ' has a state and a way to drop it, or neither');
+  }
+});
+
 test('the menu\'s ABILITY_SLOTS and MAX_TIER equal the codec record ranges (slotRange[1], tierRange[1])', () => {
   const read = file => fs.readFileSync(path.join(sourceRoot, `panorama/scripts/hp_colors_v3_${file}.js`), 'utf8');
   // Source text is read from the authored lane (a build runs this suite against minified staged scripts).

@@ -64,7 +64,7 @@
   var selectedPresetId = DEFAULT_PRESET_ID, presetTiles = [], librarySignature = "", selectedName = "", tileSerial = 0;
   var heroPicker = "", heroTiles = [];
   var revealPresetId = "";
-  var sourcePresetId = "", sourceWasMapped = false, routedKey = "";
+  var routedKey = "";
   var routePending = false;
   var identity = { generation: 0, epoch: 0, job: null, phase: "", hero: "", candidate: "", samples: 0,
     root: null, hud: null, topBar: null, clock: null, card: null, label: null, discoverAt: 0 };
@@ -98,6 +98,8 @@
       stopIdentityWatch();
       previewOpen(false);
       setSupporterStripOpen(false);
+      // The next instance starts without any of their state, so it would never close these.
+      DIALOGS.forEach(function (entry) { if (entry.forget) leaveDialog(entry.panel, "", false); });
       stopUpdateCheck(); resetEscapeWatch();
       endNewsFlash(); newsNav++;
       if (pending) $.CancelScheduled(pending);
@@ -111,8 +113,7 @@
         try { $.UnregisterForUnhandledEvent("ClientUI_FireOutput", handlerId); } catch (error) { /* Context already gone. */ }
         handlerId = null;
       }
-      return config ? { settings: clone(config.settings), rules: clone(config.rules), sourcePresetId: sourcePresetId, sourceWasMapped: sourceWasMapped,
-        routedKey: routedKey, newsSession: Object.keys(newsSession) } : null;
+      return config ? { settings: clone(config.settings), rules: clone(config.rules), routedKey: routedKey, newsSession: Object.keys(newsSession) } : null;
     },
   };
 
@@ -181,6 +182,11 @@
   var booting = false;
   function panel(id) { var found = panels[id]; return booting ? found || null : valid(found) ? found : null; }
   function store() { var value = $.HPColorsV3Store; return value && typeof value === "object" ? value : null; }
+  // The applied preset is the store's; the menu keeps no copy.
+  function applied() {
+    var target = store();
+    return target && typeof target.getApplied === "function" ? target.getApplied() : { id: "", mapped: false };
+  }
   // The store when it is present, hydrated and (when named) has `method`; partial fake stores in tests rely on the guards.
   function storeReady(method) {
     var target = store();
@@ -225,7 +231,7 @@
   function previewApi() { return $.HPColorsV3Preview || null; }
   function previewAttach(root, initial) {
     var target = previewApi();
-    try { return !!target && typeof target.attach === "function" && target.attach(root, initial); } catch (error) { return false; }
+    try { return !!target && typeof target.attach === "function" && target.attach(root, initial, function (id) { return panels[id]; }); } catch (error) { return false; }
   }
   function previewOpen(open) {
     var target = previewApi();
@@ -252,8 +258,11 @@
     if (menuIsOpen()) previewOpen(true);
   }
 
-  function publish(force) {
-    if (!config || retired || !publicationResolved || !force && lastPublishedRevision === config.revision) return;
+  function publish() {
+    if (!config || retired) return;
+    // The preview is local: it follows edits while the save load still holds publication back.
+    if (!publicationResolved) { if (ready) previewSetSettings(false); return; }
+    if (lastPublishedRevision === config.revision) return;
     send();
     if (ready) previewSetSettings(false);
     hudPainter.show(effectiveSettings.shared);
@@ -261,7 +270,8 @@
   // The Escape-menu context has no GameUI global, so publishing is event-only. showBounds is added only while on, so the
   // default message is exactly the settings envelope.
   function send() {
-    var message = { magic: config.magic, epoch: config.epoch, revision: config.revision, settings: effectiveSettings };
+    var packed = contractRef.pack(effectiveSettings);
+    var message = { magic: config.magic, epoch: config.epoch, revision: config.revision, layout: packed.layout, changed: packed.changed };
     if (showBounds) message.showBounds = true;
     $.DispatchEvent("ClientUI_FireOutput", JSON.stringify(message));
     lastPublishedRevision = config.revision;
@@ -578,7 +588,7 @@
     syncAbilitySlots();
   }
   // Routing waits while a gesture, picker, condition editor or confirm dialog is open; closers call resumeHeroRoute().
-  function heroRouteBlocked() { return !!(gesture || picker || conditionDraft || resetPage !== null || deletePreset || bundleReplacement); }
+  function heroRouteBlocked() { return !!gesture || DIALOGS.some(function (entry) { return entry.holdsRoute && dialogOpen(entry); }); }
   function applyHeroRoute(watch, epoch) {
     if (retired || watch !== identity.generation || epoch !== identity.epoch || !publicationResolved) return;
     if (heroRouteBlocked()) { routePending = true; return; }
@@ -590,15 +600,18 @@
     var route = typeof target.getRoute === "function" ? target.getRoute() : presetBundle(), map = route.heroPresets || {};
     var mapped = identity.phase === "active" && Object.prototype.hasOwnProperty.call(map, identity.hero);
     var id = mapped ? map[identity.hero] : route.heroDefault || null;
-    if (id === null && sourceWasMapped) id = DEFAULT_PRESET_ID;
+    var now = applied();
+    if (id === null && now.mapped) id = DEFAULT_PRESET_ID;
     // A route fires once per hero, phase or route target, so a preset applied by hand (Default included) stays until one
     // of those changes.
     var key = identity.phase + "\u0001" + identity.hero + "\u0001" + (id || "");
     if (key === routedKey) return;
     // A store that refuses preset edits refuses every route: ask again next sample without copying the library.
     if (typeof target.canEditPresets === "function" && !target.canEditPresets()) return;
+    // Applying rewrites the fields, half-typed text included: the watch asks again until the focus leaves.
+    if (id !== null && id !== now.id && menuIsOpen() && textEntryFocused()) return;
     routedKey = key;
-    if (id === null || id === sourcePresetId) {
+    if (id === null || id === now.id) {
       // HPV3_DEBUG if (applyHeroRoute.skipped !== (id || "none")) $.Msg("[HPV3] route skipped " + (applyHeroRoute.skipped = id || "none"));
       return;
     }
@@ -794,7 +807,7 @@
   }
   function openCondition(row) {
     if (!rowActive(row)) return;
-    closeFor(CLOSES_ON_OPEN.condition);
+    closeBefore("condition");
     var cell = cellFor(row), rule = config.rules[cell];
     conditionDraft = { row: row, cell: cell, valid: true, rule: rule ? clone(rule) :
       { slot: 1, minTier: 1, value: valuesFor(config.settings, row)[row.key] } };
@@ -869,7 +882,6 @@
     });
     on("HPColorsConditionApplyButton", "onactivate", function () { applyCondition(false); });
     on("HPColorsConditionRemoveButton", "onactivate", function () { applyCondition(true); });
-    on("HPColorsConditionCancelButton", "onactivate", closeCondition);
   }
 
   // ---- Model -> controls. Per control type: editor = condition editor suffix, field = entry a rejected value shakes ----
@@ -1105,12 +1117,13 @@
   function syncUndo() { if (panel("HPColorsUndoButton")) panel("HPColorsUndoButton").enabled = history.length > 0; }
   // The bundle fields an Undo step carries besides the settings (hero routing).
   var BUNDLE_UNDO_KEYS = ["heroPresets", "heroDefault"];
-  function historySnapshot() {
-    var bundle = presetBundle(), metadata = {};
+  // `was`: the applied preset the step returns to, when the store has moved on already.
+  function historySnapshot(was) {
+    var bundle = presetBundle(), metadata = {}, source = was || applied();
     BUNDLE_UNDO_KEYS.forEach(function (key) {
       if (Object.prototype.hasOwnProperty.call(bundle, key)) metadata[key] = clone(bundle[key]);
     });
-    return JSON.stringify({ settings: config.settings, rules: config.rules, metadata: metadata, sourcePresetId: sourcePresetId, sourceWasMapped: sourceWasMapped });
+    return JSON.stringify({ settings: config.settings, rules: config.rules, metadata: metadata, sourcePresetId: source.id, sourceWasMapped: source.mapped });
   }
   function restoreHistory(raw) {
     var state = JSON.parse(raw), bundle = presetBundle(), target = store(), changed = false;
@@ -1138,7 +1151,6 @@
       try { if (!target.replaceBundle(bundle)) return false; }
       catch (error) { presetStatus(String(error.message || error), true); return false; }
     }
-    sourcePresetId = state.sourcePresetId; sourceWasMapped = state.sourceWasMapped;
     return applySettings(state.settings, state.rules || {});
   }
   function record(before) {
@@ -1175,7 +1187,6 @@
   function hydrateSettings(settings) {
     if (retired || !contractRef || !contractRef.validate(settings)) return false;
     var bundle = presetBundle();
-    sourcePresetId = bundle.sourcePresetId || ""; sourceWasMapped = bundle.sourceWasMapped === true;
     abandonGesture();
     var row = picker && picker.row;
     picker = null; // Do not commit a draft or restore its pre-load opening value.
@@ -1209,7 +1220,7 @@
     return true;
   }
   function undo() {
-    closeFor(CLOSES_ON_OPEN.editor);
+    closeFor(EDITOR_CLOSES);
     if (!history.length) return;
     if (!restoreHistory(history[history.length - 1])) return;
     history.pop();
@@ -1252,17 +1263,14 @@
     publish();
     return true;
   }
-  function applyPresetSettings(settings, id, automatic, mapped, rules) {
-    var before = null;
-    if (!automatic) {
-      closePicker(false); endGesture();
-      before = historySnapshot();
-    }
+  function finishEdits() { closeFor(["picker", "gesture"]); }
+  // The store calls this after it took the preset; `was` is what was applied before.
+  function applyPresetSettings(settings, rules, automatic, was) {
+    var before = null, now = applied();
+    if (!automatic) before = historySnapshot(was);
     if (JSON.stringify(settings) === JSON.stringify(config.settings) && JSON.stringify(rules || {}) === JSON.stringify(config.rules) &&
-        sourcePresetId === (id || DEFAULT_PRESET_ID) && sourceWasMapped === (mapped === true)) return;
+        was.id === now.id && was.mapped === now.mapped) return;
     if (!applySettings(settings, rules || {})) return;
-    sourcePresetId = id || DEFAULT_PRESET_ID;
-    sourceWasMapped = mapped === true;
     if (!automatic) { record(before); notifyStore(); }
     if (ready && panel("HPColorsPresetList")) syncPresetSelection(presetBundle());
   }
@@ -1298,7 +1306,7 @@
     on(row.rowId, "onmouseover", function () { $.DispatchEvent("UIShowTextTooltip", panel(row.rowId), rowHelp(row)); });
     on(row.rowId, "onmouseout", function () { $.DispatchEvent("UIHideTextTooltip", panel(row.rowId)); });
     on(row.resetId, "onactivate", function () {
-      closeFor(CLOSES_ON_OPEN.editor);
+      closeFor(EDITOR_CLOSES);
       var cell = cellFor(row), value = controlType(row).resetValue(row);
       // A row with a condition rule resets value and rule together as one undo step; a greyed row's controls are put back.
       if (!config || !config.rules[cell] || !rowActive(row)) { commit(row, value); return; }
@@ -1307,7 +1315,12 @@
       delete rules[cell];
       editSettings(next, rules);
     });
-    on(row.resetId, "onmouseover", function () { $.DispatchEvent("UIShowTextTooltip", panel(row.resetId), "Reset " + row.name + " to default"); });
+    on(row.resetId, "onmouseover", function () {
+      // The other threshold can hold a reset off the default: name what it will give.
+      var value = controlType(row).resetValue(row);
+      $.DispatchEvent("UIShowTextTooltip", panel(row.resetId), "Reset " + row.name + " to " +
+        (value === row.default ? "default" : value + ", as close to " + row.default + " as the other threshold allows"));
+    });
     on(row.resetId, "onmouseout", function () { $.DispatchEvent("UIHideTextTooltip", panel(row.resetId)); });
     on(row.conditionId, "onactivate", function () { if (!retired) openCondition(row); });
     on(row.conditionId, "onmouseover", function () { $.DispatchEvent("UIShowTextTooltip", panel(row.conditionId), "Ability condition · " + row.name); });
@@ -1330,6 +1343,8 @@
     var root = host(), searching = root.BHasClass("Searching"), side = shownSide;
     contractRef.menu.folds.forEach(function (fold) {
       var count = fold.rows.filter(function (row) {
+        var written = searching && shownRow[row.id];
+        if (written && typeof written["SearchMiss"] === "boolean") return !written["SearchMiss"];
         var target = panel(row.id);
         return target && (searching ? !target.BHasClass("SearchMiss") : row.side === "shared" || fold.singleSide || row.side === side);
       }).length;
@@ -1340,7 +1355,7 @@
   function selectSide(side) {
     var root = host();
     if (!root || retired) return;
-    closeFor(CLOSES_ON_OPEN.editor);
+    closeFor(EDITOR_CLOSES);
     root.SetHasClass("HPC3SideAlly", side === "ally");
     shownSide = side === "ally" ? "ally" : "enemy";
     contractRef.menu.groups.forEach(function (group) {
@@ -1355,7 +1370,7 @@
   function showPage(index) {
     var pages = contractRef.menu.pages;
     pageIndex = index;
-    closeFor(CLOSES_ON_OPEN.page);
+    closeFor(PAGE_CLOSES);
     for (var i = 0; i < pages.length; i++) {
       rowClass(pages[i].id, "Active", i === index);
       rowClass(pages[i].navId, "Selected", i === index);
@@ -1395,7 +1410,7 @@
     });
   }
   function resetGroup(group) {
-    closeFor(CLOSES_ON_OPEN.editor);
+    closeFor(EDITOR_CLOSES);
     var next = clone(config.settings), rules = clone(config.rules);
     resetRows(next, rules, group.page, group.name);
     editSettings(next, rules);
@@ -1421,12 +1436,12 @@
         return searchWords[i].some(function (word) { return word.indexOf(term) === 0; });
       });
       if (hit) { matched[index[i].id] = true; count++; }
-      if (panel(index[i].id)) panel(index[i].id).SetHasClass("SearchMiss", searching && !hit);
+      rowClass(index[i].id, "SearchMiss", searching && !hit);
     }
     var containers = contractRef.menu.containers;
     for (var j = 0; j < containers.length; j++) {
       var any = containers[j].rows.some(function (id) { return matched[id] === true; });
-      if (panel(containers[j].id)) panel(containers[j].id).SetHasClass("SearchMiss", searching && !any);
+      rowClass(containers[j].id, "SearchMiss", searching && !any);
     }
     root.SetHasClass("Searching", searching);
     root.SetHasClass("NoResults", searching && count === 0);
@@ -1466,7 +1481,7 @@
     var root = host();
     if (!root) return;
     if (!open) {
-      closeFor(CLOSES_ON_OPEN.menuClose);
+      closeFor(MENU_CLOSES);
       clearHistory();
       clearSearch(); root.RemoveClass("SaveResetConfirming");
     }
@@ -1577,53 +1592,70 @@
     newsFlashJob = $.Schedule(NEWS_FLASH_SEC, function newsFlashEnd() { newsFlashJob = null; if (token === generation && !retired) endNewsFlash(); });
   }
 
-  // Credits and Feedback are informational only; closing either returns focus to the button that opened it.
-  var INFO_DIALOGS = [["HPColorsCreditsDialog", "HPColorsPreviewCreditsButton"], ["HPColorsFeedbackDialog", "HPColorsPreviewFeedbackButton"]];
-  function closeInfo() {
-    for (var i = 0; i < INFO_DIALOGS.length; i++) {
-      var dialog = panel(INFO_DIALOGS[i][0]);
-      if (dialog && dialog.BHasClass("Open")) leaveDialog(INFO_DIALOGS[i][0], INFO_DIALOGS[i][1], true);
-    }
-  }
-  function infoOpen() {
-    for (var i = 0; i < INFO_DIALOGS.length; i++) {
-      var dialog = panel(INFO_DIALOGS[i][0]);
-      if (dialog && dialog.BHasClass("Open")) return true;
-    }
-    return false;
-  }
-
-  // ---- Dialogs: one leave helper, one ESC-priority registry, one close-on-open table ----
+  // ---- Dialogs: one entry each, with everything about it ----
   // Closing drops "Open" and, only if it was open, refocuses the opener.
   function leaveDialog(dialogId, focusId, wasOpen) {
     var dialog = panel(dialogId);
     if (dialog) dialog.RemoveClass("Open");
     if (wasOpen && panel(focusId)) panel(focusId).SetFocus();
   }
-  // Escape closes the first open entry. `quiet` entries never count as busy or block; `late` ones are checked last via
-  // infoOpen().
+  // In Escape order: it closes the first open one.
+  //   isOpen, forget   the dialog's state and how to drop it; without them its panel's "Open" class is the state
+  //   focus            the opener that gets the focus back
+  //   closes           what opening it closes first; the order is observable (the last focus target wins)
+  //   holdsRoute       a hero change waits while it is open
+  //   quiet            never counts as busy
+  //   close, escape    a dialog that has more to do when it closes, or when Escape or its Cancel leaves it
+  //   buttons          what leaves it like Escape does
   var DIALOGS = [
-    { id: "update", quiet: true, close: closeUpdate,
-      isOpen: function () { var dialog = panel("HPColorsUpdateDialog"); return !!dialog && dialog.BHasClass("Open"); } },
-    { id: "info", late: true, isOpen: infoOpen, close: closeInfo },
-    { id: "picker", isOpen: function () { return !!picker; }, close: function () { closePicker(true); } },
-    { id: "condition", isOpen: function () { return !!conditionDraft; }, close: closeCondition },
-    { id: "hero", isOpen: function () { return !!heroPicker; }, close: closeHeroPicker },
-    { id: "reset", isOpen: function () { return resetPage !== null; }, close: cancelReset },
-    { id: "delete", isOpen: function () { return !!deletePreset; }, close: cancelDelete },
-    { id: "bundle", isOpen: function () { return !!bundleReplacement; }, close: cancelBundleReplacement },
+    { id: "update", panel: "HPColorsUpdateDialog", quiet: true, buttons: DISMISS("HPColorsUpdate") },
+    { id: "credits", panel: "HPColorsCreditsDialog", focus: "HPColorsPreviewCreditsButton", buttons: DISMISS("HPColorsCredits") },
+    { id: "feedback", panel: "HPColorsFeedbackDialog", focus: "HPColorsPreviewFeedbackButton", buttons: DISMISS("HPColorsFeedback") },
+    { id: "picker", panel: "HPColorsPickerDialog", closes: ["credits", "feedback", "picker"], holdsRoute: true,
+      isOpen: function () { return !!picker; }, forget: function () { picker = null; }, close: closePicker, escape: function () { closePicker(true); },
+      buttons: ["HPColorsPickerCancelButton", "HPColorsPickerEscClose"] },
+    { id: "condition", panel: "HPColorsConditionDialog", closes: ["credits", "feedback", "condition", "picker", "gesture"], holdsRoute: true,
+      isOpen: function () { return !!conditionDraft; }, forget: function () { conditionDraft = null; }, close: closeCondition,
+      buttons: ["HPColorsConditionCancelButton", "HPColorsConditionEscClose"] },
+    { id: "hero", panel: "HPColorsHeroDialog", focus: "HPColorsPresetSelectedHeroesButton", closes: ["credits", "feedback", "picker", "gesture"],
+      isOpen: function () { return !!heroPicker; }, forget: function () { heroPicker = ""; }, buttons: ["HPColorsHeroCloseButton", "HPColorsHeroEscClose"] },
+    { id: "reset", panel: "HPColorsResetPageDialog", focus: "HPColorsResetPageButton", closes: ["credits", "feedback", "picker", "gesture", "condition"], holdsRoute: true,
+      isOpen: function () { return resetPage !== null; }, forget: function () { resetPage = null; }, buttons: ["HPColorsResetPageCancelButton", "HPColorsResetPageEscClose"] },
+    { id: "delete", panel: "HPColorsPresetDeleteDialog", focus: "HPColorsPresetSelectedDeleteButton", closes: ["credits", "feedback"], holdsRoute: true,
+      isOpen: function () { return !!deletePreset; }, forget: function () { deletePreset = ""; }, buttons: ["HPColorsPresetDeleteCancelButton", "HPColorsPresetDeleteEscClose"] },
+    { id: "bundle", panel: "HPColorsBundleReplaceDialog", focus: "HPColorsBundleReplaceButton", closes: ["credits", "feedback", "bundle"], holdsRoute: true,
+      isOpen: function () { return !!bundleReplacement; }, forget: function () { bundleReplacement = null; },
+      buttons: ["HPColorsBundleReplaceCancelButton", "HPColorsBundleReplaceEscClose"] },
   ];
-  // What each opener (or page/menu change) closes first; order is observable (the last focus target wins).
-  var CLOSES_ON_OPEN = {
-    editor: [closePicker, closeCondition, endGesture],
-    page: [closePicker, closeCondition, endGesture, cancelReset, cancelDelete, cancelBundleReplacement, closeHeroPicker, closeInfo],
-    menuClose: [closePicker, endGesture, cancelReset, cancelDelete, closeCondition, cancelBundleReplacement, closeHeroPicker, closeInfo],
-    condition: [closeInfo, closeCondition, closePicker, endGesture],
-    reset: [closeInfo, closePicker, endGesture, closeCondition],
-    hero: [closeInfo, closePicker, endGesture],
-    picker: [closeInfo, closePicker],
-  };
-  function closeFor(steps) { for (var i = 0; i < steps.length; i++) steps[i](); }
+  // The same for what is not a dialog; "gesture" is a slider drag in progress.
+  var EDITOR_CLOSES = ["picker", "condition", "gesture"];
+  var PAGE_CLOSES = ["picker", "condition", "gesture", "reset", "delete", "bundle", "hero", "credits", "feedback"];
+  var MENU_CLOSES = ["picker", "gesture", "reset", "delete", "condition", "bundle", "hero", "credits", "feedback"];
+  function DISMISS(prefix) { return [prefix + "CloseButton", prefix + "EscClose", prefix + "Backdrop"]; }
+  function dialog(id) { return DIALOGS.filter(function (entry) { return entry.id === id; })[0]; }
+  function dialogOpen(entry) {
+    if (entry.isOpen) return entry.isOpen();
+    var target = panel(entry.panel);
+    return !!target && target.BHasClass("Open");
+  }
+  function closeDialog(id, escape) {
+    var entry = dialog(id);
+    if (escape && entry.escape) return entry.escape();
+    if (entry.close) return entry.close();
+    var wasOpen = dialogOpen(entry);
+    if (!wasOpen && !entry.isOpen) return;
+    if (entry.forget) entry.forget();
+    leaveDialog(entry.panel, entry.focus || "", wasOpen);
+    if (entry.holdsRoute) resumeHeroRoute();
+  }
+  function closeFor(ids) { for (var i = 0; i < ids.length; i++) if (ids[i] === "gesture") endGesture(); else closeDialog(ids[i]); }
+  // Closes what the dialog closes first, then the opener fills it and shows it.
+  function closeBefore(id) { closeFor(dialog(id).closes); }
+  function bindDialogs() {
+    DIALOGS.forEach(function (entry) {
+      entry.buttons.forEach(function (button) { on(button, "onactivate", function () { closeDialog(entry.id, true); }); });
+    });
+  }
 
   // ---- Update notice: advisory. A newer release warns once per game session, after the fade-in and only while no ----
   // dialog, picker or drag is active.
@@ -1679,7 +1711,7 @@
   function stopUpdateCheck() {
     updateOpen++;
     if (updateJob) { $.CancelScheduled(updateJob); updateJob = null; }
-    closeUpdate();
+    closeDialog("update");
   }
   function startUpdateCheck() {
     var open = ++updateOpen, target = store();
@@ -1708,8 +1740,9 @@
   }
   function dialogBusy() {
     if (gesture) return true;
-    for (var i = 0; i < DIALOGS.length; i++) if (!DIALOGS[i].quiet && !DIALOGS[i].late && DIALOGS[i].isOpen()) return true;
-    return infoOpen() || textEntryFocused(); // last: their panel lookups run only when no state flag already said busy
+    function busy(entry) { return !entry.quiet && dialogOpen(entry); }
+    // Panel lookups run only when no state flag already said busy.
+    return DIALOGS.some(function (entry) { return entry.isOpen && busy(entry); }) || DIALOGS.some(function (entry) { return !entry.isOpen && busy(entry); }) || textEntryFocused();
   }
   // The build is detected by its bridge panel (QOLLOCK storage, ShowRank party); no link for this build: no DOWNLOAD.
   // Only the mod's own GameBanana page passes (store.isDownloadUrl).
@@ -1732,20 +1765,16 @@
     dialog.AddClass("Open");
     if (panel("HPColorsUpdateCloseButton")) panel("HPColorsUpdateCloseButton").SetFocus();
   }
-  function closeUpdate() {
-    var dialog = panel("HPColorsUpdateDialog");
-    if (dialog && dialog.BHasClass("Open")) leaveDialog("HPColorsUpdateDialog", "", false);
-  }
   function openUpdateDownload() {
     var dialog = panel("HPColorsUpdateDialog"), url = updateUrl;
     if (retired || !url || !dialog || !dialog.BHasClass("Open")) return;
     try {
       if (typeof $.DispatchEvent === "function") $.DispatchEvent("ExternalBrowserGoToURL", url);
     } catch (error) { /* The external browser is optional. */ }
-    closeUpdate();
+    closeDialog("update");
   }
   function openCredits() {
-    closeFor(CLOSES_ON_OPEN.page);
+    closeFor(PAGE_CLOSES);
     [["Yesdaddy", "hero_chessmaster"], ["Razorrzr", "hero_lash"]].forEach(function (entry) {
       var hero = heroByKey[entry[1]];
       panel("HPColorsCredits" + entry[0] + "Portrait").SetImage(hero && hero.portrait || "s2r://panorama/images/control_icons/no_hero_png.vtex");
@@ -1756,7 +1785,7 @@
   // FEEDBACK dialog: the underlined name copies the Discord username and stays readable when copying fails.
   var FEEDBACK_DISCORD = "hanturaya101";
   function openFeedback() {
-    closeFor(CLOSES_ON_OPEN.page);
+    closeFor(PAGE_CLOSES);
     setLabel("HPColorsFeedbackStatus", "Click the name to copy it.");
     panel("HPColorsFeedbackDialog").AddClass("Open");
     panel("HPColorsFeedbackCloseButton").SetFocus();
@@ -1784,14 +1813,8 @@
   }
 
   // ---- Schema-owned page reset: includes folded rows and both sides ----
-  function cancelReset() {
-    var wasOpen = resetPage !== null;
-    resetPage = null;
-    leaveDialog("HPColorsResetPageDialog", "HPColorsResetPageButton", wasOpen);
-    resumeHeroRoute();
-  }
   function requestReset() {
-    closeFor(CLOSES_ON_OPEN.reset);
+    closeBefore("reset");
     var page = contractRef.menu.pages[pageIndex].name;
     var rows = contractRef.controls.filter(function (row) { return row.page === page; });
     if (!rows.length) return;
@@ -1820,7 +1843,7 @@
   function confirmReset() {
     if (resetPage === null) return;
     var page = resetPage, next = clone(config.settings), rules = clone(config.rules);
-    cancelReset();
+    closeDialog("reset");
     resetRows(next, rules, page);
     editSettings(next, rules);
   }
@@ -1879,7 +1902,7 @@
   };
   function openPicker(row, owner) {
     if (!owner.allowed(row)) return;
-    closeFor(CLOSES_ON_OPEN.picker);
+    closeBefore("picker");
     var color = owner.begin(row);
     picker = { row: row, owner: owner, color: color, openingColor: color };
     setLabel("HPColorsPickerTitle", (row.name || row.key) + " · " + row.side);
@@ -1900,7 +1923,6 @@
       }
       closePicker(false);
     });
-    on("HPColorsPickerCancelButton", "onactivate", function () { closePicker(true); });
     var hex = function () {
       if (!picker || !panel("HPColorsPickerHex")) return;
       var color = normalizeColor(panel("HPColorsPickerHex").text);
@@ -1956,17 +1978,12 @@
     } catch (error) { presetStatus(String(error.message || error), true); return false; }
   }
 
-  function closeHeroPicker() {
-    var wasOpen = !!heroPicker;
-    heroPicker = "";
-    leaveDialog("HPColorsHeroDialog", "HPColorsPresetSelectedHeroesButton", wasOpen);
-  }
   function renderHeroPicker(searchChanged) {
     if (!heroPicker || !panel("HPColorsHeroList")) return;
     var bundle = presetBundle(), presets = bundle.presets;
     var preset = heroPicker === DEFAULT_PRESET_ID ? { name: defaultName(bundle) } :
       presets.filter(function (item) { return item.id === heroPicker; })[0];
-    if (!preset) { closeHeroPicker(); return; }
+    if (!preset) { closeDialog("hero"); return; }
     setLabel("HPColorsHeroTitleLabel", "HEROES · " + preset.name);
     var search = String(panel("HPColorsHeroSearchField").text || "").trim().toUpperCase();
     var list = panel("HPColorsHeroList"), count = 0, first = null;
@@ -1988,7 +2005,7 @@
     if (searchChanged && search && first) scrollTo(first);
   }
   function openHeroPicker(id) {
-    closeFor(CLOSES_ON_OPEN.hero);
+    closeBefore("hero");
     heroPicker = id;
     panel("HPColorsHeroSearchField").text = "";
     var list = panel("HPColorsHeroList"); list.RemoveAndDeleteChildren(); heroTiles = [];
@@ -2086,7 +2103,7 @@
       }
       return;
     }
-    var deleted = mutatePresets(function (bundle) {
+    mutatePresets(function (bundle) {
       var index = bundle.presets.map(function (preset) { return preset.id; }).indexOf(id);
       if (index < 0) throw new Error("That preset no longer exists.");
       var preset = bundle.presets[index];
@@ -2103,31 +2120,17 @@
         bundle.presets[index] = bundle.presets[other]; bundle.presets[other] = preset;
         revealPresetId = id;
       }
-    }) && action === "delete";
-    if (deleted && sourcePresetId === id) { sourcePresetId = ""; sourceWasMapped = false; }
-  }
-  function cancelDelete() {
-    var wasOpen = !!deletePreset;
-    deletePreset = "";
-    leaveDialog("HPColorsPresetDeleteDialog", "HPColorsPresetSelectedDeleteButton", wasOpen);
-    resumeHeroRoute();
+    });
   }
   function requestDelete(preset) {
-    closeInfo();
+    closeBefore("delete");
     deletePreset = preset.id;
     setLabel("HPColorsPresetDeleteMessage", 'Delete "' + preset.name + '"? This removes the saved preset, not the settings on screen.');
     panel("HPColorsPresetDeleteDialog").AddClass("Open");
     panel("HPColorsPresetDeleteCancelButton").SetFocus();
   }
-  function cancelBundleReplacement() {
-    var wasOpen = !!bundleReplacement;
-    bundleReplacement = null;
-    leaveDialog("HPColorsBundleReplaceDialog", "HPColorsBundleReplaceButton", wasOpen);
-    resumeHeroRoute();
-  }
   function requestBundleReplacement() {
-    closeInfo();
-    cancelBundleReplacement();
+    closeBefore("bundle");
     var target = store(), entry = panel("HPColorsBundleCodeEntry");
     if (!target || typeof target.decodeBundleCode !== "function" || !entry) { setCodeStatus("Bundle replacement is unavailable.", "error"); return; }
     try {
@@ -2147,17 +2150,17 @@
   function confirmBundleReplacement() {
     if (!bundleReplacement) return;
     // An edit still open would otherwise record a step naming the replaced library after history is dropped.
-    closeFor(CLOSES_ON_OPEN.editor);
+    closeFor(EDITOR_CLOSES);
     var next = bundleReplacement, before = historySnapshot(), target = store(), current = presetBundle();
-    cancelBundleReplacement();
+    closeDialog("bundle");
     // NEW-tab dismissals and the colorblind choice are personal: a replaced bundle keeps this player's.
     ["newsDismissed", "colorblind"].forEach(function (key) {
       if (current[key] !== undefined) next[key] = current[key]; else delete next[key];
     });
     try {
       if (!contractRef.validate(next.settings)) throw new Error("Invalid bundle settings.");
-      if (!target || typeof target.replaceBundle !== "function" || !target.replaceBundle(next)) throw new Error("Bundle replacement refused; nothing changed.");
-      sourcePresetId = next.sourcePresetId || ""; sourceWasMapped = next.sourceWasMapped === true;
+      // The second argument says the player confirmed REPLACE ALL; no other caller passes it.
+      if (!target || typeof target.replaceBundle !== "function" || !target.replaceBundle(next, true)) throw new Error("Bundle replacement refused; nothing changed.");
       syncPresetSelection(presetBundle());
       // Earlier undo steps name the replaced library and are dropped; the one left restores the previous settings and
       // rules (no preset) and keeps the new hero routing.
@@ -2173,10 +2176,10 @@
       bundle.presets.filter(function (item) { return item.id === selectedPresetId; })[0];
   }
   function syncPresetSelection(bundle) {
-    var selected = selectedPreset(bundle), baked = selectedPresetId === DEFAULT_PRESET_ID;
+    var selected = selectedPreset(bundle), baked = selectedPresetId === DEFAULT_PRESET_ID, source = applied().id;
     presetTiles.forEach(function (item) {
       item.tile.SetHasClass("Selected", item.id === selectedPresetId);
-      item.tile.SetHasClass("Applied", item.id === sourcePresetId);
+      item.tile.SetHasClass("Applied", item.id === source);
       item.tile.SetHasClass("HeroDefault", item.id === bundle.heroDefault);
     });
     var name = selected ? selected.id + "\n" + selected.name : "";
@@ -2206,11 +2209,8 @@
     if (bundle) readNewsSaved(bundle);
     syncNews();
     if (!bundle || !contractRef || !panel("HPColorsPresetList")) return;
-    cancelDelete(); cancelBundleReplacement();
+    closeDialog("delete"); closeDialog("bundle");
     var rows = bundle.presets;
-    if (sourcePresetId && sourcePresetId !== DEFAULT_PRESET_ID && !rows.some(function (preset) { return preset.id === sourcePresetId; })) {
-      sourcePresetId = ""; sourceWasMapped = false;
-    }
     var hidden = Array.isArray(bundle.hiddenBakedPresetIds) && bundle.hiddenBakedPresetIds.indexOf(DEFAULT_PRESET_ID) >= 0;
     panel("HPColorsPresetDefault").SetHasClass("HPC3Hidden", hidden);
     setLabel("HPColorsPresetDefaultNameLabel", defaultName(bundle));
@@ -2245,9 +2245,9 @@
         tile.SetPanelEvent("onactivate", function () { if (!retired && valid(tile)) selectPreset(preset.id); });
         tooltip(tile, function () { return tile.FindChildrenWithClassTraverse("HPC3PresetTileName")[0].text; }, true);
         tile.FindChildrenWithClassTraverse("HPC3PresetTileName")[0].text = preset.name;
+        // Always a child: the Default tile, the earlier rows' tiles and this one are children and preset ids are unique.
         var before = list.Children()[index + 1];
-        if (before && before !== tile) list.MoveChildBefore(tile, before);
-        else if (!before) list.MoveChildAfter(tile, list.Children()[list.Children().length - 1]);
+        if (before !== tile) list.MoveChildBefore(tile, before);
         presetTiles.push({ id: preset.id, tile: tile });
       });
       previousTiles.forEach(function (item) {
@@ -2301,7 +2301,6 @@
       if (!target) return;
       on(target.id, "onactivate", function () { if (!retired && target.enabled) selectedAction(role.toLowerCase()); });
     });
-    on("HPColorsHeroCloseButton", "onactivate", closeHeroPicker);
     on("HPColorsHeroSearchField", "ontextentrychange", function () { renderHeroPicker(true); });
     on("HPColorsPresetSaveButton", "onactivate", function () {
       var addedId = "";
@@ -2313,7 +2312,6 @@
         // The new preset holds the current settings, so it becomes the applied one and takes later edits.
         bundle.sourcePresetId = addedId; bundle.sourceWasMapped = false;
       })) {
-        sourcePresetId = addedId; sourceWasMapped = false;
         panel("HPColorsPresetNameEntry").text = "";
         selectPreset(addedId);
         var added = presetTiles.filter(function (item) { return item.id === addedId; })[0];
@@ -2323,10 +2321,9 @@
     on("HPColorsPresetNameEntry", "ontextentrysubmit", noopSubmit);
     on("HPColorsPresetDeleteConfirmButton", "onactivate", function () {
       var id = deletePreset;
-      cancelDelete();
+      closeDialog("delete");
       if (id) libraryAction(id, "delete");
     });
-    on("HPColorsPresetDeleteCancelButton", "onactivate", cancelDelete);
     on("HPColorsPresetRestoreButton", "onactivate", function () {
       if (mutatePresets(function (bundle) { bundle.hiddenBakedPresetIds = []; })) selectPreset(DEFAULT_PRESET_ID);
     });
@@ -2377,6 +2374,7 @@
     applySettings: applySettings,
     editSettings: editSettings,
     applyPresetSettings: applyPresetSettings,
+    finishEdits: finishEdits,
     hydrateSettings: hydrateSettings,
     setSaveStatus: function (text, tone) {
       setLabel("HPColorsSaveStatus", text, tone);
@@ -2441,11 +2439,6 @@
   }
 
   // CLOSE button, ESC button and backdrop of an informational dialog all just close it.
-  function bindDismiss(prefix, close) {
-    on(prefix + "CloseButton", "onactivate", close);
-    on(prefix + "EscClose", "onactivate", close);
-    on(prefix + "Backdrop", "onactivate", close);
-  }
   function bindChrome() {
     activeRoot.FindChildrenWithClassTraverse("HPC3GlyphButton").forEach(function (target) {
       tooltip(target, function () { return target.GetAttributeString("tooltip", ""); });
@@ -2462,25 +2455,15 @@
     });
     on("HPColorsPreviewFeedbackButton", "onactivate", openFeedback);
     on("HPColorsFeedbackNameButton", "onactivate", copyFeedback);
-    bindDismiss("HPColorsFeedback", closeInfo);
-    bindDismiss("HPColorsCredits", closeInfo);
-    bindDismiss("HPColorsUpdate", closeUpdate);
+    bindDialogs();
     on("HPColorsUpdateDownloadButton", "onactivate", openUpdateDownload);
     on("HPColorsResetPageButton", "onactivate", requestReset);
     on("HPColorsResetPageConfirmButton", "onactivate", confirmReset);
-    on("HPColorsResetPageCancelButton", "onactivate", cancelReset);
     on("HPColorsBundleReplaceButton", "onactivate", requestBundleReplacement);
     on("HPColorsBundleReplaceConfirmButton", "onactivate", confirmBundleReplacement);
-    on("HPColorsBundleReplaceCancelButton", "onactivate", cancelBundleReplacement);
     bindPicker();
     bindConditions();
     bindPresets();
-    on("HPColorsResetPageEscClose", "onactivate", cancelReset);
-    on("HPColorsPresetDeleteEscClose", "onactivate", cancelDelete);
-    on("HPColorsBundleReplaceEscClose", "onactivate", cancelBundleReplacement);
-    on("HPColorsHeroEscClose", "onactivate", closeHeroPicker);
-    on("HPColorsConditionEscClose", "onactivate", closeCondition);
-    on("HPColorsPickerEscClose", "onactivate", function () { closePicker(true); });
     var menu = contractRef.menu;
     menu.pages.forEach(function (page, index) {
       on(page.navId, "onactivate", function () { goToPage(index); });
@@ -2543,7 +2526,7 @@
       conditionImages = [];
       presetTiles = []; heroTiles = []; librarySignature = ""; selectedName = "";
       bound = Object.create(null);
-      gesture = null; picker = null; conditionDraft = null; resetPage = null; deletePreset = ""; bundleReplacement = null;
+      gesture = null; DIALOGS.forEach(function (entry) { if (entry.forget) entry.forget(); });
       nativeHex = null; nativeBound = null;
       ready = false;
       // HPV3_DEBUG lastMissing = "";
@@ -2567,7 +2550,7 @@
         : config && contractRef === contract && contract.validate(config.settings) ? config.settings : contract.defaults;
       publicationResolved = !!(inherited && contract.validate(inherited.settings) || !store());
       // The route key travels too: a reload must not re-route over a preset applied by hand.
-      if (inherited) { sourcePresetId = inherited.sourcePresetId || ""; sourceWasMapped = inherited.sourceWasMapped === true; routedKey = inherited.routedKey || ""; }
+      if (inherited) routedKey = inherited.routedKey || "";
       config = { magic: contract.magic, epoch: publisherEpoch, revision: 0, settings: clone(initial), rules: clone(inherited && inherited.rules || config && config.rules || {}) };
       contractRef = contract;
       heroKeys = Object.create(null); heroByKey = Object.create(null);
@@ -2685,7 +2668,7 @@
     if (!valid(activeRoot) || !contractRef || !host()) return false;
     var root = host();
     if (!root.BHasClass("HPC3Open")) return false;
-    for (var i = 0; i < DIALOGS.length; i++) if (DIALOGS[i].isOpen()) { DIALOGS[i].close(); return true; }
+    for (var i = 0; i < DIALOGS.length; i++) if (dialogOpen(DIALOGS[i])) { closeDialog(DIALOGS[i].id, true); return true; }
     if (root.BHasClass("Searching")) clearSearch();
     else setMenuOpen(false);
     return true;

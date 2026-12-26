@@ -14,7 +14,7 @@
 	overflow: noclip;
 }
 
-/* Ten 2 x 2 canvas-px blocks the window shader reads; only the renderer shows, sizes and colors them. */
+/* The 2 x 2 canvas-px blocks the window shader reads; only the renderer shows, sizes and colors them. */
 #HPColorsV3CanvasMarker
 {
 	width: 100%;
@@ -1454,7 +1454,8 @@
 .WindowRoot.HPColorsV3Window #HPColorsV3Readout,
 .WindowRoot.HPColorsV3Window #HPColorsV3ReadoutAnchor,
 .WindowRoot.HPColorsV3Core.HPColorsV3Window #HPColorsV3MotionFrame #UnitStatus,
-.WindowRoot.HPColorsV3Core.HPColorsV3Window #HPColorsV3MotionFrame #InfoHealthContainer
+.WindowRoot.HPColorsV3Core.HPColorsV3Window #HPColorsV3MotionFrame #InfoHealthContainer,
+.WindowRoot.HPColorsV3Core.HPColorsV3Window #HPColorsV3MotionFrame #UnitHealthbarsContainer
 {
 	width: 800px;
 	height: 630px;
@@ -1463,10 +1464,9 @@
 	margin: -210px 0px 0px -300px;
 	padding: 210px 300px 210px 300px;
 }
-
-/* The stock bar column is 100 % of its frame: keep it the stock canvas. */
+/* The bars are centred in their column, and a centred panel wider than a padded box starts at its left edge: no side
+   padding. The quad's middle is the stock canvas's middle, so the bars stay in place. */
 .WindowRoot.HPColorsV3Core.HPColorsV3Window #HPColorsV3MotionFrame #UnitHealthbarsContainer
 {
-	width: 200px;
-	height: 210px;
+	padding: 210px 0px 210px 0px;
 }

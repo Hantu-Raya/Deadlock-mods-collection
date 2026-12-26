@@ -83,18 +83,19 @@ class Gpu:
 
 
 def render(gpu, vs, ps, canvas, tex_reg, view=3.0, size=(600, 630), aspect=CANVAS[1] / CANVAS[0], fmt=28,
-           mips=(), repeat=1, tilt=(0.0, 0.0)):
+           mips=(), repeat=1, tilt=(0.0, 0.0), inset=None):
     """Draws the quad (stock half-size 100 x 100*aspect) into a float target that spans `view` stock quads each way,
     with a CPU-written quad exactly like client.dll's (uv inset one texel). Returns (h, w, 4) floats.
     fmt = DXGI format of the canvas (28 RGBA8, 29 RGBA8 sRGB); mips = canvas levels 1..; repeat = draws (timing).
-    tilt = (a, b): clip w = 1 + a * x + b * y, a quad seen at an angle."""
+    tilt = (a, b): clip w = 1 + a * x + b * y, a quad seen at an angle. inset = (across, down): the uv border instead of one texel."""
     import numpy as np
     W, H = canvas.shape[1], canvas.shape[0]
     hx, hy = 100.0, 100.0 * aspect
     verts = b""
     for cx, cy in ((-1, 1), (1, 1), (1, -1), (-1, 1), (1, -1), (-1, -1)):      # +y up = v 0
-        u = 1 / W if cx < 0 else 1 - 1 / W
-        v = 1 / H if cy > 0 else 1 - 1 / H
+        du, dv = inset or (1 / W, 1 / H)
+        u = du if cx < 0 else 1 - du
+        v = dv if cy > 0 else 1 - dv
         verts += struct.pack("<3f2fI3f4f", cx * hx, cy * hy, 0, u, v, 0, 0, 0, -1, 1, 0, 0, 1)
     second = struct.pack("<4II", 0, 0, 0, 0, 0) * 6
     vec = lambda n, **rows: b"".join(struct.pack("<4f", *rows.get("r%d" % i, (0, 0, 0, 0))) for i in range(n))

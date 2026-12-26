@@ -61,10 +61,10 @@
     var active = null;
     var queue = [];
     // Checksum of the current record this bridge validated or wrote; only that one may rotate into the backup.
-    var trustedSum = (opts.state && opts.state.trustedSum) || "";
+    var trustedSum = "";
     // Compare-at-commit: checksum of the raw current value last seen ("none" if absent). The page refuses to replace
     // anything else, so a record written meanwhile is never overwritten.
-    var currentMatch = (opts.state && opts.state.currentMatch) || "";
+    var currentMatch = "";
     // Possibly committed writes keep their record and operation token (including an earlier lost ack) until a read or
     // ack shows which one landed.
     var unacked = (opts.state && opts.state.unacked) || [];
@@ -72,8 +72,9 @@
     var newerSave = false;
     var unreadable = false;
 
+    // Only the possibly committed writes outlive a bridge: a new one reads the record again before it may save.
     function snapshot() {
-      return { trustedSum: trustedSum, currentMatch: currentMatch,
+      return { currentMatch: currentMatch,
         unacked: unacked.concat(active && active.op === "write" && active.part + 1 === active.total ? [active.commit] : []) };
     }
     function clearTimer(handle) {
@@ -83,7 +84,6 @@
 
     function clearAllTimers() {
       readyTimer = clearTimer(readyTimer);
-      helloId = "";
       exchangeTimer = clearTimer(exchangeTimer);
       renavigateTimer = clearTimer(renavigateTimer);
     }
@@ -179,14 +179,6 @@
       request.part = 0;
       queue.push(request);
       pump();
-    }
-
-    function dropQueuedWrites() {
-      queue = queue.filter(function (request) {
-        if (request.op !== "write") return true;
-        if (isCallable(request.callback)) request.callback({ ok: false, error: "superseded" });
-        return false;
-      });
     }
 
     // -- Replies --
@@ -413,21 +405,31 @@
         var currentRecord = deps.codec.classifyRecord(current.record);
         currentMatch = current.record === null ? "none" : deps.codec.checksum(current.record);
         var commit = unacked.filter(function (candidate) { return candidate.record === current.record; }).pop();
-        var own = !!commit && currentRecord.kind === "valid";
-        if (own) currentRecord.ownToken = commit.token;
-        // Our own unacknowledged commit keeps the earlier trust: the page already rotated it into the backup.
-        if (own) currentRecord.own = true;
-        else trustedSum = currentRecord.kind === "valid" && !currentRecord.canonicalized ? currentRecord.sum : "";
+        if (commit && currentRecord.kind === "valid") { currentRecord.own = true; currentRecord.ownToken = commit.token; }
+        // The next write replaces this record, so it becomes the backup; an unreadable or repaired one never does.
+        trustedSum = currentRecord.kind === "valid" && !currentRecord.canonicalized ? currentRecord.sum : "";
         if (currentRecord.kind === "valid" || currentRecord.kind === "newer") {
-          loaded = true;
-          newerSave = currentRecord.kind === "newer";
-          return callback(currentRecord);
+          var usable = function () {
+            loaded = true;
+            newerSave = currentRecord.kind === "newer";
+            callback(currentRecord);
+          };
+          if (currentRecord.own || currentRecord.kind !== "valid" || !unacked.length) return usable();
+          // An unacknowledged write of ours may have landed and been replaced since: then it is in the backup.
+          return readKey(KEY_PREVIOUS, function (previous) {
+            if (!previous.ok) return callback({ kind: "error", error: previous.error });
+            var landed = unacked.filter(function (candidate) { return candidate.record === previous.record; }).pop();
+            if (landed) currentRecord.landedToken = landed.token;
+            usable();
+          });
         }
         readKey(KEY_PREVIOUS, function (previous) {
           if (!previous.ok) return callback({ kind: "error", error: previous.error });
           var previousRecord = deps.codec.classifyRecord(previous.record);
           if (previousRecord.kind === "valid" || previousRecord.kind === "newer") {
             loaded = true; newerSave = previousRecord.kind === "newer";
+            // The newest save is gone or unreadable: the player is told that an older one is shown.
+            previousRecord.restored = true;
             return callback(previousRecord);
           }
           if (currentRecord.kind === "absent" && previousRecord.kind === "absent") {
@@ -456,7 +458,6 @@
         if (isCallable(callback)) callback({ ok: false, error: "too_large", message: deps.codec.SAVE_TOO_LARGE });
         return;
       }
-      dropQueuedWrites();
       enqueue({ op: "write", record: record, commit: { record: record, token: token }, total: total, callback: callback });
     }
 
@@ -484,33 +485,16 @@
     if (record.length > deps.codec.RECORD.maxChars) throw new Error(deps.codec.SAVE_TOO_LARGE);
     return record;
   }
-  // JSON-equivalent compare without the text round trip: sameJson(a, b) is true exactly when
-  // JSON.stringify(a) === JSON.stringify(b).
-  function jsonSkipped(item) { var kind = typeof item; return kind === "undefined" || kind === "function" || kind === "symbol"; }
-  function sameJson(a, b) {
+  // Same saved data: key order is ignored (another window, or the codec, builds objects in its own order) and a key
+  // set to undefined counts as absent.
+  function setKeys(value) { return Object.keys(value).filter(function (key) { return value[key] !== undefined; }); }
+  function sameData(a, b) {
     if (a === b) return true;
-    var aObject = a !== null && typeof a === "object", bObject = b !== null && typeof b === "object";
-    if (!aObject || !bObject) {
-      if (aObject || bObject) return false;
-      return (typeof a === "number" && !isFinite(a) ? null : a) === (typeof b === "number" && !isFinite(b) ? null : b);
-    }
-    var aArray = Array.isArray(a);
-    if (aArray !== Array.isArray(b)) return false;
-    var i, j, aKeys, bKeys;
-    if (aArray) {
-      if (a.length !== b.length) return false;
-      for (i = 0; i < a.length; i++) if (!sameJson(jsonSkipped(a[i]) ? null : a[i], jsonSkipped(b[i]) ? null : b[i])) return false;
-      return true;
-    }
-    aKeys = Object.keys(a); bKeys = Object.keys(b); j = 0;
-    for (i = 0; i < aKeys.length; i++) {
-      if (jsonSkipped(a[aKeys[i]])) continue;
-      while (j < bKeys.length && jsonSkipped(b[bKeys[j]])) j++;
-      if (j >= bKeys.length || bKeys[j] !== aKeys[i] || !sameJson(a[aKeys[i]], b[bKeys[j]])) return false;
-      j++;
-    }
-    while (j < bKeys.length && jsonSkipped(b[bKeys[j]])) j++;
-    return j === bKeys.length;
+    if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+    var keys = setKeys(a);
+    return keys.length === setKeys(b).length && keys.every(function (key) {
+      return Object.prototype.hasOwnProperty.call(b, key) && sameData(a[key], b[key]);
+    });
   }
   function clone(value) { return deps.codec.clone(value); }
   function persistence(options) {
@@ -527,7 +511,10 @@
     // Ability-condition cells edited before the first load (cell -> edit token); a settings import then supplies all.
     var preloadRules = Object.assign({}, session.preloadRules || {}), preloadAllRules = session.preloadAllRules || 0;
     var timer = null, inFlight = false, serial = session.serial || 0, retries = 0, retryAt = 0;
-    var migrationNotice = session.migrationNotice || "";
+    var migrationNotice = session.migrationNotice || "", restoredNotice = "";
+    // blocked: the draft could not be merged and is not being saved. replacing: a REPLACE ALL the player confirmed
+    // while blocked ({ token, match: checksum of the record it may replace, "" until that record is read }).
+    var blocked = session.blocked === true, replacing = session.replacing || null;
     // conflicted: the current record changed since load.
     // resetPending: pending is a confirmed reset of unreadable data, valid only against those bytes.
     var conflicted = session.conflicted === true, conflicts = session.conflicts || 0, resetPending = session.resetPending === true;
@@ -548,12 +535,15 @@
       timer = $.Schedule(seconds, function () { timer = null; flush(); });
     }
     function retryUnavailable() {
-      if (!stopped && pending && !gate && !loading && !readonly && !corrupt) beginLoad(true);
+      if (!stopped && (pending || !hydrated) && !gate && !loading && !readonly && !corrupt) beginLoad(true);
     }
     function unavailable() {
       gate = false; retryAt = Date.now() + UNAVAILABLE_RETRY_MS;
       status("UNAVAILABLE", "error");
-      if (pending) { cancel(); timer = $.Schedule(UNAVAILABLE_POLL_SEC, function () { timer = null; retryUnavailable(); }); }
+      // A draft still to be saved, or a save never loaded, is tried again; a panel that cannot navigate never loads.
+      if (pending || !hydrated && isValid(opts.panel) && isCallable(opts.panel.SetURL)) {
+        cancel(); timer = $.Schedule(UNAVAILABLE_POLL_SEC, function () { timer = null; retryUnavailable(); });
+      }
     }
     function clearBundleEdits(token) {
       [dirtyPresets, dirtyMetadata].forEach(function (edits) {
@@ -565,7 +555,27 @@
       baseline = clone(bundle); baseMatch = match;
       clearBundleEdits(token);
       Object.keys(touched).forEach(function (key) { if (touched[key] <= token) delete touched[key]; });
+      if (replacing && token >= replacing.token) replacing = null;
       retries = 0; conflicts = 0; resetPending = false; resetMatch = "";
+    }
+    // Our write of the edits up to token landed and was replaced since (it is the backup). A setting the newer record
+    // changed again is theirs now; presets and metadata keep the conservative overlap check.
+    function yieldLanded(token, remote) {
+      var valuesOf = deps.codec.valuesOf;
+      deps.settings.slots.forEach(function (slot) {
+        if (touched[slot.slot] <= token && valuesOf(remote.settings, slot)[slot.setting] !== valuesOf(baseline.settings, slot)[slot.setting])
+          delete touched[slot.slot];
+      });
+      if (replacing && token >= replacing.token) replacing = null;
+    }
+    // Refuses the whole write: the save stays as the other window left it until the player confirms REPLACE ALL.
+    function refuse(text) {
+      gate = false; blocked = true; replacing = null;
+      status(text + (hydrated ? "; recover via REPLACE ALL (confirmation required)" : ""), "error");
+    }
+    function conflictText(what) {
+      return "CONFLICT: " + what + " changed elsewhere; local draft not saved; " + (deps.sharing.exportBundleCode(pending).ok ?
+        "export your draft with Bundle COPY" : "your draft is too large for one Bundle COPY, copy what you need");
     }
     function flush() {
       if (stopped || !gate || readonly || inFlight || !pending) return;
@@ -587,7 +597,8 @@
           acknowledge(bundle, token, bridge.snapshot().currentMatch);
           if (token !== serial) { schedule(0.25); return; }
           pending = null;
-          status(migrationNotice || "Saved", "ok"); migrationNotice = ""; return;
+          status(migrationNotice || restoredNotice || "Saved", !migrationNotice && restoredNotice ? "error" : "ok");
+          migrationNotice = restoredNotice = ""; return;
         }
         if (token !== serial) { retries = 0; schedule(0.25); return; }
         if (result.error === "too_large" || result.error === "invalid") { status(result.message, "error"); return; }
@@ -605,16 +616,18 @@
         return encodeWithinCap(bundle);
       } catch (error) { status(deps.codec.errorMessage(error), "error"); return ""; }
     }
-    // validated: true when the caller already checked the size, or that check's encoded record.
-    function change(bundle, mode, validated) {
+    // encoded: the record of a bundle whose size the caller checked. confirmed: the player confirmed REPLACE ALL, the
+    // only way out of a refused draft.
+    function change(bundle, mode, encoded, confirmed) {
       if (stopped) return false;
       if (readonly) { status("Save from a newer version", "error"); return false; }
       if (!bundle || !deps.settings.validate(bundle.settings) || !Array.isArray(bundle.presets) || bundle.presets.length > deps.codec.RECORD.maxPresets) {
         status("Some settings cannot be used by this build.", "error"); return false;
       }
-      var record = typeof validated === "string" ? validated : "";
-      if (mode === "bundle" && !validated && !(record = validBundle(bundle))) return false;
+      // A preset library is checked before it replaces the draft: a refused one must not cost the previous draft.
+      if (mode === "bundle" && !encoded && !(encoded = validBundle(bundle))) return false;
       if (mode === "settings" && !hydrated) migrationNotice = "Saved; settings import replaced all saved settings";
+      if (confirmed === true && (blocked || replacing)) { replacing = { token: serial + 1, match: "" }; blocked = false; conflicts = 0; }
       var previousBundle = pending || baseline, previous = previousBundle.settings;
       var oldPresets = byId(previousBundle.presets), editedPresets = byId(bundle.presets);
       keyUnion(oldPresets, editedPresets).forEach(function (id) {
@@ -639,7 +652,7 @@
         if (edited[slot.setting] !== old[slot.setting] || (mode === "settings" && !hydrated))
           touched[slot.slot] = serial + 1;
       });
-      pending = clone(bundle); pendingRecord = record; pendingFor = pending; serial += 1; retries = 0;
+      pending = clone(bundle); pendingRecord = encoded || ""; pendingFor = pending; serial += 1; retries = 0;
       if (gate) { status("SAVING"); schedule(0.5); }
       else if (started && !loading && !corrupt) {
         cancel();
@@ -651,7 +664,13 @@
       return true;
     }
     function same(a, b) {
-      try { return sameJson(a, b); } catch (error) { if (error instanceof RangeError) return JSON.stringify(a) === JSON.stringify(b); throw error; }
+      try { return sameData(a, b); } catch (error) { if (error instanceof RangeError) return JSON.stringify(a) === JSON.stringify(b); throw error; }
+    }
+    // A bundle as a load would rebuild it (rule colors upper-cased, numbers on their steps): an acknowledged draft and
+    // the record it wrote compare equal.
+    function stored(bundle) {
+      var record = deps.codec.classifyRecord(deps.codec.encodeRecord(bundle));
+      return record.bundle || bundle;
     }
     // Old keys then new own keys (ids like "__proto__" count), so each preset is compared once.
     function keyUnion(before, after) {
@@ -666,7 +685,8 @@
       return presets.map(function (preset) { return preset.id; }).filter(function (id) { return present[id]; });
     }
     function mergeDraft(restored) {
-      var before = byId(baseline.presets), local = byId(pending.presets), remote = byId(restored.presets), overlaps = [];
+      var was = stored(baseline), now = stored(restored);
+      var before = byId(was.presets), local = byId(pending.presets), remote = byId(now.presets), overlaps = [];
       // Before the first load conditions merge per cell like settings; after it, rules are one metadata key under the
       // two-writer policy (ADR 0002).
       var preload = !hydrated;
@@ -674,13 +694,10 @@
         if (!same(remote[id], before[id])) overlaps.push("preset " + id);
       });
       Object.keys(dirtyMetadata).forEach(function (key) {
-        if (!(preload && key === "rules") && !same(restored[key], baseline[key])) overlaps.push("metadata " + key);
+        if (!(preload && key === "rules") && !same(now[key], was[key])) overlaps.push("metadata " + key);
       });
-      if (orderTouched && !same(order(baseline.presets, remote), order(restored.presets, before))) overlaps.push("preset order");
-      if (overlaps.length) {
-        status("CONFLICT: " + overlaps.join(", ") + " changed elsewhere; local draft not saved; export your draft with Bundle COPY; recover via REPLACE ALL (confirmation required)", "error");
-        return null;
-      }
+      if (orderTouched && !same(order(was.presets, remote), order(now.presets, before))) overlaps.push("preset order");
+      if (overlaps.length) { refuse(conflictText(overlaps.join(", "))); return null; }
       var merged = clone(restored);
       var valuesOf = deps.codec.valuesOf;
       deps.settings.slots.forEach(function (slot) {
@@ -741,7 +758,7 @@
         var foreign = !result.own && (conflicted || (baseMatch && result.match !== baseMatch));
         conflicted = false;
         if (result.kind === "corrupt") {
-          corrupt = true;
+          corrupt = true; replacing = null;
           if (resetPending && result.match === resetMatch) resetBundle = pending;
           else if (resetPending) { resetPending = false; resetMatch = ""; }
           if (!resetBundle || !bridge.allowReset(true)) {
@@ -760,6 +777,8 @@
           return;
         }
         corrupt = false; readonly = result.kind === "newer"; gate = !readonly;
+        if (readonly) replacing = null;
+        if (result.restored && !readonly) restoredNotice = "The last save was unreadable; restored the one before it";
         var restored = result.bundle || { settings: clone(deps.settings.defaults), presets: [] };
         var observed = clone(restored);
         if ((resetBundle || resetPending) && result.kind === "valid" && !result.own) {
@@ -781,21 +800,28 @@
           status("Save from a newer version", "error"); return;
         }
         if (result.own) acknowledge(observed, result.ownToken, result.match);
+        else if (result.landedToken !== undefined) yieldLanded(result.landedToken, restored);
         if (pending && !readonly) {
-          restored = resetPending ? clone(pending) : mergeDraft(restored);
-          if (!restored) { gate = false; return; }
-          var restoredRecord = validBundle(restored);
-          if (!restoredRecord) {
-            gate = false; status("UNAVAILABLE: edits conflict with saved settings or preset limits; export your draft", "error"); return;
+          if (replacing) {
+            // The confirmed replacement overwrites the record just read; another write meanwhile refuses it again.
+            if (replacing.match && !result.own && result.match !== replacing.match) { refuse(conflictText("the save")); return; }
+            replacing.match = result.match;
           }
+          restored = resetPending || replacing ? clone(pending) : mergeDraft(restored);
+          if (!restored) return;
+          var restoredRecord = validBundle(restored);
+          if (!restoredRecord) { refuse("UNAVAILABLE: edits conflict with saved settings or preset limits; export your draft"); return; }
           pending = clone(restored); pendingRecord = restoredRecord; pendingFor = pending;
-          if (foreign && result.kind === "valid" && !migrationNotice) migrationNotice = "Saved; merged a change saved elsewhere";
+          if (foreign && !replacing && result.kind === "valid" && !migrationNotice) migrationNotice = "Saved; merged a change saved elsewhere";
         }
-        baseline = observed; baseMatch = result.match;
+        blocked = false;
+        // A replacement not yet acknowledged keeps the old baseline: if it is refused, a later edit must still see
+        // the other window's change as one.
+        if (!replacing) { baseline = observed; baseMatch = result.match; }
         applyLoaded(restored, result);
         if (readonly) { pending = null; touched = {}; clearBundleEdits(Infinity); status("Save from a newer version", "error"); }
         else if (pending) { status("SAVING"); schedule(0.5); }
-        else status("Saved", "ok");
+        else status(restoredNotice || "Saved", restoredNotice ? "error" : "ok");
       });
       return true;
     }
@@ -821,7 +847,7 @@
           dirtyPresets: dirtyPresets, dirtyMetadata: dirtyMetadata, orderTouched: orderTouched,
           preloadRules: preloadRules, preloadAllRules: preloadAllRules,
           hydrated: hydrated, resetPending: resetPending, resetMatch: resetMatch, baseMatch: baseMatch, migrationNotice: migrationNotice,
-          conflicted: conflicted, conflicts: conflicts, bridge: bridge.snapshot() });
+          conflicted: conflicted, conflicts: conflicts, blocked: blocked, replacing: replacing, bridge: bridge.snapshot() });
       },
       dispose: function () {
         stopped = true; cancel();
@@ -861,6 +887,13 @@
     bundle.settings = clone(settings);
     return bundle;
   }
+  // The applied preset lives here only: which one ("" for none, the reserved id for the baked Default) and whether hero
+  // routing chose it. A source the library no longer holds is none.
+  function appliedPreset() {
+    var bundle = menuBundle || {}, id = bundle.sourcePresetId || "";
+    if (id && id !== deps.codec.RECORD.reservedPresetId && !(bundle.presets || []).some(function (preset) { return preset.id === id; })) return { id: "", mapped: false };
+    return { id: id, mapped: bundle.sourceWasMapped === true };
+  }
   function refreshPresets() {
     if (menuApi && isValid(menuRoot)) menuApi.refreshPresets();
   }
@@ -870,14 +903,14 @@
     return result;
   }
   var presetSerial = 0;
-  function commitBundle(bundle, apply) {
+  function commitBundle(bundle, apply, confirmed) {
     if (!controller || !isValid(menuRoot)) throw new Error("Wait for saved settings to finish loading before editing presets.");
     var refusal = controller.presetEditError();
     if (refusal) throw new Error(refusal);
     var record;
     try { record = encodeWithinCap(bundle); }
     catch (error) { throw new Error(deps.codec.errorMessage(error)); }
-    if (!controller.change(bundle, "bundle", record)) throw new Error("That preset change could not be saved.");
+    if (!controller.change(bundle, "bundle", record, confirmed)) throw new Error("That preset change could not be saved.");
     menuBundle = clone(bundle);
     if (apply !== false) menuApi.applySettings(bundle.settings, bundle.rules || {});
     refreshPresets();
@@ -948,6 +981,7 @@
       var bundle = menuBundle || {};
       return { heroPresets: clone(bundle.heroPresets || {}), heroDefault: bundle.heroDefault === undefined ? null : bundle.heroDefault };
     },
+    getApplied: appliedPreset,
     isHydrated: function () { return !!controller && controller.isHydrated(); },
     isDownloadUrl: isDownloadUrl,
     // Advisory update check: { ok, version ("X.Y.Z" or null), pending }. Never touches settings or saves.
@@ -956,16 +990,19 @@
       controller.latestRelease(callback);
     },
     canEditPresets: function () { return !!controller && !controller.presetEditError(); },
-    replaceBundle: function (bundle) { return commitBundle(bundle); },
+    // confirmed: only the menu's confirmed REPLACE ALL passes it.
+    replaceBundle: function (bundle, confirmed) { return commitBundle(bundle, true, confirmed === true); },
     applyPreset: function (preset, automatic, mappedRoute) {
-      var bundle = currentBundle(preset.settings);
+      // An open edit belongs to the preset it was made in: finished before another one is applied. Hero routing waits for it.
+      if (automatic !== true && controller && !controller.presetEditError()) menuApi.finishEdits();
+      var bundle = currentBundle(preset.settings), was = appliedPreset();
       bundle.sourcePresetId = preset.id || deps.codec.RECORD.reservedPresetId;
       // Only heroes this build knows count: a kept unknown key routes nowhere here.
       bundle.sourceWasMapped = automatic === true ? mappedRoute === true :
         deps.settings.heroes.some(function (hero) { return (bundle.heroPresets || {})[hero.key] === bundle.sourcePresetId; });
       if (Object.prototype.hasOwnProperty.call(preset,"rules")) bundle.rules = clone(preset.rules); else delete bundle.rules;
       commitBundle(bundle, false);
-      menuApi.applyPresetSettings(bundle.settings, bundle.sourcePresetId, automatic === true, bundle.sourceWasMapped, bundle.rules || {});
+      menuApi.applyPresetSettings(bundle.settings, bundle.rules || {}, automatic === true, was);
       return true;
     },
     resetUnreadableSave: function (confirmed) {

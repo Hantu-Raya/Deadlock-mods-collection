@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadLayout, runInVm, MockPanel, sourceRoot, latestPublishedConfig } = require('./boot-layout');
+const { loadLayout, runInVm, MockPanel, sourceRoot, latestPublishedConfig, toWire } = require('./boot-layout');
 const { computed, inline } = require('./style-cascade');
 const { MAGIC, network, mountMenu, editMenu, fixture, labels, position, deleteLive, barrierFixture, engineStamina, enginePickups, plain } = require('./renderer-fixture');
 const { modelPreviewLayout } = require('./preview-layout');
@@ -12,8 +12,8 @@ test('v2 core defaults convert native 79×18 percentages and raw offsets into ex
   const fx=fixture(); fx.advance(600); fx.advance(1000);
   const settings=latestPublishedConfig(fx.menu.harness).settings.side.enemy;
   assert.equal(settings.barWidth,116.92); assert.equal(settings.barHeight,14.4); assert.equal(settings.barOffsetY,-3.8);
-  assert.equal(fx.stack.style.preTransformScale2d,'1.48, 0.8');
-  assert.deepEqual(position(fx.stack.style.transform),[-3.12,-10]);
+  assert.deepEqual([fx.primary.style.uiScaleX,fx.primary.style.uiScaleY],['148%','80%']);
+  assert.deepEqual(position(fx.primary.style.transform),[0,-2],'the bar grows from its top centre: only its height moves it');
   assert.ok(fx.status.GetParent()===fx.motion); assert.ok(fx.name.GetParent()===fx.motion);
   assert.equal(computed(fx.status,'width'),'100%'); assert.equal(computed(fx.status,'height'),'100%'); assert.equal(computed(fx.status,'marginTop'),'0px');
   assert.equal(computed(fx.primary,'marginTop'),'65px'); assert.equal(computed(fx.primary,'opacityMask'),undefined);
@@ -74,7 +74,7 @@ test('engine-bound HP label is adopted without new labels and updates while prim
 test('HP offsets scale per axis, row growth clamps and viewport changes invalidate measured facts',()=>{
   const fx=fixture();fx.advance(600);fx.advance(1000);
   fx.edit('barWidth',158);fx.edit('barHeight',36);fx.edit('barOffsetX',10);fx.edit('barOffsetY',-5);
-  assert.equal(fx.stack.style.preTransformScale2d,'2, 2');assert.deepEqual(position(fx.stack.style.transform),[3.5,26]);
+  assert.deepEqual([fx.primary.style.uiScaleX,fx.primary.style.uiScaleY],['200%','200%']);assert.deepEqual(position(fx.primary.style.transform),[10,-14]);
   fx.edit('hpTextOffsetX',10);fx.edit('hpTextOffsetY',10);
   assert.deepEqual(position(fx.row.style.transform),[-30,81]);
   fx.edit('hpTextOffsetX',334);fx.edit('hpTextOffsetY',350);assert.deepEqual(position(fx.row.style.transform),[0,187]);
@@ -89,10 +89,12 @@ test('HP offsets scale per axis, row growth clamps and viewport changes invalida
 test('logical geometry normalizes independent x/y scales without reading its own rendered scale',()=>{
   const fx=fixture();fx.advance(600);fx.advance(1000);
   fx.measure(fx.root,200,210,0,0,2,4);fx.measure(fx.status,200,210,0,0,3,5);fx.measure(fx.info,200,210,0,0,4,6);
-  fx.measure(fx.stack,200,210,0,0,5,7);fx.measure(fx.primary,79,18,67,65,3,4);fx.measure(fx.inner,69,12,6,3.5,4,5);
+  fx.measure(fx.stack,200,210,0,0,5,7);
+  // The bar's own 148% x 80% scale is in its measured scale and offset: the plan must not follow it.
+  fx.measure(fx.primary,79,18,(106.5-39.5*1.48)/1.48,65/0.8,5*1.48,7*0.8);fx.measure(fx.inner,69,12,6,3.5,4,5);
   fx.measure(fx.row,28,23,0,0,3,4);fx.advance(1600);
-  assert.deepEqual(position(fx.stack.style.transform),[-3.12,-10]);assert.deepEqual(position(fx.row.style.transform),[-33.36,73.4]);
-  const before=fx.stack.style.transform;fx.advance(10000);assert.equal(fx.stack.style.transform,before);
+  assert.deepEqual(position(fx.primary.style.transform),[0,-2]);assert.deepEqual(position(fx.row.style.transform),[-33.36,73.4]);
+  const before=fx.primary.style.transform;fx.advance(10000);assert.equal(fx.primary.style.transform,before);
 });
 test('stop write failure retains exact lease for reinclusion retry and cancels old jobs',()=>{
   const fx=fixture({inline:'#abcdef'});fx.advance(600);let fail=true;
@@ -142,7 +144,7 @@ test('menu edit publishes settings-only config, sibling requests deliver to isol
   assert.deepEqual(Object.keys(wire).sort(),['epoch','magic','revision','settings']);
   assert.equal(typeof wire.epoch,'string');
   assert.equal(fx.h.$.HPColorsV3Settings,undefined,'world never evaluates the menu/catalog contract');
-  assert.equal(typeof fx.h.$.HPColorsV3WorldSettings.validate,'function');
+  assert.equal(typeof fx.h.$.HPColorsV3WorldSettings.accept,'function');
   fx.edit('barColorLow','#112233'); fx.setHealth(10); fx.advance();
   assert.equal(latestPublishedConfig(fx.menu.harness).settings.side.enemy.barColorLow,'#112233');
   assert.equal(fx.fill.style.washColor,'#112233');
@@ -200,15 +202,15 @@ test('world boot runs at include without dialog onload; renderer alone exports w
 test('missing/invalid/stale config and invalid context remain safe', () => {
   const fx = fixture({deliver:false}); fx.advance(30000); assert.equal(fx.fill.style.washColor,undefined);
   const handler = fx.h.handlerEntries.find(e => e.channel === 'ClientUI_FireOutput').fn;
-  const local = latestPublishedConfig(fx.menu.harness), raw = JSON.stringify(local);
+  const local = latestPublishedConfig(fx.menu.harness), raw = JSON.stringify(local), deliver = whole => handler(toWire(whole));
   for (const mutate of [d=>{d.epoch='';},d=>{d.revision=-1;},d=>{d.revision=.5;},d=>{d.settings.side.enemy.barColorLow='red';},
     d=>{d.settings.side.enemy.barColorMode='bad';},d=>{d.settings.shared.lowThreshold=65;},d=>{d.settings.side.ally.barWidth=NaN;},
     d=>{d.settings.side.ally.barHeight=0;},d=>{d.settings.side.enemy.hpTextFont='missing';},d=>{d.settings.side.enemy.nameColor='#123456ff';},
     d=>{d.settings.side.enemy.nameOutline=7.25;},d=>{d.settings.side.enemy.barOutlineOpacity=101;},d=>{d.settings.side.ally.hpTextVisible=1;}]) {
-    const bad = JSON.parse(raw); mutate(bad); handler(JSON.stringify(bad)); assert.equal(fx.api.status.revision,-1);
+    const bad = JSON.parse(raw); mutate(bad); deliver(JSON.stringify(bad)); assert.equal(fx.api.status.revision,-1);
   }
-  handler(raw); fx.advance(); assert.equal(fx.fill.style.washColor,'#fe681b');
-  const count = fx.h.operationCounts.jsonParses; handler(raw); assert.equal(fx.h.operationCounts.jsonParses,count);
+  deliver(raw); fx.advance(); assert.equal(fx.fill.style.washColor,'#fe681b');
+  const count = fx.h.operationCounts.jsonParses; deliver(raw); assert.equal(fx.h.operationCounts.jsonParses,count);
   fx.root.valid=false; fx.advance(1000); assert.equal(fx.h.scheduler.jobs.length,0);
 });
 test('cached idle facts pure/memoized and dead fill recovered at one-second lineage cadence', () => {
@@ -300,7 +302,7 @@ test('audit: remaining native geometry and color constants match parsed vendored
     config.side.enemy.barColorTeamHigh=true;
     const plan=fx.api.plan(facts,config);
     assert.equal(plan.styles.fill.washColor.toUpperCase(),macros[macro].toUpperCase());
-    assert.equal(plan.styles.stack.preTransformScale2d,'1, 1');
+    assert.deepEqual([plan.styles.primary.uiScaleX,plan.styles.primary.uiScaleY],['100%','100%']);
     assert.equal(native('#name','transform'),'rotateZ(-4deg)');assert.ok(!/rotateZ/.test(plan.styles.name.transform),'customized names stay level like v2');
     assert.equal(plan.styles.name.maxWidth,parseFloat(native('#name','max-width'))+6+'px');
   }
@@ -336,7 +338,7 @@ test('an engine line deleted mid-apply keeps the rest of the paint and styles it
   fx.edit('lineColor','#123456');
   assert.ok(replacement,'the deletion happened inside the paint');assert.equal(throws.count,1,'the paint reached the dead line');
   assert.equal(fx.fill.style.washColor,custom.wash,'the rest of the bar keeps its customisation');
-  assert.equal(fx.stack.style.preTransformScale2d,custom.scale);assert.equal(look().adopted,true);
+  assert.equal(look().scale,custom.scale);assert.equal(look().adopted,true);
   assert.ok(fx.engineLines.filter(line=>line!==doomed).every(line=>line.style.washColor==='#123456'),'live lines took the new colour');
   assert.notEqual(fx.api.status.state,'dormant','no rollback');
   fx.advance(150);

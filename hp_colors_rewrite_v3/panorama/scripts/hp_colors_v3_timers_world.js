@@ -6,7 +6,8 @@
   var context = $.GetContextPanel(), renderer = $.HPColorsV3Renderer;
   var bridgeMagics = $.HPColorsV3Bridge.MAGICS;
   var GATE_MAGIC = bridgeMagics.PICKUP_SCAN_GATE, ULTIMATE_MAGIC = bridgeMagics.ULTIMATE_SNAPSHOT, BOUNTY_MAGIC = bridgeMagics.BOUNTY_SNAPSHOT;
-  var PICKUP_MAGIC = bridgeMagics.PICKUP_SNAPSHOT, MESSAGE_CAP = 4096; // the three topbar snapshots share one cap (the hud publishes at most 12 players)
+  // The three topbar snapshots share one cap, above the hud's largest: 12 players whose two names have 256 characters.
+  var PICKUP_MAGIC = bridgeMagics.PICKUP_SNAPSHOT, MESSAGE_CAP = 16384;
   // The renderer's view of this bar (name, ultimate-ready icon, pickup icons): read where used, never cached here.
   var config = null, active = false, present = false, barRead = renderer.barFacts({ parts: null }), stopped = false, offMessage = null, offState = null;
   // Sampler state: the last pickup samples and their pass time (reset together), publisher key, last message.
@@ -36,6 +37,8 @@
   }
   function cancel(key) { if (jobs[key]) $.CancelScheduled(jobs[key]); delete jobs[key]; }
   function fresh(at, limit, now) { return typeof at === "number" && Number.isFinite(at) && at <= now && now - at < limit; }
+  // Newer than what is held; a held stamp dated after now came from a clock that has since gone back and binds nothing.
+  function follows(value, held, now) { return value >= held || held > now; }
   function radial(raw, low, high) {
     var match = /^radial\(\s*50(?:\.0+)?%\s+50(?:\.0+)?%\s*,\s*0(?:\.0+)?deg\s*,\s*(-?\d+(?:\.\d+)?)deg\s*\)$/.exec(String(raw || ""));
     var value = match ? Number(match[1]) : NaN;
@@ -153,7 +156,7 @@
       var localHero = m.localHero === undefined ? "" : m.localHero;
       if (m.magic === GATE_MAGIC && typeof m.scan === "boolean" && typeof m.localName === "string" && m.localName.length <= 256 &&
           typeof localHero === "string" && localHero.length <= 256 &&
-          fresh(m.at, GATE_WINDOW_MS, now) && m.at >= gate.at && typeof m.since === "number" && Number.isFinite(m.since) && m.since >= gate.since && m.since <= m.at) {
+          fresh(m.at, GATE_WINDOW_MS, now) && follows(m.at, gate.at, now) && typeof m.since === "number" && Number.isFinite(m.since) && follows(m.since, gate.since, now) && m.since <= m.at) {
         var localName = m.localName.trim().toUpperCase(); localHero = localHero.trim().toUpperCase();
         var changed = m.since !== gate.since || m.scan !== gate.scan || localName !== gate.localName || localHero !== gate.localHero || !fresh(gate.at, GATE_WINDOW_MS, now);
         if (m.since > gate.since) { ult = null; ultimateAt = -Infinity; bounty = null; bountyAt = -Infinity; resetSamples(); lastSent = null; publish(null); }
@@ -162,7 +165,7 @@
           var player = barRead.barName; worldFacts(now, player);
           if (!worldAllowed(now, player)) { resetSamples(); publish(null); }
         }
-      } else if (m.magic === ULTIMATE_MAGIC && active && Number.isFinite(gate.at) && enabled("ultimateTimerEnabled") && m.since === gate.since && fresh(m.at, ULTIMATE_WINDOW_MS, now) && m.at >= ultimateAt && m.at >= m.since && Array.isArray(m.players) && m.players.length <= 12) {
+      } else if (m.magic === ULTIMATE_MAGIC && active && Number.isFinite(gate.at) && enabled("ultimateTimerEnabled") && m.since === gate.since && fresh(m.at, ULTIMATE_WINDOW_MS, now) && follows(m.at, ultimateAt, now) && m.at >= m.since && Array.isArray(m.players) && m.players.length <= 12) {
         var seen = Object.create(null);
         // [player, angle, rate, hero?]: either name may be "" (not unique on the topbar), never both; no name twice.
         if (!m.players.every(function (p) {
@@ -173,7 +176,7 @@
         })) return;
         ultimateAt = m.at; var n = barRead.barName, entry = n ? m.players.filter(function (p) { return matchesBar(p, ULT_HERO, n); })[0] : null;
         ult = entry && entry[ULT_ANGLE] < 360 ? { name: n, angle: entry[ULT_ANGLE], rate: entry[ULT_RATE] } : null; worldFacts(now, n);
-      } else if (m.magic === BOUNTY_MAGIC && active && Number.isFinite(gate.at) && enabled("killBountyEnabled") && m.since === gate.since && fresh(m.at, BOUNTY_WINDOW_MS, now) && m.at >= bountyAt && m.at >= m.since && Array.isArray(m.players) && m.players.length <= 12) {
+      } else if (m.magic === BOUNTY_MAGIC && active && Number.isFinite(gate.at) && enabled("killBountyEnabled") && m.since === gate.since && fresh(m.at, BOUNTY_WINDOW_MS, now) && follows(m.at, bountyAt, now) && m.at >= m.since && Array.isArray(m.players) && m.players.length <= 12) {
         // [player, souls, hero?] under the same name rules as the ultimate snapshot.
         var named = Object.create(null);
         if (!m.players.every(function (p) {

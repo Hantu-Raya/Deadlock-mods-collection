@@ -1,6 +1,6 @@
 # Deadlock engine evidence
 
-Evidence is scoped to the named build and observation. **Live** means observed in the game; **RE** means static binary inspection; **VM** means a synthetic regression or inherited engine assumption, not native verification. The current source pin is ClientVersion **6959** ([pin](../game-data-pin.json)). Check [LIVE-VERIFIED](LIVE-VERIFIED.md) before claiming native acceptance. `.scratch/...` paths name evidence that has been deleted; they are kept as records. v2 sources cited here are in git tag `deprecated-mods-20261223` under `hp_colors_rewrite_v2/`.
+Evidence is scoped to the named build and observation. **Live** means observed in the game; **RE** means static binary inspection; **VM** means a synthetic regression or inherited engine assumption, not native verification. The current source pin is ClientVersion **6965** ([pin](../game-data-pin.json)). Check [LIVE-VERIFIED](LIVE-VERIFIED.md) before claiming native acceptance. `.scratch/...` paths name evidence that has been deleted; they are kept as records. v2 sources cited here are in git tag `deprecated-mods-20261223` under `hp_colors_rewrite_v2/`.
 
 ## World healthbars
 
@@ -134,12 +134,15 @@ These paths are inherited from v2, implemented and VM-tested against **pinned v3
 - **Live 6861 (user screenshot, ShowRank `21f6f0a0`):** with the rule in a sheet the status layout includes, `ui-scale: 170%` on `.sand_phantom_passive_victim` enlarged the icon and its stack number, so the class is on the icon panel and `ui-scale` applies there. The icon was cut to a wide ellipse: the 32 px row clips its icons.
 - Ticket 52 keeps that route and adds `height: fit-children; min-height: 32px` on `#StatusEffects` and `#StatusEffectContainer` from the same sheet. **Live 6861 (self-test, ShowRank `f07ef53a`, Haze on a target dummy, Fixation 170 %, 40 stacks):** the icon is a full circle with its stack number, directly above the name; the row fits it.
 
-## Canvas window (window edition, DX11)
+## Canvas window (window edition)
+
+- Vulkan (live 2026-12-26, build 6962): `pbr_vulkan_50` and `_60` hold the same vertex and pixel shaders, and a Shader Model 6 card falls back to a private `_vulkan_50_` file, so only that one ships. `canvas_vulkan.py` links the window code into Valve's SPIR-V; `canvas_window.hlsl` holds the rules.
+- `pre-transform-scale2d` draws the panel at its own size first and stretches that picture; `ui-scale-x` / `ui-scale-y` lay it out larger before drawing. A 316 bar's health lines were a 10 px smear with the first and are 7 px with sharp edges with the second (2026-12-26). From script, set `uiScaleX` and `uiScaleY`; two values in `uiScale` throw. Clearing either with `null` throws ("only a base property"); `uiScale = null` clears both and the stylesheet's scale returns (trooper bars: 70%). Live 2026-12-26, build 6962.
 
 Proven with a prototype only (2026-12-25, builds 6959 and 6960; [research](../../docs/2026-12-19-panorama-custom-shader-research.md), "Movable window"); the shipped form in the renderer has no live check yet.
 
 - The private `hpv3_canvas` shader grows the world panel quad (logical -300..500 by -210..420) and reads the marker from the canvas; no valid marker gives the stock picture.
-- A child wholly outside its parent's box is not drawn, even with `overflow: noclip`. Every frame between the stage and a movable part therefore spans the whole quad.
+- A child wholly outside its parent's box is not drawn, even with `overflow: noclip`. Every frame between the stage and a movable part therefore spans the whole quad. Live 2026-12-26, build 6965: `#UnitHealthbarsContainer` left at 200 x 210 made a 200-wide bar at -200/-210 and 200/210 disappear in every bar style while its badges and HP number stayed; a 316 bar at -200/-100 still touched the box and hid the fault. A centred child wider than its parent's padded content box starts at the content's left edge instead of overflowing both sides (a 316 bar moved 65 px right): give such a frame the width without the side padding.
 - Measured 2026-12-25 (lab pack): a panel's own margins and `translate3d` are applied in its parent's scale, its width, height and padding in its own `ui-scale`; a `rotateZ` in the same transform turns the translation.
 - Padded frames on a unit bar's stock `#UnitStatus` and `#InfoHealthContainer` moved and squashed the bar in game (2026-12-25, walker, guardian, shrine): never re-lay a stock unit bar.
 - A new overlay needs its settings from the Escape menu: the renderer asks at script load. Whether the relay round trip finishes inside that call in game is not proven.

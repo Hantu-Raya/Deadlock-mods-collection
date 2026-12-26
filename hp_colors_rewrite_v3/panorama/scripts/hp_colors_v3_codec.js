@@ -203,11 +203,11 @@
   // A removed setting's slots (record.json retiredSlots) are skipped in older records, never written.
   function retired(slot) { return (contract().retiredSlots || []).indexOf(Number(slot)) >= 0; }
   // Verdict on (slot id, value): "ok", "unknown", "retired" or "invalid". newer: unknown slots skip the retired()
-  // check. unchecked: the caller validates the value.
-  function classify(id, value, newer, unchecked) {
+  // check.
+  function classify(id, value, newer) {
     var slot = slotById(id);
     if (!slot) return newer ? "unknown" : retired(id) ? "retired" : "unknown";
-    return unchecked || contract().validateValue(controlOf(slot), value) ? "ok" : "invalid";
+    return contract().validateValue(controlOf(slot), value) ? "ok" : "invalid";
   }
   // A newer build wrote this entry: its slot is unknown here, or its value is rejected but of a plausible type.
   function futureEntry(id, value) {
@@ -251,8 +251,8 @@
       var cell = wire[i], rule = { slot: wire[i + 1], minTier: wire[i + 2], value: wire[i + 3] };
       if (!Number.isInteger(cell) || cell < 0 || seen[cell]) throw new Error("Invalid ability conditions");
       seen[cell] = true;
-      var kind = classify(cell, undefined, newer, true);
-      if (kind === "retired" || kind === "unknown" && newer) continue;
+      // A removed setting's cell is skipped; a newer record's unknown cell fails below and is skipped there.
+      if (!newer && !slotById(cell) && retired(cell)) continue;
       var single = {}; single[cell] = rule;
       try { sparseRules(single); } catch (error) { if (newer) continue; throw error; }
       rules[cell] = rule;

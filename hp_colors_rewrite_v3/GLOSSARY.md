@@ -66,6 +66,10 @@ _Avoid_: Per-preset scope mode.
 
 **Facts**: What is read from a bar: unit identity, presentation and geometry.
 
+**Placement**: Where the settings ask a part of the hero bar to be, before anything holds it back. The plan and the window read the same placement.
+
+**Drawing surface**: What an edition draws on, and so how far a part may go: the stock canvas (default edition) or the shader window (window edition).
+
 **Plan**: The owned styles and classes derived from facts and effective settings.
 
 **Apply**: Making the owned panel properties and classes match the plan.
@@ -80,6 +84,8 @@ _Avoid_: Per-preset scope mode.
 
 **Revision**: The order of effective-configuration changes within a publisher epoch. It is not a record version.
 
+**Settings message**: What the menu sends to the world bars and the top bar: only the settings that differ from the shipped defaults.
+
 **Relay**: The intermediary through which world bars ask the editor for configuration.
 
 **Whole HP position**: The two sliders that move a hero's bar, name, numbers and icons together.
@@ -90,7 +96,7 @@ _Avoid_: Per-preset scope mode.
 
 **Marker**: Ten small blocks at the bottom of the canvas that tell the window shader the scale and where to draw.
 
-**Window edition**: The DX11-only build with the window shader (`build.js --canvas-window`). The default edition has no shader.
+**Window edition**: The build with the window shader, for DX11 and Vulkan (`build.js --canvas-window`). The default edition has no shader.
 
 **Status-effect row**: The game's `#StatusEffects` row of effect icons (debuffs and pickups) at the top of a world bar's canvas. The renderer moves the whole row with the bar and pickup offsets; icons keep their native size and place in it.
 _Avoid_: Pickup row, buff row.

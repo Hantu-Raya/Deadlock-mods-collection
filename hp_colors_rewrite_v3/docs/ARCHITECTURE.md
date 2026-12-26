@@ -4,7 +4,7 @@ Rules a change must keep. Terms: [GLOSSARY](../GLOSSARY.md). Behaviour: [SPEC](S
 
 ## Data flow
 
-`settings/schema.json`, `settings/record.json`, `settings/news.json` and the pinned game data in `vendor/` go through `tools/generate.js`, which writes the generated scripts, layouts and styles. The handwritten scripts in `panorama/scripts/` are the runtime. `tools/build.js` stages, tests, compiles and packs one pak02 per lane.
+`settings/schema.json`, `settings/record.json`, `settings/news.json`, `settings/window.json` (the window contract, checked only) and the pinned game data in `vendor/` go through `tools/generate.js`, which writes the generated scripts, layouts and styles. The handwritten scripts in `panorama/scripts/` are the runtime. `tools/build.js` stages, tests, compiles and packs one pak02 per lane.
 
 Never hand-edit generated files. `OUTPUTS` in `tools/generate.js` lists them: `generated/` (`defaults.json`, `slots.json`, `search-index.json`, `menu-rows.xml`), `hp_colors_v3_settings.js`, `hp_colors_v3_world_settings.js`, the layouts `hud_escape_menu`, `unit_status_overlay_v2`, `citadel_hud_top_bar`, `citadel_status_effect`, and `panorama/styles/unit_status_v2.css`. `hp_colors_v3_relay.xml` is handwritten.
 
@@ -15,7 +15,7 @@ Files are `panorama/scripts/hp_colors_v3_<name>.js`. Each attaches its interface
 | Module | Owns | Interface |
 | --- | --- | --- |
 | `settings` (generated) | The full settings contract: defaults, slots, types, controls, record version, release | `$.HPColorsV3Settings` |
-| `world_settings` (generated) | The part of the contract world contexts validate against | `$.HPColorsV3WorldSettings` |
+| `world_settings` (generated) | Reads the settings message in world and top-bar contexts: checks what was sent and fills in the defaults | `$.HPColorsV3WorldSettings` |
 | `codec` | Record format, versioned upgrades, share codes, size limits and the `SAVE_TOO_LARGE` text | `$.HPColorsV3Codec` (`RECORD`, `upgrade`, `checksum`, `encodeRecord`, `classifyRecord`); `$.HPColorsV3Sharing` (export and import of settings and bundle codes) |
 | `storage` | Store-page bridge, CAS saving and merge, preset store, update check | `$.HPColorsV3StorageFactory.create`, `$.HPColorsV3Persistence.create`, `$.HPColorsV3Store` (`attach`, `retire`, `commit`, `getBundle`, preset and code actions) |
 | `renderer` | World-bar facts, plan, apply, leases and the paint scheduler | `$.HPColorsV3Renderer` (`facts`, `plan`, `start`, `stop`, `status`, `createPainter`, `onMessage`, `onState`, `refreshPickups`, `barFacts`, `setTimerFacts`) |

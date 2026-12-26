@@ -49,9 +49,10 @@ function readLayout(file) {
 // backgroundImage back from a panel with layer longhands returns the whole layer
 // ("url( ... )  / 100.0% 100.0% unset unset"), which is rejected when written back. Every v3 test runs
 // against this: the style setter of every mock panel (constructor, CreatePanel and test-assigned bags)
-// is wrapped once on the shared prototype. textAlign has no evidence of being an alias and is not listed.
+// is wrapped once on the shared prototype. uiScaleX and uiScaleY throw too; clearing uiScale clears both and gives the
+// stylesheet's scale back (6962, 2026-12-26). textAlign has no evidence of being an alias and is not listed.
 const BACKGROUND_LAYER = ['backgroundPosition', 'backgroundSize', 'backgroundTextureSize', 'backgroundRepeat'];
-const STYLE_ALIASES = new Set(['horizontalAlign', 'verticalAlign', 'borderColor', ...BACKGROUND_LAYER,
+const STYLE_ALIASES = new Set(['horizontalAlign', 'verticalAlign', 'borderColor', 'uiScaleX', 'uiScaleY', ...BACKGROUND_LAYER,
   'marginTop', 'marginRight', 'marginBottom', 'marginLeft',
   'fontFamily', 'fontSize', 'fontStyle', 'fontWeight', 'fontStretch',
   'animationName', 'animationDuration', 'animationTimingFunction', 'animationDelay',
@@ -75,6 +76,7 @@ const ALIAS_TRAPS = {
     if (COLOR_PROPERTIES.has(String(property)) && COLOR_MACRO.test(String(value)))
       throw new Error('Invalid value for property \'' + String(property).replace(/[A-Z]/g, c => '-' + c.toLowerCase()) + '\': ' + value);
     if (property === 'backgroundImage' && unset) for (const key of BACKGROUND_LAYER) if (Object.hasOwn(target, key)) delete target[key];
+    if (property === 'uiScale' && unset) { delete target.uiScaleX; delete target.uiScaleY; }
     target[property] = value; return true;
   },
 };
@@ -139,13 +141,44 @@ function createVmContext(harness, options) {
   return context;
 }
 
+// The settings message carries only what differs from the defaults (tools/lib/settings-scripts.js). Tests write and read
+// whole settings: `contract` is the $.HPColorsV3Settings of the menu that sends it, by default the shipped one.
+let shippedContract;
+function shipped() {
+  if (!shippedContract) {
+    const $ = {};
+    vm.runInContext(fs.readFileSync(path.join(sourceRoot, 'panorama/scripts/hp_colors_v3_settings.js'), 'utf8'), vm.createContext({ $ }));
+    shippedContract = $.HPColorsV3Settings;
+  }
+  return shippedContract;
+}
+// Decoded here on its own, not with the script's reader, so a fault in that one shows.
+function fromWire(message, contract = shipped()) {
+  if (!message || message.changed === undefined) return message;
+  const { layout, changed, ...envelope } = message, settings = JSON.parse(JSON.stringify(contract.defaults));
+  if (layout !== contract.wireLayout) throw new Error('settings message of another schema: ' + layout + ', expected ' + contract.wireLayout);
+  for (let i = 0; i < changed.length; i += 2) {
+    const row = contract.controls[changed[i]];
+    (row.side === 'shared' ? settings.shared : settings.side[row.side])[row.key] = changed[i + 1];
+  }
+  return { ...envelope, settings };
+}
+// A raw message with whole settings, valid or not, as the wire has it; any other message unchanged.
+function toWire(raw, contract = shipped()) {
+  let message;
+  try { message = JSON.parse(raw); } catch { return raw; }
+  if (!message || message.settings === undefined || !String(message.magic).startsWith('HP_COLORS_V3_CONFIG')) return raw;
+  const { settings, ...envelope } = message;
+  return JSON.stringify({ ...envelope, ...contract.pack(settings) });
+}
+
 function latestPublishedConfig(harness) {
   for (let i = harness.dispatches.length - 1; i >= 0; i--) {
     const [event, raw] = harness.dispatches[i];
     if (event !== 'ClientUI_FireOutput') continue;
     let config;
     try { config = JSON.parse(raw); } catch (_) { continue; }
-    if (config && config.magic === 'HP_COLORS_V3_CONFIG') return config;
+    if (config && config.magic === 'HP_COLORS_V3_CONFIG') return fromWire(config, harness.$.HPColorsV3Settings);
   }
   return undefined;
 }
@@ -213,4 +246,4 @@ function loadLayout(relative, options = {}) {
   return { harness, context, tree, panelNode, mount, includeScripts, onload };
 }
 
-module.exports = { ...adapter, runInVm, heapStats, createPanoramaHarness, createVmContext, sourceRoot, parseLayout, loadLayout, latestPublishedConfig };
+module.exports = { ...adapter, runInVm, heapStats, createPanoramaHarness, createVmContext, sourceRoot, parseLayout, loadLayout, latestPublishedConfig, toWire, fromWire };

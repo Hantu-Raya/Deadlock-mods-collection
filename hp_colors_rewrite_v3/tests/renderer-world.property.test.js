@@ -2,12 +2,16 @@
 // Rule world-state-is-a-function-of-settings-and-native-facts: what one settled bar must show, stated from the settings
 // and the native facts (not from the renderer's plan). renderer-history.property.test.js adds the history half.
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const test = require('node:test');
 const { computed } = require('./style-cascade');
-const { fixture } = require('./renderer-fixture');
+const { fixture, position } = require('./renderer-fixture');
+const { layOut } = require('./renderer-layout-model');
+const { enableCanvasWindow } = require('../tools/stage-scripts');
 const { replay, seeded, publisher, randomSettings, randomFacts, applyFacts, addClasses, engine, OBJECTIVES, BOSSES, NPCS, NEUTRALS } = require('./renderer-property');
 
-const { net: world, config, controls, publish, stock, change } = publisher();
+const { net: world, menu, config, controls, publish, stock, change } = publisher();
 const OFTEN = ['barColorEnabled', 'barColorTeamHigh', 'barStyle', 'barVisible', 'pulseEnabled', 'pulseThreshold', 'pulseColorEnabled', 'pulseColorMode',
   'pulseHideBar', 'pulseReadout', 'hpTextVisible', 'hpTextColorMode', 'nameVisible', 'nameColorEnabled', 'linesVisible', 'killMarkerEnabled',
   'barOutlineEnabled', 'barOffsetX', 'barOffsetY', 'hpPositionX', 'hpPositionY', 'neutralEnabled', 'objectiveEnabled', 'staminaColorEnabled', 'staminaShape', 'staminaLowThreshold',
@@ -111,7 +115,7 @@ function expectModel(fx, facts, settings, note) {
     // A custom unit HP number spot moves only the number, into the readout row.
     const spot = shared[(c.neutral ? 'neutral' : 'objective') + 'HpPositionEnabled'];
     assert.ok(fx.status.GetParent() === fx.stage && fx.value.GetParent() === (spot ? fx.row : fx.info), `unit bar keeps the stock tree (${note})`);
-    is(fx.stack.style.preTransformScale2d, '', 'unit scale');
+    is((fx.primary.style.uiScaleX || '') + (fx.primary.style.uiScale || ''), '', 'unit scale');
     is(fx.value.style.washColor, '', 'unit HP number colour');
     // Camps and objectives have their own HP number: a custom spot and Always show.
     const unit = c.neutral ? 'neutral' : 'objective';
@@ -126,7 +130,7 @@ function expectModel(fx, facts, settings, note) {
   }
   flag(fx.root, 'HPColorsV3UnitHPAlways', false);
   const sx = s.barWidth / 79, sy = s.barHeight / 18, team = c.team;
-  is(fx.stack.style.preTransformScale2d, String(sx) + ', ' + String(sy), 'bar scale');
+  for (const [axis, scale] of [['X', sx], ['Y', sy]]) assert.ok(Math.abs(parseFloat(fx.primary.style['uiScale' + axis]) / 100 - scale) < 1e-5, 'bar scale ' + axis);
   // Hero line stylesheet: the container fills the bar, large lines full height, small ones 8px; hidden lines collapse.
   const [large, small] = [fx.parts.engineLines[3], fx.parts.engineLines[0]];
   if (shared.barStyle === 'none') // V2 and OLD have their own line boxes
@@ -229,6 +233,16 @@ function expectModel(fx, facts, settings, note) {
   return 'hero';
 }
 
+// Every value the bar leases is one the engine can take: class toggles are booleans, styles hold no broken number.
+const BROKEN = /NaN|Infinity|undefined|null|\de[+-]?\d/;
+function writable(fx, note) {
+  for (const lease of fx.root.HPColorsV3StockLedger) {
+    if (!lease.owned) continue;
+    if (lease.key.startsWith('@class:')) assert.equal(typeof lease.value, 'boolean', `${note}: ${lease.key} ${lease.value}`);
+    else if (lease.key !== '@parent') assert.doesNotMatch(String(lease.value).replace(/#[0-9a-f]{6,8}/gi, '#'), BROKEN, `${note}: ${lease.key}`);
+  }
+}
+
 test('PROP world: a settled bar shows what the settings and native facts say', () => {
   const seen = {};
   seeded(120, rng => {
@@ -239,6 +253,7 @@ test('PROP world: a settled bar shows what the settings and native facts say', (
     const angle = () => fx.h.$.HPColorsV3Renderer.setTimerFacts({ pickupAllowed: true, ultimateAngle: rng.int(361), bounty: null });
     angle(); publish(settings, showBounds); world.advance(2000);
     const got = expectModel(fx, facts, settings, note);
+    writable(fx, note);
     // A timer-only update repaints the ultimate art and nothing else.
     angle();
     expectModel(fx, facts, settings, note + ' after a timer update');
@@ -256,6 +271,28 @@ test('PROP world: a settled bar shows what the settings and native facts say', (
     seen[got] = (seen[got] || 0) + 1; world.worlds.length = 0;
   });
   if (replay === null) assert.ok(seen.hero > 20 && seen.unit > 5 && seen.stock > 10, 'every outcome is generated: ' + JSON.stringify(seen));
+});
+
+test('PROP world: a low pulsing hero of either side leases only values the engine takes', () => {
+  seeded(40, rng => {
+    const settings = randomSettings(rng, { config, controls, change }, OFTEN), side = rng.pick(['enemy', 'ally']);
+    settings.shared.enabled = true;
+    Object.assign(settings.side[side], { barColorEnabled: true, pulseEnabled: true, pulseThreshold: 100 });
+    const fx = fixture({ network: world, classes: ['player', side === 'ally' ? 'friend' : 'enemy'], prepare: engine });
+    publish(settings); world.advance(2000);
+    writable(fx, side);
+    world.worlds.length = 0;
+  });
+});
+
+// A menu painter asked before the settings have loaded.
+test('PROP world: a painter without settings paints nothing and says off', () => {
+  const fx = fixture({ network: world, classes: [] });
+  const painter = fx.h.$.HPColorsV3Renderer.createPainter(fx.root, Object.assign({}, fx.parts));
+  for (const classes of [['player', 'enemy'], ['player', 'friend'], ['team_neutral', 'neutral_weak'], []]) {
+    assert.equal(painter.paint(classes, null).reason, 'off', classes.join(' '));
+    assert.equal(painter.owned(), 0);
+  }
 });
 
 test('PROP world: a boss kind class on the bar or above it stops the damage wiggle at once', () => {
@@ -283,3 +320,85 @@ test('PROP world: a critical-state change repaints the outline at the next one-s
   }
   world.worlds.length = 0;
 });
+
+// ---- Bar size: the layout model closes the loop ----
+// The game measures what the renderer wrote, so a size that feeds back runs away; renderer-layout-model.js lays the
+// tree out from the styles. The window edition is the repo's renderer with its switch on, as canvas-window.test.js has it.
+const STAGED_WINDOW = process.env.HPV3_CANVAS_WINDOW === '1';
+const windowSource = STAGED_WINDOW ? undefined : (relative, source) => relative.endsWith('hp_colors_v3_renderer.js')
+  ? enableCanvasWindow(fs.readFileSync(path.join(__dirname, '..', 'panorama/scripts/hp_colors_v3_renderer.js'), 'utf8')) : source;
+
+function styles(root) {
+  const out = [];
+  (function walk(panel, at) {
+    for (const key of Object.keys(panel.style)) {
+      const value = panel.style[key];
+      if (value !== null && value !== undefined && value !== '') out.push([at + ' ' + key, String(value)]);
+    }
+    panel.children.forEach((child, i) => walk(child, at + '/' + (child.id || i)));
+  })(root, 'root');
+  return new Map(out);
+}
+const NUMBER = /-?\d+(?:\.\d+)?/g;
+function samePlacement(got, want, note) {
+  assert.deepEqual([...got.keys()].sort(), [...want.keys()].sort(), note);
+  for (const [at, value] of got) {
+    const other = want.get(at);
+    if (value === other) continue;
+    const a = value.match(NUMBER) || [], b = other.match(NUMBER) || [];
+    assert.ok(value.replace(NUMBER, '#') === other.replace(NUMBER, '#') && a.every((n, i) => Math.abs(n - b[i]) < 0.001), `${note}: ${at} ${value} -> ${other}`);
+  }
+}
+const clampTo = (value, low, high) => Math.min(high, Math.max(low, value));
+
+for (const window of STAGED_WINDOW ? [true] : [false, true]) {
+  test(`PROP bar size (${window ? 'window' : 'default'} edition): one paint places a sharp bar at the set size and spot, whatever size it had`, () => {
+    const fx = fixture({ network: world, transformScript: window ? windowSource : undefined, classes: ['player', 'enemy'] });
+    const base = structuredClone(config.settings);
+    Object.assign(base.side.enemy, { barVisible: true, barColorEnabled: true, hpTextVisible: true, hpTextFormat: 'number', hpTextTilt: 0,
+      hpTextOffsetX: 0, hpTextOffsetY: 0, levelsVisible: true });
+    try {
+      publish(base);
+      seeded(100, rng => {
+        const settings = structuredClone(base), side = settings.side.enemy;
+        const between = (low, high, step) => Math.round((low + rng.int(Math.round((high - low) / step) + 1) * step) * 100) / 100;
+        Object.assign(side, { barWidth: between(47.4, 316, 0.01), barHeight: between(10.8, 72, 0.01), barOffsetX: between(-200, 200, 0.1),
+          barOffsetY: between(-150, 150, 0.1), barOutlineEnabled: rng.chance(0.5), barOutlineThickness: between(0.5, 10, 0.5), hpTextAlign: rng.pick(['left', 'center', 'right']) });
+        settings.shared.barStyle = rng.pick(['none', 'original', 'old']);
+        settings.shared.accessoryAnchorEnabled = rng.chance(0.5);
+        assert.equal(menu.harness.$.HPColorsV3Settings.validate(settings), true);
+        const { barWidth, barHeight, barOffsetX, barOffsetY } = side, note = `bar ${barWidth}x${barHeight} at ${barOffsetX},${barOffsetY}`;
+        layOut(fx); publish(settings);
+        const first = styles(fx.root);
+        layOut(fx); fx.advance(1700);
+        samePlacement(first, styles(fx.root), note + ', next sample');
+        layOut(fx); fx.advance(1700);
+        samePlacement(first, styles(fx.root), note + ', the sample after');
+
+        // Sharp: laid out at its size, never a stretched picture of the stock-sized bar.
+        for (let panel = fx.inner; panel; panel = panel.GetParent()) assert.ok(!panel.style.preTransformScale2d, note + ': stretched ' + panel.id);
+        layOut(fx);
+        const css = fx.stack.actualuiscale_x, framed = fx.root.BHasClass('HPColorsV3Window') ? [300, 210] : [0, 0];
+        const [tx, ty] = position(fx.primary.style.transform);
+        const chain = [fx.primary, fx.stack, fx.info, fx.status];
+        const left = chain.reduce((sum, panel) => sum + panel.actualxoffset, 0) / css - framed[0] + tx;
+        const top = chain.reduce((sum, panel) => sum + panel.actualyoffset, 0) / css - framed[1] + ty;
+        const width = fx.primary.actuallayoutwidth / css, height = fx.primary.actuallayoutheight / css;
+        // The window edition holds the whole bar inside x -187..387.
+        const half = (79 / 2 + (side.barOutlineEnabled ? side.barOutlineThickness : 0)) * barWidth / 79;
+        const x = window ? clampTo(barOffsetX, -187 + half - 106.5, 387 - half - 106.5) : barOffsetX;
+        for (const [got, want, what] of [[width, barWidth, 'width'], [height, barHeight, 'height'],
+          [left + width / 2, 106.5 + x, 'centre x'], [top + height / 2, 74 + barOffsetY, 'centre y']]) {
+          assert.ok(Math.abs(got - want) < 0.01, `${note}: ${what} ${got}, not ${want}`);
+        }
+        // The HP number hangs off the measured bar, so it shows whether the measurement was read back right.
+        const [rowX, rowY] = position(fx.row.style.transform), q = { left: 1, center: 0.5, right: 0 }[side.hpTextAlign];
+        const rowWidth = fx.row.actuallayoutwidth / css, rowHeight = fx.row.actuallayoutheight / css;
+        const anchorX = 106.5 + x + 33.5 + 8 * (q - 1), rowLeft = anchorX - q * rowWidth, wantY = 74 + barOffsetY - 8;
+        // The row sits at its align side of the 200 wide canvas; the translation is measured from there.
+        if (rowLeft >= 0 && rowLeft + rowWidth <= 200) assert.ok(Math.abs(rowX - (anchorX - q * 200)) < 0.01, `${note}: HP number x ${rowX}, not ${anchorX - q * 200}`);
+        if (wantY >= 0 && wantY + rowHeight <= 210) assert.ok(Math.abs(rowY - wantY) < 0.01, `${note}: HP number y ${rowY}, not ${wantY}`);
+      });
+    } finally { fx.api.stop(); }
+  });
+}

@@ -134,10 +134,7 @@ function world(window) {
   const transformScript = window ? WINDOW : undefined;
   const net = network(), menu = mountMenu(net, { transformScript }), config = latestPublishedConfig(menu.harness);
   const controls = menu.harness.$.HPColorsV3Settings.controls;
-  const validate = next => fixtureSettings.validate(next);
-  const probe = fixture({ network: network(), transformScript, classes: [] });
-  const fixtureSettings = probe.h.$.HPColorsV3WorldSettings;
-  probe.api.stop();
+  const validate = menu.harness.$.HPColorsV3Settings.validate;
   let revision = config.revision;
   // A bar that asks gets the menu's own settings; publish() then delivers these, also after a new bar has booted.
   let latest = config.settings;
@@ -169,7 +166,7 @@ function world(window) {
 function fresh(w, kind) {
   const made = overlay(w.net, w.transformScript, kind);
   w.publish();
-  settle(made.fx);
+  made.fx.advance(1700); // one geometry sample: a new overlay has nothing to let go of
   const seen = picture(made.fx);
   made.fx.api.stop();
   return seen;
@@ -240,7 +237,8 @@ for (const window of STAGED_WINDOW ? [true] : [false, true]) {
 
   test(`PROP reuse (${edition} edition): after any history the overlay looks like a fresh one`, () => {
     let w, used = 0;
-    seeded(300, rng => {
+    // Every fault seeding has caught here failed on the first seed; 48 seeds still try each pair of unit kinds several times.
+    seeded(48, rng => {
       // The mock network keeps every bar it ever delivered to: a new one now and then lets them go.
       if (used++ % 25 === 0) w = world(window);
       let base = w.settingsFor(rng), settings = base;

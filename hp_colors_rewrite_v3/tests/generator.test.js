@@ -290,10 +290,10 @@ test('validationSource accepts and refuses exactly the values schema.js accepts 
   assert.ok(checked > table.length * 8);
 });
 
-// The world script validates only the fields that differ from the last accepted message and reads its rows from a
-// flat table. Every verdict must equal the full object-row validator (validationSource) on every message of long
+// The world script checks only what a message sends, against a flat table, and hands unchanged sections out again.
+// Every verdict must equal the full object-row validator (validationSource) on every message of long
 // random sequences: edits, corruptions, missing/extra keys, reused mutated objects, section loss, thresholds.
-test('world settings validator (flat table, incremental) agrees with the full validator on random message sequences', () => {
+test('world settings reader (flat table, only what is sent) agrees with the full validator on random message sequences', () => {
   const vm = require('node:vm');
   const { validationSource } = require('../tools/lib/settings-scripts');
   const loadContract = file => { const $ = {}; vm.runInNewContext(fs.readFileSync(path.join(root, 'panorama/scripts', file), 'utf8'), { $ }); return $; };
@@ -309,9 +309,17 @@ test('world settings validator (flat table, incremental) agrees with the full va
   const junk = [undefined, null, NaN, Infinity, -0, '', 'x', '#12345', '#ABCDEF', 0, 1, -1, 1e9, 0.5, '5', true, false, {}, [1], 'a|b', 5n, 0n, Symbol('s'), { valueOf() { throw new Error('valueOf'); } }];
   const dc = x => Array.isArray(x) ? x.map(dc) : x && Object.getPrototypeOf(x)?.constructor?.name === 'Object' ? Object.fromEntries(Reflect.ownKeys(x).map(k => [k, dc(x[k])])) : x;
   const areaOf = (s, side) => side === 'shared' ? s.shared : s.side[side];
-  assert.equal(worldOf().validate(dc(defaults)), true);
+  // What pack() sends for these settings, broken values included; undefined when a whole section is missing.
+  const send = (world, settings) => {
+    const changed = [];
+    try { controls.forEach((row, index) => { const value = areaOf(settings, row.side)[row.key]; if (value !== row.default) changed.push(index, value); }); }
+    catch { return undefined; }
+    return world.accept({ layout: contract.wireLayout, changed });
+  };
+  const values = settings => controls.map(row => { const value = areaOf(settings, row.side)[row.key]; return Object.is(value, -0) ? 0 : value; }); // JSON has no -0
+  assert.deepEqual(values(send(worldOf(), dc(defaults))), values(defaults));
   assert.equal(full(dc(defaults)), true);
-  let accepted = 0, refused = 0, world = worldOf(), reused = dc(defaults);
+  let accepted = 0, refused = 0, world = worldOf(), reused = dc(defaults), last = null;
   for (let n = 0; n < 6000; n++) {
     if (n % 400 === 0) world = worldOf();
     let msg = rnd() < 0.5 ? dc(defaults) : reused;
@@ -333,7 +341,13 @@ test('world settings validator (flat table, incremental) agrees with the full va
       else msg = dc(defaults);
     }
     const expected = full(dc(msg));
-    assert.equal(world.validate(msg), expected, 'message ' + n);
+    const got = send(world, msg);
+    if (got === undefined) assert.equal(expected, false, 'message ' + n); else assert.equal(got !== null, expected, 'message ' + n);
+    if (got) {
+      assert.deepEqual(values(got), values(msg), 'message ' + n);
+      if (last) assert.deepEqual(values(last.got), last.values, 'an earlier message keeps its settings');
+      last = { got, values: values(got) };
+    }
     expected ? accepted++ : refused++;
     if (msg !== reused && rnd() < 0.3) reused = dc(msg);
   }
@@ -341,8 +355,9 @@ test('world settings validator (flat table, incremental) agrees with the full va
   // Single-field corruption of every row, on a warm validator that just accepted the defaults.
   for (const c of controls) for (const side of c.side === 'shared' ? ['shared'] : ['enemy', 'ally']) for (const value of junk) {
     const msg = dc(defaults); areaOf(msg, side)[c.key] = value;
-    const warm = worldOf(); warm.validate(dc(defaults));
-    assert.equal(warm.validate(msg), full(dc(msg)), side + '.' + c.key + '=' + String(value));
+    if (c.side !== side) continue; // not a row of that side: nothing sends it
+    const warm = worldOf(); send(warm, dc(defaults));
+    assert.equal(send(warm, msg) !== null, full(dc(msg)), side + '.' + c.key + '=' + String(value));
   }
   // Enums with no options or an empty option value cannot be encoded (they would accept the empty string).
   const { worldRows } = require('../tools/lib/settings-scripts');
@@ -352,7 +367,7 @@ test('world settings validator (flat table, incremental) agrees with the full va
   assert.throws(() => worldRows([{ ...base, options: [{ value: '' }] }]), /non-empty/);
   // The published members stay.
   const published = worldOf();
-  assert.deepEqual(Object.keys(published).sort(), ['validate', 'version']);
+  assert.deepEqual(Object.keys(published).sort(), ['accept', 'version']);
 });
 
 // A6: values the generator prints into the menu that the menu script also owns.

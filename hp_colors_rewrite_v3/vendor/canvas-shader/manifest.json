@@ -1,16 +1,36 @@
 {
   "regenerate": "python hp_colors_rewrite_v3/research/canvas-shader/canvas_shader.py export",
-  "clientVersion": 6961,
+  "clientVersion": 6965,
   "build": {
     "shader": "hpv3_canvas",
-    "markerBlocks": 11,
+    "window": {
+      "canvas": [
+        200,
+        210
+      ],
+      "quad": {
+        "left": -300,
+        "top": -210,
+        "right": 500,
+        "bottom": 420
+      },
+      "usableHeight": 206,
+      "scaleSteps": 16,
+      "hiddenCode": 31,
+      "marker": {
+        "blocks": 11,
+        "left": 89,
+        "line": 209,
+        "size": 2
+      }
+    },
     "quadGrowth": [
       4.03,
       3.02
     ],
     "sharpFilterMaxTexels": 2.0,
     "shrink": true,
-    "platform": "DX11 pc_50"
+    "platform": "DX11 pc_50, Vulkan vulkan_50"
   },
   "files": [
     {
@@ -37,6 +57,21 @@
       "path": "shaders/vfx/hpv3_canvas_pc_50_vs.vcs",
       "size": 26310,
       "sha256": "8150f239f3eceb833c52662ad57a3573448ea2a6e5ca50ba17de50f2d3a7eb45"
+    },
+    {
+      "path": "shaders/vfx/hpv3_canvas_vulkan_50_features.vcs",
+      "size": 10226,
+      "sha256": "775f3890911c185cee7f001fc896d0b59472bf62d4151d26d2e5f10ca6874e63"
+    },
+    {
+      "path": "shaders/vfx/hpv3_canvas_vulkan_50_ps.vcs",
+      "size": 151373,
+      "sha256": "ab1a53db9aa351c36d67d5e935dfad7de8c04c78e430bcb62d705057811d3c68"
+    },
+    {
+      "path": "shaders/vfx/hpv3_canvas_vulkan_50_vs.vcs",
+      "size": 30898,
+      "sha256": "4975342ff96039f00c62b949580b0c14625a563e8a99cf7969ba0efd1f89af7b"
     }
   ],
   "stock": [
@@ -63,6 +98,24 @@
       "path": "shaders/vfx/pbr_pc_50_vs.vcs",
       "size": 909453,
       "sha256": "efb9dc8b2354e122bdff4bbb172aba9d63b78ea542741969449272fc3863c69a"
+    },
+    {
+      "vpk": "citadel/shaders_vulkan_dir.vpk",
+      "path": "shaders/vfx/pbr_vulkan_50_features.vcs",
+      "size": 10226,
+      "sha256": "775f3890911c185cee7f001fc896d0b59472bf62d4151d26d2e5f10ca6874e63"
+    },
+    {
+      "vpk": "citadel/shaders_vulkan_dir.vpk",
+      "path": "shaders/vfx/pbr_vulkan_50_ps.vcs",
+      "size": 13847398,
+      "sha256": "7a57df2e250b01b3f84176620625e9803d63b8ca4585c59d369b3ee21e491cd6"
+    },
+    {
+      "vpk": "citadel/shaders_vulkan_dir.vpk",
+      "path": "shaders/vfx/pbr_vulkan_50_vs.vcs",
+      "size": 745708,
+      "sha256": "121eaa480b856de7616a5245dddbb8cb6062891275b8a629af126dd66bcef002"
     }
   ]
 }

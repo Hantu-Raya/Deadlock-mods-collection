@@ -179,3 +179,63 @@ test('the worst textual value of every shipped slot still fits one settings code
   settings.shared.decimalProbe = -99.9;
   assert.equal(sharing.importSettingsCode(sharing.exportSettingsCode(settings).code).settings.shared.decimalProbe, -99.9);
 });
+
+// A record that breaks one rule of the format is refused as a whole; the same record without the break reads.
+test('every malformed version, rule or preset identity is refused', () => {
+  const { codec, sharing, settings, contract } = boot();
+  const cell = contract.slots.find(slot => slot.key === 'enemyBarColorLow').slot;
+  const rule = { slot: 1, minTier: 1, value: '#123456' };
+  const preset = (id, name) => ({ id, name, settings });
+  const good = { settings, presets: [preset('a', 'A')], rules: { [cell]: rule } };
+  assert.equal(codec.classifyRecord(codec.encodeRecord(good)).kind, 'valid');
+  const broken = {
+    'extra rule key': { ...good, rules: { [cell]: { ...rule, more: 1 } } },
+    'rule cell not a number': { ...good, rules: { x: rule } },
+    'rule of a cell no setting has': { ...good, rules: { 9999: rule } },
+    'ability slot not whole': { ...good, rules: { [cell]: { ...rule, slot: 1.5 } } },
+    'ability slot above range': { ...good, rules: { [cell]: { ...rule, slot: 5 } } },
+    'tier not whole': { ...good, rules: { [cell]: { ...rule, minTier: 1.5 } } },
+    'tier below range': { ...good, rules: { [cell]: { ...rule, minTier: 0 } } },
+    'tier above range': { ...good, rules: { [cell]: { ...rule, minTier: 4 } } },
+    'rule value of another type': { ...good, rules: { [cell]: { ...rule, value: true } } },
+    'preset without id': { ...good, presets: [{ name: 'A', settings }] },
+    'preset with an empty id': { ...good, presets: [preset('', 'A')] },
+    'preset with a number id': { ...good, presets: [preset(7, 'A')] },
+    'two presets with one id': { ...good, presets: [preset('a', 'A'), preset('a', 'B')] },
+    'preset with a number name': { ...good, presets: [preset('a', 7)] },
+  };
+  for (const [name, bundle] of Object.entries(broken)) assert.throws(() => codec.encodeRecord(bundle), /Invalid/, name);
+  const wire = () => ({ v: contract.recordVersion, k: 'bundle', d: [], p: [], c: [cell, 1, 1, '#123456'] });
+  for (const [name, mutate] of Object.entries({
+    'version zero': record => { record.v = 0; },
+    'version not whole': record => { record.v = 1.5; },
+    'version as text': record => { record.v = '24'; },
+    'the same rule cell twice': record => { record.c.push(cell, 2, 2, '#654321'); },
+    'a rule cut short': record => { record.c.pop(); },
+  })) {
+    const record = wire();
+    assert.equal(codec.classifyRecord(frame(codec, record, 'HPV2S1')).kind, 'valid');
+    mutate(record);
+    assert.equal(codec.classifyRecord(frame(codec, record, 'HPV2S1')).kind, 'corrupt', name);
+  }
+  const code = { v: contract.recordVersion, k: 'settings', d: [], c: [cell, 1, 1, '#123456', cell, 2, 2, '#654321'] };
+  assert.equal(sharing.importSettingsCode(frame(codec, code)).ok, false);
+});
+
+test('a newer record keeps a threshold pair that is only valid once both are applied', () => {
+  const { codec, contract } = boot();
+  const low = contract.slots.find(slot => slot.key === 'lowThreshold').slot;
+  const high = contract.slots.find(slot => slot.key === 'highThreshold').slot;
+  const read = codec.classifyRecord(frame(codec, { v: contract.recordVersion + 1, k: 'bundle', d: [low, 70, high, 80, 9999, 1], p: [] }, 'HPV2S1'));
+  assert.equal(read.kind, 'newer');
+  assert.deepEqual([read.bundle.settings.shared.lowThreshold, read.bundle.settings.shared.highThreshold], [70, 80]);
+});
+
+test('the copy used everywhere equals a JSON round trip', () => {
+  const { codec } = boot();
+  const value = { a: undefined, b: () => 1, c: [undefined, -0, NaN, Infinity, { d: null }], e: 'x', f: { g: undefined, h: 0 } };
+  const copy = codec.clone(value);
+  assert.deepEqual(plain(copy), JSON.parse(JSON.stringify(value)));
+  assert.deepEqual(Object.keys(copy).sort(), Object.keys(JSON.parse(JSON.stringify(value))).sort());
+  assert.deepEqual(Object.keys(copy.f), ['h']);
+});

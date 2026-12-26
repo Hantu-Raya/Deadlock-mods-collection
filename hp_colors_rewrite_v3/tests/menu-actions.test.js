@@ -4,7 +4,7 @@ const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const { loadLayout, MockPanel, runInVm, latestPublishedConfig } = require('./boot-layout');
-const { profile, launch, CURRENT } = require('./storage-fixture');
+const { profile, launch, CURRENT, PREVIOUS } = require('./storage-fixture');
 const { presetControls } = require('./preset-controls');
 const copy = value => JSON.parse(JSON.stringify(value));
 function menu(options = {}) {
@@ -20,6 +20,7 @@ function menu(options = {}) {
       commits.push(copy(bundle));
     },
     getBundle() { return copy(bundle); }, isHydrated() { return hydrated; },
+    getApplied() { return { id: bundle.sourcePresetId || '', mapped: bundle.sourceWasMapped === true }; },
     replaceBundle(next) {
       next = copy(next);
       if (h.$.HPColorsV3Codec.encodeRecord(next).length > 192000) throw new Error('Save exceeds 192,000 characters; remove presets');
@@ -505,10 +506,48 @@ test('round 3 polish: refused SAVE NEW retains the selected tile and actionable 
   assert.equal(m.find('HPColorsPresetSelectedApplyButton').enabled, true);
 });
 
+test('an open color edit is finished in its own preset before another preset is applied, as one Undo step', () => {
+  const f = launch(profile()); f.run(3000);
+  const { $ } = f.harness, find = id => f.harness.contextPanel.FindChildTraverse(id), press = id => find(id).events.onactivate();
+  const low = id => $.HPColorsV3Store.getBundle().presets.find(preset => preset.id === id).settings.side.enemy.barColorLow;
+  const row = $.HPColorsV3Settings.controls.find(control => control.key === 'barColorLow' && control.side === 'enemy');
+  $.HPColorsMenuToggle();
+  f.edit('#111111'); press('HPColorsPresetSaveButton'); f.edit('#222222'); press('HPColorsPresetSaveButton');
+  const first = copy($.HPColorsV3Store.getBundle().presets[0]);
+  press(row.swatchId); find('HPColorsPickerHex').text = '#ABCDEF';
+  $.HPColorsV3Store.applyPreset(first);
+  assert.deepEqual([low('user-1'), low('user-2')], [first.settings.side.enemy.barColorLow, '#ABCDEF']);
+  assert.deepEqual(copy($.HPColorsV3Store.getApplied()), { id: 'user-1', mapped: false });
+  press('HPColorsUndoButton'); // the apply
+  assert.equal($.HPColorsV3Store.getApplied().id, 'user-2'); assert.equal(f.settings().side.enemy.barColorLow, '#ABCDEF');
+  press('HPColorsUndoButton'); // the color
+  assert.equal($.HPColorsV3Store.getApplied().id, 'user-2'); assert.equal(f.settings().side.enemy.barColorLow, '#222222');
+});
+test('REPLACE ALL in the menu gets a player out of CONFLICT; nothing else does', () => {
+  const disk = profile(), f = launch(disk); f.run(3000);
+  const { $ } = f.harness, find = id => f.harness.contextPanel.FindChildTraverse(id), press = id => find(id).events.onactivate();
+  const onDisk = key => copy(f.codec.classifyRecord(disk.disk.get(key)).bundle), names = key => onDisk(key).presets.map(preset => preset.name);
+  const renamed = name => { const bundle = copy($.HPColorsV3Store.getBundle()); bundle.presets[0].name = name; return bundle; };
+  press('HPColorsPresetSaveButton'); f.run(20000);
+  assert.equal(f.status(), 'Saved');
+  // Another window renames the preset this menu is renaming.
+  disk.disk.set(CURRENT, f.codec.encodeRecord(renamed('THEIRS')));
+  $.HPColorsV3Store.replaceBundle(renamed('MINE')); f.run(20000);
+  assert.match(f.status(), /^CONFLICT: .*REPLACE ALL/);
+  f.edit('#112233'); f.run(130000);
+  assert.match(f.status(), /^CONFLICT/); assert.deepEqual(names(CURRENT), ['THEIRS']);
+  find('HPColorsBundleCodeEntry').text = $.HPColorsV3Sharing.exportBundleCode($.HPColorsV3Store.getBundle()).code;
+  press('HPColorsBundleReplaceButton'); f.run(20000);
+  assert.deepEqual(names(CURRENT), ['THEIRS'], 'the dialog alone changes nothing');
+  press('HPColorsBundleReplaceConfirmButton'); f.run(20000);
+  assert.equal(f.status(), 'Saved'); assert.deepEqual(names(CURRENT), ['MINE']);
+  assert.equal(onDisk(CURRENT).settings.side.enemy.barColorLow, '#112233');
+  assert.deepEqual(names(PREVIOUS), ['THEIRS'], 'the replaced save is the backup');
+});
 test('round 3 polish: REPLACE ALL immediately resyncs the applied check on retained tiles', () => {
   const m = menu(); m.activate('HPColorsPresetSaveButton'); m.activate('HPColorsPresetSaveButton');
   const [first, second] = m.tiles(), presets = m.bundle().presets;
-  m.api().applyPresetSettings(presets[0].settings, presets[0].id, false, false, {});
+  m.h.$.HPColorsV3Store.replaceBundle({ ...m.bundle(), sourcePresetId: presets[0].id, sourceWasMapped: false });
   assert.equal(first.BHasClass('Applied'), true); assert.equal(second.BHasClass('Applied'), false);
   const replacement = { ...m.bundle(), sourcePresetId: presets[1].id, sourceWasMapped: false };
   m.find('HPColorsBundleCodeEntry').text = m.h.$.HPColorsV3Sharing.exportBundleCode(replacement).code;

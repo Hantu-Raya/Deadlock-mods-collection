@@ -39,7 +39,7 @@ function publisher() {
       const [low, high] = control.bounds, random = low + rng.int(Math.round((high - low) / control.step) + 1) * control.step;
       values[control.key] = Math.round((rng.chance(0.2) ? control.default : random) * 1000) / 1000;
     }
-    return stock.h.$.HPColorsV3WorldSettings.validate(next) ? next : settings;
+    return menu.harness.$.HPColorsV3Settings.validate(next) ? next : settings;
   }
   return { net, menu, config, controls, publish, stock, change };
 }

@@ -8,6 +8,9 @@
 //  3. A hero change never closes or retargets an open confirmation; the route runs once it closes.
 //  4. After Cancel or Escape in the colour picker the HUD holds what the menu holds.
 //  5. The update notice waits for a focused text field: nothing typed is committed by it.
+//  6. A hero change waits for a focused text field too: a route never overwrites what is being typed.
+//  7. An edit made before the save loads shows in the preview at once and publishes nothing.
+//  8. A threshold's reset control names the value it will give: the other threshold can hold it off its default.
 // A failure prints its seed. HPV3_EDITOR_SEED=<seed> runs every property with that one seed.
 // HPV3_SOURCE_ROOT points at another copy of the mod.
 const assert = require('node:assert/strict');
@@ -420,4 +423,62 @@ property('an update notice never opens over a focused text field and nothing typ
   s.find('HPColorsUndoButton').SetFocus();
   s.run(10000);
   assert.equal(s.open('HPColorsUpdateDialog'), true, id + ': the notice never came');
+});
+
+// ---- 6. Routing and typing ----
+property('a hero change never overwrites what is being typed; it routes once the focus leaves', 600, 4, rng => {
+  const s = session(profile({ [CURRENT]: codec.encodeRecord({ settings: settingsWith('#112233'),
+    presets: [presetOf('user-1', '#112233'), presetOf('user-2', '#445566')], heroPresets: { hero_inferno: 'user-2' },
+    sourcePresetId: 'user-1', nextUserPresetNumber: 3 }) }));
+  s.showMenu();
+  const [page, field, partial] = FIELDS[rng.int(3)], id = field(); // The row entries, which a route rewrites.
+  s.page(page);
+  s.type(id, partial);
+  const before = s.bundle();
+  s.tree.setHeroName(heroName('hero_inferno'));
+  s.run(3000 + rng.int(6000));
+  assert.equal(s.find(id).text, partial, id + ': the route overwrote typed text');
+  assert.equal(s.bundle().sourcePresetId, 'user-1', id + ': the route did not wait');
+  s.find('HPColorsUndoButton').SetFocus();
+  s.run(6000);
+  const after = s.bundle();
+  assert.equal(after.sourcePresetId, 'user-2', id + ': the route runs once the focus leaves');
+  assert.deepEqual(after.presets[1], before.presets[1], id + ': the typed text reached the routed preset');
+});
+
+// ---- 7. Editing before the load ----
+property('an edit made before the save loads shows in the preview at once and publishes nothing', 700, 1, rng => {
+  const s = session(profile(), { navLatencySec: 8 });
+  s.showMenu();
+  s.find('HPColorsPreviewHealthSlider').value = 10; // Low health: the fill shows the low colour.
+  const fill = () => { const style = s.find('HPColorsPreviewBarFill').style; return style.washColor || style.backgroundColor; };
+  for (let i = 0; i < 3; i++) {
+    const color = rng.pick(COLORS.filter(entry => entry !== fill()));
+    s.submit(control('barColorLow', 'enemy').hexId, color);
+    assert.equal(fill(), color, 'the preview kept the old colour');
+  }
+  assert.equal(s.h.dispatches.filter(event => event[0] === 'ClientUI_FireOutput').length, 0, 'published before the load');
+});
+
+// ---- 8. What a reset control says ----
+property('a threshold reset control says the value it will give', 800, 1, rng => {
+  const s = session(profile());
+  s.showMenu();
+  const dispatch = s.h.$.DispatchEvent;
+  let told = '';
+  s.h.$.DispatchEvent = (name, ...args) => { if (name === 'UIShowTextTooltip') told = args[1]; return dispatch(name, ...args); };
+  const low = control('lowThreshold', 'shared'), high = control('highThreshold', 'shared');
+  let limited = 0;
+  for (let round = 0; round < 12; round++) {
+    for (const row of rng.chance(0.5) ? [low, high] : [high, low]) s.submit(row.entryId, number(rng, row));
+    const row = rng.pick([low, high]);
+    s.find(row.resetId).events.onmouseover();
+    s.click(row.resetId);
+    const got = s.bundle().settings.shared[row.key];
+    if (got !== row.default) limited++;
+    const says = / to (default|\d+)/.exec(told);
+    assert.ok(says, told);
+    assert.equal(says[1] === 'default' ? row.default : Number(says[1]), got, told + ' but gave ' + got);
+  }
+  assert.ok(limited > 0, 'no reset was limited by the other threshold');
 });

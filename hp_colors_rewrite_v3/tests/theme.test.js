@@ -521,7 +521,7 @@ test('hue edits retain the second red stop and step through it; external colour 
   assert.notEqual(hex.text, '#FF0000'); assert.notEqual(resetPosition, 920, 'row reset reprojects its default');
   move(920); m.fire(row.swatchId); m.find('HPColorsPickerHex').text = '#00FFFF'; m.fire('HPColorsPickerHex', 'ontextentrysubmit');
   assert.equal(hue.value, 500, 'picker RGB changes reproject'); m.fire('HPColorsPickerDoneButton');
-  move(920); m.api.applyPresetSettings(m.api.getSettings(), 'hue-test-preset', false, false);
+  move(920); m.api.finishEdits(); m.api.applyPresetSettings(m.api.getSettings(), {}, false, { id: 'another', mapped: false });
   assert.equal(hue.value, 80, 'preset application reprojects the authored RGB');
 });
 
@@ -569,12 +569,12 @@ test('nav changed stars distinguish authored values from conditional rules and t
   m.api.editSettings(m.api.getSettings(), rules);
   assert.equal(nav.BHasClass('HasCond'), true); assert.equal(nav.BHasClass('Changed'), false); assert.equal(sub.BHasClass('Changed'), false);
   const next = m.api.getSettings(); values(next, row)[row.key] = changed(row);
-  m.api.applyPresetSettings(next, 'star-preset', false, false, rules);
+  m.api.applyPresetSettings(next, rules, false, { id: '', mapped: false });
   assert.equal(nav.BHasClass('Changed'), true); assert.equal(sub.BHasClass('Changed'), true); assert.equal(nav.BHasClass('HasCond'), true);
   const count = writes.length;
   m.api.applySettings(next, rules); m.h.scheduler.runFor(2000);
   assert.equal(writes.length, count, 'unchanged sync and watcher ticks do not reassign nav classes');
-  m.api.applyPresetSettings(m.contract.defaults, 'baked_default', false, false);
+  m.api.applyPresetSettings(m.contract.defaults, {}, false, { id: '', mapped: false });
   assert.equal(nav.BHasClass('Changed'), false); assert.equal(sub.BHasClass('Changed'), false); assert.equal(nav.BHasClass('HasCond'), false);
 });
 

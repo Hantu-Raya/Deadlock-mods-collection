@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadLayout, runInVm, latestPublishedConfig } = require('./boot-layout');
+const { loadLayout, runInVm, latestPublishedConfig, fromWire } = require('./boot-layout');
 const { profile, launch, CURRENT } = require('./storage-fixture');
 const { presetControls } = require('./preset-controls');
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -90,7 +90,7 @@ test('audit A1/A6: full bundle replacement has a separate confirmed action, supp
 
 test('audit A7: cold boot and fresh ESC contexts without GameUI wait for disk restore without publishing defaults first', () => {
   const { p } = savedProfile(); const f = launch(p, { navLatencySec: 3 });
-  const publishes = () => f.harness.dispatches.filter(event => event[0] === 'ClientUI_FireOutput').map(event => JSON.parse(event[1]));
+  const publishes = () => f.harness.dispatches.filter(event => event[0] === 'ClientUI_FireOutput').map(event => fromWire(JSON.parse(event[1])));
   assert.equal(publishes().length, 0); f.run(2000); assert.equal(publishes().length, 0);
   f.run(4000); assert.ok(publishes().length > 0); assert.ok(publishes().every(config => config.settings.side.enemy.barColorMid === '#ABCDEF'));
   const fresh = fake({ pending: true });

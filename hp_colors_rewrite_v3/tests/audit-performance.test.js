@@ -129,7 +129,8 @@ test('audit: measured boundary budgets remain bounded',t=>{
   const ops=name=>results[name].operations;
   // Ticket 52: the preview's status effect sample is one more looked-up part; its inside-the-pane walk at each
   // attach adds 40 parent reads (1974 -> 2014 measured). Painting adds none.
-  assert.ok(ops('preview').boundaryValidityCalls<=8792);assert.ok(ops('preview').parentReads<=2020);
+  // The bar size is two style properties (ui-scale-x, ui-scale-y) instead of one: 40 more writes to check (8832 measured).
+  assert.ok(ops('preview').boundaryValidityCalls<=8832);assert.ok(ops('preview').parentReads<=2020);
   assert.ok(ops('ownHud').parentReads<=10,'unrelated gestures retain only the full topology watch');
   // +1 class read per identity sample since 2026-11-02: the ESC update badge reads #Hud.ShowEscapeMenu (70 -> 80, 80 measured).
   assert.ok(ops('heroRoutingRootHud').classReads<=80);assert.ok(ops('heroRoutingRootHud').boundaryValidityCalls<=88);

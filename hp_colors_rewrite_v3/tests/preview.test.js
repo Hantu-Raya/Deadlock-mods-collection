@@ -8,38 +8,11 @@ const { loadLayout, parseLayout, runInVm, latestPublishedConfig } = require('./b
 const work = h => h.scheduler.jobs.filter(job => !(job.fn && ['hudWatch', 'identityWatch', 'updateCheck'].includes(job.fn.name)));
 const { computed, inline } = require('./style-cascade');
 const { modelPreviewLayout } = require('./preview-layout');
+const { booted } = require('./preview-fixture');
 
 const root = path.resolve(__dirname, '..');
 const STEPS = [90, 72, 45, 20, 8, 28, 52, 78, 100];
 
-function booted(options = {}) {
-  const boot = loadLayout('hud_escape_menu.xml', options);
-  boot.includeScripts();
-  const h = boot.harness;
-  let menuApi;
-  const store = h.$.HPColorsV3Store;
-  h.$.HPColorsV3Store = { ...store, attach(api) { menuApi = api; return store.attach(api); } };
-  boot.onload();
-  const find = id => { const panel = h.contextPanel.FindChildTraverse(id); assert.ok(panel, id); return panel; };
-  const fire = (id, event) => { const panel = find(id); assert.equal(typeof panel.events[event], 'function', id + ' ' + event); panel.events[event](); };
-  const m = {
-    boot, h, find, fire,
-    api: () => menuApi,
-    pane: () => find('HPColorsPreview'),
-    preview: () => h.$.HPColorsV3Preview.inspect(),
-    settings: () => latestPublishedConfig(h).settings,
-    open: () => runInVm(find('HPColorsMenuButton').GetAttributeString('onactivate', ''), boot.context),
-    cancel: () => runInVm(boot.panelNode.attrs.oncancel, boot.context),
-    slider: value => { find('HPColorsPreviewHealthSlider').value = value; fire('HPColorsPreviewHealthSlider', 'onvaluechanged'); },
-    play: () => fire('HPColorsPreviewPlay', 'onactivate'),
-    submit: (id, text) => { find(id).text = String(text); fire(id, 'ontextentrysubmit'); },
-    fill: () => find('HPColorsPreviewBarFill').style,
-    jobs: () => h.scheduler.jobs.filter(job => job.fn && ['previewStep', 'previewSettle'].includes(job.fn.name)),
-    playJobs: () => h.scheduler.jobs.filter(job => job.fn && job.fn.name === 'previewStep'),
-  };
-  if (options.previewLayout) modelPreviewLayout(m, options.baseUiScale || 1);
-  return m;
-}
 function inside(panel, ancestor) {
   for (let node = panel; node; node = node.GetParent()) if (node === ancestor) return true;
   return false;
@@ -631,7 +604,7 @@ function canvasRect(m) {
 }
 test('ticket 22c live 1:1: the HERO canvas maps 1:1 onto the stage at a fixed k up to 136.7 px wide, for default, max-size and extreme-offset bars', () => {
   const m = booted({ previewLayout: true }); m.open();
-  const stage = m.find('HPColorsPreviewStage'), scale = m.find('HPColorsPreviewScale'), bars = m.find('HPColorsPreviewBars');
+  const stage = m.find('HPColorsPreviewStage'), scale = m.find('HPColorsPreviewScale'), bars = m.find('HPColorsPreviewBar');
   assert.ok(scale.GetParent() === stage, 'no head anchor: the scale wrapper is the stage child');
   walk(m.h.contextPanel, panel => assert.notEqual(panel.id, 'HPColorsPreviewHeadAnchor', 'head anchor removed'));
   assert.equal(computed(stage, 'height'), STAGE_H + 2 + 'px', 'inner box 284x298 inside the 1px border');

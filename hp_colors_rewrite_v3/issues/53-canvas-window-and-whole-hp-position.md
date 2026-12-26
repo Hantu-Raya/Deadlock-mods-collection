@@ -27,7 +27,7 @@
 - A moved hero bar holding both team tags at once (a unit changing hands) keeps the old place until the one-second class poll: reading the other tag every tick goes over the idle budget (203.4 / 205.6). A plain side change, and objectives, are seen in one tick.
 - Idle operations per second, worst counted scenario (limit 200), default / window edition: 186.3 / 194.7, with a moved hero bar 197.7 / 199.9.
 - GPU cost of the window edition (2026-12-25, RX 9070, extra ms per frame against stock, 12 overlays): 1080p default +0.07, moved +0.11, 316 bar +0.11; 4K default +0.15, moved +0.22, 316 bar +0.45, largest scale +0.79. No weak graphics card was measured.
-- Window edition is DX11 only: under `-vulkan` there are no HP bars.
+- Window edition has a DX11 and a Vulkan shader (Vulkan added 2026-12-26).
 - Very large layouts limit the whole-HP move to what keeps their parts inside the shader's quad (status icons at 250 %: 175 px sideways); the slider help says so.
 - With "Number / percent", the worst-case text shifts the window at default sizes (same size on screen).
 - An overlay with a unit class the renderer does not know is hidden for 0.5 s after a spawn when a side moves its HP (window edition).

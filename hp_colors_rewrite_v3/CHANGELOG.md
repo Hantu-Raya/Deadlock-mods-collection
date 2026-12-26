@@ -4,11 +4,19 @@ Player-facing notes, newest first. The version is `settings/record.json` `releas
 
 ## Next release (in development)
 
-- **Added:** *Whole HP horizontal position* and *Whole HP vertical position* (Bar, Size and position; slots 226-229, record v24) move a hero's whole HP. Parts pushed past the HP canvas are cut, except in the separate DX11 window edition. Camps and objectives have the same two settings on the Units page (slots 230-233). See [ticket 53](issues/53-canvas-window-and-whole-hp-position.md).
+- **Added:** *Whole HP horizontal position* and *Whole HP vertical position* (Bar, Size and position; slots 226-229, record v24) move a hero's whole HP. Parts pushed past the HP canvas are cut, except in the separate window edition (DX11 and Vulkan). Camps and objectives have the same two settings on the Units page (slots 230-233). See [ticket 53](issues/53-canvas-window-and-whole-hp-position.md).
+- Fixed: the health lines and the ends of a wide or tall health bar are sharp instead of blurred.
 - Fixed: a custom HP number spot on an objective or camp no longer drops the number when it leaves the game's small unit box.
 - Fixed: a tilted name or HP percent row with a large offset now stops at the edge instead of leaving the HP canvas.
 - Fixed: a new health bar no longer shows the game's own style for a moment before your settings apply.
-- Rebuilt for Deadlock 6959.
+- Fixed: when another window changed the same preset or setting, saving stopped with CONFLICT and *REPLACE ALL* did not help. Confirming it now saves your version; the replaced save becomes the backup.
+- Fixed: if the newest save cannot be read, the menu now says that it restored the one before it.
+- Fixed: a save that did not load at first now loads by itself once the save page answers.
+- Fixed: a hero change no longer applies that hero's preset while you are typing in a menu field; it waits until you leave the field.
+- Fixed: top bar pickup timers no longer stay up after they end, or show the previous player's timer for more than about a second.
+- Fixed: health bar timers keep working after the computer clock is set back.
+- Dragging a slider and searching the settings do less work in the game, and changing a setting sends only what differs from the defaults to the health bars.
+- Rebuilt for Deadlock 6965.
 - **Removed:** HP Colors v2 saves are no longer brought over. Pasting a v2 code (HPCR2 or HPCRP1) shows "This is an HP Colors v2 code; v3 cannot read it." Codes from the web preset builder are v2 codes, so they no longer import.
 
 ## 3.7.4 (2026-12-23)

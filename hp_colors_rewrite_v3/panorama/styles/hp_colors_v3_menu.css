@@ -872,7 +872,8 @@
 }
 
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewUnitStatus,
-#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewInfo
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewInfo,
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewBars
 {
 	width: 600px;
 	height: 630px;
@@ -881,8 +882,9 @@
 	margin: -210px 0px 0px -200px;
 	padding: 210px 200px 210px 200px;
 }
+/* Centred bars: no side padding (world.css). */
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewBars { padding: 210px 0px 210px 0px; }
 
-#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Window #HPColorsPreviewBars,
 #HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewCanvasBounds
 {
 	width: 200px;

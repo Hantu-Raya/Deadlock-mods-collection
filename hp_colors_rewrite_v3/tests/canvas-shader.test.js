@@ -19,6 +19,9 @@ const EXPECTED = [
   'shaders/vfx/hpv3_canvas_pc_50_features.vcs',
   'shaders/vfx/hpv3_canvas_pc_50_ps.vcs',
   'shaders/vfx/hpv3_canvas_pc_50_vs.vcs',
+  'shaders/vfx/hpv3_canvas_vulkan_50_features.vcs',
+  'shaders/vfx/hpv3_canvas_vulkan_50_ps.vcs',
+  'shaders/vfx/hpv3_canvas_vulkan_50_vs.vcs',
 ];
 
 function temp(t) {
@@ -84,7 +87,8 @@ test('the staged files are the whole vendored shader, byte for byte as pinned', 
   assert.deepEqual(onDisk, EXPECTED, 'no unpinned file in the folder');
   assert.deepEqual(pinned.stock.map(input => input.path).sort(), [
     'dev/panorama_world_panel_default.vmat_c', 'shaders/vfx/pbr_pc_50_features.vcs',
-    'shaders/vfx/pbr_pc_50_ps.vcs', 'shaders/vfx/pbr_pc_50_vs.vcs']);
+    'shaders/vfx/pbr_pc_50_ps.vcs', 'shaders/vfx/pbr_pc_50_vs.vcs', 'shaders/vfx/pbr_vulkan_50_features.vcs',
+    'shaders/vfx/pbr_vulkan_50_ps.vcs', 'shaders/vfx/pbr_vulkan_50_vs.vcs']);
 });
 
 test('a changed or missing vendored file stops staging and names the command', t => {

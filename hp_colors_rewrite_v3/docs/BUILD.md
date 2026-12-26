@@ -79,7 +79,7 @@ Record each pak with `vpk-check.js hash`, and prove a feature reached it with `v
 
 `node hp_colors_rewrite_v3/tools/build.js --project v3 --skip-deploy --canvas-window` builds `.build/release-window/pak02_dir.vpk`, beside the default pak. It adds the private shader and material of `vendor/canvas-shader/` (their stock inputs are compared first) and switches the renderer's `CANVAS_WINDOW` constant on; after the normal suite it runs `tests/canvas-window.test.js` on the re-staged scripts.
 
-**DX11 only: under `-vulkan` this pak shows no HP bars.** The default pak has no shader and no material.
+The shader has a DX11 and a Vulkan half; both are in the pak. The default pak has no shader and no material. Regenerating them needs DXC and SPIRV-Tools (paths in `research/canvas-shader/canvas_vulkan.py`).
 
 **GPU cost** (measured 2026-12-25 on an RX 9070, extra ms per frame against stock, 12 overlays):
 

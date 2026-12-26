@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { latestPublishedConfig } = require('./boot-layout');
+const { latestPublishedConfig, fromWire } = require('./boot-layout');
 const { profile, launch, CURRENT } = require('./storage-fixture');
 
 test('Escape context without GameUI hydrates a saved profile, publishes restored settings and leaves LOADING', () => {
@@ -26,5 +26,5 @@ test('Escape context without GameUI hydrates a saved profile, publishes restored
   assert.equal(f.page.writes, 0, 'hydration does not rewrite the saved profile');
   const publications = f.harness.dispatches.filter(event => event[0] === 'ClientUI_FireOutput');
   assert.ok(publications.length > 0);
-  assert.ok(publications.every(event => JSON.parse(event[1]).settings.side.enemy.barColorLow === '#123456'), 'defaults are never published first');
+  assert.ok(publications.every(event => fromWire(JSON.parse(event[1])).settings.side.enemy.barColorLow === '#123456'), 'defaults are never published first');
 });

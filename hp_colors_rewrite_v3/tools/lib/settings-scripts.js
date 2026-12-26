@@ -23,10 +23,10 @@ const validateSource = '  function validate(settings) {\n' +
   '  }\n';
 const validationSource = validateValueSource + validateSource;
 
-// World script: the 221 rows as ONE flat array literal (stride 7) instead of one object literal per row, because
+// World script: the 221 rows as ONE flat array literal (stride 8) instead of one object literal per row, because
 // the script is evaluated once per health-bar panel and 221 object literals cost ~100 us and ~29 KB per bar.
 // Columns: key, side (0 shared / 1 enemy / 2 ally), type (0 boolean / 1 color / 2 enum / 3 number), lo, hi, step
-// (numbers only, else 0), options ("a|b|c" for enums, else ""). Read by index, never by property name.
+// (numbers only, else 0), options ("a|b|c" for enums, else ""), default. Read by index, never by property name.
 const WORLD_SIDES = ['shared', 'enemy', 'ally'];
 const WORLD_TYPES = ['boolean', 'color', 'enum', 'number'];
 
@@ -46,60 +46,81 @@ function worldRows(controls) {
       if (!values.every(value => typeof value === 'string' && value !== '' && !value.includes('|'))) throw new Error('world settings: enum options must be non-empty pipe-free strings on ' + control.key);
       options = values.join('|');
     }
-    return [control.key, side, type, lo, hi, step, options];
+    return [control.key, side, type, lo, hi, step, options, control.default];
   });
 }
 
-// The world validator: same verdicts as validationSource's validate, but a message is checked field by field
-// against the last ACCEPTED VALUE of that field (`seen` is true only after a fully accepted message, so the first
-// message and every message after a failure validate every field). Remembered values are primitives that passed
-// that field's own check, so a field equal (===) to its remembered value is valid without re-checking; NaN never
-// equals itself and is re-checked. Values are compared, never the settings object, so a caller that reuses or
-// mutates one settings object between messages is seen correctly. Extra keys and sections are not read, exactly
-// as before; the section guard and the lowThreshold < highThreshold check run on every message.
-const worldValidateSource = [
-  '  var memory = null, seen = false, colorPattern = null;',
+// ---- The settings message ----
+// Only what differs from the shipped defaults travels: { layout, changed: [row, value, row, value, ...] }. The menu packs
+// it with the contract's pack(), world bars and timers read it with accept(); nothing else knows this shape. `layout`
+// names the row order and the defaults, so a message of another build is refused instead of misread.
+function wireLayout(controls) {
+  return require('node:crypto').createHash('sha256').update(JSON.stringify(worldRows(controls))).digest('hex').slice(0, 8);
+}
+const packSource = [
+  '  contract.pack = function (settings) {',
+  '    var changed = [];',
+  '    contract.controls.forEach(function (row, index) {',
+  '      var value = (row.side === "shared" ? settings.shared : settings.side[row.side])[row.key];',
+  '      if (value !== row.default) changed.push(index, value);',
+  '    });',
+  '    return { layout: contract.wireLayout, changed: changed };',
+  '  };',
+].join('\n') + '\n';
+// The settings of a message, or null for anything this build does not accept. The defaults are valid by construction
+// (the generator refuses others), so only what was sent is checked. A section (shared, enemy, ally) whose values did not
+// change since the last accepted message is the same object again: a reader compares sections, not settings. Nobody may
+// write into one.
+const acceptSource = [
+  '  var defaults = null, held = [];',
   '  function check(row, value) {',
   '    var type = rows[row + 2];',
   '    if (type === 0) return typeof value === "boolean";',
-  '    if (type === 1) return typeof value === "string" && (colorPattern || (colorPattern = /^#[0-9a-f]{6}$/i)).test(value);',
-  '    if (type === 2) {',
-  '      var options = rows[row + 6].split("|");',
-  '      for (var i = 0; i < options.length; i++) if (options[i] === value) return true;',
-  '      return false;',
-  '    }',
+  '    if (type === 1) return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);',
+  '    if (type === 2) return typeof value === "string" && rows[row + 6].split("|").indexOf(value) >= 0;',
   '    if (!Number.isFinite(value)) return false;',
   '    var low = rows[row + 3], step = rows[row + 5], offset = (value - low) / step;',
   '    return value >= low && value <= rows[row + 4] && Math.abs(offset - Math.round(offset)) <= 1e-8;',
   '  }',
-  '  function validate(settings) {',
-  '    if (!settings || !settings.side || !settings.side.enemy || !settings.side.ally || !settings.shared) return false;',
-  '    var shared = settings.shared, enemy = settings.side.enemy, ally = settings.side.ally, known = seen;',
-  '    if (!memory) memory = new Array(rows.length / 7);',
-  '    seen = false;',
-  '    for (var row = 0, slot = 0; row < rows.length; row += 7, slot++) {',
-  '      var side = rows[row + 1], value = (side === 0 ? shared : side === 1 ? enemy : ally)[rows[row]];',
-  '      if (known && value === memory[slot]) continue;',
-  '      if (!check(row, value)) return false;',
-  '      memory[slot] = value;',
+  '  function section(side, sent) {',
+  '    var last = held[side], i;',
+  '    for (i = 0; last && last.sent.length === sent.length && i < sent.length && last.sent[i] === sent[i]; i++);',
+  '    if (last && last.sent.length === sent.length && i === sent.length) return last;',
+  '    var values = Object.assign({}, defaults[side]);',
+  '    for (i = 0; i < sent.length; i += 2) values[rows[sent[i]]] = sent[i + 1];',
+  '    return { sent: sent, values: values };',
+  '  }',
+  '  function accept(message) {',
+  '    var changed = message.changed, sent = [[], [], []], row, i;',
+  '    if (message.layout !== LAYOUT || !Array.isArray(changed) || changed.length % 2) return null;',
+  '    if (!defaults) {',
+  '      defaults = [{}, {}, {}];',
+  '      for (row = 0; row < rows.length; row += 8) defaults[rows[row + 1]][rows[row]] = rows[row + 7];',
   '    }',
-  '    seen = shared.lowThreshold === undefined || shared.highThreshold === undefined || shared.lowThreshold < shared.highThreshold;',
-  '    return seen;',
+  '    for (i = 0; i < changed.length; i += 2) {',
+  '      row = changed[i] * 8;',
+  '      if (!Number.isSafeInteger(changed[i]) || row < 0 || row >= rows.length || !check(row, changed[i + 1])) return null;',
+  '      sent[rows[row + 1]].push(row, changed[i + 1]);',
+  '    }',
+  '    var next = sent.map(function (list, side) { return section(side, list); }), shared = next[0].values;',
+  '    if (shared.lowThreshold >= shared.highThreshold) return null;',
+  '    held = next;',
+  '    return { shared: shared, side: { enemy: next[1].values, ally: next[2].values } };',
   '  }',
 ].join('\n') + '\n';
 
 function worldSettingsScript(controls) {
   const rows = worldRows(controls).map(row => '    ' + JSON.stringify(row).slice(1, -1) + ',\n').join('');
   return '// GENERATED by tools/generate.js. World validation only.\n(function () {\n  "use strict";\n' +
-    '  // key, side, type, low, high, step, options; stride 7 (see tools/lib/settings-scripts.js).\n' +
-    '  var rows = [\n' + rows + '  ];\n' + worldValidateSource +
-    '  $.HPColorsV3WorldSettings = { version: "' + WIRE_VERSION + '", validate: validate };\n})();\n';
+    '  // key, side, type, low, high, step, options, default; stride 8 (see tools/lib/settings-scripts.js).\n' +
+    '  var rows = [\n' + rows + '  ];\n  var LAYOUT = "' + wireLayout(controls) + '";\n' + acceptSource +
+    '  $.HPColorsV3WorldSettings = { version: "' + WIRE_VERSION + '", accept: accept };\n})();\n';
 }
 
 function settingsScript(contract) {
   return '// GENERATED by tools/generate.js. Do not edit.\n(function () {\n  "use strict";\n  var contract = ' + JSON.stringify(contract) + ';\n' +
-    '  var fields = contract.controls;\n' + validationSource +
+    '  var fields = contract.controls;\n' + validationSource + packSource +
     '  contract.validate = validate;\n  contract.validateValue = validateValue;\n  $.HPColorsV3Settings = contract;\n})();\n';
 }
 
-module.exports = { WIRE_VERSION, validationSource, validateValueSource, worldRows, worldSettingsScript, settingsScript };
+module.exports = { WIRE_VERSION, wireLayout, validationSource, validateValueSource, worldRows, worldSettingsScript, settingsScript };

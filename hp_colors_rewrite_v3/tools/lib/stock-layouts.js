@@ -2,7 +2,9 @@
 // The three stock layouts the v3 lane overrides, patched at exact anchors: the Escape menu (menu entry,
 // styles, scripts, generated menu fragment), the world unit-status overlay (owned anchors and frames)
 // and the HUD topbar (timer scripts and root class). Each anchor must match exactly once.
+const path = require('node:path');
 const { patchOnce } = require('./layout-compose');
+const { readWindow } = require('./window-contract');
 
 // A stock patch is data: one exact `anchor` replaced by `replacement`, `label` naming it for a lane that words its own
 // failure. The main lane and the QOLLOCK lane run the same steps; `profile` selects the few base differences:
@@ -146,7 +148,7 @@ function patchOverlay(stock) {
 
 // Canvas window: the stock root's children move into one owned stage (the window and the whole-HP position move it).
 // Outside it, drawn on top: the SHOW BOUNDS rim (the canvas itself) and, last, the marker the window shader reads.
-const MARKER_BLOCKS = 11;
+const MARKER_BLOCKS = readWindow(path.join(__dirname, '../..')).marker.blocks;
 function stagePanels(overlay) {
   const rootOpen = '<Panel class="WindowRoot" hittest="false">';
   const staged = patchStock(overlay, rootOpen, rootOpen + '\n\t\t<Panel id="HPColorsV3Stage" hittest="false">');

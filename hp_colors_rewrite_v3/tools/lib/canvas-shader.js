@@ -1,5 +1,5 @@
 'use strict';
-// The private HP canvas shader (DX11, window mode) in vendor/canvas-shader/: the files a build stages, and whether the
+// The private HP canvas shader (DX11 and Vulkan, window mode) in vendor/canvas-shader/: the files a build stages, and whether the
 // installed game still has the stock files they were made from. manifest.json pins both by sha256 and holds the
 // command that regenerates the folder.
 const fs = require('node:fs');

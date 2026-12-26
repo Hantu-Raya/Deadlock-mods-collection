@@ -276,7 +276,7 @@
     "level": "basic",
     "group": "Size and position",
     "id": "HPColorsHpPositionXEnemyRow",
-    "text": "whole hp horizontal position move a hero's whole hp display left or right: bar, name, numbers and icons together. parts pushed far from the bar's spot are cut off. the dx11 window edition draws them, and stops early only when parts already sit far out. size and position position move horizontal whole enemy"
+    "text": "whole hp horizontal position move a hero's whole hp display left or right: bar, name, numbers and icons together. parts pushed far from the bar's spot are cut off. the window edition draws them, and stops early only when parts already sit far out. size and position position move horizontal whole enemy"
   },
   {
     "key": "hpPositionY",
@@ -285,7 +285,7 @@
     "level": "basic",
     "group": "Size and position",
     "id": "HPColorsHpPositionYEnemyRow",
-    "text": "whole hp vertical position move a hero's whole hp display up or down: bar, name, numbers and icons together. parts pushed far from the bar's spot are cut off. the dx11 window edition draws them, and stops early only when parts already sit far out. size and position position move vertical whole enemy"
+    "text": "whole hp vertical position move a hero's whole hp display up or down: bar, name, numbers and icons together. parts pushed far from the bar's spot are cut off. the window edition draws them, and stops early only when parts already sit far out. size and position position move vertical whole enemy"
   },
   {
     "key": "barVisible",
@@ -321,7 +321,7 @@
     "level": "basic",
     "group": "Size and position",
     "id": "HPColorsHpPositionXAllyRow",
-    "text": "whole hp horizontal position move a hero's whole hp display left or right: bar, name, numbers and icons together. parts pushed far from the bar's spot are cut off. the dx11 window edition draws them, and stops early only when parts already sit far out. size and position position move horizontal whole ally"
+    "text": "whole hp horizontal position move a hero's whole hp display left or right: bar, name, numbers and icons together. parts pushed far from the bar's spot are cut off. the window edition draws them, and stops early only when parts already sit far out. size and position position move horizontal whole ally"
   },
   {
     "key": "hpPositionY",
@@ -330,7 +330,7 @@
     "level": "basic",
     "group": "Size and position",
     "id": "HPColorsHpPositionYAllyRow",
-    "text": "whole hp vertical position move a hero's whole hp display up or down: bar, name, numbers and icons together. parts pushed far from the bar's spot are cut off. the dx11 window edition draws them, and stops early only when parts already sit far out. size and position position move vertical whole ally"
+    "text": "whole hp vertical position move a hero's whole hp display up or down: bar, name, numbers and icons together. parts pushed far from the bar's spot are cut off. the window edition draws them, and stops early only when parts already sit far out. size and position position move vertical whole ally"
   },
   {
     "key": "barVisible",
@@ -1968,7 +1968,7 @@
     "level": "basic",
     "group": "",
     "id": "HPColorsObjectivePositionXRow",
-    "text": "whole hp horizontal position move an objective's whole hp left or right. parts pushed far from the bar's spot are cut off, except in the dx11 window edition.  position move whole shared"
+    "text": "whole hp horizontal position move an objective's whole hp left or right. parts pushed far from the bar's spot are cut off, except in the window edition.  position move whole shared"
   },
   {
     "key": "objectivePositionY",
@@ -1977,7 +1977,7 @@
     "level": "basic",
     "group": "",
     "id": "HPColorsObjectivePositionYRow",
-    "text": "whole hp vertical position move an objective's whole hp up or down. parts pushed far from the bar's spot are cut off, except in the dx11 window edition.  position move whole shared"
+    "text": "whole hp vertical position move an objective's whole hp up or down. parts pushed far from the bar's spot are cut off, except in the window edition.  position move whole shared"
   },
   {
     "key": "neutralEnabled",
@@ -2049,7 +2049,7 @@
     "level": "basic",
     "group": "",
     "id": "HPColorsNeutralPositionXRow",
-    "text": "whole hp horizontal position move a neutral camp's whole hp left or right. parts pushed far from the bar's spot are cut off, except in the dx11 window edition.  position move whole shared"
+    "text": "whole hp horizontal position move a neutral camp's whole hp left or right. parts pushed far from the bar's spot are cut off, except in the window edition.  position move whole shared"
   },
   {
     "key": "neutralPositionY",
@@ -2058,6 +2058,6 @@
     "level": "basic",
     "group": "",
     "id": "HPColorsNeutralPositionYRow",
-    "text": "whole hp vertical position move a neutral camp's whole hp up or down. parts pushed far from the bar's spot are cut off, except in the dx11 window edition.  position move whole shared"
+    "text": "whole hp vertical position move a neutral camp's whole hp up or down. parts pushed far from the bar's spot are cut off, except in the window edition.  position move whole shared"
   }
 ]

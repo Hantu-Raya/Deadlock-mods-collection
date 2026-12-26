@@ -8,6 +8,7 @@
 //   stock-layouts.js    the Escape menu, unit-status overlay and topbar patches
 //   settings-scripts.js the generated settings scripts
 //   stylesheets.js      the packed stylesheet contract (run by build() on the generated stock sheet and the folder)
+//   window-contract.js  settings/window.json against the renderer, the stylesheets and the vendored shader
 //   output.js           JSON inputs, writing and --check
 // and tools/menu-layout.js builds the menu itself.
 const path = require('node:path');
@@ -17,8 +18,9 @@ const { sidesOf, validate } = require('./lib/schema');
 const { validateNews } = require('./lib/news');
 const { validateRelease, buildSlots, checkSlotContract } = require('./lib/slot-contract');
 const { stockLayouts, menuSteps, topbarSteps, MENU_SCRIPTS, TOPBAR_SCRIPTS, TOPBAR_CLASS, OWNED_STYLES } = require('./lib/stock-layouts');
-const { WIRE_VERSION, worldSettingsScript, settingsScript } = require('./lib/settings-scripts');
+const { WIRE_VERSION, wireLayout, worldSettingsScript, settingsScript } = require('./lib/settings-scripts');
 const { checkStylesheets } = require('./lib/stylesheets');
+const { checkWindowContract } = require('./lib/window-contract');
 const { json, readJson, staleFiles, writeOrCheck } = require('./lib/output');
 const ROOT = path.resolve(__dirname, '..');
 
@@ -54,7 +56,7 @@ function build(rows, gameData, metadata, news, { root = ROOT, stylesRoot } = {})
   const menu = buildMenu(rows, null, stockIds, metadata.release, news);
   const layouts = stockLayouts(gameData, menu);
   // version is the wire/contract version; release is the shipped version (settings/record.json) the update check compares.
-  const contract = { magic: 'HP_COLORS_V3_CONFIG', version: WIRE_VERSION, release: metadata.release, recordVersion: metadata.recordVersion, defaultChanges: metadata.defaultChanges, slotAdditions: metadata.slotAdditions, retiredSlots: metadata.retiredSlots || [], defaults, slots, ids: menu.ids, controls: menu.controls, searchIndex: menu.search, menu: menu.menu,
+  const contract = { magic: 'HP_COLORS_V3_CONFIG', version: WIRE_VERSION, wireLayout: wireLayout(menu.controls), release: metadata.release, recordVersion: metadata.recordVersion, defaultChanges: metadata.defaultChanges, slotAdditions: metadata.slotAdditions, retiredSlots: metadata.retiredSlots || [], defaults, slots, ids: menu.ids, controls: menu.controls, searchIndex: menu.search, menu: menu.menu,
     heroes: gameData.catalog, gameDataCommit: gameData.pin.commit, gameDataClientVersion: gameData.pin.clientVersion };
   const pieces = { defaults, slots, gameData, menu, layouts, contract };
   const files = {}, stock = {};
@@ -106,6 +108,7 @@ function runCommand(root, args = [], out = console.log) {
       else output = path.resolve(args[++i]);
     } else throw new Error('Unknown or incomplete argument: ' + args[i]);
   }
+  checkWindowContract(root);
   const { files, css } = build(readJson(settings), derive(gameDataRoot), readJson(recordContract), readJson(newsFile), { root, stylesRoot });
   writeOrCheck(files, output, check);
   out('HPV3 stylesheets: ' + css.files + ' files, ' + css.rules + ' rules, max ' + css.widest + ' selectors per rule');

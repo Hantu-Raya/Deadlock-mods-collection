@@ -45,7 +45,7 @@ const shown = value => value && value.id !== undefined ? `panel "${value.id}"` :
 function leaseCase(seed) {
   const rng = random(seed), f = setup({ noTopBoot: true });
   const config = latestPublishedConfig(f.menu.harness), controls = f.menu.harness.$.HPColorsV3Settings.controls;
-  const validate = f.h.$.HPColorsV3WorldSettings.validate;
+  const validate = f.menu.harness.$.HPColorsV3Settings.validate;
   let settings = JSON.parse(JSON.stringify(config.settings)), revision = config.revision, armed = false, injected = 0;
 
   function native(apply) {

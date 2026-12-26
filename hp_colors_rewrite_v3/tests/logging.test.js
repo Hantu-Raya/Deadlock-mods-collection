@@ -66,7 +66,7 @@ test('isolated debug staging prints the release version exactly once in both VM 
           isHydrated: () => true,
           getBundle: () => ({ settings: defaults, presets: [], heroPresets: { hero_inferno: 'baked_default' } }),
           attach(value) { api = value; api.hydrateSettings(defaults); },
-          applyPreset(preset, automatic, mapped) { api.applyPresetSettings(preset.settings, preset.id, automatic, mapped); },
+          applyPreset(preset, automatic) { api.applyPresetSettings(preset.settings, {}, automatic, { id: '', mapped: false }); },
         };
       }
       boot.onload();

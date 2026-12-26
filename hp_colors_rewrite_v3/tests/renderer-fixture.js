@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadLayout, parseLayout, createVmContext, runInVm, MockPanel, sourceRoot } = require('./boot-layout');
+const { loadLayout, parseLayout, createVmContext, runInVm, MockPanel, sourceRoot, toWire } = require('./boot-layout');
 const { computed } = require('./style-cascade');
 const oldGrid = require('./old-grid');
 
@@ -11,7 +11,8 @@ const COUNTED = ['traversal','parentReads','parentWrites','classReads','classWri
 const MAGIC = 'HP_COLORS_V3_CONFIG';
 function network() {
   const net = { menu: null, worlds: [], broadcasts: [] };
-  net.broadcast = raw => {
+  net.broadcast = message => {
+    const raw = toWire(message);
     net.broadcasts.push(raw);
     for (const target of [net.menu && net.menu.harness, ...net.worlds].filter(Boolean)) {
       if (target.noConfig && raw.includes(MAGIC)) continue;
@@ -195,7 +196,7 @@ function barrierFixture() {
   for(const key of ['barColorLow','barColorMid','barColorHigh']) fx.edit(key,'#2E5BFF');
   fx.edit('barWidth',98.75);fx.edit('barHeight',22.5);fx.edit('hpTextVisible',true);
   fx.advance(1600);
-  const look=()=>({wash:fx.fill.style.washColor,scale:fx.stack.style.preTransformScale2d,adopted:fx.value.GetParent()===fx.row,
+  const look=()=>({wash:fx.fill.style.washColor,scale:fx.primary.style.uiScaleX+', '+fx.primary.style.uiScaleY,adopted:fx.value.GetParent()===fx.row,
     lineWash:fx.engineLines.filter(line=>line.IsValid()).map(line=>line.style.washColor)});
   const custom=look();
   assert.equal(custom.wash,'#2E5BFF');assert.equal(custom.adopted,true);assert.ok(custom.lineWash.every(wash=>wash==='#000000'));

@@ -111,24 +111,29 @@
     cameraZoom = ""; cameraLeft = ""; cameraTop = ""; visualKey = ""; readoutLayoutKey = ""; settleTries = 0; paintedFx = null;
   }
 
-  function resolve(root) {
-    var nextPane = valid(root) ? root.FindChildTraverse("HPColorsPreview") : null;
+  // The menu's boot walk already collected every id; a tree walk only answers for what that map lacks.
+  function locate(scope, id, lookup) {
+    var found = lookup ? lookup(id) : null;
+    return valid(found) ? found : scope.FindChildTraverse(id);
+  }
+  function resolve(root, lookup) {
+    var nextPane = valid(root) ? locate(root, "HPColorsPreview", lookup) : null;
     if (!valid(nextPane)) return false;
     pane = nextPane;
     var found = {}, controls = {}, key;
     for (key in PARTS) {
-      found[key] = pane.FindChildTraverse(PARTS[key]);
+      found[key] = locate(pane, PARTS[key], lookup);
       if (!valid(found[key])) return false;
     }
     for (key in UI) {
-      controls[key] = pane.FindChildTraverse(UI[key]);
+      controls[key] = locate(pane, UI[key], lookup);
       if (!valid(controls[key])) return false;
     }
     parts = found; ui = controls;
     parts.hpPercent = parts.row.FindChild("HPColorsPreviewHpPercent") || null;
     resetResolved();
     // Optional: without the scene panel the preview still works; the CSS geometry is the 1:1 state.
-    var nextModel = pane.FindChildTraverse("HPColorsPreviewHeroModel");
+    var nextModel = locate(pane, "HPColorsPreviewHeroModel", lookup);
     if (nextModel !== heroModel) {
       // Hand a surviving old model back at its static 1:1 geometry; the new one starts there.
       try { heroCamera(HERO_ZOOM); } catch (error) { /* Old tree gone. */ }
@@ -244,28 +249,18 @@
   // the settings can show is in view. Without the shader the game cuts at the canvas, so only what stays on it counts,
   // and HERO keeps 1:1, where the stage is the canvas. A framed window-edition canvas is padded to the quad, so its
   // margins give the padding back.
+  var STILL = { x: 0, y: 0, padX: 0, padY: 0, canvasMoves: false, shown: function (box) { return box; } }; // no renderer yet
   function camera() {
     var zoomText = HERO_ZOOM, leftText = "0px", topText = "0px";
-    var drawn = last && last.plan.window, moveX = 0, moveY = 0;
-    if (drawn) {
-      moveX = drawn.marker ? drawn.marker.x - drawn.x : drawn.left;
-      moveY = drawn.marker ? drawn.marker.y - drawn.y : drawn.top;
-    }
-    var pad = drawn && drawn.framed ? { x: 300, y: 210 } : { x: 0, y: 0 };
-    // Without the shader the canvas stays put while the stage moves in it.
-    var renderer = $.HPColorsV3Renderer, fixed = !renderer || !renderer.canvasWindow;
-    function shown(box) {
-      var at = { x0: box.x0 + moveX, y0: box.y0 + moveY, x1: box.x1 + moveX, y1: box.y1 + moveY };
-      return fixed ? { x0: Math.max(0, at.x0), y0: Math.max(0, at.y0), x1: Math.min(200, at.x1), y1: Math.min(210, at.y1) } : at;
-    }
+    var renderer = $.HPColorsV3Renderer, picture = renderer ? renderer.pictureOf(last && last.plan.window) : STILL, moved = picture.x || picture.y;
     if (kind === "hero") {
       var heroSide = settings && settings.shared && settings.shared.enabled && last && last.facts.eligible ? settings.side[side] : null;
       var f = heroSide ? Math.min(1, HERO_ZOOM_WIDTH / heroSide.barWidth) : 1;
-      if (heroSide && (moveX || moveY)) {
-        if (fixed) f = 1;
+      if (heroSide && moved) {
+        if (!picture.canvasMoves) f = 1;
         else {
           // The stage shows 142 px each side of canvas x 100, 149 above y 105 and 149 below it.
-          var at = shown(renderer.contentBox(settings, side));
+          var at = picture.shown(renderer.contentBox(settings, side));
           f = Math.min(f, 142 / HERO_K / Math.max(1, 100 - at.x0, at.x1 - 100), 149 / HERO_K / Math.max(1, 105 - at.y0, at.y1 - 105));
         }
       }
@@ -277,13 +272,13 @@
       }
       heroCamera(zoomText);
     } else {
-      var unit = moveX || moveY ? UNIT_CAMERA.holding(shown(UNIT_CAMERA.box)) : UNIT_CAMERA;
+      var unit = moved ? UNIT_CAMERA.holding(picture.shown(UNIT_CAMERA.box)) : UNIT_CAMERA;
       zoomText = unit.zoom; leftText = unit.left; topText = unit.top;
     }
-    if (moveX || pad.x) leftText = Math.round((parseFloat(leftText) + moveX - pad.x) * 10) / 10 + "px";
-    if (moveY || pad.y) topText = Math.round((parseFloat(topText) + moveY - pad.y) * 10) / 10 + "px";
+    if (picture.x || picture.padX) leftText = Math.round((parseFloat(leftText) + picture.x - picture.padX) * 10) / 10 + "px";
+    if (picture.y || picture.padY) topText = Math.round((parseFloat(topText) + picture.y - picture.padY) * 10) / 10 + "px";
     // The SHOW BOUNDS rim stays with the canvas the game keeps in place.
-    var rimX = fixed ? -moveX : 0, rimY = fixed ? -moveY : 0, rimAt = rimX + "," + rimY;
+    var rimX = picture.canvasMoves ? 0 : -picture.x, rimY = picture.canvasMoves ? 0 : -picture.y, rimAt = rimX + "," + rimY;
     // Looked up only while moved (or moved back), so an unmoved preview pays no panel call for it.
     if (rimAt !== (parts.canvas.HPColorsV3Rim || "0,0")) {
       var rim = parts.canvas.FindChild("HPColorsPreviewCanvasBounds");
@@ -485,13 +480,13 @@
   }
 
   $.HPColorsV3Preview = {
-    attach: function (root, initial) {
+    attach: function (root, initial, lookup) {
       if (retired) return false;
       var renderer = $.HPColorsV3Renderer;
       // Early out only for the pane of this root: a still-valid pane of another (older) root is not attached here.
-      var rootPane = valid(root) ? root.FindChildTraverse("HPColorsPreview") : null;
+      var rootPane = valid(root) ? locate(root, "HPColorsPreview", lookup) : null;
       if (available && valid(pane) && rootPane === pane && partsValid()) return true;
-      if (!resolve(root)) {
+      if (!resolve(root, lookup)) {
         // Missing sample parts: mark whatever pane exists so it does not pose as a working preview.
         available = false;
         if (valid(root)) setClass(root.FindChildTraverse("HPColorsPreview"), "HPC3PreviewUnavailable", true);

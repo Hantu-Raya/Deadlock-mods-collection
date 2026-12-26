@@ -15,7 +15,7 @@
 // the world bar says which card was matched. Run from hp_colors_rewrite_v3/tests/.
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { MockPanel, latestPublishedConfig } = require('./boot-layout');
+const { MockPanel, latestPublishedConfig, toWire } = require('./boot-layout');
 const { setup, evidence } = require('./timers-fixture');
 const { seeds, propRng } = require('./property-fixture');
 const GATE = 'HPV3_PICKUP_SCAN_GATE';
@@ -62,7 +62,7 @@ test('PROP config epochs: after any history of publishers and restarts, neither 
         // Now and then a malformed envelope, which neither consumer may take whatever its publisher.
         const broken = r(8) ? null : [{ epoch: '' }, { epoch: 'e'.repeat(129) }, { revision: -1 }, { revision: 1.5 }, { revision: '3' },
           { revision: Number.MAX_SAFE_INTEGER + 2 }, { magic: 'HP_COLORS_V3_CONFIGX' }, { pad: 'x'.repeat(64000) }][r(8)];
-        const raw = JSON.stringify({ ...envelope, ...broken });
+        const raw = toWire(JSON.stringify({ ...envelope, ...broken }));
         LOG.push(epoch + '@' + revision + (broken ? ' broken ' + Object.keys(broken) : ''));
         if (broken) malformed++;
         const gates = () => f.traffic.filter(message => message.magic === GATE).length;

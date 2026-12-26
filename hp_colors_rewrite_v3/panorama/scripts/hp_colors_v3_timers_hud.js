@@ -5,13 +5,15 @@
   var context = $.GetContextPanel(), config = null, stopped = false, listener = null;
   // Opt-in (QOLLOCK's composed topbar root carries the class): cards also answer to their hero name.
   var heroNames = context.BHasClass("HPColorsV3TimersHeroNames");
-  // Shared state: jobs, config, since (match epoch), rows, records, paused. Each section alone writes its own state.
-  var jobs = {}, rows = [], records = Object.create(null), localLabels = [], since = 0;
-  var gateState = { lastClock: null };
-  // Reinclusion keeps only authority and pending restoration leases. Retired epochs are one string per publisher;
-  // evicting any would reopen replay.
-  var authority = $.HPColorsV3TimersAuthority || { epoch: "", revision: -1, retired: [] };
+  // Shared state: jobs, config, since (match epoch), rows, others, records, paused. Each section alone writes its own
+  // state. others holds the discovered cards with no row (no ultimate, or a pending lease): they still count souls.
+  var jobs = {}, rows = [], others = [], records = Object.create(null), localLabels = [];
+  // Reinclusion keeps only authority, the match epoch and pending restoration leases. Retired epochs are one string per
+  // publisher; evicting any would reopen replay. A fresh HUD starts its epoch at boot: world bars that outlive the old
+  // HUD refuse a lower one.
+  var authority = $.HPColorsV3TimersAuthority || { epoch: "", revision: -1, retired: [], since: Date.now(), lastClock: null };
   $.HPColorsV3TimersAuthority = authority;
+  var since = authority.since;
   var retiredEpochs = authority.retired, follower = { attempt: 0 }, ultimate = { last: null, lastAt: -Infinity };
   var pausePanel = null, paused = false, pauses = [];
   var bounty = { key: "", at: -Infinity, enemyDied: false, deathSince: -1 };
@@ -24,6 +26,9 @@
   var PROGRESS_S = 1, REQUEST_LADDER_S = [0.5, 1, 2, 4, 8];
   // 24 s: pickup record lifetime (the world republishes every 6 s), pause history kept and max progress sample age.
   var RECORD_TTL_MS = 24000, PAUSE_HISTORY_MS = 24000, PROGRESS_AGE_MS = 24000;
+  // A live world bar republishes within 9 s (world pass 3 s, republish 6 s); one quieter than this is taken for gone
+  // and no longer makes its name ambiguous.
+  var SOURCE_SILENT_MS = 12000;
   // A config push samples between ticks: a rate over under one period would divide a clip step by milliseconds.
   var ULTIMATE_RATE_MIN_MS = ULTIMATE_SAMPLE_S * 1000;
   var ULT_CORRECTION_DEG = 15; // world extrapolates the same 359.999 ceiling
@@ -144,7 +149,8 @@
     if (seconds === null || !bountyMatch()) return [];
     // Exact seconds: the popup shows exact souls, and the base moves about 2 souls a second.
     var sides = [], self = null, cards = rows.map(function (row) { return { row: row, owner: row.owner }; })
-      .concat(localLabels.map(function (entry) { return { owner: entry.owner, local: true }; }));
+      .concat(localLabels.map(function (entry) { return { owner: entry.owner, local: true }; }))
+      .concat(others.map(function (owner) { return { owner: owner }; }));
     for (var i = 0; i < cards.length; i++) {
       var card = valid(cards[i].owner) ? cardOf(cards[i].owner) : null;
       if (!card || card.souls === null) return []; // Unknown souls never count as zero.
@@ -160,7 +166,7 @@
     // The 125 first-kill bonus is the killer's own first kill. The team kills label can stay 0 for 22 s after it, so an
     // enemy card seen Dead also ends it this match.
     if (bounty.deathSince !== since) { bounty.deathSince = since; bounty.enemyDied = false; }
-    if (known && !bounty.enemyDied) bounty.enemyDied = cards.some(function (c) { return c.row && !c.side.friendly && c.owner.BHasClass("Dead"); });
+    if (known && !bounty.enemyDied) bounty.enemyDied = cards.some(function (c) { return !c.side.friendly && c.owner.BHasClass("Dead"); });
     var firstKill = self !== null && score.kills === 0 && !bounty.enemyDied;
     var scan = counts(), players = [];
     cards.forEach(function (card) {
@@ -208,16 +214,16 @@
   }
   function discoverRows() {
     cleanupRows();
-    var next = []; localLabels = [];
+    var next = []; localLabels = []; others = [];
     context.FindChildrenWithClassTraverse("PlayerName").forEach(function (label) {
       if (!valid(label)) return;
       var owner = label.GetParent();
       while (valid(owner) && owner !== context && (owner.paneltype || owner.type) !== "CitadelHudTopBarPlayer") owner = owner.GetParent();
       if (!valid(owner) || owner === context) return;
       if (owner.BHasClass("LocalPlayer")) { localLabels.push({ label: label, hero: heroLabel(owner), owner: owner }); return; }
-      var native = owner.FindChildTraverse("UltimateStatus"); if (!valid(native)) return;
+      var native = owner.FindChildTraverse("UltimateStatus");
       // A pending card lease includes cooldown alignment even after its ultimate was restored/replaced.
-      if (retiredRows.some(function (r) { return r.owner === owner; })) return;
+      if (!valid(native) || retiredRows.some(function (r) { return r.owner === owner; })) { others.push(owner); return; }
       var row = rows.filter(function (r) { return r.label === label && r.ultimate === native; })[0];
       if (row && !valid(row.hero)) row.hero = heroLabel(owner);
       var hero = row ? null : heroLabel(owner);
@@ -225,7 +231,11 @@
     });
     rows.forEach(function (row) { if (next.indexOf(row) < 0 && !retireRow(row) && retiredRows.indexOf(row) < 0) retiredRows.push(row); });
     cleanupRows();
-    rows = next.filter(function (row) { return !retiredRows.some(function (old) { return old.owner === row.owner; }); });
+    rows = next.filter(function (row) {
+      var leased = retiredRows.some(function (old) { return old.owner === row.owner; });
+      if (leased) others.push(row.owner);
+      return !leased;
+    });
   }
   // ======== PickupArtwork: card artwork, extrapolated progress and pause history (state: rows, records, pauses) ========
   function style(row, panel, key, value) {
@@ -327,8 +337,9 @@
   function paintProgress(row) {
     // Thousandths of a degree: a float remainder such as -1.1e-16 would be written in exponent notation.
     var now = Date.now(), angles = row.models.map(function (model) { return model ? Math.round(angleAt(model, now) * 1000) / 1000 : null; });
-    if (!paused && row.models.some(function (p, bit) { return p && p.rate > 0 && angles[bit] < 0; })) schedule("progress", PROGRESS_S, progressTick);
     var key = row.mask + ":" + angles.join(":");
+    // One pass a second while a ring shows: expiry, a renamed or dead card and an unpause are all noticed by it.
+    schedule("progress", PROGRESS_S, progressTick);
     if (row.progressKey === key) return;
     row.icons.forEach(function (item, bit) {
       var model = row.models[bit];
@@ -338,11 +349,16 @@
     row.progressKey = key;
   }
   function renderRows(known) {
-    var now = Date.now(), scan = known || counts(), units = Object.create(null);
+    var now = Date.now(), scan = known || counts(), units = Object.create(null), heard = Object.create(null);
+    function claim(map, r) { map[r.name] = Object.prototype.hasOwnProperty.call(map, r.name) ? false : r; }
     Object.keys(records).forEach(function (key) {
       var r = records[key]; if (!fresh(r.at, RECORD_TTL_MS + 1, now)) { delete records[key]; return; }
-      if (r.name) units[r.name] = Object.prototype.hasOwnProperty.call(units, r.name) ? false : r;
+      if (!r.name) return;
+      claim(units, r);
+      if (now - r.sentAt < SOURCE_SILENT_MS) claim(heard, r);
     });
+    // Two sources of one name fail closed, unless only one of them is still being heard from.
+    for (var live in heard) units[live] = heard[live];
     rows.forEach(function (row) {
       var blocked = unavailable(row, now), byName = scan.unique(row.name) ? units[row.name] : undefined, byHero = scan.unique(row.heroName) ? units[row.heroName] : undefined;
       var record = byName === false || byHero === false || byName && byHero && byName !== byHero ? null : byName || byHero;
@@ -357,11 +373,12 @@
   }
   // ======== Gate: scan gate publisher (state: gateState) ========
   function publishGate(scan) {
-    var seconds = clockSeconds();
-    if (seconds !== null && gateState.lastClock !== null && seconds < gateState.lastClock) { since = Date.now(); records = Object.create(null); ultimate.last = null; rows.forEach(function (r) { r.sample = null; }); }
-    if (seconds !== null) gateState.lastClock = seconds;
+    var seconds = clockSeconds(), now = Date.now();
+    // A new epoch when the match clock ran backwards; an epoch dated after now means the computer's clock did.
+    if (seconds !== null && authority.lastClock !== null && seconds < authority.lastClock || since > now) { since = authority.since = now; records = Object.create(null); ultimate.last = null; rows.forEach(function (r) { r.sample = null; }); }
+    if (seconds !== null) authority.lastClock = seconds;
     var normal = pickupNormal();
-    var gate = { magic: "HPV3_PICKUP_SCAN_GATE", scan: !normal || seconds === null || seconds >= 300, localName: scan.local, since: since, at: Date.now() };
+    var gate = { magic: "HPV3_PICKUP_SCAN_GATE", scan: !normal || seconds === null || seconds >= 300, localName: scan.local, since: since, at: now };
     if (heroNames) gate.localHero = scan.localHero;
     $.DispatchEvent("ClientUI_FireOutput", JSON.stringify(gate));
   }
@@ -372,8 +389,7 @@
       discoverRows();
       if (!valid(pausePanel)) pausePanel = topRoot().FindChildTraverse("PausedGameContainer");
       updatePause(Date.now()); var scan = counts(); publishGate(scan);
-      // The bounty alone never writes topbar cards; it still restores artwork left by turned-off pickups.
-      if (enabled("pickupTimersEnabled") || enabled("ultimateTimerEnabled") || rows.some(function (r) { return r.container; })) renderRows(scan);
+      if (enabled("pickupTimersEnabled")) renderRows(scan);
     } catch (error) { /* Discovery races retry on the same cadence. */ }
     schedule("discovery", DISCOVERY_S, discoveryTick);
   }
@@ -437,23 +453,24 @@
         // Match the renderer's revision floor: a fresh consumer may take the current revision once; retired epochs and
         // older revisions are never accepted.
         if (typeof m.epoch !== "string" || !m.epoch || m.epoch.length > 128 || !Number.isSafeInteger(m.revision) || m.revision < 0 ||
-            (m.epoch === authority.epoch ? m.revision < authority.revision || config && m.revision === authority.revision : retiredEpochs.indexOf(m.epoch) >= 0) ||
-            !$.HPColorsV3WorldSettings.validate(m.settings)) return;
+            (m.epoch === authority.epoch ? m.revision < authority.revision || config && m.revision === authority.revision : retiredEpochs.indexOf(m.epoch) >= 0)) return;
+        var next = $.HPColorsV3WorldSettings.accept(m);
+        if (!next) return;
         cancel("request");
         if (m.epoch !== authority.epoch) {
           if (authority.epoch && retiredEpochs.indexOf(authority.epoch) < 0) retiredEpochs.push(authority.epoch);
           records = Object.create(null); ultimate.last = null;
         }
-        config = m.settings;
+        config = next;
         authority.epoch = m.epoch; authority.revision = m.revision;
-        if (!enabled("pickupTimersEnabled")) { records = Object.create(null); cancel("progress"); }
+        if (!enabled("pickupTimersEnabled")) { records = Object.create(null); cancel("progress"); releaseArtwork(); }
         if (!enabled("ultimateTimerEnabled")) { cancel("ultimate"); ultimate.last = null; rows.forEach(function (r) { r.sample = null; }); }
         if (!enabled("killBountyEnabled")) { cancel("bounty"); bounty.key = ""; }
         if (anyTimerEnabled()) {
           discoveryTick(); if (enabled("ultimateTimerEnabled")) ultimateTick();
           // Next frame: world bars must take this configuration before the first bounty snapshot.
           if (enabled("killBountyEnabled")) { cancel("bounty"); bounty.key = ""; schedule("bounty", 0, bountyTick); }
-        } else { cancel("discovery"); renderRows(); }
+        } else cancel("discovery");
         return;
       }
       if (m.magic !== "HPV3_PICKUP_SNAPSHOT" || !enabled("pickupTimersEnabled") || typeof m.source !== "string" || !m.source || m.source.length > 256 || typeof m.instance !== "string" || !m.instance || m.instance.length > 200 || !Number.isSafeInteger(m.seq) || m.seq < 1 || !fresh(m.at, RECORD_TTL_MS + 1, now) || m.at < since) return;
@@ -500,6 +517,16 @@
       });
       retirement.job = ticket;
     }
+  }
+  // Pickups off: every card gets its stock tree back, and a refused move keeps retrying as a lease.
+  function releaseArtwork() {
+    rows = rows.filter(function (row) {
+      if (!row.container) return true;
+      if (!retireRow(row)) { retiredRows.push(row); return false; }
+      row.container = null; // DeleteAsync leaves it valid for a frame.
+      return true;
+    });
+    cleanupRows();
   }
   function stop() {
     if (stopped) return;

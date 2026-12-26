@@ -67,7 +67,7 @@ test('PROP world: after any history the bar equals a fresh bar with the final se
       } else if (op === 3 && lines.length) { // the engine deletes a washed line between ticks: nothing else may change
         settings = structuredClone(settings); settings.side.enemy.linesVisible = settings.side.enemy.lineColorEnabled = true;
         publish(settings); world.advance(6000);
-        const look = () => [!!fx.fill.style.washColor, fx.stack.style.preTransformScale2d, fx.value.GetParent().id];
+        const look = () => [!!fx.fill.style.washColor, fx.primary.style.uiScaleX, fx.value.GetParent().id];
         const before = look();
         const doomed = rng.pick(lines); lines = lines.filter(id => id !== doomed);
         deleteLive(fx.lines.FindChild(doomed), { count: 0 });
@@ -97,4 +97,33 @@ test('PROP world: after any history the bar equals a fresh bar with the final se
     for (const name of Object.keys(want)) assert.deepEqual(got[name], want[name], `${name} after ops ${history}`);
     world.worlds.length = 0;
   });
+});
+
+// A bar skips the repaint for a settings message that changes nothing it reads. Every row on every kind of bar: a
+// forced repaint afterwards finds nothing left to change, and a row of the other side costs a hero bar no paint.
+test('PROP world: changing any one setting shows at once on every kind of bar, and only the bars that read it repaint', () => {
+  const kinds = { 'enemy hero': ['player', 'enemy'], 'ally hero': ['player', 'friend'], neutral: ['team_neutral', 'neutral_weak', 'creature', 'enemy'],
+    'enemy guardian': ['boss_tier1', 'building', 'enemy'], 'ally guardian': ['boss_tier1', 'building', 'friend'], trooper: ['minion', 'enemy'] };
+  let skipped = 0;
+  for (const [kind, classes] of Object.entries(kinds)) seeded(2, rng => {
+    let settings = randomSettings(rng, { config, controls, change }, OFTEN);
+    settings.shared.enabled = true;
+    const fx = fixture({ network: world, classes: [], prepare: engine });
+    applyFacts(fx, { ...randomFacts(rng), classes }); publish(settings); world.advance(1800);
+    fx.h.$.HPColorsV3Renderer.setTimerFacts({ pickupAllowed: true, ultimateAngle: 90, bounty: 1200 }); world.advance(400);
+    for (const control of controls) for (const side of control.side === 'shared' ? ['shared'] : ['enemy', 'ally']) {
+      let next = settings;
+      for (let i = 0; i < 6 && JSON.stringify(next) === JSON.stringify(settings); i++) next = change(rng, settings, control, side);
+      if (next === settings) continue;
+      const note = `${kind}: ${side}.${control.key}`, paints = fx.api.status.fullPaints;
+      publish(next); const after = fx.api.status.fullPaints, seen = shown(fx);
+      publish(next, true); publish(next, false);
+      assert.deepEqual(seen, shown(fx), note);
+      const other = kind === 'enemy hero' ? 'ally' : kind === 'ally hero' ? 'enemy' : '';
+      if (side === other && control.key !== 'objectiveEnabled') { assert.equal(after, paints, note + ' repainted a bar that does not read it'); skipped++; }
+      if (control.key !== 'enabled') settings = next; else { publish(settings); world.advance(400); }
+    }
+    deleteLive(fx.root);
+  });
+  assert.ok(skipped > 40, 'other-side rows were tried: ' + skipped);
 });
