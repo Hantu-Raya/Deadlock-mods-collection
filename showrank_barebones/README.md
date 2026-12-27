@@ -29,8 +29,9 @@ Requests carry Steam account IDs, not names. The pages are on `hantu-raya.github
 
 | Request | When | Sends |
 | --- | --- | --- |
-| Rank images, from deadlock-api | a hover card (after a short rest), player menu or profile page; top bar and Escape only for ranks the game does not give | one account, or a team's six |
+| Rank images, from deadlock-api | a hover card (after a short rest), player menu or profile page; top bar and Escape only for ranks neither the game nor `ranks.html` gives | one account, or a team's six |
 | `settings.html` (top bar switch) | when the in-game HUD loads, and around profile visits | your ON / OFF choice; no account |
+| `ranks.html` | a match in which the game gives a player no rank, such as a private lobby | the accounts without a rank, at most 12 |
 | `party.html` | Escape, once all 12 accounts are known | the 12 accounts, by team |
 | `hero-totals.html` | a mouse resting on a name without stock stats; a profile without stock stats, and each hero you pick there | account, hero |
 | `playstyle.html` | every profile page you open | account |

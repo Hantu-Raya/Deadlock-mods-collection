@@ -6,6 +6,7 @@
     /* RUNTIME_MODULE: core.js */
     /* RUNTIME_MODULE: rank.js */
     /* RUNTIME_MODULE: bridge.js */
+    /* RUNTIME_MODULE: ranks.js */
     /* RUNTIME_MODULE: matching.js */
     /* RUNTIME_MODULE: match.js */
     // [no-missing: cut begin]

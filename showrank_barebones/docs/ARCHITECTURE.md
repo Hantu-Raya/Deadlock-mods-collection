@@ -11,6 +11,7 @@ Rules that a change must keep. Terms: [GLOSSARY.md](../GLOSSARY.md). Layout chan
 | `core` | Panel helpers, remembered searches, the two waiting mechanisms | `findChild`, `firstByClass`, `observe`, `sense`, `attempt`, `setClass`, `setText`, `setStyle`, `setShown` |
 | `rank` | Badge or rank image, load spinner, team average | `readBadge`, `showRank`, `clearRank`, `showTeamAverage` |
 | `bridge` | One HTML panel's requests and answers | `createBridge(panel, prefix, page, limits, answer)` → `open`, `close`, `busy` |
+| `ranks` | Rank numbers from the service, for players Deadlock gives no rank | `createRankNumbers(root, answered)` → `ask`, `waitsFor`, `forget` |
 | `matching` | Which account is on which card | `matchPlayers(cards, players)` → an account or `""` per card |
 | `match` | Player cards, match summary, ranks of one match | `ShowRankBarebonesCardAdded`; on the window root, `ShowRankBarebonesMatch`: `rankOf`, `players`, `prove`, `changed` |
 | `missing` | ENEMY MISSING state and alert | `installMissing(topbar)` → `cardAdded`, `reset` |
@@ -67,7 +68,7 @@ Matching by name (`matching.js`, [every roster tested](../tests/matching.propert
 
 - `match` creates its own hidden `CitadelHudRankedPlayerSummary` for accounts, names and ranks ([ADR 0003](adr/0003-accounts-from-hidden-stock-panels.md)). Do not read the stock one: it is not always filled.
 - A name Steam has not loaded shows as `...` and never updates, so `match` makes a new summary: after 0.4 s, doubling to at most 3 s in the first 120 s of retries and 16 s later. Test with players the PC has not seen.
-- The rank is Deadlock's own badge (`RankedBadge.rank`, `.subRank`). Without one, the service image is loaded: a private lobby has no ranks, so its icons are that finer picture with a small numeral. Judge the look of the top bar on a ranked match. A team average needs 12 cards and the 6 accounts of that side. When a name has no match, they come from the summary's list of that team, only while the list agrees with every known card and at least one of them is on that side. A new card drops the lists.
+- The rank is Deadlock's own badge (`RankedBadge.rank`, `.subRank`). A private lobby has none, so `ranks` asks the service once for the numbers, and the same badge is drawn with them. The spinner shows meanwhile. The service image, a finer picture with a tiny numeral, loads only when no number comes within 5 s. A team average needs 12 cards and the 6 accounts of that side. When a name has no match, they come from the summary's list of that team, only while the list agrees with every known card and at least one of them is on that side. A new card drops the lists.
 - `TeamFriendly` is always team 1 and `TeamEnemy` team 2. Deadlock only gives them the class `friend` or `enemy`, and its CSS draws `friend` on the left. So the averages follow that class, not the ID. `ShowRankBarebonesTeamSensor`, made in `TeamScoreFriendly`, wakes them when the player swaps teams.
 - The badge box is collapsed in the layout but reads `visible` as true. Use `setShown`; never test `visible`.
 - An image keeps its old picture until the next one downloads: `setRankUrl` clears it first.
@@ -92,6 +93,7 @@ A request is `<page>?protocol=1&request=<nonce>&...`. The answer is a title, or 
 | Page | Prefix | Title limit, time limit | Use |
 | --- | --- | --- | --- |
 | `settings.html` | `DLSET1:` | 512, 6 s | Top bar switch, the only setting; shared by HUD and profile through browser storage |
+| `ranks.html` | `DLRANKS1:` | 512, 5 s | Rank numbers of up to 12 players; asked once per match, only for those without a rank from Deadlock |
 | `party.html` | `DLPARTY1:` | 2048, 20 s | Friend groups; asked once per full 6v6 roster |
 | `hero-totals.html` | `DLHEROT1:` | 2048, 25 s | Totals when Deadlock shows none, hover card stats. A new hero needs a line in its `src/heroes.js` |
 | `rank-history.html` | `DLRANKH1:` | 1024, 25 s | Chart, and match rows when stock history fails: keep the panel laid out (hide with `opacity`) |

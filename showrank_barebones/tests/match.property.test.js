@@ -3,24 +3,27 @@
 const assert = require('node:assert/strict');
 const { Panel, createGame, property } = require('./harness');
 
-const MODULES = ['core', 'rank', 'matching', 'match'];
+const MODULES = ['core', 'rank', 'bridge', 'ranks', 'matching', 'match'];
 const HIDEOUT = 'connectedToHideout';
 
 function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
   const game = createGame({ modules: MODULES });
   const hud = game.window();
-  const world = { game, hud, size, summaries: 0, account: 100, hero: 1, names: 0, roster: [], seats: [], hidden: new Set() };
+  const world = { game, hud, size, summaries: 0, account: 100, hero: 1, names: 0, roster: [], seats: [], hidden: new Set(),
+    requests: [], service: random.pick(['ready', 'error']), delay: 0.05 };
 
   world.newName = () => `name${world.names += 1}`;
   world.newPerson = (team) => {
     world.account += 1;
     const number = world.account - 101;
     const twin = world.roster.length && random.bool(duplicates) ? random.pick(world.roster) : null;
+    const rank = { rank: 1 + (Math.floor(number / 6) % 11), subRank: 1 + (number % 6) };
     return {
       account: String(world.account),
       name: twin ? twin.name : world.newName(),
       team,
-      rank: random.bool(unranked) ? null : { rank: 1 + (Math.floor(number / 6) % 11), subRank: 1 + (number % 6) },
+      rank: random.bool(unranked) ? null : rank,
+      serviceRank: rank,
       cardLoaded: true,
       steamLoaded: true,
     };
@@ -29,6 +32,26 @@ function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
     world.roster = [];
     world.hidden = new Set();
     for (let index = 0; index < 2 * size; index += 1) world.roster.push(world.newPerson(index < size ? 1 : 2));
+  };
+
+  world.numbers = (accounts) => world.roster.filter((one) => accounts.includes(one.account))
+    .map((one) => [Number(one.account), one.serviceRank.rank, one.serviceRank.subRank]);
+  // The ranks page of the stats site. It may still answer after the mod has left it.
+  world.servePage = (panel) => {
+    const load = panel.SetURL.bind(panel);
+    world.page = panel;
+    panel.SetURL = (url) => {
+      load(url);
+      if (url === 'about:blank') return;
+      const query = new URL(url).searchParams;
+      const accounts = query.get('accounts').split(',');
+      world.requests.push(accounts);
+      if (world.service === 'silent') return;
+      const answer = world.service === 'error' ? { kind: 'error', code: 'upstream_error' } : { kind: 'ready', ranks: world.numbers(accounts) };
+      game.engineTimer(world.delay, () => panel.IsValid()
+        && panel.title(`DLRANKS1:${JSON.stringify({ v: 1, request: query.get('request'), ...answer })}`));
+    };
+    return panel;
   };
 
   world.loadContext = () => {
@@ -48,6 +71,7 @@ function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
     const create = $.CreatePanel;
     $.CreatePanel = (...args) => {
       const summary = create(...args);
+      if (args[0] === 'CitadelHTMLPanel') return world.servePage(summary);
       world.summaries += 1;
       game.engineTimer(0.1, () => {
         if (!summary.IsValid()) return;
@@ -139,7 +163,7 @@ function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
 
   world.shown = (card) => {
     if (card.box.visible) {
-      const holders = world.roster.filter((one) => one.rank && one.rank.rank === card.stock.rank && one.rank.subRank === card.stock.subRank);
+      const holders = world.roster.filter(({ serviceRank }) => serviceRank.rank === card.stock.rank && serviceRank.subRank === card.stock.subRank);
       return holders.length === 1 ? holders[0].account : `badge ${card.stock.rank}.${card.stock.subRank}`;
     }
     return card.image.visible ? /players\/(\d+)\//.exec(card.image.images.at(-1))[1] : '';
@@ -159,7 +183,9 @@ function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
   world.check = (step) => {
     for (const seat of world.seats) {
       const account = world.shown(seat.card);
-      assert.equal(world.linked(seat.card), !!account, `${step}: ${seat.card.id} is a link exactly while its player is known`);
+      // A known player whose rank is still on its way is a link already, with the spinner in place of the rank.
+      const waiting = !account && world.linked(seat.card) && seat.card.spinner.visible;
+      assert.equal(world.linked(seat.card), !!account || waiting, `${step}: ${seat.card.id} is a link exactly while its player is known`);
       world.checkClick(seat, step);
       if (!account) continue;
       assert.ok(!hud.BHasClass(HIDEOUT), `${step}: a rank in the hideout`);
@@ -498,14 +524,144 @@ property('I12: the published players, ranks and listener follow the cards', 200,
       account: seat.person.account,
       rank: player.rank,
     });
-    assert.deepEqual(player.rank && { ...player.rank }, seat.person.rank);
-    assert.deepEqual(world.api().rankOf(player.account) && { ...world.api().rankOf(player.account) }, seat.person.rank);
+    const rank = seat.person.rank || (world.service === 'ready' ? seat.person.serviceRank : null);
+    assert.deepEqual(player.rank && { ...player.rank }, rank);
+    assert.deepEqual(world.api().rankOf(player.account) && { ...world.api().rankOf(player.account) }, rank);
   }
   const seen = changes;
   world.summaries = 0;
   EVENTS.summaryChange(world);
   world.game.advance(5);
   assert.equal(changes, seen);
+});
+
+const pictures = (world) => world.seats.flatMap((seat) => seat.card.image.images).filter((url) => /players\/\d+\//.test(url));
+
+property('Ranks page: asked once, only for players Deadlock gives no rank, and no picture loads before its answer', 300, (random) => {
+  const world = createWorld(random, { unranked: random.pick([0, 0.3, 1]) });
+  world.service = random.pick(['ready', 'error', 'silent']);
+  world.delay = random.pick([0.1, 1, 4]);
+  const missing = world.roster.filter((person) => !person.rank).map((person) => person.account).sort();
+  world.start();
+  world.game.advance(0.3);
+  if (missing.length) world.game.advance(0.05);
+  assert.deepEqual(world.requests.map((accounts) => [...accounts].sort()), missing.length ? [missing] : []);
+  const early = world.service === 'silent' || world.delay > 0.5;
+  if (early) {
+    for (const { card, person } of world.seats) {
+      assert.equal(world.shown(card), person.rank ? person.account : '', 'a rank of Deadlock shows at once, another waits');
+      assert.equal(card.spinner.visible, !person.rank, 'the spinner stands in for a rank on its way');
+      assert.ok(world.linked(card));
+    }
+    assert.deepEqual(pictures(world), []);
+    world.averages.forEach((image, side) => {
+      const known = world.roster.filter((person) => (person.team === 1) === (side === 0)).every((person) => person.rank);
+      assert.equal(image.visible, known, 'an average waits for the ranks of its own team only');
+    });
+  }
+  world.game.advance(world.service === 'silent' ? 5 : world.delay);
+  world.check('answered');
+  for (const { card, person } of world.seats) {
+    assert.equal(world.shown(card), person.account, `${world.service}: every known player has a rank`);
+    assert.equal(card.box.visible, !!person.rank || world.service === 'ready', 'a number is drawn as a badge, a failure as a picture');
+  }
+  assert.equal(pictures(world).length, world.service === 'ready' ? 0 : missing.length);
+  assert.ok(world.averages.every((image) => image.visible));
+  world.game.advance(20);
+  assert.equal(world.requests.length, missing.length ? 1 : 0, 'an answered player is not asked again');
+  assert.equal(world.game.pending(), 0);
+  if (missing.length) assert.equal(world.page.urls.at(-1), 'about:blank');
+});
+
+property('Ranks page: what it leaves out or gets wrong becomes a picture, never a rank', 300, (random) => {
+  const world = createWorld(random, { unranked: 1 });
+  world.service = 'ready';
+  const [absent, tooHigh, noDivision, half, text] = random.shuffle(world.roster);
+  world.numbers = () => world.roster.filter((one) => one !== absent).map((one) => {
+    const { rank, subRank } = one.serviceRank;
+    const account = Number(one.account);
+    if (one === tooHigh) return [account, 12, subRank];
+    if (one === noDivision) return [account, rank, random.pick([0, 7])];
+    if (one === half) return random.pick([[account, rank], [account, rank + 0.5, subRank], null]);
+    return one === text ? [account, String(rank), subRank] : [account, rank, subRank];
+  }).concat([[999, 5, 5]]);
+  world.start();
+  world.game.advance(1);
+  world.check('answered');
+  for (const { card, person } of world.seats) {
+    assert.equal(card.box.visible, ![absent, tooHigh, noDivision, half, text].includes(person));
+    assert.equal(world.shown(card), person.account);
+  }
+  assert.equal(world.api().rankOf('999'), null);
+});
+
+property('Ranks page: a rank of Deadlock that comes during the wait goes before the page', 200, (random) => {
+  const world = createWorld(random, { unranked: 1 });
+  world.service = 'ready';
+  world.delay = 4;
+  const [late, nameless] = random.shuffle(world.roster);
+  nameless.steamLoaded = false;
+  world.start();
+  world.game.advance(1);
+  late.rank = { rank: 12 - late.serviceRank.rank, subRank: 7 - late.serviceRank.subRank };
+  // With every name there the summary goes, so nothing repeats Deadlock's rank after the answer.
+  if (random.bool()) nameless.steamLoaded = true;
+  world.game.advance(10);
+  assert.deepEqual({ ...world.api().rankOf(late.account) }, late.rank);
+  assert.equal(world.requests.length, 1, 'one rank less to wait for restarts the wait');
+});
+
+property('Ranks page: a player who joins during the wait is asked for at once, without a picture', 100, (random) => {
+  const world = createWorld(random, { unranked: 1 });
+  world.service = 'ready';
+  world.delay = 4;
+  const [joins, nameless] = random.shuffle(world.roster);
+  world.hidden.add(joins);
+  nameless.steamLoaded = false;
+  world.start();
+  world.game.advance(0.4);
+  assert.deepEqual(world.requests.map((accounts) => accounts.length), [11]);
+  world.hidden.clear();
+  world.game.advance(3);
+  assert.deepEqual(world.requests.map((accounts) => accounts.length), [11, 12]);
+  nameless.steamLoaded = true;
+  world.game.advance(10);
+  world.assertRanked('answered');
+  assert.deepEqual(pictures(world), []);
+});
+
+property('Ranks page: the same players are asked for again in their next match', 100, (random) => {
+  const world = createWorld(random, { unranked: 1 });
+  world.service = 'ready';
+  world.start();
+  world.game.advance(2);
+  world.enterHideout();
+  world.game.advance(1);
+  world.newRoster = () => {};
+  world.leaveHideout(false);
+  world.game.advance(2);
+  world.assertRanked('next match');
+  assert.equal(world.requests.length, 2);
+  assert.ok(world.seats.every((seat) => seat.card.box.visible), 'a player of the last match gets a picture');
+});
+
+property('Ranks page: an answer after the match is left shows nothing, and the next match asks again', 200, (random) => {
+  const world = createWorld(random, { unranked: 1 });
+  world.service = 'ready';
+  world.delay = 2;
+  world.start();
+  world.game.advance(1);
+  const first = world.roster.map((person) => person.account);
+  world.enterHideout();
+  assert.equal(world.page.urls.at(-1), 'about:blank', 'the page stays open in the hideout');
+  world.game.advance(4);
+  world.check('hideout');
+  assert.ok(first.every((account) => world.api().rankOf(account) === null), 'a late answer is kept');
+  world.leaveHideout(false);
+  world.game.advance(5);
+  world.check('next match');
+  world.assertRanked('next match');
+  assert.deepEqual([...world.requests.at(-1)].sort(), world.roster.map((person) => person.account).sort());
 });
 
 property('I28: team averages show for two full teams of six only', 100, (random) => {

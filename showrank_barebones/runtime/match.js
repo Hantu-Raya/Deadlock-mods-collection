@@ -57,6 +57,10 @@ function installMatch(root) {
     let timer = null;
     let elapsed = 0;
     let backoff = MATCH_RENEW_FIRST;
+    const numbers = createRankNumbers(root, (found) => {
+        ranks = {...found, ...ranks};
+        look();
+    });
 
     function proofFor(card, seat) {
         const proof = proofs.find((entry) => entry.card === card && entry.heroId === seat.heroId && entry.name === seat.name);
@@ -112,17 +116,19 @@ function installMatch(root) {
     }
     // TeamFriendly is always team 1. Deadlock gives it the class "enemy" and draws it on the right for a player of team 2.
     function showAverages(list) {
-        const [left, right] = hasClass(findChild(root, "TeamFriendly"), "enemy") ? ["enemy", "friendly"] : ["friendly", "enemy"];
-        showTeamAverage(findChild(root, "ShowRankBarebonesAverageFriendlyImage"), teamAccounts(list, left, rosters), ranks);
-        showTeamAverage(findChild(root, "ShowRankBarebonesAverageEnemyImage"), teamAccounts(list, right, rosters), ranks);
+        const [left, right] = (hasClass(findChild(root, "TeamFriendly"), "enemy") ? ["enemy", "friendly"] : ["friendly", "enemy"])
+            .map((side) => teamAccounts(list, side, rosters)).map((accounts) => accounts.some(numbers.waitsFor) ? [] : accounts);
+        showTeamAverage(findChild(root, "ShowRankBarebonesAverageFriendlyImage"), left, ranks);
+        showTeamAverage(findChild(root, "ShowRankBarebonesAverageEnemyImage"), right, ranks);
     }
     function show(list, searching) {
         cards.forEach((card, index) => {
             const seat = list[index];
             const spinner = findChild(card, "ShowRankBarebonesTopbarRankSpinner");
-            showRank(findChild(card, "ShowRankBarebonesTopbarRankImage"), seat.account, seat.rank, spinner);
+            const waiting = !seat.rank && numbers.waitsFor(seat.account);
+            showRank(findChild(card, "ShowRankBarebonesTopbarRankImage"), waiting ? "" : seat.account, seat.rank, spinner);
             setClass(nameLabel(card), "ShowRankBarebonesTopbarLink", !!seat.account);
-            if (!seat.account || seat.rank) setShown(spinner, !seat.account && searching);
+            if (!seat.account || seat.rank || waiting) setShown(spinner, waiting || !seat.account && searching);
         });
         showAverages(list);
         const key = JSON.stringify(list);
@@ -156,6 +162,7 @@ function installMatch(root) {
         if (inHideout(root) || !cards.some(isValid)) return;
         if (!isValid(summary) && elapsed < MATCH_SECONDS && !seats().every(hasAccount)) makeSummary();
         readSummary();
+        numbers.ask(players.map((player) => player.account).filter((account) => account && !ranks[account]));
         const list = seats();
         list.forEach((seat, index) => { cards[index].__showrankBar = barKey(seat); });
         const open = !list.every(hasAccount);
@@ -179,6 +186,7 @@ function installMatch(root) {
         rosters = [];
         ranks = {};
         proofs = [];
+        numbers.forget();
         show(seats(), false);
         if (lane) lane.reset();
     }

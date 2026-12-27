@@ -163,7 +163,7 @@ function Invoke-BarebonesClosureMinification {
         'rate_limit', 'empty_sample', 'invalid_payload', 'payload_too_large', 'internal_error'
     )
     # Keys of the bridge answers: quoted in the source, so ADVANCED must leave their names alone.
-    $payloadKeys = @('v', 'request', 'kind', 'topbar', 'groups', 'matches', 'hero', 'heroes', 'healing', 'favorite')
+    $payloadKeys = @('v', 'request', 'kind', 'topbar', 'groups', 'matches', 'hero', 'heroes', 'healing', 'favorite', 'ranks')
     $protocolGroupIds = @(
         'performance', 'scoreboard', 'accuracy_kd', 'damage', 'economy', 'healing'
     )
