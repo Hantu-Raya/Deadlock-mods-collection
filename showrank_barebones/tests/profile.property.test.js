@@ -487,6 +487,20 @@ property('P20: the chart tab and its group buttons choose what is asked', 200, (
   }
 });
 
+property('P20: the chart tab shows while matches still load, and closes for the next player', 100, (random) => {
+  const view = setup();
+  open(view, '111');
+  if (random.bool()) setState(view.history, 'success');
+  view.look();
+  view.root.ShowRankBarebonesRankHistoryOn();
+  assert.ok(isOpen(view.RankHistory.chart));
+  assert.ok(view.root.BHasClass('ShowRankBarebonesRankHistoryOn'));
+  open(view, '222');
+  view.look();
+  assert.ok(!isOpen(view.RankHistory.chart));
+  assert.ok(!view.root.BHasClass('ShowRankBarebonesRankHistoryOn'));
+});
+
 property('P23: the page switch shows the saved choice and admits a save that failed', 300, (random) => {
   const view = setup();
   open(view, '111');
