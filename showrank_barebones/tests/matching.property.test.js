@@ -106,3 +106,22 @@ property('I07: full teams of 6 with distinct names never get a wrong account, wh
   });
 });
 console.log('ok I07 full teams');
+
+property('I07: upper and lower case may differ once all twelve names are there, and never give a wrong account', 4000, (random) => {
+  // A twin has another player's name in capitals. A renamed player changed only the case, and nobody else has that name.
+  const people = Array.from({ length: 12 }, (_, index) => ({ account: String(index + 1), old: `name${index}`, now: `name${index}` }));
+  for (let index = 0; index < 12; index += 2) {
+    const kind = random.pick(['same', 'twin', 'renamed']);
+    if (kind === 'twin') people[index + 1].old = people[index + 1].now = `NAME${index}`;
+    if (kind === 'renamed') people[index].now = `Name${index}`;
+  }
+  const lost = random.pick([0, 0, 0.1, 0.3]);
+  const some = (list) => random.shuffle(list).filter(() => !random.bool(lost));
+  const name = (text) => random.bool(lost) ? '' : text;
+  const players = some(people).map((person) => ({ account: person.account, name: name(person.now) }));
+  const bars = some(people).map((person) => ({ owner: person.account, name: name(person.old), proven: '' }));
+  matchPlayers(bars, players).forEach((account, index) => {
+    if (account || !lost) assert.equal(account, bars[index].owner);
+  });
+});
+console.log('ok I07 upper and lower case');

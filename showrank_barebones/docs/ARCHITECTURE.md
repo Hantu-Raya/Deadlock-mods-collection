@@ -61,13 +61,13 @@ Other waits are one-shot time limits.
 Matching by name (`matching.js`, [every roster tested](../tests/matching.property.test.js)):
 
 1. A card proven by an opened profile card (same card, hero and name) keeps that account.
-2. Another card gets an account only when exactly one unproven player and one unproven card have its name.
+2. Another card gets an account only when exactly one unproven player and one unproven card have its name. Upper and lower case may differ only when all 12 cards and all 12 players have a name, and an exact match goes first.
 3. Anything else stays blank. Panel order is never evidence.
 4. The test finds no wrong account when names differ; with equal names it covers only rosters where the summary or the cards have every name.
 
 - `match` creates its own hidden `CitadelHudRankedPlayerSummary` for accounts, names and ranks ([ADR 0003](adr/0003-accounts-from-hidden-stock-panels.md)). Do not read the stock one: it is not always filled.
 - A name Steam has not loaded shows as `...` and never updates, so `match` makes a new summary: after 0.4 s, doubling to at most 3 s in the first 120 s of retries and 16 s later. Test with players the PC has not seen.
-- The rank is Deadlock's own badge (`RankedBadge.rank`, `.subRank`). Without one, the service image is loaded. A team average needs 12 cards and 6 accounts on that side.
+- The rank is Deadlock's own badge (`RankedBadge.rank`, `.subRank`). Without one, the service image is loaded: a private lobby has no ranks, so its icons are that finer picture with a small numeral. Judge the look of the top bar on a ranked match. A team average needs 12 cards and the 6 accounts of that side. When a name has no match, they come from the summary's list of that team, only while the list agrees with every known card and at least one of them is on that side. A new card drops the lists.
 - `TeamFriendly` is always team 1 and `TeamEnemy` team 2. Deadlock only gives them the class `friend` or `enemy`, and its CSS draws `friend` on the left. So the averages follow that class, not the ID. `ShowRankBarebonesTeamSensor`, made in `TeamScoreFriendly`, wakes them when the player swaps teams.
 - The badge box is collapsed in the layout but reads `visible` as true. Use `setShown`; never test `visible`.
 - An image keeps its old picture until the next one downloads: `setRankUrl` clears it first.

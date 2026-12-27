@@ -34,10 +34,14 @@ function readSummaryTeam(summary, team) {
         };
     }).filter((player) => player.account || player.name);
 }
-function showAverage(root, imageId, seats, side, ranks) {
-    const accounts = seats.filter((seat) => seat.side === side && seat.account).map((seat) => seat.account);
-    const full = seats.length === 2 * MATCH_AVERAGE_TEAM && accounts.length === MATCH_AVERAGE_TEAM;
-    showTeamAverage(findChild(root, imageId), full ? accounts : [], ranks);
+// The summary's team lists count players without a name match, but only while they agree with every known seat.
+function teamAccounts(seats, side, rosters) {
+    const known = seats.filter(hasAccount);
+    const own = known.filter((seat) => seat.side === side).map((seat) => seat.account);
+    const roster = rosters[side === "friendly" ? 0 : 1] || [];
+    const agrees = own.length > 0 && known.every((seat) => roster.includes(seat.account) === (seat.side === side));
+    const accounts = own.length === MATCH_AVERAGE_TEAM ? own : agrees ? roster : [];
+    return seats.length === MATCH_SIZE && accounts.length === MATCH_AVERAGE_TEAM && accounts.every(Boolean) ? accounts : [];
 }
 function installMatch(root) {
     const lane = missing ? missing(root) : null;
@@ -46,6 +50,7 @@ function installMatch(root) {
     let listener = null;
     let summary = null;
     let players = [];
+    let rosters = [];
     let ranks = {};
     let proofs = [];
     let published = "[]";
@@ -96,16 +101,20 @@ function installMatch(root) {
         observe(panel, () => summary === panel && look());
     }
     function readSummary() {
-        const found = [...readSummaryTeam(summary, 1), ...readSummaryTeam(summary, 2)];
+        const teams = [1, 2].map((team) => readSummaryTeam(summary, team));
+        const found = teams.flat();
         // A new summary is empty until the game has filled it.
-        if (found.length) players = found;
+        if (found.length) {
+            players = found;
+            rosters = teams.map((team) => team.map((player) => player.account));
+        }
         found.filter((player) => player.account && player.rank).forEach((player) => { ranks[player.account] = player.rank; });
     }
     // TeamFriendly is always team 1. Deadlock gives it the class "enemy" and draws it on the right for a player of team 2.
     function showAverages(list) {
-        const swapped = hasClass(findChild(root, "TeamFriendly"), "enemy");
-        showAverage(root, "ShowRankBarebonesAverageFriendlyImage", list, swapped ? "enemy" : "friendly", ranks);
-        showAverage(root, "ShowRankBarebonesAverageEnemyImage", list, swapped ? "friendly" : "enemy", ranks);
+        const [left, right] = hasClass(findChild(root, "TeamFriendly"), "enemy") ? ["enemy", "friendly"] : ["friendly", "enemy"];
+        showTeamAverage(findChild(root, "ShowRankBarebonesAverageFriendlyImage"), teamAccounts(list, left, rosters), ranks);
+        showTeamAverage(findChild(root, "ShowRankBarebonesAverageEnemyImage"), teamAccounts(list, right, rosters), ranks);
     }
     function show(list, searching) {
         cards.forEach((card, index) => {
@@ -159,6 +168,7 @@ function installMatch(root) {
     function restart() {
         elapsed = 0;
         backoff = MATCH_RENEW_FIRST;
+        rosters = [];
         dropSummary();
         later(SETTLE_DELAY, look);
     }
@@ -166,6 +176,7 @@ function installMatch(root) {
         cancel();
         dropSummary();
         players = [];
+        rosters = [];
         ranks = {};
         proofs = [];
         show(seats(), false);

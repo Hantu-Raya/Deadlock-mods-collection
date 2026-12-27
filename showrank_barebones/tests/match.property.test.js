@@ -72,7 +72,7 @@ function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
 
   world.occupy = (seat, person) => {
     seat.person = person;
-    seat.card.label.text = !person ? `Bot ${world.hero}` : person.cardLoaded ? person.name : '';
+    seat.card.label.text = !person ? `Bot ${world.hero}` : person.cardLoaded ? person.oldName || person.name : '';
     seat.card.badge.heroid = world.hero += 1;
     seat.card.heroImage.loaded();
   };
@@ -92,7 +92,7 @@ function createWorld(random, { size = 6, duplicates = 0, unranked = 0 } = {}) {
     Object.assign(card, { label, link, details, status, badge, heroImage, image, box, stock, spinner });
     world.teams[slot < size ? 0 : 1].add(card);
     const seat = { card, slot, person };
-    card.label.text = person && person.cardLoaded ? person.name : '';
+    card.label.text = person && person.cardLoaded ? person.oldName || person.name : '';
     card.badge.heroid = 0;
     world.seats.push(seat);
     world.topbar.ShowRankBarebonesCardAdded(card);
@@ -523,6 +523,67 @@ property('I28: team averages show for two full teams of six only', 100, (random)
   });
   world.enterHideout();
   assert.ok(world.averages.every((image) => !image.visible));
+});
+
+property('I28: a team list from Deadlock counts only while it is whole and agrees with every known player', 3000, (random) => {
+  const game = createGame({ modules: MODULES });
+  const people = Array.from({ length: 12 }, (_, index) => ({ account: String(100 + index), side: index < 6 ? 'friendly' : 'enemy' }));
+  const share = random.pick([0.2, 0.5, 0.9]);
+  const seats = people.map((person) => ({ side: person.side, account: random.bool(share) ? person.account : '' }));
+  const lists = ['friendly', 'enemy'].map((side) => people.filter((person) => person.side === side).map((person) => person.account));
+  const fault = random.pick(['none', 'none', 'old', 'reversed', 'short', 'bot', 'card']);
+  if (fault === 'old') {
+    // The list is from before two players swapped teams, and the mod knows at least one of them.
+    const [one, other] = [random.pick([0, 1, 2, 3, 4, 5]), random.pick([0, 1, 2, 3, 4, 5])];
+    const known = random.bool() ? one : 6 + other;
+    seats[known].account = people[known].account;
+    [lists[0][one], lists[1][other]] = [lists[1][other], lists[0][one]];
+  }
+  if (fault === 'short') lists.forEach((list) => list.pop());
+  if (fault === 'bot') lists.forEach((list) => { list[0] = ''; });
+  if (fault === 'card') seats.splice(random.pick([0, 6]), 1);
+  const rosters = fault === 'reversed' ? lists.reverse() : lists;
+  ['friendly', 'enemy'].forEach((side) => {
+    const own = people.filter((person) => person.side === side).map((person) => person.account);
+    const known = seats.filter((seat) => seat.side === side && seat.account).length;
+    const expected = fault === 'card' ? [] : known === 6 || fault === 'none' && known ? own : [];
+    assert.deepEqual([...game.scope(game.window()).teamAccounts(seats, side, rosters)].sort(), expected, `${fault}: ${side} with ${known} known`);
+  });
+});
+
+property('I28: a team average needs no name of a renamed player, and never counts the other team', 200, (random) => {
+  const world = createWorld(random, { unranked: random.pick([0, 0.5]) });
+  const renamed = [1, 2].flatMap((team) => random.shuffle(world.roster.filter((person) => person.team === team)).slice(0, random.pick([0, 1, 2, 4])));
+  renamed.forEach((person) => { person.oldName = `old ${person.name}`; });
+  let team = random.pick([1, 2]);
+  const assertAverages = (step) => world.averages.forEach((image, side) => {
+    const people = world.roster.filter((person) => (person.team === team) === (side === 0));
+    const box = image.GetParent().FindChildTraverse(`${image.id}Badge`);
+    assert.ok(image.visible || box && box.visible, `${step}: no average`);
+    assert.deepEqual(image.images.at(-1).match(/account_ids=([\d,]+)/)[1].split(',').sort(),
+      people.map((person) => person.account).sort(), `${step}: side ${side} has the average of the other team`);
+  });
+  world.playFor(team);
+  world.start();
+  world.game.advance(1);
+  assertAverages('start');
+  renamed.forEach((person) => assert.equal(world.shown(world.seats.find((seat) => seat.person === person).card), '', 'a renamed player is guessed'));
+  const silent = random.bool(0.3);
+  if (silent) world.hidden = new Set(world.roster);
+  const swapped = [1, 2].map((number) => random.pick(world.roster.filter((person) => person.team === number)));
+  const [left, right] = swapped.map((person) => world.seats.find((seat) => seat.person === person));
+  [swapped[0].team, swapped[1].team] = [2, 1];
+  [left, right].forEach(world.removeCard);
+  world.addCard(swapped[1], left.slot);
+  world.addCard(swapped[0], right.slot);
+  world.game.advance(1);
+  // Without a new list from Deadlock only a side whose six players are all known may keep its average.
+  if (!silent) assertAverages('swap');
+  else if (renamed.length) world.averages.forEach((image, side) => {
+    const seats = world.seats.filter((seat) => (seat.person.team === team) === (side === 0));
+    assert.equal(image.visible, seats.every((seat) => !seat.person.oldName), `swap without a list: side ${side}`);
+  });
+  world.check('swap');
 });
 
 property('I28: each team average is on the side where Deadlock draws its team, also after the player swaps teams', 200, (random) => {

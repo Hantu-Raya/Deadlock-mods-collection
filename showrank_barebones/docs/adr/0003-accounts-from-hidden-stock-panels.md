@@ -12,4 +12,4 @@ At match start the mod creates a hidden copy of Deadlock's ranked player summary
 
 ## Consequences
 
-The join depends on names being equal in the top bar and on Steam. A player whose name differs or never loads has no rank until Escape is opened, unless they are the only one left on their team.
+The join depends on names being equal in the top bar and on Steam. A player whose name differs, such as one renamed since a replay, has no rank, also after Escape. His team still has its average, because the summary lists who is on each team.
