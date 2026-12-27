@@ -63,7 +63,8 @@ property('I03 B27: a rank image shows the last requested rank or nothing, and it
       const seconds = random.pick([0.5, 2, 4.9, 5.1]);
       game.advance(seconds);
       now += seconds;
-      if (loadStarted !== null && now - loadStarted >= 5) loadStarted = null;
+      // Added decimal seconds can end just below 5.
+      if (loadStarted !== null && now - loadStarted >= 5 - 1e-9) loadStarted = null;
     } else {
       image[action]();
       loadStarted = null;
