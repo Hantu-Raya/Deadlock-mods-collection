@@ -1481,3 +1481,69 @@
 {
 	padding: 800px 0px 800px 0px;
 }
+
+/* Vertical bar (window edition): the renderer places and sizes the parts; these rules give them their upright look.
+   The bar turns about its middle. */
+.WindowRoot.HPColorsV3Core.HPColorsV3Vertical #UnitHealthbar
+{
+	transform-origin: 50% 50%;
+}
+/* The stock critical grow scales the bar stack about the canvas middle, which would throw a bar beside the hero off. */
+.WindowRoot.HPColorsV3Core.HPColorsV3Vertical #HPColorsV3MotionFrame #UnitHealthbarsContainer
+{
+	animation-name: none;
+	pre-transform-scale2d: 1;
+}
+/* The customized bar's own critical growth (above): off too, the upright bar's top stays where the body says. */
+.WindowRoot.HPColorsV3Core.HPColorsV3Layout.HPColorsV3Vertical #HPColorsV3MotionFrame #UnitHealthbar
+{
+	pre-transform-scale2d: 1;
+}
+.WindowRoot.HPColorsV3Core.HPColorsV3Vertical #HPColorsV3MotionFrame #UnitShieldbar
+{
+	visibility: collapse;
+}
+/* The level badge and the HP number share the readout row, centred as one group. */
+.WindowRoot.HPColorsV3Core.HPColorsV3Vertical #HPColorsV3ReadoutRow
+{
+	padding: 0px;
+}
+.WindowRoot.HPColorsV3Vertical #HPColorsV3ReadoutRow #HPColorsV3Level
+{
+	width: 16px;
+	height: 16px;
+	ignore-parent-flow: false;
+	horizontal-align: left;
+	vertical-align: center;
+	margin: 0px 3px 0px 0px;
+}
+.WindowRoot.HPColorsV3Vertical #HPColorsV3ReadoutRow #unit_level_label
+{
+	font-size: 9px;
+}
+/* The stock sheet fades the number with a delay while the unit takes damage: no transitions here. */
+.WindowRoot.HPColorsV3Core.HPColorsV3Vertical #HPColorsV3ReadoutRow #UnitHealthbarValue,
+.WindowRoot.HPColorsV3Core.HPColorsV3Vertical #HPColorsV3ReadoutRow #HPColorsV3HPPercent
+{
+	vertical-align: center;
+	margin: 0px;
+	transform: none;
+	transition-property: none;
+}
+.WindowRoot.HPColorsV3Vertical #HPColorsV3MotionFrame .unit_info_panel
+{
+	width: 16px;
+	height: 16px;
+}
+/* A hidden name lowers the stock stamina bar; the upright layout places it itself. */
+.WindowRoot.HPColorsV3Vertical #HPColorsV3Stage #StaminaContainer
+{
+	margin-top: 9px;
+}
+/* A bar on the hero's right: OLD box rows stack the other way, so their columns grow away from the hero. */
+.WindowRoot.HPColorsV3BarOld.HPColorsV3BarPips.HPColorsV3VerticalRight #UnitHealthbar #HPColorsV3PipGrid.HPColorsV3PipGridActive
+{
+	vertical-align: top;
+	margin-top: 2.5px;
+	margin-bottom: 0px;
+}

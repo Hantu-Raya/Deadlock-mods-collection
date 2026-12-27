@@ -333,10 +333,39 @@ _KINDS = ["float"] + ["v4float" if k == 3 else "v4uint" for k in C.KINDS]      #
 _PRIVATE = ["v4float"] * 4 + ["v4uint"] * 2                                     # the parts' q0..q3, r0, r1
 
 
+def _object_matrix(m, position):
+    """(line of the load, id) of the object-to-world matrix the stock code transforms the position by: the first
+    vector-times-matrix on (position, 1). It is a column-major float4 x 3 of the 48-byte transform buffer, so column k
+    holds row k of the object-to-world matrix."""
+    derived, matrix = {position}, None
+    for line in m.lines[m.index("^%s = " % re.escape(position)) + 1:]:
+        name, _, right = line.partition(" = ")
+        words = right.split()
+        if words[:1] in (["OpVectorShuffle"], ["OpCompositeConstruct"]) and derived & set(words[2:4]):
+            derived.add(name)
+        elif words[:1] == ["OpVectorTimesMatrix"] and words[2] in derived:
+            matrix = words[3]
+            break
+    assert matrix, "the position is not multiplied by a matrix"
+    load = m.definition(matrix).split()
+    assert load[0] == "OpLoad" and m.definition(load[1]) == "OpTypeMatrix %s 3" % m.type("v4float"), load
+    element = m.definition(m.definition(load[2]).split()[2]).split()          # OpAccessChain pointer buffer 0 i
+    pointer = element[1]
+    struct_id = m.definition(pointer).split()[2]
+    assert m.definition(struct_id) == "OpTypeStruct %s" % load[1], m.definition(struct_id)
+    for line in ("OpMemberDecorate %s 0 ColMajor" % struct_id, "OpMemberDecorate %s 0 MatrixStride 16" % struct_id,
+                 "OpDecorate %s ArrayStride 48" % pointer):
+        assert line in m.lines, line
+    at = m.index("^%s = " % re.escape(matrix))
+    merges = [hit.group(1) for hit in (re.match(r"Op(?:Selection|Loop)Merge (%\d+)", line) for line in m.lines[:at]) if hit]
+    assert all(any(line == "%s = OpLabel" % label for line in m.lines[:at]) for label in merges), "loaded inside a branch"
+    return at, matrix
+
+
 def patch_vs(spv, part):
-    """The vertex shader: part VERTEX on the position and the uv, its flag and regions at locations 8..14. The
-    D_CS_VERTEX_ANIMATION variants do not read a position: they only write flag 0 and zeros. Returns (module, whether
-    it reads the canvas)."""
+    """The vertex shader: part VERTEX on the position, the uv and the quad's up axis in the world, right after the stock
+    code has loaded the object-to-world matrix; its flag and regions at locations 8..14. The D_CS_VERTEX_ANIMATION
+    variants do not read a position: they only write flag 0 and zeros. Returns (module, whether it reads the canvas)."""
     m = Module(spv)
     assert not set(LOCATIONS) & set(m.locations("Output")), "locations taken"
     outputs = [m.variable(kind, "Output") for kind in _KINDS]
@@ -351,27 +380,33 @@ def patch_vs(spv, part):
     v2, v3 = m.type("v2float"), m.type("v3float")
     assert pos[1] == v3 and uv[1] == v2, (pos, uv)
     texture = add_canvas_vk(m)
-    a, b = m.variable("v3float", "Private"), m.variable("v2float", "Private")
+    a, b, up = m.variable("v3float", "Private"), m.variable("v2float", "Private"), m.variable("v3float", "Private")
     results = [m.variable(kind, "Private") for kind in ["v4float", "v4float"] + _PRIVATE]
-    function = m.link(part, {"A": a, "B": b, **{"SV_Target%d" % k: v for k, v in enumerate(results)}}, texture)
+    function = m.link(part, {"A": a, "B": b, "C": up, **{"SV_Target%d" % k: v for k, v in enumerate(results)}}, texture)
     place, spot, regions = results[0], results[1], results[2:]
     # the stock code reads the part's position and uv
+    reads = []
     for (source, kind), out, components in ((pos, place, "0 1 2"), (uv, spot, "0 1")):
         i = m.index(r"OpLoad %s %s$" % (kind, source))
         assert i >= m.entry_block()[0]
         name, code = m.lines[i].partition(" = ")[0], []
+        reads.append(name)
         whole = m.emit(code, "v4float", "OpLoad %s" % out)
         m.lines[i:i + 1] = code + ["%s = OpVectorShuffle %s %s %s %s" % (name, kind, whole, whole, components)]
+    _, matrix = _object_matrix(m, reads[0])
     code = []
     m.copy(code, "v3float", pos[0], a)
     m.copy(code, "v2float", uv[0], b)
+    axis = [m.emit(code, "float", "OpCompositeExtract %s %d 1" % (matrix, k)) for k in range(3)]    # the y of each row
+    code.append("OpStore %s %s" % (up, m.emit(code, "v3float", "OpCompositeConstruct %s %s %s" % tuple(axis))))
     code.append(m.call(function))
     whole = m.emit(code, "v4float", "OpLoad %s" % place)
     code.append("OpStore %s %s" % (outputs[0], m.emit(code, "float", "OpCompositeExtract %s 3" % whole)))
     for kind, source, target in zip(_PRIVATE, regions, outputs[1:]):
         m.copy(code, kind, source, target)
-    i = m.entry_block()[0]
-    m.lines[i:i] = code
+    at, _ = _object_matrix(m, reads[0])                                 # the declarations above moved the lines
+    assert all(m.index("^%s = " % re.escape(name)) > at for name in reads), "position or uv read before the transform"
+    m.lines[at + 1:at + 1] = code
     return m.finish(), True
 
 

@@ -2,6 +2,7 @@
 against a numpy reference of the region rules, and the Vulkan half (canvas_twins.py). Run with: python canvas_shader.py"""
 import ctypes as C
 import hashlib
+import os
 import struct
 
 import numpy as np
@@ -16,6 +17,8 @@ RGBA8, SRGB8, FLOAT4, UINT4 = 28, 29, 2, 3
 # Margins of the numbers below: a canvas texel is 1/255 = .0039.
 TOLERANCE = 0.01
 
+
+LIFT = 1024.0              # world height of the drawn quad's origin in Panel.draw
 
 # ---- the device --------------------------------------------------------------------------------------------------------
 class Gpu:
@@ -86,7 +89,8 @@ class Gpu:
 
 class Panel(Gpu):
     """The world-panel draw: a flat quad written like client.dll's (uv inset one texel) with the canvas as g_tColor, into
-    a float target that shows the canvas css box `box` = (left, top, width, height)."""
+    a float target that shows the canvas css box `box` = (left, top, width, height). The object-to-world transform turns
+    the quad to face the view, world up = z, as the game's does."""
 
     def __init__(s, driver=5):
         super().__init__(driver)
@@ -141,27 +145,46 @@ class Panel(Gpu):
 
     def target(s, size, fmt):
         if (size, fmt) not in s.targets:
+            if len(s.targets) >= 8:                  # the mode checks draw hundreds of sizes, up to 24 MB a target
+                for tex, view, staging in s.targets.values():
+                    for obj in (view, staging, tex):
+                        s.free(obj)
+                s.targets.clear()
             tex = s.texture(*size, fmt, bind=0x20)
             s.targets[size, fmt] = tex, s.view(tex, 9), s.texture(*size, fmt, bind=0, usage=3, cpu=0x20000)
         return s.targets[size, fmt]
 
-    def draw(s, vs, ps, canvas, tex=4, box=(0.0, 0.0, CW, CH), size=(200, 210), fmt=RGBA8, shape=CH / CW, inset=None, tilt=(0.0, 0.0)):
+    def draw(s, vs, ps, canvas, tex=4, box=(0.0, 0.0, CW, CH), size=(200, 210), fmt=RGBA8, shape=CH / CW, inset=None, tilt=(0.0, 0.0),
+             sd=1.0, pitch=0.0, yaw=0.0, scale=1.0):
         """(height, width, 4) floats. shape = quad height / width (the canvas quad: 210 / 200); inset = the uv border
-        instead of one texel; tilt = (a, b): clip w = 1 + a * x + b * y, a quad seen at an angle."""
+        instead of one texel; tilt = (a, b): clip w = 1 + a * x + b * y, a quad seen at an angle; sd = the game's shrink
+        of the quad. box stays in the canvas' css: at sd a css point c is drawn at centre + (c - centre) sd. pitch (down
+        positive), yaw: degrees of the view the quad faces; scale: of the transform. The picture does not depend on them
+        unless the shader reads them."""
         du, dv = inset or (1 / canvas.shape[1], 1 / canvas.shape[0])
         hx, hy = 100.0, 100.0 * shape
         verts = b""
         for cx, cy in ((-1, 1), (1, 1), (1, -1), (-1, 1), (1, -1), (-1, -1)):      # +y up = v 0
             u, v = du if cx < 0 else 1 - du, dv if cy > 0 else 1 - dv
-            verts += struct.pack("<3f2fI3f4f", cx * hx, cy * hy, 0, u, v, 0, 0, 0, -1, 1, 0, 0, 1)
+            verts += struct.pack("<3f2fI3f4f", cx * hx * sd, cy * hy * sd, 0, u, v, 0, 0, 0, -1, 1, 0, 0, 1)
         # css = the canvas uv x (200, 210); the stock quad spans uv (du, dv)..(1 - du, 1 - dv)
         kx, ky = CW * (1 - 2 * du) / (2 * hx), CH * (1 - 2 * dv) / (2 * hy)           # css an object unit
         left, top, width, height = box
+        if sd != 1.0:
+            left, top = CW / 2 + (left - CW / 2) * sd, CH / 2 + (top - CH / 2) * sd
+            width, height = width * sd, height * sd
         middle_x = (left + width / 2 - CW * du) / kx - hx
         middle_y = hy - (top + height / 2 - CH * dv) / ky
         s.update(s.quad, verts)
-        s.update(s.t0, struct.pack("<12f", 1, 0, 0, -middle_x, 0, 1, 0, -middle_y, 0, 0, 1, 0))
-        s.update(s.cb1, s.vec(29, r0=(2 * kx / width, 0, 0, 0), r1=(0, 2 * ky / height, 0, 0), r3=(*tilt, .5, 1), r17=(0, 0, 0, 1)))
+        right, up, back = facing(pitch, yaw)
+        # With its constants zeroed the stock pixel shader returns NaN below world z = 0: the quad is drawn LIFT above the
+        # view, which takes it off again (cb1[24], the offset added before the view-projection).
+        lift = (0.0, 0.0, LIFT)
+        s.update(s.t0, struct.pack("<12f", *(v for i in range(3) for v in
+                                             (right[i] * scale, up[i] * scale, back[i] * scale,
+                                              lift[i] - (right[i] * middle_x + up[i] * middle_y) * scale))))
+        rows = {"r%d" % i: (right[i] * 2 * kx / width / scale, up[i] * 2 * ky / height / scale, 0, 0) for i in range(3)}
+        s.update(s.cb1, s.vec(29, **rows, r3=(*tilt, .5, 1), r17=(0, 0, 0, 1), r24=(0, 0, -LIFT, 0)))
         view, (target, rtv, staging) = s.canvas(canvas, fmt), s.target(size, FLOAT4)
         ctx, P, U = s.ctx, C.c_void_p, C.c_uint
         arr = lambda *x: (P * len(x))(*x)
@@ -192,6 +215,14 @@ class Panel(Gpu):
             one(10, slot, s.sampler)
         s.call(ctx, 13, [U, U], 6, 0, ret=None)
         return s.read(target, staging, size, np.float32)
+
+
+def facing(pitch, yaw):
+    """(right, up, back) in the world (x forward, y left, z up) of a quad that faces a view with this pitch (down
+    positive) and yaw, in degrees: the columns of its object-to-world matrix."""
+    p, y = np.radians(pitch), np.radians(yaw)
+    cp, sp, cy, sy = float(np.cos(p)), float(np.sin(p)), float(np.cos(y)), float(np.sin(y))
+    return (sy, -cy, 0.0), (sp * cy, sp * sy, cp), (-cp * cy, -cp * sy, sp)
 
 
 # ---- pictures, markers and the reference --------------------------------------------------------------------------------
@@ -383,6 +414,10 @@ def selftest():
     corruption_checks(gpu, shaders, check)
     fade_checks(gpu, shaders, check)
     quad_checks(gpu, shaders, check)
+    mode_checks(lambda canvas, sd, box, size, **seen: gpu.draw(shaders.vs, shaders.ps, canvas, box=box, size=size, sd=sd,
+                                                               tex=shaders.tex[0], **seen), "DX11 (D3D11 WARP)", check)
+    quad_of_modes(gpu, shaders, check)
+    v5_checks(gpu, shaders, check)
     sharpness_checks(gpu, shaders, check)
     canvas_twins.check_twins(gpu, check)
     print("\n" + ("ALL CHECKS PASSED" if ok else "SOME CHECKS FAILED"))
@@ -610,10 +645,10 @@ def region_checks(gpu, sh, check):
 def accepted(blocks):
     """Whether the decoding rule takes these block levels: the check over the head and as many regions as the head says
     (blocks past the marker are empty canvas) equals blocks 5, 6, and the version fits."""
-    value = [c[0] | c[1] << 2 | c[2] << 4 for c in blocks] + [0] * 80
+    value = [c[0] | c[1] << 2 | c[2] << 4 for c in blocks] + [0] * 100
     head = value[3] | value[4] << 6
     check = 0
-    for i in [3, 4] + list(range(7, 7 + 9 * ((head & 7) + 1))):
+    for i in [3, 4] + list(range(7, S.MARK["head"] + S.MARK["region"] * ((head & 7) + 1))):
         check = (check * 5 + value[i] + 1) & 4095
     return check == (value[5] | value[6] << 6) and head >> 9 == S.VERSION
 
@@ -763,6 +798,196 @@ def quad_checks(gpu, sh, check):
         excess += int(covered.sum() - ((X > l) & (X < r) & (Y > t) & (Y < b)).sum())
     check(wrong == 0, "60 random markers: the rasterised area is the box around the places plus 1 css on each side, %d "
           "pixels differ (%d covered, %d of them in the 1 css rim)" % (wrong, area, excess))
+
+
+# ---- the body and the modes ----------------------------------------------------------------------------------------------
+PX = 4                                                      # picture pixels a canvas css px
+PITCHES = (0, 30, 60, 85, -30, -60, -85)                    # degrees, down positive
+QUARTERS = np.array([(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)], np.uint8)      # NW NE SW SE
+# (X, Y, x, y, w, h, stretch, mode): one region a mode, at the places and sizes of a vertical layout
+SIX = [(*place, *source, 0, S.MODES[name]) for name, place, source in (
+    ("plain", (-60, 20), (4, 168, 40, 30)), ("header", (40, 88), (40, 0, 120, 52)), ("left", (53, 111), (26, 56, 18, 18)),
+    ("leftTall", (53, 130), (4, 56, 18, 100)), ("right", (172, 130), (130, 56, 64, 100)), ("rightTall", (129, 130), (60, 60, 18, 96)))]
+
+
+def placed(region, sd, body, code=0, pitch=0.0):
+    """(left, top, right, bottom) on the screen, in canvas css: the rules of canvas_window.hlsl's header."""
+    X, Y, _, _, w, h, stretch, *rest = region
+    name = {v: k for k, v in S.MODES.items()}[rest[0] if rest else S.MODES["plain"]]
+    HT, W, D = body
+    g, s = 1 / sd - 1, 1 + code / S.SCALE_STEPS
+    out_by = max(0.0, W * g - D)
+    c, tilted = float(np.cos(np.radians(pitch))), abs(float(np.sin(np.radians(pitch))))
+    x = X - out_by if name.startswith("left") else X + out_by if name.startswith("right") else X
+    y = Y if name == "plain" else Y + (HT * c - S.HEAD_RADIUS * tilted) / sd - HT
+    tall = max(c, S.C_MIN) / sd if name.endswith("Tall") else 1.0
+    return np.array((x, y, x + w * s * (1 + stretch / S.STRETCH_STEPS), y + h * s * tall))
+
+
+def view(rects, pad=16):
+    """(box, size): whole css px around rectangles and the canvas, PX pixels a css."""
+    r = np.array(list(rects) + [(0, 0, CW, CH)])
+    low, high = np.floor(r[:, :2].min(0)) - pad, np.ceil(r[:, 2:].max(0)) + pad
+    box = (*low, *(high - low))
+    return box, (int(box[2] * PX), int(box[3] * PX))
+
+
+def quartered(region):
+    """A canvas with this region's source in four colours, everything else transparent."""
+    x, y, w, h = region[2:6]
+    canvas = np.zeros((420, 400, 4), np.uint8)
+    for k, colour in enumerate(QUARTERS):
+        i, j = k & 1, k >> 1
+        canvas[2 * y + j * h:2 * y + (j + 1) * h, 2 * x + i * w:2 * x + (i + 1) * w] = (*colour, 255)
+    return canvas
+
+
+def drawn_box(img, box):
+    """(left, top, right, bottom) of what a picture of the css box draws, and whether it is one solid rectangle."""
+    ys, xs = np.nonzero(img[..., 3] > 0)
+    if not len(xs):
+        return np.full(4, np.nan), False
+    px, py = box[2] / img.shape[1], box[3] / img.shape[0]
+    solid = len(xs) == (xs.max() - xs.min() + 1) * (ys.max() - ys.min() + 1)
+    return np.array((box[0] + xs.min() * px, box[1] + ys.min() * py, box[0] + (xs.max() + 1) * px, box[1] + (ys.max() + 1) * py)), solid
+
+
+def quarters_in_place(img, box, want, source):
+    """The source's quarters fill the rectangle's quarters, to 1 css px (where the source is magnified: 0.6 texel from
+    the middle, nearer the filter blends the colours)."""
+    px, py = box[2] / img.shape[1], box[3] / img.shape[0]
+    mx, my = (want[0] + want[2]) / 2, (want[1] + want[3]) / 2
+    ix, iy = np.maximum(1.0, 0.3 * (want[2:] - want[:2]) / source)
+    for k, colour in enumerate(QUARTERS):
+        for x in ((want[0] + ix, mx - ix) if not k & 1 else (mx + ix, want[2] - ix)):
+            for y in ((want[1] + iy, my - iy) if not k >> 1 else (my + iy, want[3] - iy)):
+                if not np.allclose(img[int((y - box[1]) / py), int((x - box[0]) / px), :3], colour / 255, atol=0.02):
+                    return False
+    return True
+
+
+def mode_checks(draw, api, check):
+    """draw(canvas, sd, box, size, **view) = the picture of the css box (view: pitch, yaw, scale of Panel.draw). Every
+    region is drawn by itself (the others' sources are empty) and measured against placed()."""
+    print("\nevery mode, %s" % api)
+
+    def measured(regions, sd, body, code=0, **seen):
+        wants = [placed(r, sd, body, code, seen.get("pitch", 0.0)) for r in regions]
+        box, size = view(wants)
+        blocks = S.marker(regions, code, body=body)
+        worst, failed = 0.0, []
+        for k, (region, want) in enumerate(zip(regions, wants)):
+            img = draw(stamp(quartered(region), blocks), sd, box, size, **seen)
+            got, solid = drawn_box(img, box)
+            off = float(np.abs(got - want).max())
+            worst = max(worst, off)
+            if not (off <= 1.0 and solid and quarters_in_place(img, box, want, region[4:6])):
+                failed.append((k, list(np.round(want, 2)), list(np.round(got, 2))))
+        return worst, failed
+
+    for sd in (1.0, 0.59, 0.4):
+        for HT in (-32, 0, 36, 94):
+            worst, failed = measured(SIX, sd, (HT, 25, 0))
+            check(not failed, "sd %-4g HT %3d W 25 D 0: the six modes within %.2f css of their rectangles %s" % (sd, HT, worst, failed[:2]))
+    for pitch in PITCHES:
+        for sd in (1.0, 0.59, 0.4):
+            worst, failed = 0.0, []
+            for HT in (-32, 36, 94):
+                off, bad = measured(SIX, sd, (HT, 25, 0), pitch=pitch, yaw=37.0)
+                worst, failed = max(worst, off), failed + [(HT,) + b for b in bad]
+            check(not failed, "pitch %3d c %.3f sd %-4g HT -32, 36, 94: the six modes within %.2f css of their rectangles %s"
+                  % (pitch, np.cos(np.radians(pitch)), sd, worst, failed[:2]))
+    worst, failed = measured(SIX, 0.4, (36, 25, 0), pitch=60.0, yaw=200.0, scale=0.37)
+    check(not failed, "a transform scaled by 0.37, pitch 60: within %.2f css %s" % (worst, failed[:2]))
+    for text, sd, body, code, regions in (
+            ("D holds the columns (W g < D)", 0.59, (36, 25, 20), 0, SIX),
+            ("D takes part of the shift", 0.4, (36, 25, 12), 0, SIX),
+            ("scale 1.5, sideways stretch 5/16", 0.59, (36, 25, 0), 8, [r[:6] + (5,) + r[7:] for r in SIX]),
+            ("eight regions, sd 0.2, largest body", 0.2, (94, 63, 0), 0,
+             [(10 + 24 * k, 20 + 6 * k, 4 + 24 * k, 60, 20, 30, 0, k % 6) for k in range(8)])):
+        worst, failed = measured(regions, sd, body, code)
+        check(not failed, "%s: %d regions within %.2f css %s" % (text, len(regions), worst, failed[:2]))
+    picture_, box, size = picture(3), (-40.0, -20.0, 280.0, 300.0), (560, 600)
+    moved = draw(stamp(picture_, S.marker(SIX, body=(94, 63, 0))), 1.0, box, size)
+    still = draw(stamp(picture_, S.marker([r[:7] for r in SIX])), 1.0, box, size)
+    check(same(moved, still) and np.any(still), "sd 1 seen level (g = 0, c = 1): all modes with a large body draw the plain "
+          "picture, byte equal")
+
+
+def quad_of_modes(gpu, sh, check):
+    print("\nthe drawn quad with the modes (D3D11 WARP)")
+    solid_ps = S.V.compile_hlsl("float4 main() : SV_Target0 { return 1; }", target="ps_5_0")[0]
+    bad = []
+    for sd in (1.0, 0.59, 0.4):
+        for HT in (-32, 0, 36, 94):
+            for pitch in PITCHES:
+                wants = np.array([placed(r, sd, (HT, 25, 0), pitch=pitch) for r in SIX])
+                rim = np.array((*(wants[:, :2].min(0) - 1), *(wants[:, 2:].max(0) + 1)))
+                box, size = view(wants)
+                got, solid = drawn_box(gpu.draw(sh.vs, solid_ps, stamp(picture(1), S.marker(SIX, body=(HT, 25, 0))), box=box,
+                                                size=size, sd=sd, pitch=pitch), box)
+                if not (solid and np.abs(got - rim).max() <= 1.0):
+                    bad.append((sd, HT, pitch, list(np.round(rim, 2)), list(got)))
+    check(not bad, "sd 1, 0.59, 0.4 x HT -32, 0, 36, 94 x pitch 0, 30, 60, 85 down and up: the quad is the box around the "
+          "moved and stretched regions + 1 css %s" % bad[:3])
+
+
+# ---- against the shipped version 5 ---------------------------------------------------------------------------------------
+# A copy of vendor/canvas-shader as beta 6 shipped it (marker version 5), and its canvas_window.hlsl. Not in the
+# repository: set HPV3_SHADER_V5 to compare.
+V5 = os.environ.get("HPV3_SHADER_V5") or os.path.join(VK.ROOT, ".tmp", "vertical_lab", "shader", "v5")
+
+
+def marker5(regions, code=0):
+    """The version 5 marker: no body blocks, 9 blocks a region."""
+    blocks = []
+    for X, Y, x, y, w, h, stretch in regions:
+        bits = (X + S.ORIGIN) | (Y + S.ORIGIN) << 11 | stretch << 22
+        bits |= (x // 2 | y // 2 << 7 | w // 2 << 14 | h // 2 << 21) << 26
+        blocks += [bits >> 6 * k & 63 for k in range(9)]
+    head = (len(regions) - 1) | code << 3 | 5 << 9
+    symbols, check = [head & 63, head >> 6] + blocks, 0
+    for v in symbols:
+        check = (check * 5 + v + 1) & 4095
+    level = lambda v: (v & 3, v >> 2 & 3, v >> 4 & 3)
+    return [(3, 3, 3), (2, 2, 2), (1, 1, 1)] + [level(v) for v in symbols[:2] + [check & 63, check >> 6] + blocks]
+
+
+def any_body(seed):
+    ht, w, d = (int(v) for v in np.random.default_rng(seed).integers(0, 64, 3))
+    return ht * S.HEIGHT_STEP - S.HEIGHT_BIAS, w, d
+
+
+def v5_checks(gpu, sh, check):
+    print("\nagainst the shipped version 5 (D3D11 WARP)")
+    if not os.path.isdir(V5):
+        print("  skipped: no version 5 copy at %s" % V5)
+        return
+    old = {}
+    for stage in ("vs", "ps"):
+        with open(os.path.join(V5, "shaders", "vfx", "%s_pc_50_%s.vcs" % (S.NAME, stage)), "rb") as f:
+            vcs = S.Vcs(f.read(), S.V.load_dictionary()[0])
+        (entry, ids), = S.plan(vcs, stage)[0].items()
+        old[stage] = vcs.blobs(entry)
+    drawn, cases, differ, stock = 0, 0, [], []
+    for seed in range(120):
+        regions, code, box, size = random_case(seed)
+        canvas = picture(seed)
+        for sd in (1.0, 0.59, 0.4):
+            j = cases % len(sh.ps_all)
+            kw = dict(box=box, size=size, sd=sd, tex=sh.tex[j], pitch=PITCHES[seed % len(PITCHES)], yaw=13.0 * seed)
+            new = gpu.draw(sh.vs, sh.new_ps_all[j], stamp(canvas, S.marker(regions, code, body=any_body(seed))), **kw)
+            was = gpu.draw(old["vs"][0], old["ps"][j], stamp(canvas, marker5(regions, code)), **kw)
+            cases, drawn = cases + 1, drawn + int((new[..., 3] > 0).sum())
+            if not same(new, was):
+                differ.append((seed, sd))
+            if not same(gpu.draw(sh.vs, sh.new_ps_all[j], stamp(canvas, marker5(regions, code)), **kw),
+                        gpu.draw(sh.vs0, sh.ps_all[j], stamp(canvas, marker5(regions, code)), **kw)):
+                stock.append((seed, sd))
+    check(not differ and drawn > 100000, "plain mode: %d pictures (120 layouts of 1..8 regions x sd 1, 0.59, 0.4, any body "
+          "and view) "
+          "byte equal to version 5's, %d pixels drawn %s" % (cases, drawn, differ[:5]))
+    check(not stock, "a version 5 marker under this shader: the stock picture, byte equal, %d cases %s" % (cases, stock[:5]))
 
 
 def content():

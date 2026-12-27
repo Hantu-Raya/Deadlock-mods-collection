@@ -10,22 +10,22 @@ const pascal = text => String(text).replace(/[^A-Za-z0-9]+(.)?/g, (_, c) => (c ?
 const EA = 'E/A', E = 'E', S = 'S';
 const STRUCTURE = [
   ['Bar', [
-    ['General', [['enabled', S], ['barStyle', S]], []],
+    ['General', [['enabled', S], ['barStyle', S], ['hpType', EA]], []],
     ['Colors', [['barColorEnabled', EA], ['barColorMode', EA], ['barColorLow', EA], ['barColorMid', EA], ['barColorHigh', EA]], [['barColorTeamHigh', EA]]],
     ['Shared colors', [['lowThreshold', S], ['highThreshold', S], ['teamAmberColor', S], ['teamSapphireColor', S]], []],
     ['Feedback', [['damageShakeEnabled', S]], [['barHealingColor', EA], ['barDeltaColor', EA], ['barShieldColor', EA], ['barArmorColor', EA], ['barDeferredColor', EA], ['damageShakeStrength', S]]],
-    ['Size and position', [['hpPositionX', EA], ['hpPositionY', EA], ['barVisible', EA], ['barWidth', EA], ['barHeight', EA]], [['barOffsetX', EA], ['barOffsetY', EA]]],
+    ['Size and position', [['hpPositionX', EA], ['hpPositionY', EA], ['barVisible', EA], ['barWidth', EA], ['barHeight', EA], ['barSide', EA], ['verticalLength', EA], ['verticalThickness', EA], ['verticalStatusSize', EA]], [['barOffsetX', EA], ['barOffsetY', EA], ['verticalGap', EA], ['verticalOffsetY', EA]]],
     ['Outline', [['barOutlineEnabled', EA]], [['barOutlineCustomColor', EA], ['barOutlineColor', EA], ['barOutlineThickness', EA], ['barOutlineOpacity', EA]]],
     ['Your health bar', [['hudHealthColorMode', S], ['hudHealthColor', S], ['hudShieldStyle', S]], []],
   ]],
   ['HP Text', [
-    ['Number and font', [['hpTextVisible', EA], ['hpTextFormat', EA], ['hpTextFont', EA], ['hpTextSize', EA]], []],
+    ['Number and font', [['hpTextVisible', EA], ['hpTextFormat', EA], ['hpTextFont', EA], ['hpTextSize', EA], ['verticalHpTextSize', EA]], []],
     ['Colors', [['hpTextColorMode', EA]], [['hpTextMode', EA], ['hpTextLow', EA], ['hpTextMid', EA], ['hpTextHigh', EA], ['hpTextTeamHigh', EA]]],
-    ['Position and outline', [], [['hpTextOffsetX', EA], ['hpTextOffsetY', EA], ['hpTextOutline', EA], ['hpTextAlign', EA], ['hpTextTilt', EA]]],
+    ['Position and outline', [], [['hpTextOffsetX', EA], ['verticalHpTextOffsetX', EA], ['hpTextOffsetY', EA], ['verticalHpTextOffsetY', EA], ['hpTextOutline', EA], ['hpTextAlign', EA], ['hpTextTilt', EA]]],
   ]],
   ['Name', [
-    ['Name and color', [['nameVisible', EA], ['nameColorEnabled', EA], ['nameColorMode', EA], ['nameColor', EA], ['nameSize', EA]], []],
-    ['Position and outline', [], [['nameOffsetX', EA], ['nameOffsetY', EA], ['nameOutline', EA], ['nameAlign', EA], ['nameTilt', S], ['nameRiseWithPips', S]]],
+    ['Name and color', [['nameVisible', EA], ['nameColorEnabled', EA], ['nameColorMode', EA], ['nameColor', EA], ['nameSize', EA], ['verticalNameSize', EA]], []],
+    ['Position and outline', [], [['nameOffsetX', EA], ['nameOffsetY', EA], ['verticalNameOffsetY', EA], ['nameOutline', EA], ['nameAlign', EA], ['nameTilt', S], ['nameRiseWithPips', S]]],
   ]],
   ['Indicators', [
     ['Lines and pips', [['linesVisible', EA], ['lineColorEnabled', EA], ['lineColor', EA]], [['lineOpacity', EA]]],

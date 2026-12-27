@@ -8,9 +8,19 @@
 // All places are css px of the canvas. Marker (settings/window.json): MARK_SIZE x MARK_SIZE css blocks in one line,
 // four levels a channel (0, 85, 170, 255), 6 bits a block, red low. Blocks: 0 white, 1 grey 170, 2 grey 85 (the levels
 // as they are measured on this surface: any fade, tint or colour space), 3-4 head = regions - 1 | scale code << 3
-// | version << 9, 5-6 check, then REGION blocks a region: X + ORIGIN | (Y + ORIGIN) << 11 | stretch << 22, and
-// x/2 | y/2 << 7 | w/2 << 14 | h/2 << 21, where (X, Y) is the place on the screen and (x, y, w, h) the source.
-// Scale s = 1 + code / SCALE_STEPS; code HIDDEN_CODE draws nothing. Region width on screen: w * s * (1 + stretch / STRETCH_STEPS).
+// | version << 9, 5-6 check, 7-9 the body = (HT + HEIGHT_BIAS) / HEIGHT_STEP, W, D, then REGION blocks a region:
+// X + ORIGIN | (Y + ORIGIN) << 11 | stretch << 22, x/2 | y/2 << 7 | w/2 << 14 | h/2 << 21, and the mode, where (X, Y)
+// is the place on the screen and (x, y, w, h) the source. Scale s = 1 + code / SCALE_STEPS; code HIDDEN_CODE draws
+// nothing. Region width on screen: w * s * (1 + stretch / STRETCH_STEPS).
+//
+// The game shrinks the panel by sd (0.2..1, seen in the quad's height): a css px is sd world units while the hero keeps
+// its size. The quad faces the view direction, so a length straight down is c times as long on it, c = the world-up
+// (z) part of its own up axis: the cosine of the camera's pitch. HT: units from the panel's centre down to the head;
+// W: half the hero's width in units; D: css px the column keeps clear of the hero at sd 1; g = 1 / sd - 1. A mode moves
+// a region with the hero:
+//   PLAIN nothing; HEADER: Y + (HT c - HEAD_RADIUS sin) / sd - HT, the head having depth: seen from above or below its
+//   edge stands higher; LEFT: as HEADER and X - max(0, W g - D); RIGHT: the same with X + ...;
+//   *_TALL: as LEFT or RIGHT and max(c, C_MIN) / sd times as high, Y staying the top edge.
 
 Texture2D<float4> canvas;
 
@@ -46,8 +56,9 @@ uint checked(int i)
     return v;
 }
 
-// a = position, b = uv; place.xyz = position, place.w = s (0: stock), spot.xy = uv of the stock picture.
-void main(float3 pos : A, float2 uv : B, out float4 place : PART_OUT(0), out float4 spot : PART_OUT(1),
+// a = position, b = uv, c = the quad's up axis in the world; place.xyz = position, place.w = s (0: stock), spot.xy = uv
+// of the stock picture.
+void main(float3 pos : A, float2 uv : B, float3 up : C, out float4 place : PART_OUT(0), out float4 spot : PART_OUT(1),
           out float4 q0 : PART_OUT(2), out float4 q1 : PART_OUT(3), out float4 q2 : PART_OUT(4), out float4 q3 : PART_OUT(5),
           out uint4 r0 : PART_OUT(6), out uint4 r1 : PART_OUT(7))
 {
@@ -77,6 +88,13 @@ void main(float3 pos : A, float2 uv : B, out float4 place : PART_OUT(0), out flo
             head |= checked(4) << 6;
             uint want = symbol(5);
             want |= symbol(6) << 6;
+            float ht = checked(7) * HEIGHT_STEP - HEIGHT_BIAS;
+            float wide = checked(8);
+            float clear = checked(9);
+            float zoom = 0.5 * CANVAS_H / abs(pos.y);          // 1 / sd; pos is still the quad's own corner
+            float c = abs(up.z) / max(length(up), 1e-6);
+            float tilted = length(up.xy) / max(length(up), 1e-6);        // the pitch's sine: 0 seen level
+            float down = ht * (c * zoom - 1.0) - HEAD_RADIUS * tilted * zoom, out_by = max(0.0, wide * (zoom - 1.0) - clear);
             uint code = head >> 3 & 63;
             int count = int(head & 7) + 1;
             float s = 1.0 + code / SCALE_STEPS;
@@ -96,9 +114,13 @@ void main(float3 pos : A, float2 uv : B, out float4 place : PART_OUT(0), out flo
                 b |= checked(at + 6) << 10;
                 b |= checked(at + 7) << 16;
                 b |= checked(at + 8) << 22;
+                uint mode = checked(at + 9);
+                bool left = mode == MODE_LEFT || mode == MODE_LEFT_TALL, right = mode == MODE_RIGHT || mode == MODE_RIGHT_TALL;
                 float2 to = float2(int(a & 2047) - ORIGIN, int(a >> 11 & 2047) - ORIGIN);
+                to += float2(left ? -out_by : right ? out_by : 0.0, left || right || mode == MODE_HEADER ? down : 0.0);
                 float2 size = max(1.0, float2(b >> 14 & 127, b >> 21 & 127) * GRID) * s;
                 size.x *= 1.0 + (a >> 22 & 15) / STRETCH_STEPS;
+                size.y *= mode == MODE_LEFT_TALL || mode == MODE_RIGHT_TALL ? max(c, C_MIN) * zoom : 1.0;
                 low = min(low, to);
                 far = max(far, to + size);
                 bool4 pair = uint4(0, 1, 2, 3) == uint(i) >> 1;

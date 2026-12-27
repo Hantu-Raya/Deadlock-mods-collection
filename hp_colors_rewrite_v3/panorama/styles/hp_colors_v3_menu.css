@@ -893,3 +893,32 @@
 	width: 200px;
 	height: 210px;
 }
+
+/* Vertical bar preview: the upright rules at the end of world.css, under preview ids. */
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Vertical #HPColorsPreviewBar { transform-origin: 50% 50%; }
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Vertical #HPColorsPreviewBars { animation-name: none; pre-transform-scale2d: 1; }
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Vertical #HPColorsPreviewReadoutLine { padding: 0px; }
+#HPColorsPreviewCanvas.HPColorsV3Vertical #HPColorsPreviewReadoutLine #HPColorsPreviewLevel {
+  width: 16px; height: 16px; ignore-parent-flow: false; horizontal-align: left; vertical-align: center; margin: 0px 3px 0px 0px;
+}
+#HPColorsPreviewCanvas.HPColorsV3Vertical #HPColorsPreviewReadoutLine #HPColorsPreviewLevelLabel { font-size: 9px; }
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Vertical #HPColorsPreviewReadoutLine #HPColorsPreviewHpText,
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Vertical #HPColorsPreviewReadoutLine #HPColorsPreviewHpPercent {
+  vertical-align: center; margin: 0px; transform: none; transition-property: none;
+}
+#HPColorsPreviewCanvas.HPColorsV3Vertical #HPColorsPreviewUltPanel { width: 16px; height: 16px; }
+#HPColorsPreviewCanvas.HPColorsV3Vertical #HPColorsPreviewStamina { margin-top: 9px; }
+#HPColorsPreviewCanvas.HPColorsV3BarOld.HPColorsV3BarPips.HPColorsV3VerticalRight #HPColorsPreviewBar #HPColorsPreviewPipGrid.HPColorsV3PipGridActive {
+  vertical-align: top; margin-top: 2.5px; margin-bottom: 0px;
+}
+/* The status icons as a column, as status.css; the renderer sets its ui-scale, size and place. */
+#HPColorsPreviewCanvas #HPColorsPreviewPickups.HPColorsV3FxColumn {
+  horizontal-align: left; vertical-align: top; margin: 0px; flow-children: down-wrap-left; overflow: noclip;
+}
+#HPColorsPreviewCanvas #HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxColumnRight { flow-children: down-wrap; }
+#HPColorsPreviewPickups.HPColorsV3FxColumn .HPC3PreviewEffect,
+#HPColorsPreviewPickups.HPColorsV3FxColumn .HPC3PreviewPickup,
+#HPColorsPreviewPickups.HPColorsV3FxColumn .HPC3PreviewFx { vertical-align: top; margin: 0px 0px 4.6px 4.6px; }
+#HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxColumnRight .HPC3PreviewEffect,
+#HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxColumnRight .HPC3PreviewPickup,
+#HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxColumnRight .HPC3PreviewFx { margin: 0px 4.6px 4.6px 0px; }

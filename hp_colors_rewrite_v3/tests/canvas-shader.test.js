@@ -108,14 +108,33 @@ test('the export is of the current window contract and shader sources', () => {
   }
 });
 
+test('the marker of the most regions fits the canvas, and every mode and body height has a block value', () => {
+  const { canvas: [width], marker, regions, body, modes } = contract();
+  assert.ok(marker.left + marker.size * (marker.head + marker.region * regions.most) <= width);
+  // 6 bits a block: the modes are told apart, and the body's height reaches from -32 to 94 units in even steps.
+  assert.deepEqual(Object.values(modes), [0, 1, 2, 3, 4, 5]);
+  assert.equal(modes.plain, 0, 'a horizontal layout writes 0 and draws what it drew before');
+  assert.ok(body.cMin > 0 && body.cMin <= 1, 'the least cosine of the camera pitch a stretched column follows');
+  assert.ok(body.headRadius >= 0, 'the head reaches towards the camera, never away');
+  for (const height of [-32, 0, 36, 94]) {
+    const block = (height + body.heightBias) / body.heightStep;
+    assert.ok(Number.isInteger(block) && block >= 0 && block < 64, 'height ' + height);
+  }
+});
+
 test('a window.json or shader source that differs from the export stops staging and names the command', t => {
   const { dir, command } = fixture(t);
   assert.equal(canvasShaderFiles(dir).length, EXPECTED.length);
+  const window = contract();
+  const edits = { 'settings/window.json': [{ scaleSteps: 17 }, { body: { ...window.body, cMin: 0.6 } },
+    { body: { ...window.body, headRadius: 19 } },
+    { modes: { ...window.modes, right: 5, rightTall: 4 } }].map(change => () => JSON.stringify({ ...window, ...change })) };
   for (const file of ['settings/window.json', ...SOURCES]) {
     const target = path.join(dir, file), text = fs.readFileSync(target, 'utf8');
-    const changed = file.endsWith('.json') ? JSON.stringify({ ...JSON.parse(text), scaleSteps: 17 }) : text + '\n';
-    fs.writeFileSync(target, changed);
-    assert.throws(() => canvasShaderFiles(dir), error => error.message.includes(file) && error.message.includes(command), file);
+    for (const changed of edits[file] || [() => text + '\n']) {
+      fs.writeFileSync(target, changed());
+      assert.throws(() => canvasShaderFiles(dir), error => error.message.includes(file) && error.message.includes(command), file);
+    }
     fs.writeFileSync(target, text);
   }
   // Line ends are not a change.

@@ -110,7 +110,11 @@ test('PROP world: changing any one setting shows at once on every kind of bar, a
     settings.shared.enabled = true;
     const fx = fixture({ network: world, classes: [], prepare: engine });
     applyFacts(fx, { ...randomFacts(rng), classes }); publish(settings); world.advance(1800);
-    fx.h.$.HPColorsV3Renderer.setTimerFacts({ pickupAllowed: true, ultimateAngle: 90, bounty: 1200 }); world.advance(400);
+    // The world timer script owns these facts and replaces them at its next pass (which a repaint can set off): hold its
+    // writes to the sample values, so the ultimate and bounty paint paths are checked against one set of facts.
+    const renderer = fx.h.$.HPColorsV3Renderer, tell = renderer.setTimerFacts;
+    renderer.setTimerFacts = () => tell({ pickupAllowed: true, ultimateAngle: 90, bounty: 1200 });
+    renderer.setTimerFacts(); world.advance(400);
     for (const control of controls) for (const side of control.side === 'shared' ? ['shared'] : ['enemy', 'ally']) {
       let next = settings;
       for (let i = 0; i < 6 && JSON.stringify(next) === JSON.stringify(settings); i++) next = change(rng, settings, control, side);

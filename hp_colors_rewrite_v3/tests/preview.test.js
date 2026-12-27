@@ -9,6 +9,7 @@ const work = h => h.scheduler.jobs.filter(job => !(job.fn && ['hudWatch', 'ident
 const { computed, inline } = require('./style-cascade');
 const { modelPreviewLayout } = require('./preview-layout');
 const { booted } = require('./preview-fixture');
+const { enableCanvasWindow } = require('../tools/stage-scripts');
 
 const root = path.resolve(__dirname, '..');
 const STEPS = [90, 72, 45, 20, 8, 28, 52, 78, 100];
@@ -934,4 +935,87 @@ test('the shared painter reports painted and reason; the status line and inspect
   assert.match(text, /Your settings|Stock look|Waiting for layout|HP Colors is off|Turn on Customize/);
   assert.equal(state.status, text);
   assert.equal(state.painted, /Your settings/.test(text));
+});
+
+test('HP type Vertical: the preview stands the bar beside the hero in the window edition only', () => {
+  // From the source: a staged renderer has its switch folded away.
+  const window = { transformScript: (file, source) => file.includes('hp_colors_v3_renderer')
+    ? enableCanvasWindow(require('node:fs').readFileSync(require('node:path').join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8')) : source };
+  const read = (options, edit) => {
+    const m = booted(options);
+    m.open();
+    const change = patch => { const next = m.settings(); patch(next.side); m.api().applySettings(next); m.h.scheduler.runFor(500); };
+    edit(m, change);
+    const canvas = m.find('HPColorsPreviewCanvas');
+    return { m, change, canvas, upright: () => canvas.BHasClass('HPColorsV3Vertical'),
+      bar: () => m.find('HPColorsPreviewBar').style.transform || '', model: () => m.find('HPColorsPreviewHeroModel').style.marginTop,
+      zoom: () => m.find('HPColorsPreviewScale').style.uiScale, parent: id => m.find(id).GetParent().id,
+      column: () => m.find('HPColorsPreviewPickups').BHasClass('HPColorsV3FxColumn') };
+  };
+  const vertical = sides => { sides.enemy.hpType = 'vertical'; };
+
+  const p = read(window, (m, change) => change(vertical));
+  assert.equal(p.upright(), true);
+  assert.match(p.bar(), /rotateZ\(-90deg\)/);
+  assert.deepEqual([p.parent('HPColorsPreviewLevel'), p.parent('HPColorsPreviewHpText'), p.column()],
+    ['HPColorsPreviewReadoutLine', 'HPColorsPreviewReadoutLine', true]);
+  assert.ok(parseFloat(p.zoom()) < 142, 'the camera pulls back to fit the bar: ' + p.zoom());
+  const moved = p.model();
+
+  const before = p.bar();
+  p.change(sides => { sides.enemy.verticalLength = 130; });
+  assert.notEqual(p.bar(), before);
+  p.change(sides => { sides.enemy.barSide = 'right'; });
+  assert.equal(p.canvas.BHasClass('HPColorsV3VerticalRight'), true);
+
+  p.m.fire('HPColorsPreviewSideOptionAlly', 'onactivate');
+  p.m.h.scheduler.runFor(500);
+  assert.deepEqual([p.upright(), p.column(), p.parent('HPColorsPreviewLevel'), p.zoom()], [false, false, 'HPColorsPreviewInfo', '142%']);
+  assert.notEqual(p.model(), moved, 'the hero returns to its horizontal place');
+  p.m.fire('HPColorsPreviewSideOptionEnemy', 'onactivate');
+  p.m.h.scheduler.runFor(500);
+  assert.equal(p.upright(), true);
+  p.change(sides => { sides.enemy.hpType = 'horizontal'; });
+  assert.deepEqual([p.upright(), /rotateZ\(-90deg\)/.test(p.bar()), p.zoom()], [false, false, '142%']);
+
+  const stock = read({}, (m, change) => change(vertical));
+  assert.deepEqual([stock.upright(), stock.column(), /rotateZ\(-90deg\)/.test(stock.bar()), stock.zoom()], [false, false, false, '142%']);
+});
+
+test('HP type switches: every preview part sits where a freshly opened preview puts it, on the first paint too', () => {
+  // The game lays panels out on the next frame, and the menu reselects the page in the same frame as some edits.
+  // From the source: a staged renderer has its switch folded away.
+  const window = { previewLayout: 'engine', transformScript: (file, source) => file.includes('hp_colors_v3_renderer')
+    ? enableCanvasWindow(require('node:fs').readFileSync(require('node:path').join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8')) : source };
+  const run = (m, ms) => { for (let at = 0; at < ms; at += 20) { m.relayout(); m.h.scheduler.runFor(20); } };
+  const type = (m, value) => { const next = m.settings(); next.side.enemy.hpType = value; m.api().applySettings(next); };
+  const repaint = m => m.fire('HPColorsSubNavBarSizeAndPositionButton', 'onactivate');
+  const places = m => {
+    const out = {};
+    (function walk(panel) {
+      const style = {};
+      // The renderer releases these name alignments by writing the stock value.
+      for (const [key, value] of Object.entries(panel.style))
+        if (typeof value !== 'function' && value != null && value !== '' && !(panel.id === 'HPColorsPreviewName' && /Align$/.test(key))) style[key] = String(value);
+      out[panel.id] = { parent: panel.GetParent().id, style };
+      panel.children.forEach(walk);
+    })(m.find('HPColorsPreviewCanvas'));
+    return out;
+  };
+  const fresh = value => { const m = booted(window); type(m, value); m.open(); run(m, 2000); return places(m); };
+  const want = { vertical: fresh('vertical'), horizontal: fresh('horizontal') };
+
+  const m = booted(window); m.open(); run(m, 2000);
+  for (const [step, value] of ['vertical', 'horizontal', 'vertical', 'horizontal'].entries()) {
+    type(m, value);
+    assert.deepEqual(places(m), want[value], step + ' ' + value + ': first paint');
+    repaint(m);
+    assert.deepEqual(places(m), want[value], step + ' ' + value + ': same-frame repaint');
+    run(m, 2000);
+    assert.deepEqual(places(m), want[value], step + ' ' + value + ': settled');
+  }
+  for (const value of ['vertical', 'horizontal']) {
+    m.cancel(); type(m, value); m.open(); repaint(m); run(m, 2000);
+    assert.deepEqual(places(m), want[value], value + ': after closing and opening the menu');
+  }
 });

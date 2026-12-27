@@ -5,11 +5,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadLayout, latestPublishedConfig, MockPanel } = require('./boot-layout');
 const { computed } = require('./style-cascade');
+const { enableCanvasWindow } = require('../tools/stage-scripts');
 const schema = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'settings/schema.json'), 'utf8'));
 
 // Real generated panels and menu handlers; only pointer/focus state is supplied by the fixture.
-function theme() {
-  const boot = loadLayout('hud_escape_menu.xml'); boot.includeScripts();
+// 'window' boots the renderer with its switch on, as tools/stage-scripts.js builds that edition; default is standard.
+function theme(edition) {
+  const boot = loadLayout('hud_escape_menu.xml', edition === 'window'
+    // From the source: a staged renderer has its switch folded away.
+    ? { transformScript: (file, source) => file.includes('hp_colors_v3_renderer')
+      ? enableCanvasWindow(require('node:fs').readFileSync(require('node:path').join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8')) : source } : {});
+  boot.includeScripts();
   const h = boot.harness, commits = [], resets = [];
   let api;
   h.$.HPColorsV3Store = { attach(value) { api = value; value.hydrateSettings(value.getSettings()); },
@@ -265,7 +271,7 @@ function satisfy(m, row, side = row.side === 'shared' ? 'enemy' : row.side, chan
   return changedRows;
 }
 test('every setting remains reachable from its page, fold and side tab and publishes through its real control', () => {
-  const m = theme();
+  const m = theme('window');
   for (const row of m.contract.controls) {
     const parents = satisfy(m, row);
     assert.equal(m.find(row.rowId).BHasClass('HPC3RowDisabled'), false, row.rowId + ' usable once its requirements hold');
@@ -292,7 +298,7 @@ test('every setting remains reachable from its page, fold and side tab and publi
 });
 
 test('stock row is a single label/control/reset/condition line with passive paper/rule and tooltip-only help', () => {
-  const m = theme(), row = m.contract.controls.find(row => row.type === 'number'), panel = m.find(row.rowId);
+  const m = theme('window'), row = m.contract.controls.find(row => row.type === 'number'), panel = m.find(row.rowId);
   const bg = m.child(panel, 'HPC3RowBg'), rule = m.child(panel, 'HPC3RowRule'), label = m.child(panel, 'HPC3RowTitle');
   assert.equal(computed(panel, 'flowChildren'), 'right'); assert.equal(computed(panel, 'padding'), '10px 32px');
   assert.equal(computed(panel, 'backgroundColor'), undefined); assert.equal(computed(panel, 'borderLeft'), undefined);
@@ -314,6 +320,29 @@ test('stock row is a single label/control/reset/condition line with passive pape
     if (p.BHasClass('HPC3RowDisabled')) { assert.match(shown[2], /^(Turn on|Set) .+ to change this\. /); assert.ok(shown[2].endsWith(control.help)); }
     else assert.equal(shown[2], control.help);
     m.fire(control.rowId, 'onmouseout'); assert.equal(m.h.dispatches.at(-1)[0], 'UIHideTextTooltip');
+  }
+});
+
+test('the standard edition locks exactly the vertical rows and keeps horizontal ones usable, even with vertical settings', () => {
+  const m = theme(), next = m.api.getSettings();
+  next.side.enemy.hpType = next.side.ally.hpType = 'vertical';
+  m.api.applySettings(next);
+  const vertical = row => row.key === 'hpType' || row.key === 'barSide' || row.key.startsWith('vertical');
+  assert.equal(new Set(m.contract.controls.filter(vertical).map(row => row.key)).size, 12);
+  for (const row of m.contract.controls) {
+    const locked = m.find(row.rowId).BHasClass('HPC3RowDisabled');
+    m.fire(row.rowId, 'onmouseover');
+    const tooltip = m.h.dispatches.at(-1)[2];
+    if (vertical(row)) {
+      assert.equal(locked, true, row.rowId);
+      assert.ok(tooltip.startsWith('Window edition only. '), tooltip);
+      assert.equal(tooltip.split('Window edition only').length, 2, tooltip);
+    } else {
+      assert.doesNotMatch(tooltip, /Window edition only|HP type/, row.rowId);
+      // A row that is horizontal-only is usable once its own switches are on.
+      if ((row.requires || []).some(condition => condition.key === 'hpType')) satisfy(m, row);
+      if ((row.requires || []).some(condition => condition.key === 'hpType')) assert.equal(m.find(row.rowId).BHasClass('HPC3RowDisabled'), false, row.rowId);
+    }
   }
 });
 

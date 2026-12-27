@@ -1,5 +1,23 @@
 [
   {
+    "key": "hpType",
+    "side": "enemy",
+    "page": "Bar",
+    "level": "basic",
+    "group": "",
+    "id": "HPColorsHpTypeEnemyRow",
+    "text": "hp type horizontal is the usual bar. vertical stands a tall bar beside the hero, with its own sliders. window edition only.  horizontal vertical vertical horizontal type tall side enemy"
+  },
+  {
+    "key": "hpType",
+    "side": "ally",
+    "page": "Bar",
+    "level": "basic",
+    "group": "",
+    "id": "HPColorsHpTypeAllyRow",
+    "text": "hp type horizontal is the usual bar. vertical stands a tall bar beside the hero, with its own sliders. window edition only.  horizontal vertical vertical horizontal type tall side ally"
+  },
+  {
     "key": "enabled",
     "side": "shared",
     "page": "Bar",
@@ -315,6 +333,42 @@
     "text": "bar height healthbar height in pixels. the game bar is 18 pixels tall; everything on the bar keeps its proportions. size and position size height scale pixels enemy"
   },
   {
+    "key": "barSide",
+    "side": "enemy",
+    "page": "Bar",
+    "level": "basic",
+    "group": "Size and position",
+    "id": "HPColorsBarSideEnemyRow",
+    "text": "bar side window edition only. which side of the hero the vertical bar stands on. right keeps it clear of your own hero in close fights. size and position left right vertical side left right enemy"
+  },
+  {
+    "key": "verticalLength",
+    "side": "enemy",
+    "page": "Bar",
+    "level": "basic",
+    "group": "Size and position",
+    "id": "HPColorsVerticalLengthEnemyRow",
+    "text": "bar length length of the vertical bar, in percent of the hero's body height. window edition only. size and position vertical length size height tall enemy"
+  },
+  {
+    "key": "verticalThickness",
+    "side": "enemy",
+    "page": "Bar",
+    "level": "basic",
+    "group": "Size and position",
+    "id": "HPColorsVerticalThicknessEnemyRow",
+    "text": "bar thickness width of the vertical bar in pixels. window edition only. size and position vertical thickness size width pixels enemy"
+  },
+  {
+    "key": "verticalStatusSize",
+    "side": "enemy",
+    "page": "Bar",
+    "level": "basic",
+    "group": "Size and position",
+    "id": "HPColorsVerticalStatusSizeEnemyRow",
+    "text": "status effect size size of the status effect icons beside the vertical bar. 100% is the game's size. window edition only. size and position vertical status effect debuff icon size enemy"
+  },
+  {
     "key": "hpPositionX",
     "side": "ally",
     "page": "Bar",
@@ -360,6 +414,42 @@
     "text": "bar height healthbar height in pixels. the game bar is 18 pixels tall; everything on the bar keeps its proportions. size and position size height scale pixels ally"
   },
   {
+    "key": "barSide",
+    "side": "ally",
+    "page": "Bar",
+    "level": "basic",
+    "group": "Size and position",
+    "id": "HPColorsBarSideAllyRow",
+    "text": "bar side window edition only. which side of the hero the vertical bar stands on. right keeps it clear of your own hero in close fights. size and position left right vertical side left right ally"
+  },
+  {
+    "key": "verticalLength",
+    "side": "ally",
+    "page": "Bar",
+    "level": "basic",
+    "group": "Size and position",
+    "id": "HPColorsVerticalLengthAllyRow",
+    "text": "bar length length of the vertical bar, in percent of the hero's body height. window edition only. size and position vertical length size height tall ally"
+  },
+  {
+    "key": "verticalThickness",
+    "side": "ally",
+    "page": "Bar",
+    "level": "basic",
+    "group": "Size and position",
+    "id": "HPColorsVerticalThicknessAllyRow",
+    "text": "bar thickness width of the vertical bar in pixels. window edition only. size and position vertical thickness size width pixels ally"
+  },
+  {
+    "key": "verticalStatusSize",
+    "side": "ally",
+    "page": "Bar",
+    "level": "basic",
+    "group": "Size and position",
+    "id": "HPColorsVerticalStatusSizeAllyRow",
+    "text": "status effect size size of the status effect icons beside the vertical bar. 100% is the game's size. window edition only. size and position vertical status effect debuff icon size ally"
+  },
+  {
     "key": "barOffsetX",
     "side": "enemy",
     "page": "Bar",
@@ -378,6 +468,24 @@
     "text": "bar vertical offset move the healthbar up or down, in pixels. size and position position move vertical pixels enemy"
   },
   {
+    "key": "verticalGap",
+    "side": "enemy",
+    "page": "Bar",
+    "level": "advanced",
+    "group": "Size and position",
+    "id": "HPColorsVerticalGapEnemyRow",
+    "text": "side gap to the hero space between the hero and the vertical bar, in pixels. a higher value moves the bar further out. window edition only. size and position vertical gap position horizontal offset enemy"
+  },
+  {
+    "key": "verticalOffsetY",
+    "side": "enemy",
+    "page": "Bar",
+    "level": "advanced",
+    "group": "Size and position",
+    "id": "HPColorsVerticalOffsetYEnemyRow",
+    "text": "bar vertical offset move the vertical bar up or down, in pixels. window edition only. size and position vertical position move pixels enemy"
+  },
+  {
     "key": "barOffsetX",
     "side": "ally",
     "page": "Bar",
@@ -394,6 +502,24 @@
     "group": "Size and position",
     "id": "HPColorsBarOffsetYAllyRow",
     "text": "bar vertical offset move the healthbar up or down, in pixels. size and position position move vertical pixels ally"
+  },
+  {
+    "key": "verticalGap",
+    "side": "ally",
+    "page": "Bar",
+    "level": "advanced",
+    "group": "Size and position",
+    "id": "HPColorsVerticalGapAllyRow",
+    "text": "side gap to the hero space between the hero and the vertical bar, in pixels. a higher value moves the bar further out. window edition only. size and position vertical gap position horizontal offset ally"
+  },
+  {
+    "key": "verticalOffsetY",
+    "side": "ally",
+    "page": "Bar",
+    "level": "advanced",
+    "group": "Size and position",
+    "id": "HPColorsVerticalOffsetYAllyRow",
+    "text": "bar vertical offset move the vertical bar up or down, in pixels. window edition only. size and position vertical position move pixels ally"
   },
   {
     "key": "barOutlineEnabled",
@@ -549,6 +675,15 @@
     "text": "hp font size hp number size in pixels. it does not change with bar size.  font size readout pixels enemy"
   },
   {
+    "key": "verticalHpTextSize",
+    "side": "enemy",
+    "page": "HP Text",
+    "level": "basic",
+    "group": "",
+    "id": "HPColorsVerticalHpTextSizeEnemyRow",
+    "text": "hp text size (vertical) hp number size in pixels while the bar is vertical. window edition only.  vertical font size readout pixels enemy"
+  },
+  {
     "key": "hpTextVisible",
     "side": "ally",
     "page": "HP Text",
@@ -583,6 +718,15 @@
     "group": "",
     "id": "HPColorsHpTextSizeAllyRow",
     "text": "hp font size hp number size in pixels. it does not change with bar size.  font size readout pixels ally"
+  },
+  {
+    "key": "verticalHpTextSize",
+    "side": "ally",
+    "page": "HP Text",
+    "level": "basic",
+    "group": "",
+    "id": "HPColorsVerticalHpTextSizeAllyRow",
+    "text": "hp text size (vertical) hp number size in pixels while the bar is vertical. window edition only.  vertical font size readout pixels ally"
   },
   {
     "key": "hpTextColorMode",
@@ -702,6 +846,15 @@
     "text": "hp horizontal offset move the hp number left or right, in pixels at the default bar width. it moves further on wider bars and always stays near the bar. position and outline position move horizontal readout pixels enemy"
   },
   {
+    "key": "verticalHpTextOffsetX",
+    "side": "enemy",
+    "page": "HP Text",
+    "level": "advanced",
+    "group": "Position and outline",
+    "id": "HPColorsVerticalHpTextOffsetXEnemyRow",
+    "text": "hp text horizontal offset (vertical) move the hp number left or right while the bar is vertical, in pixels. window edition only. position and outline vertical position move horizontal readout enemy"
+  },
+  {
     "key": "hpTextOffsetY",
     "side": "enemy",
     "page": "HP Text",
@@ -709,6 +862,15 @@
     "group": "Position and outline",
     "id": "HPColorsHpTextOffsetYEnemyRow",
     "text": "hp vertical offset move the hp number up or down, in pixels at the default bar height. it moves further on taller bars and always stays near the bar. position and outline position move vertical readout pixels enemy"
+  },
+  {
+    "key": "verticalHpTextOffsetY",
+    "side": "enemy",
+    "page": "HP Text",
+    "level": "advanced",
+    "group": "Position and outline",
+    "id": "HPColorsVerticalHpTextOffsetYEnemyRow",
+    "text": "hp text vertical offset (vertical) move the hp number up or down while the bar is vertical, in pixels. window edition only. position and outline vertical position move readout pixels enemy"
   },
   {
     "key": "hpTextOutline",
@@ -747,6 +909,15 @@
     "text": "hp horizontal offset move the hp number left or right, in pixels at the default bar width. it moves further on wider bars and always stays near the bar. position and outline position move horizontal readout pixels ally"
   },
   {
+    "key": "verticalHpTextOffsetX",
+    "side": "ally",
+    "page": "HP Text",
+    "level": "advanced",
+    "group": "Position and outline",
+    "id": "HPColorsVerticalHpTextOffsetXAllyRow",
+    "text": "hp text horizontal offset (vertical) move the hp number left or right while the bar is vertical, in pixels. window edition only. position and outline vertical position move horizontal readout ally"
+  },
+  {
     "key": "hpTextOffsetY",
     "side": "ally",
     "page": "HP Text",
@@ -754,6 +925,15 @@
     "group": "Position and outline",
     "id": "HPColorsHpTextOffsetYAllyRow",
     "text": "hp vertical offset move the hp number up or down, in pixels at the default bar height. it moves further on taller bars and always stays near the bar. position and outline position move vertical readout pixels ally"
+  },
+  {
+    "key": "verticalHpTextOffsetY",
+    "side": "ally",
+    "page": "HP Text",
+    "level": "advanced",
+    "group": "Position and outline",
+    "id": "HPColorsVerticalHpTextOffsetYAllyRow",
+    "text": "hp text vertical offset (vertical) move the hp number up or down while the bar is vertical, in pixels. window edition only. position and outline vertical position move readout pixels ally"
   },
   {
     "key": "hpTextOutline",
@@ -828,6 +1008,15 @@
     "text": "name font size hero name font size in pixels.  hero name font size pixels enemy"
   },
   {
+    "key": "verticalNameSize",
+    "side": "enemy",
+    "page": "Name",
+    "level": "basic",
+    "group": "",
+    "id": "HPColorsVerticalNameSizeEnemyRow",
+    "text": "name font size (vertical) hero name font size in pixels while the bar is vertical. window edition only.  vertical hero name font size enemy"
+  },
+  {
     "key": "nameVisible",
     "side": "ally",
     "page": "Name",
@@ -873,6 +1062,15 @@
     "text": "name font size hero name font size in pixels.  hero name font size pixels ally"
   },
   {
+    "key": "verticalNameSize",
+    "side": "ally",
+    "page": "Name",
+    "level": "basic",
+    "group": "",
+    "id": "HPColorsVerticalNameSizeAllyRow",
+    "text": "name font size (vertical) hero name font size in pixels while the bar is vertical. window edition only.  vertical hero name font size ally"
+  },
+  {
     "key": "nameOffsetX",
     "side": "enemy",
     "page": "Name",
@@ -889,6 +1087,15 @@
     "group": "Position and outline",
     "id": "HPColorsNameOffsetYEnemyRow",
     "text": "name vertical offset move the hero name up or down, in pixels. it does not change with bar size and always stays near the bar. position and outline hero name position vertical pixels enemy"
+  },
+  {
+    "key": "verticalNameOffsetY",
+    "side": "enemy",
+    "page": "Name",
+    "level": "advanced",
+    "group": "Position and outline",
+    "id": "HPColorsVerticalNameOffsetYEnemyRow",
+    "text": "name vertical offset (vertical) move the hero name up or down while the bar is vertical, in pixels. window edition only. position and outline vertical hero name position pixels enemy"
   },
   {
     "key": "nameOutline",
@@ -925,6 +1132,15 @@
     "group": "Position and outline",
     "id": "HPColorsNameOffsetYAllyRow",
     "text": "name vertical offset move the hero name up or down, in pixels. it does not change with bar size and always stays near the bar. position and outline hero name position vertical pixels ally"
+  },
+  {
+    "key": "verticalNameOffsetY",
+    "side": "ally",
+    "page": "Name",
+    "level": "advanced",
+    "group": "Position and outline",
+    "id": "HPColorsVerticalNameOffsetYAllyRow",
+    "text": "name vertical offset (vertical) move the hero name up or down while the bar is vertical, in pixels. window edition only. position and outline vertical hero name position pixels ally"
   },
   {
     "key": "nameOutline",

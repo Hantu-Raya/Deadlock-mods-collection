@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { loadLayout, parseLayout, runInVm, sourceRoot, latestPublishedConfig, createPanoramaHarness, createVmContext } = require('./boot-layout');
+const { enableCanvasWindow } = require('../tools/stage-scripts');
 // HUD paint and local-hero detection continue independently of menu interaction work.
 const work = h => h.scheduler.jobs.filter(job => !(job.fn && ['hudWatch', 'identityWatch', 'updateCheck'].includes(job.fn.name)));
 
@@ -750,4 +751,89 @@ test('preview stage: the script camera box is the CSS box minus its 1px transpar
   assert.ok(camera);
   assert.equal(Number(camera[1]), Number(size[1]) - 2 * Number(border[1]), 'STAGE_W is the CSS width minus both borders');
   assert.equal(Number(camera[2]), Number(size[2]) - 2 * Number(border[1]), 'STAGE_H is the CSS height minus both borders');
+});
+
+// The window edition is the renderer with its switch on, as tools/stage-scripts.js builds it.
+// From the source: a staged renderer has its switch folded away.
+const windowEdition = { transformScript: (file, source) => file.includes('hp_colors_v3_renderer')
+  ? enableCanvasWindow(require('node:fs').readFileSync(require('node:path').join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8')) : source };
+
+test('HP type: each side keeps only its own sliders editable, also when an ability rule switches the type', () => {
+  const m = booted(windowEdition);
+  const controls = m.h.$.HPColorsV3Settings.controls;
+  const row = (key, side) => controls.find(each => each.key === key && each.side === side);
+  const off = (key, side) => m.find(row(key, side).rowId).BHasClass('HPC3RowDisabled');
+  const pick = (key, side, value) => m.activate(row(key, side).options.find(option => option.value === value).id);
+  const vertical = ['barSide', 'verticalLength', 'verticalThickness', 'verticalGap', 'verticalOffsetY', 'verticalStatusSize',
+    'verticalNameSize', 'verticalNameOffsetY', 'verticalHpTextSize', 'verticalHpTextOffsetX', 'verticalHpTextOffsetY'];
+  const horizontal = ['barWidth', 'barHeight', 'barOffsetX', 'barOffsetY', 'nameSize', 'nameOffsetX', 'nameOffsetY', 'nameAlign',
+    'hpTextSize', 'hpTextOffsetX', 'hpTextOffsetY', 'hpTextAlign', 'hpTextTilt', 'staminaOffsetX', 'staminaOffsetY'];
+  for (const side of ['enemy', 'ally']) if (!m.settings().side[side].hpTextVisible) m.activate(row('hpTextVisible', side).id);
+  const shows = (side, type) => {
+    for (const key of vertical) assert.equal(off(key, side), type !== 'vertical', side + ' ' + key);
+    for (const key of horizontal) assert.equal(off(key, side), type !== 'horizontal', side + ' ' + key);
+  };
+  shows('enemy', 'horizontal'); shows('ally', 'horizontal');
+
+  const before = m.settings();
+  pick('hpType', 'enemy', 'vertical');
+  assert.deepEqual([m.settings().side.enemy.hpType, m.settings().side.ally.hpType], ['vertical', 'horizontal']);
+  shows('enemy', 'vertical'); shows('ally', 'horizontal');
+  // Level rows are enemy-only; ultimate and name tilt serve both sides, so one horizontal side keeps them.
+  for (const key of ['levelOffsetX', 'levelOffsetY']) assert.equal(off(key, 'enemy'), true, key);
+  for (const key of ['ultOffsetX', 'ultOffsetY', 'nameTilt']) assert.equal(off(key, 'shared'), false, key);
+  pick('barStyle', 'shared', 'old');
+  assert.equal(off('nameRiseWithPips', 'shared'), false);
+  pick('hpType', 'ally', 'vertical');
+  for (const key of ['ultOffsetX', 'ultOffsetY', 'ultSize', 'nameTilt', 'nameRiseWithPips']) assert.equal(off(key, 'shared'), true, key);
+
+  // A row keeps its older condition: no vertical name sliders without the name.
+  m.activate(row('nameVisible', 'enemy').id);
+  assert.deepEqual([off('verticalNameSize', 'enemy'), off('verticalNameOffsetY', 'enemy'), off('verticalNameSize', 'ally')], [true, true, false]);
+  m.activate(row('nameVisible', 'enemy').id);
+
+  // Card reset restores the type and the vertical sliders, and nothing is converted between the two types.
+  m.submit(row('verticalLength', 'enemy').entryId, '120');
+  assert.equal(m.settings().side.enemy.verticalLength, 120);
+  assert.equal(m.settings().side.enemy.barWidth, before.side.enemy.barWidth);
+  m.activate('HPColorsCardBarSizeAndPositionResetButton');
+  assert.equal(m.settings().side.enemy.verticalLength, 90);
+  assert.equal(m.settings().side.enemy.hpType, 'vertical', 'the type sits in the other card');
+  m.activate('HPColorsCardBarGeneralResetButton');
+  assert.deepEqual([m.settings().side.enemy.hpType, m.settings().side.ally.hpType], ['horizontal', 'horizontal']);
+
+  // A rule switching the enemy type mid-match leaves both enemy sets editable; removing it restores the usual rows.
+  const type = row('hpType', 'enemy');
+  m.activate(type.conditionId); m.activate('HPColorsConditionOption1'); m.activate('HPColorsConditionApplyButton');
+  assert.equal(m.settings().side.enemy.hpType, 'horizontal', 'the base value stays');
+  for (const key of [...vertical, ...horizontal]) assert.equal(off(key, 'enemy'), false, key);
+  for (const key of vertical) assert.equal(off(key, 'ally'), true, key);
+  m.activate(type.conditionId); m.activate('HPColorsConditionRemoveButton');
+  shows('enemy', 'horizontal');
+});
+
+test('HP type in the standard edition: the row is locked and horizontal rows stay usable, whatever a preset says', () => {
+  const m = require('./preview-fixture').booted();
+  const controls = m.h.$.HPColorsV3Settings.controls;
+  const row = (key, side) => controls.find(each => each.key === key && each.side === side);
+  const off = (key, side) => m.find(row(key, side).rowId).BHasClass('HPC3RowDisabled');
+  const locked = () => {
+    for (const side of ['enemy', 'ally']) {
+      for (const key of ['hpType', 'barSide', 'verticalLength', 'verticalNameSize']) assert.equal(off(key, side), true, side + ' ' + key);
+      for (const key of ['barWidth', 'barHeight', 'nameSize']) assert.equal(off(key, side), false, side + ' ' + key);
+    }
+    assert.equal(off('ultOffsetX', 'shared'), false);
+  };
+  locked();
+  const type = row('hpType', 'enemy');
+  m.fire(type.options[1].id, 'onactivate');
+  assert.equal(m.settings().side.enemy.hpType, 'horizontal', 'a locked row takes no input');
+  m.fire(type.conditionId, 'onactivate');
+  assert.equal(m.find('HPColorsConditionDialog').BHasClass('Open'), false);
+  m.fire(type.rowId, 'onmouseover');
+  assert.match(m.h.dispatches.filter(event => event[0] === 'UIShowTextTooltip').at(-1)[2], /^Window edition only\. Horizontal is the usual bar\./);
+  const next = m.settings(); next.side.enemy.hpType = 'vertical'; next.side.ally.hpType = 'vertical';
+  m.api().applySettings(next);
+  assert.equal(m.settings().side.enemy.hpType, 'vertical', 'the preset keeps its value');
+  locked();
 });

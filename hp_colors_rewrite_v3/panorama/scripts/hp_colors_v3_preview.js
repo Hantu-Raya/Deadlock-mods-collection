@@ -79,6 +79,10 @@
   // pre-transform-scale2d scales about the centre (transform-origin is ignored), so a matching translateX keeps the
   // fill left-anchored; both transition together.
   var INNER_W = 69, visualKey = "";
+  // A vertical bar hangs on the hero's body: the scene's hero, full size (sd 1, the smallest layout). Its hat tops out at
+  // canvas y HERO_HAT_TOP (menu.css framing) while the layout's head is at 105 + body.ht, so the model moves down to it.
+  var PREVIEW_HERO = "hero_inferno", HERO_HAT_TOP = 130.6;
+  var UPRIGHT_ICONS = 6, ICON_PITCH = 34.6; // the sample's most status icons; one icon and its gap at 100%
   var cameraZoom = "", cameraLeft = "", cameraTop = "", heroModel = null, modelZoom = HERO_ZOOM;
 
   var pane = null, parts = null, ui = null, painter = null, settings = null;
@@ -92,6 +96,9 @@
   var SIDE_TEAMS = { enemy: "team2", ally: "team1" }, team = SIDE_TEAMS.enemy;
   var hp = 75, shown = 75, from = 75, playing = false, playIndex = 0, feedback = "", layersShown = false;
   var settleTries = 0;
+  // The canvas gained or lost its window frames and the game has not laid them out yet (next frame). Measuring now would
+  // mix the old layout with the new class, placing parts a frame padding (800px) off, so paints wait for the settle.
+  var reframing = false;
   // Play, layout-settle and edit-shake each own one scheduled job. A slot's generation token makes a stale callback a no-op.
   function slot() { return { generation: 0, job: null }; }
   var playSlot = slot(), settleSlot = slot(), shakeSlot = slot();
@@ -231,7 +238,9 @@
   function paint() {
     if (!available || !isOpen || retired) return;
     if (!partsValid()) { disable("Preview unavailable: sample bar is missing"); return; }
+    if (reframing) { if (!settleSlot.job) settle(SETTLE_SECONDS); return; }
     try {
+      var wasFramed = parts.canvas.BHasClass("HPColorsV3Window");
       // Healing holds the fill at the old value while the heal layer covers old -> new (stock order).
       span(parts.fill, 0, feedback === "Healing" ? from : shown);
       writeLayers();
@@ -239,7 +248,7 @@
       setText(parts.value, String(Math.round(KINDS[kind].maxHp * shown / 100)));
       setText(ui.health, shown + "%");
       writeSampleMarks();
-      last = painter.paint(classes(), settings, view);
+      last = painter.paint(classes(), settings, kind === "hero" ? { showBounds: view.showBounds, hero: PREVIEW_HERO } : view);
       camera();
       // HPV3_DEBUG $.Msg("[HPV3] preview hpTextOffsetX=" + (settings && settings.side[side].hpTextOffsetX) + " hpTextAlign=" + (settings && settings.side[side].hpTextAlign) + " geometry=" + JSON.stringify(last.facts.geometry) + " row=" + JSON.stringify(last.facts.row) + " plannedRow=" + (last.plan.styles.row && last.plan.styles.row.transform));
       // Native adoption/font changes settle after paint; do not keep a zero-width row as final geometry.
@@ -249,12 +258,14 @@
         valueStyle.fontFamily, valueStyle.fontSize, valueStyle.padding, valueStyle.marginLeft, valueStyle.marginRight,
         nameStyle.fontSize, nameStyle.padding, nameStyle.maxWidth, nameStyle.maxHeight,
         rootClasses.HPColorsV3Core, rootClasses.HPColorsV3NameHidden, rootClasses.HPColorsV3Level, rootClasses.HPColorsV3UltPlaced,
-        rootClasses.HPColorsV3Window]);
+        rootClasses.HPColorsV3Window, rootClasses.HPColorsV3Vertical, rootClasses.HPColorsV3VerticalRight]);
       var readoutChanged = nextReadoutKey !== readoutLayoutKey;
       var rowUnlaid = customRow && !(last.facts.row.width > 0 && last.facts.row.height > 0);
       readoutLayoutKey = nextReadoutKey;
       if (readoutChanged) settleTries = 0;
-      if (!last.facts.laid) settle(UNLAID_SECONDS);
+      reframing = parts.canvas.BHasClass("HPColorsV3Window") !== wasFramed;
+      if (reframing) settle(SETTLE_SECONDS);
+      else if (!last.facts.laid) settle(UNLAID_SECONDS);
       else if ((last.settle || readoutChanged || rowUnlaid) && settleTries < SETTLE_LIMIT) {
         settleTries++;
         settle(SETTLE_SECONDS);
@@ -280,16 +291,44 @@
     if (boxOf !== settings || boxSide !== side) { box = renderer.contentBox(settings, side, true); boxOf = settings; boxSide = side; }
     return box;
   }
+  // The canvas box of every upright side's bar, header and status column, so switching sides does not move the camera.
+  function uprightBox(renderer) {
+    var shared = settings.shared, out = { x0: 100, y0: 105, x1: 100, y1: 105, head: 0 };
+    var hold = function (x0, y0, x1, y1) {
+      out.x0 = Math.min(out.x0, x0); out.y0 = Math.min(out.y0, y0); out.x1 = Math.max(out.x1, x1); out.y1 = Math.max(out.y1, y1);
+    };
+    ["enemy", "ally"].forEach(function (name) {
+      var own = settings.side[name];
+      if (own.hpType !== "vertical") return;
+      var at = renderer.verticalLayout(settings, name, PREVIEW_HERO, 1, { rows: shared.barStyle === "old" ? 1 : 0, icons: UPRIGHT_ICONS });
+      out.head = 105 + at.body.ht;
+      hold(at.bar.x0, at.bar.y0, at.bar.x1, at.bar.y1);
+      hold(at.ult.x - at.ult.size / 2, at.ult.y - at.ult.size / 2, at.ult.x + at.ult.size / 2, at.ult.y + at.ult.size / 2);
+      hold(at.row.x - at.row.width / 2, at.row.top, at.row.x + at.row.width / 2, at.row.top + at.row.height);
+      var nameHalf = own.verticalNameSize * 2.6;
+      if (own.nameVisible) hold(at.name.x - nameHalf, at.name.top, at.name.x + nameHalf, at.name.top + at.name.height);
+      var charges = 2 * (at.stamina.width + 2);
+      hold(at.stamina.x - charges, at.stamina.top, at.stamina.x + charges, at.stamina.top + at.stamina.height);
+      // Only the columns the sample's icons fill, counted from the bar's side.
+      var fx = at.effects, pitch = fx.scale * ICON_PITCH, down = Math.max(1, Math.floor(fx.height / pitch));
+      var wide = Math.min(fx.width, Math.ceil(UPRIGHT_ICONS / down) * pitch), left = at.right ? fx.x : fx.x + fx.width - wide;
+      hold(left, fx.y, left + wide, fx.y + Math.min(down, UPRIGHT_ICONS) * pitch);
+      if (name === "enemy" && shared.killBountyEnabled) hold(100, at.bounty.top, 100, at.bounty.top);
+    });
+    return out;
+  }
   function camera() {
     var zoomText = HERO_ZOOM, leftText = "0px", topText = "0px";
     var renderer = $.HPColorsV3Renderer, picture = renderer ? renderer.pictureOf(last && last.plan.window) : STILL, moved = picture.x || picture.y;
     if (kind === "hero") {
       var heroSide = settings && settings.shared && settings.shared.enabled && last && last.facts.eligible ? settings.side[side] : null;
-      var f = heroSide ? Math.min(1, HERO_ZOOM_WIDTH / heroSide.barWidth) : 1;
+      var upright = !!heroSide && !!(last.plan.classes.root || {}).HPColorsV3Vertical;
+      var tall = upright ? uprightBox(renderer) : null;
+      var f = heroSide && !upright ? Math.min(1, HERO_ZOOM_WIDTH / heroSide.barWidth) : 1;
       if (heroSide && !picture.canvasMoves && moved) f = 1;
       if (heroSide && picture.canvasMoves) {
         // At 1:1 the stage shows the canvas: 100 each side of its middle, 105 above and below.
-        var at = picture.shown(sampleBox(renderer));
+        var at = picture.shown(tall || sampleBox(renderer));
         f = Math.min(f, 100 / Math.max(1, 100 - at.x0, at.x1 - 100), 105 / Math.max(1, 105 - at.y0, at.y1 - 105));
       }
       if (f < 1) {
@@ -298,7 +337,7 @@
         leftText = Math.round((HERO_ANCHOR_X / k - 100) * 10) / 10 + "px";
         topText = Math.round((HERO_ANCHOR_Y / k - 105) * 10) / 10 + "px";
       }
-      heroCamera(zoomText);
+      heroCamera(zoomText, tall ? tall.head - HERO_HAT_TOP : 0);
     } else {
       var unit = moved ? UNIT_CAMERA.holding(picture.shown(UNIT_CAMERA.box)) : UNIT_CAMERA;
       zoomText = unit.zoom; leftText = unit.left; topText = unit.top;
@@ -319,14 +358,16 @@
     if (topText !== cameraTop) { parts.canvas.style.marginTop = topText; cameraTop = topText; }
   }
   // The scene panel scales by layout size/margins, not a transform (unproven on a scene render).
-  function heroCamera(zoomText) {
-    if (zoomText === modelZoom || !valid(heroModel)) return;
+  // `drop` moves the model down by that many canvas px (vertical bar).
+  function heroCamera(zoomText, drop) {
+    var key = drop ? zoomText + " " + drop : zoomText;
+    if (key === modelZoom || !valid(heroModel)) return;
     var g = parseFloat(zoomText) / 100 / HERO_K, round = function (value) { return Math.round(value * 10) / 10 + "px"; };
     heroModel.style.width = round(HERO_MODEL.width * g);
     heroModel.style.height = round(HERO_MODEL.height * g);
     heroModel.style.marginLeft = round(HERO_ANCHOR_X + (HERO_MODEL.left - HERO_ANCHOR_X) * g);
-    heroModel.style.marginTop = round(HERO_ANCHOR_Y + (HERO_MODEL.top - HERO_ANCHOR_Y) * g);
-    modelZoom = zoomText;
+    heroModel.style.marginTop = round(HERO_ANCHOR_Y + (HERO_MODEL.top - HERO_ANCHOR_Y + (drop || 0) * HERO_K) * g);
+    modelZoom = key;
   }
   function span(panel, left, right) {
     setStyle(panel, "width", "100%");
@@ -447,7 +488,7 @@
   function settle(delay) {
     cancelSettle();
     var token = settleSlot.generation;
-    settleSlot.job = $.Schedule(delay, function previewSettle() { if (fires(settleSlot, token, true)) paint(); });
+    settleSlot.job = $.Schedule(delay, function previewSettle() { if (fires(settleSlot, token, true)) { reframing = false; paint(); } });
   }
   function schedule(delay, fn) {
     var token = playSlot.generation;
@@ -486,10 +527,13 @@
   function kindFor(name) { return name === "Units" ? unitKind : "hero"; }
   function change(update) {
     if (!available || retired) return;
+    // A repaint still owed (the menu reselects the page in the same frame as an edit) must survive the cancel.
+    var owed = !!settleSlot.job;
     cancel();
     update();
     writeChrome();
     paint();
+    if (owed && isOpen && !settleSlot.job) settle(SETTLE_SECONDS);
   }
   function bind(panel, eventName, handler) { panel.SetPanelEvent(eventName, handler); }
 

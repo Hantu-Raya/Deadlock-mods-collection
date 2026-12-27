@@ -13,7 +13,7 @@ Needs lz4 and zstandard (the self-check also numpy and Pillow), an installed gam
 detailed_postgame/scripts/shader/vcs_tool.py; export also needs the tools canvas_vulkan.py names.
 
     files = build()                  the DX11 half of what ships: {path in the VPK: bytes}
-    marker(regions, code)            the block colours of a marker: what the script draws
+    marker(regions, code, body=...)  the block colours of a marker: what the script draws
 
 Marker (settings/window.json; canvas css px): blocks of size x size css in one line, left edge and centre line
 marker.left / marker.line, four levels a channel (0, 85, 170, 255), 6 bits a block, red low. Blocks 0..2: white and
@@ -23,7 +23,7 @@ blocks; then marker.region blocks a region: X + origin | (Y + origin) << 11 | st
 scaleSteps, the region is w * s * (1 + stretch / stretchSteps) css wide; hiddenCode draws nothing. The first region
 is on top. Without a valid marker the picture is stock.
 """
-import collections, ctypes as C, hashlib, json, os, struct, sys
+import collections, ctypes as C, hashlib, json, os, re, struct, sys
 import lz4.block as LZ
 import zstandard as Z
 
@@ -53,10 +53,16 @@ MARK, REGIONS = WINDOW["marker"], WINDOW["regions"]
 MARK_X0, MARK_Y, MARK_SIZE = float(MARK["left"]), float(MARK["line"]), float(MARK["size"])
 SCALE_STEPS, HIDDEN_CODE, VERSION = float(WINDOW["scaleSteps"]), int(WINDOW["hiddenCode"]), int(WINDOW["version"])
 ORIGIN, STRETCH_STEPS = int(REGIONS["origin"]), int(REGIONS["stretchSteps"])
+HEIGHT_STEP, HEIGHT_BIAS = int(WINDOW["body"]["heightStep"]), int(WINDOW["body"]["heightBias"])
+C_MIN = float(WINDOW["body"]["cMin"])              # least cosine of the camera's pitch a stretched column follows
+HEAD_RADIUS = float(WINDOW["body"]["headRadius"])   # world units the head reaches towards a camera that looks down
+MODES = WINDOW["modes"]                              # name -> the value of a region's mode block
 # What the block layout fixes: 3 bits of region count and eight interpolator slots, 11 bits a place, 4 a stretch, the
-# head's version and check blocks, the 54 bits of a region.
-assert REGIONS["most"] == 8 and ORIGIN == 1024 and STRETCH_STEPS == 16 and MARK["head"] == 7 and MARK["region"] == 9
-assert 0 <= VERSION < 8 and 0 <= HIDDEN_CODE < 64
+# head's version, check and body blocks, the 54 bits and the mode block of a region, and every block on the canvas.
+assert REGIONS["most"] == 8 and ORIGIN == 1024 and STRETCH_STEPS == 16 and MARK["head"] == 10 and MARK["region"] == 10
+assert MARK_X0 + MARK_SIZE * (MARK["head"] + MARK["region"] * REGIONS["most"]) <= CANVAS[0]
+assert 0 <= VERSION < 8 and 0 <= HIDDEN_CODE < 64 and 0 < C_MIN <= 1
+assert sorted(MODES.values()) == list(range(len(MODES))) and len(MODES) == 6 and MODES["plain"] == 0
 MAX_TEXELS = 2.0        # the sharp filter runs while a screen pixel spans at most this many canvas texels per axis
 NAME = "hpv3_canvas"
 VENDOR = os.path.join(PROJECT, "vendor", "canvas-shader")
@@ -65,23 +71,30 @@ STOCK_VPK = {FEATURES: "citadel/shaders_pc_dir.vpk", STAGES["vs"]: "citadel/shad
              STAGES["ps"]: "citadel/shaders_pc_dir.vpk", MATERIAL: "citadel/pak01_dir.vpk"}
 
 
-def marker(regions, code=0, version=VERSION):
-    """[(r, g, b) levels 0..3] of every block of a marker, left to right. regions = 1..8 of (X, Y, x, y, w, h, stretch):
-    place on the screen, source in the canvas (even css), stretch code."""
-    assert 1 <= len(regions) <= 8 and 0 <= code < 64 and 0 <= version < 8
-    body = []
-    for X, Y, x, y, w, h, stretch in regions:
+def marker(regions, code=0, version=VERSION, body=(0, 0, 0)):
+    """[(r, g, b) levels 0..3] of every block of a marker, left to right. regions = 1..8 of (X, Y, x, y, w, h, stretch
+    [, mode]): place on the screen, source in the canvas (even css), stretch code, a value of MODES (none: plain).
+    body = (HT, W, D) as canvas_window.hlsl names them; HT in units, a multiple of HEIGHT_STEP."""
+    assert 1 <= len(regions) <= REGIONS["most"] and 0 <= code < 64 and 0 <= version < 8
+    HT, W, D = body
+    fixed = [(HT + HEIGHT_BIAS) // HEIGHT_STEP, W, D]
+    assert not HT % HEIGHT_STEP and all(0 <= v < 64 for v in fixed), body
+    blocks = []
+    for X, Y, x, y, w, h, stretch, *rest in regions:
+        mode, = rest or [MODES["plain"]]
         assert -ORIGIN <= X < ORIGIN and -ORIGIN <= Y < ORIGIN and 0 <= stretch < STRETCH_STEPS, (X, Y, stretch)
         assert all(0 <= v < 256 and not v % REGIONS["grid"] for v in (x, y, w, h)), (x, y, w, h)
+        assert mode in MODES.values(), mode
         bits = (X + ORIGIN) | (Y + ORIGIN) << 11 | stretch << 22
         bits |= (x // 2 | y // 2 << 7 | w // 2 << 14 | h // 2 << 21) << 26
-        body += [bits >> 6 * k & 63 for k in range(MARK["region"])]
+        blocks += [bits >> 6 * k & 63 for k in range(MARK["region"] - 1)] + [mode]
     head = (len(regions) - 1) | code << 3 | version << 9
-    symbols, check = [head & 63, head >> 6] + body, 0
-    for v in symbols:
+    checked, check = [head & 63, head >> 6] + fixed + blocks, 0
+    for v in checked:                                  # the check's order: blocks 3, 4, then 7 onwards
         check = (check * 5 + v + 1) & 4095
     level = lambda v: (v & 3, v >> 2 & 3, v >> 4 & 3)
-    return [(3, 3, 3), (2, 2, 2), (1, 1, 1)] + [level(v) for v in symbols[:2] + [check & 63, check >> 6] + body]
+    symbols = checked[:2] + [check & 63, check >> 6] + checked[2:]
+    return [(3, 3, 3), (2, 2, 2), (1, 1, 1)] + [level(v) for v in symbols]
 
 
 # ---- game files ----------------------------------------------------------------------------------------------------
@@ -473,7 +486,8 @@ def bind_canvas(sh, combo_id, like, reg=VERTEX_TEX):
 
 # ---- DXBC shader tokens ------------------------------------------------------------------------------------------------
 _C = {"x": 0, "y": 1, "z": 2, "w": 3}
-DCL_RESOURCE, DCL_INPUT, DCL_INPUT_PS, DCL_OUTPUT, DCL_TEMPS = 88, 95, 98, 101, 104
+DCL_RESOURCE, DCL_INPUT, DCL_INPUT_PS, DCL_OUTPUT, DCL_TEMPS, DCL_STRUCTURED = 88, 95, 98, 101, 104, 162
+DP4, ENDIF, ENDLOOP, ENDSWITCH, IF, LOOP, SWITCH, LD_STRUCTURED = 17, 21, 22, 23, 31, 48, 76, 167
 MOV, MOVC, RET, RETC, SAMPLE = 54, 55, 62, 63, 69
 NZ = 0x40000
 
@@ -630,7 +644,9 @@ def defines(part):
             "MARK_SIZE": num(MARK_SIZE), "HEAD": str(MARK["head"]), "REGION": str(MARK["region"]), "VERSION": str(VERSION),
             "SCALE_STEPS": num(SCALE_STEPS), "HIDDEN_CODE": str(HIDDEN_CODE), "ORIGIN": str(ORIGIN),
             "GRID": num(REGIONS["grid"]), "STRETCH_STEPS": num(STRETCH_STEPS), "MAX_TEXELS": num(MAX_TEXELS),
-            "PART_" + part: "1"}
+            "HEIGHT_STEP": num(HEIGHT_STEP), "HEIGHT_BIAS": num(HEIGHT_BIAS), "C_MIN": num(C_MIN),
+            "HEAD_RADIUS": num(HEAD_RADIUS), "PART_" + part: "1",
+            **{"MODE_" + re.sub("(?=[A-Z])", "_", name).upper(): str(value) for name, value in MODES.items()}}
 
 
 def compile_part(part):
@@ -740,10 +756,62 @@ def _set_temps(w, n):
             w[i + 1] = n
 
 
+def object_rows(w):
+    """(token index after the load, [temp of row x, y, z]): where the stock code loads the quad's object-to-world matrix,
+    three rows of 16 bytes of the 48-byte transform buffer t0, and then transforms the position by them."""
+    assert any(c == DCL_STRUCTURED and w[i + 2:i + 4] == [0, 48] for i, c, _ in walk(w)), "no 48-byte structures at t0"
+
+    def operands(i, count):
+        j, ext = i + 1, w[i] >> 31
+        while ext:
+            ext = w[j] >> 31
+            j += 1
+        out = []
+        for _ in range(count):
+            end = _operand(w, j, [])
+            out.append(w[j:end])
+            j = end
+        return out
+    code = [(i, c, ln) for i, c, ln in walk(w) if not is_dcl(c)]
+    loads = [k for k, (i, c, _) in enumerate(code) if c == LD_STRUCTURED and operands(i, 4)[3][1] == 0
+             and (operands(i, 4)[3][0] >> 12) & 0xFF == 7]
+    first = loads[0]
+    assert loads[:3] == [first, first + 1, first + 2], "the first transform is not loaded in one piece"
+    rows, index = [], operands(code[first][0], 4)[1]
+    for row, k in enumerate(loads[:3]):
+        dest, at, offset, resource = operands(code[k][0], 4)
+        assert dest[0] == 0x001000F2 and at == index and offset == [0x00004001, 16 * row] and resource[0] == 0x00107E46, \
+            ("transform row", row, dest, at, offset, resource)
+        rows.append(dest[1])
+    assert len(set(rows)) == 3, rows
+    before = code[:first]
+    assert sum(c in (IF, LOOP, SWITCH) for _, c, _ in before) == sum(c in (ENDIF, ENDLOOP, ENDSWITCH) for _, c, _ in before), \
+        "the transform is loaded inside a branch"
+    assert not any(kind == 1 and w[at] in (0, 1) for i, _, ln in code[:first + 3] for _, kind, _, at in _operands(w, i, ln)
+                   if at is not None), "position or uv read before the transform"
+    # mov rP.xyz, v0 ... dp4 r?.x, row x, rP (then y, z): the rows are the position's object-to-world matrix
+    after = code[first + 3:]
+    position = {operands(i, 2)[0][1] for i, c, _ in after if c == MOV and operands(i, 2)[0][0] == 0x00100072
+                and operands(i, 2)[1][1:] == [0] and (operands(i, 2)[1][0] >> 12) & 0xFF == 1}
+    for row, temp in enumerate(rows):
+        for i, c, ln in after:
+            found = operands(i, 3) if c == DP4 else None
+            if found and found[1] == [0x00100E46, temp] and found[2][1] in position and found[0][0] == 0x00100002 | (1 << row) << 4:
+                break
+            written = _operands(w, i, ln)[:1]
+            assert not any(kind == 0 and at is not None and w[at] == temp for _, kind, _, at in written), \
+                ("transform row overwritten before the position uses it", row)
+        else:
+            raise AssertionError(("the position is not transformed by row", row))
+    i, _, ln = code[first + 2]
+    return i + ln, rows
+
+
 def patch_vs(blob, part, tex=VERTEX_TEX):
-    """Part VERTEX in front of the stock code, which reads the part's position and uv instead of its own inputs; o0.w =
-    the flag, o10..o15 = the regions. The D_CS_VERTEX_ANIMATION blobs never read the vertex position (a compute shader
-    supplies it), which a world-panel quad cannot use: they only write flag 0 and zeros."""
+    """Part VERTEX inside the stock code, right after it has loaded the quad's object-to-world matrix: the stock code
+    reads the part's position and uv instead of its own inputs; o0.w = the flag, o10..o15 = the regions. The
+    D_CS_VERTEX_ANIMATION blobs never read the vertex position (a compute shader supplies it), which a world-panel quad
+    cannot use: they only write flag 0 and zeros."""
     def tokens(w):
         base = _temps(w)
         reads = reroute_inputs(list(w), {0: 0})[0]
@@ -759,13 +827,16 @@ def patch_vs(blob, part, tex=VERTEX_TEX):
             for k in range(len(KINDS)):
                 zeros += op(MOV, odst(REGISTER + k, "xyzw"), imm(0, 0, 0, 0))
             return w[:first] + zeros + w[first:]
-        place, spot = base, base + 1
-        code, n = splice(part, base + 2, {0: (1, 0), 1: (1, 1)},
+        place, spot, up = base, base + 1, base + 2
+        load_end, rows = object_rows(w)
+        code, n = splice(part, base + 3, {0: (1, 0), 1: (1, 1), 2: (0, up)},
                          {0: (0, place), 1: (0, spot), **{2 + k: (2, REGISTER + k) for k in range(len(KINDS))}}, tex)
+        # the quad's up axis in the world: the y column of the rows
+        code = [t for axis, row in zip("xyz", rows) for t in op(MOV, dst(up, axis), one(row, "y"))] + code
         hits = reroute_inputs(w, {0: place, 1: spot})
         assert hits[0] and hits[1]
-        w = w[:first] + code + op(MOV, odst(0, "w"), src(place, "wwww")) + w[first:]
-        _set_temps(w, base + 2 + n)
+        w = w[:load_end] + code + op(MOV, odst(0, "w"), src(place, "wwww")) + w[load_end:]
+        _set_temps(w, base + 3 + n)
         # the canvas: dcl_resource_texture2d (float) t<tex>, after the other resources
         at = max(i + ln for i, c, ln in walk(w) if c in (DCL_RESOURCE, 161, 162))
         return w[:at] + [0x04001858, 0x00107000, tex, 0x00005555] + w[at:]

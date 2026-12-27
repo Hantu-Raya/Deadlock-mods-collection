@@ -28,7 +28,7 @@ function booted(options = {}) {
     jobs: () => h.scheduler.jobs.filter(job => job.fn && ['previewStep', 'previewSettle'].includes(job.fn.name)),
     playJobs: () => h.scheduler.jobs.filter(job => job.fn && job.fn.name === 'previewStep'),
   };
-  if (options.previewLayout) modelPreviewLayout(m, options.baseUiScale || 1);
+  if (options.previewLayout) modelPreviewLayout(m, options.baseUiScale || 1, options.previewLayout === 'engine');
   return m;
 }
 

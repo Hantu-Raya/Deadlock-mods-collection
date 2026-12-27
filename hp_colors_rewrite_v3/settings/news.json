@@ -1,4 +1,7 @@
 [
+  { "id": "vertical-hp-bar", "release": "3.8.0", "date": "2026-12-27", "badge": "New", "title": "Vertical HP bar",
+    "description": "Set HP type to Vertical for a tall bar beside the hero, on the left or right, with its own sliders. Window edition only.",
+    "targets": [{ "key": "hpType" }] },
   { "id": "unit-types", "release": "3.8.0", "date": "2026-12-26", "badge": "New", "title": "Colors per camp and building",
     "description": "Small, medium and large camps, guardians, walkers, base guardians and shrines can each have their own colors and line opacity.",
     "targets": [{ "key": "smallCampOwn" }, { "key": "mediumCampOwn" }, { "key": "largeCampOwn" }, { "key": "neutralColorMode" },

@@ -133,16 +133,19 @@ def parts(lib):
     return out, spirv
 
 
-def pipeline(gpu, compiled, canvas, box, size):
-    """One compiler's parts from the canvas to the picture: the vertex part for the four corners of the canvas quad, the
-    pixel part over the rectangle they span. Returns (the corners' 8 outputs, colour, spot)."""
+def pipeline(gpu, compiled, canvas, box, size, sd=1.0, pitch=0.0, yaw=0.0, scale=1.0):
+    """One compiler's parts from the canvas to the picture: the vertex part for the four corners of the canvas quad (shrunk
+    by sd, as the game draws it; pitch, yaw, scale: its transform, canvas_checks.facing), the pixel part over the rectangle
+    they span, box in the canvas' css. Returns (the corners' 8 outputs, colour, spot)."""
+    import canvas_checks as K
+    up = [scale * v for v in K.facing(pitch, yaw)[1]]
     vertex, pixel = compiled
     vs, _ = feeder(vertex, 1)
     W, H = canvas.shape[1], canvas.shape[0]
     corners = []
     for cx, cy in ((-1, 1), (1, 1), (-1, -1), (1, -1)):
         u, v = 1 / W if cx < 0 else 1 - 1 / W, 1 / H if cy > 0 else 1 - 1 / H
-        constants = struct.pack("<4f4f", cx * 100.0, cy * 105.0, 0, 0, u, v, 0, 0)
+        constants = struct.pack("<4f4f4f", cx * 100.0 * sd, cy * 105.0 * sd, 0, 0, u, v, 0, 0, *up, 0)
         got = run(gpu, vs, vertex, constants, canvas, (1, 1), [2] * 6 + [3] * 2)
         corners.append([g[0, 0] for g in got])
     vs, registers = feeder(pixel, 4)
@@ -158,19 +161,28 @@ def pipeline(gpu, compiled, canvas, box, size):
 
 
 def cases(seed):
-    """(description, canvas, box, size): random markers as canvas_checks draws them, broken ones, hidden ones and none."""
+    """(description, canvas, box, size, view): random markers as canvas_checks draws them, with any mode, body, shrink and
+    pitch, broken ones, hidden ones and none."""
     import canvas_checks as K
     rng = np.random.default_rng(seed)
     regions, code, box, size = K.random_case(seed)
+    sd, body = float(rng.choice([1.0, 0.59, 0.4, rng.uniform(0.2, 1)])), K.any_body(seed)
+    seen = dict(sd=sd, pitch=float(rng.uniform(-89, 89)), yaw=float(rng.uniform(0, 360)))
+    regions = [r + (int(rng.integers(len(S.MODES))),) for r in regions]
+    moved, _ = K.view([K.placed(r, sd, body, code, seen["pitch"]) for r in regions])
+    box = (moved[0] + 0.3, moved[1] + 0.3, moved[2], moved[3])
+    size = (min(int(moved[2]), 600), min(int(moved[3]), 600))
     kind = str(rng.choice(["marker"] * 6 + ["broken", "broken", "hidden", "none"]))
     canvas = K.picture(seed, int(rng.choice([400, 400, 200, 600])))
     if kind != "none":
-        blocks = S.marker(regions, S.HIDDEN_CODE if kind == "hidden" else code)
+        blocks = S.marker(regions, S.HIDDEN_CODE if kind == "hidden" else code, body=body)
         if kind == "broken":
             k = int(rng.integers(3, len(blocks)))
             blocks[k] = tuple((v + 1) % 4 for v in blocks[k])
         canvas = K.stamp(canvas, blocks, float(rng.choice([1.0, 1.0, 0.4, 0.05])))
-    return "seed %d %s, %d regions, code %d, box %s %s" % (seed, kind, len(regions), code, np.round(box), size), canvas, box, size
+    text = "seed %d %s, %d regions, code %d, sd %.2f, pitch %.0f, body %s, box %s %s" % (seed, kind, len(regions), code, sd,
+                                                                                seen["pitch"], body, np.round(box), size)
+    return text, canvas, box, size, seen
 
 
 def check_twins(gpu, check, count=80, first=1):
@@ -184,9 +196,9 @@ def check_twins(gpu, check, count=80, first=1):
         return
     bad, drawn, moved, worst = [], 0, 0, 0.0
     for seed in range(first, first + count):
-        text, canvas, box, size = cases(seed)
-        a_corners, a_colour, a_spot = pipeline(gpu, compiled["fxc"], canvas, box, size)
-        b_corners, b_colour, b_spot = pipeline(gpu, compiled["dxc"], canvas, box, size)
+        text, canvas, box, size, seen = cases(seed)
+        a_corners, a_colour, a_spot = pipeline(gpu, compiled["fxc"], canvas, box, size, **seen)
+        b_corners, b_colour, b_spot = pipeline(gpu, compiled["dxc"], canvas, box, size, **seen)
         vertex = True
         for a, b in zip(a_corners, b_corners):
             vertex &= all(np.allclose(x, y, rtol=1e-5, atol=1e-4) for x, y in zip(a[:6], b[:6]))
@@ -201,6 +213,39 @@ def check_twins(gpu, check, count=80, first=1):
     check(not bad and drawn > 100000 and moved > count // 2,
           "%d canvases drawn with both (%d with a valid marker): vertex outputs equal, %d pixels drawn, at most %.4f %% of "
           "one case's pixels differ %s" % (count, moved, drawn, 100 * worst, bad[:3]))
+    import canvas_checks as K
+    K.mode_checks(lambda canvas, sd, box, size, **seen: pipeline(gpu, compiled["dxc"], canvas, box, size, sd, **seen)[1],
+                  "Vulkan (the DXC parts through SPIRV-Cross, on WARP)", check)
+    v5_twins(gpu, lib, compiled["dxc"], check)
+
+
+def v5_twins(gpu, lib, new, check):
+    """The plain mode of the DXC parts against the version 5 ones, byte for byte (canvas_checks.V5)."""
+    import canvas_checks as K
+    source = os.path.join(K.V5, "canvas_window.hlsl")
+    if not os.path.isfile(source):
+        print("  skipped: no version 5 source at %s" % source)
+        return
+    mine, defines = S.HLSL, S.defines                # the version 5 vertex part takes no third input: it is fed, unread
+    S.HLSL, S.defines = source, lambda part: {**defines(part), "HEAD": "7", "REGION": "9", "VERSION": "5"}
+    try:
+        old = parts(lib)[0]["dxc"]
+    finally:
+        S.HLSL, S.defines = mine, defines
+    differ, drawn = [], 0
+    for seed in range(40):
+        regions, code, box, size = K.random_case(seed)
+        picture = K.picture(seed)
+        for sd in (1.0, 0.59, 0.4):
+            a = pipeline(gpu, new, K.stamp(picture, S.marker(regions, code, body=K.any_body(seed))), box, size, sd)
+            b = pipeline(gpu, old, K.stamp(picture, K.marker5(regions, code)), box, size, sd)
+            drawn += int((a[1][..., 3] > 0).sum())
+            # the clip position, uv and q0..r1 of the four corners, then the picture
+            same = all(np.array_equal(x, y) for p, q in zip(a[0], b[0]) for x, y in zip(p, q))
+            if not (same and K.same(a[1], b[1])):
+                differ.append((seed, sd))
+    check(not differ and drawn > 100000, "plain mode: 120 pictures and their vertex outputs byte equal to the version 5 "
+          "DXC parts, %d pixels drawn %s" % (drawn, differ[:5]))
 
 
 def main(argv):

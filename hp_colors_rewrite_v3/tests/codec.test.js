@@ -50,8 +50,14 @@ const SLOTS = [
     .map((name, i) => [218 + i, 'statusScale' + name, 100])],
   [24, [226, 'enemyHpPositionX', 0], [227, 'allyHpPositionX', 0], [228, 'enemyHpPositionY', 0], [229, 'allyHpPositionY', 0]],
   [25, [234, 'neutralColorMode', 'single'], [237, 'smallCampOwn', false], [241, 'smallCampLineOpacity', 100], [252, 'enemyGuardianOwn', false], [291, 'allyShrineLineOpacity', 100]],
+  [26, [292, 'enemyHpType', 'horizontal'], [293, 'allyHpType', 'horizontal'], [294, 'enemyBarSide', 'left'], [295, 'allyBarSide', 'left'],
+    [296, 'enemyVerticalLength', 90], [297, 'allyVerticalLength', 90], [298, 'enemyVerticalThickness', 14.4], [299, 'allyVerticalThickness', 14.4],
+    [300, 'enemyVerticalGap', 6], [301, 'allyVerticalGap', 6], [302, 'enemyVerticalOffsetY', 0], [303, 'allyVerticalOffsetY', 0],
+    [304, 'enemyVerticalStatusSize', 65], [305, 'allyVerticalStatusSize', 65], [306, 'enemyVerticalNameSize', 14], [307, 'allyVerticalNameSize', 14],
+    [308, 'enemyVerticalNameOffsetY', 0], [309, 'allyVerticalNameOffsetY', 0], [310, 'enemyVerticalHpTextSize', 14.5], [311, 'allyVerticalHpTextSize', 14.5],
+    [312, 'enemyVerticalHpTextOffsetX', 0], [313, 'allyVerticalHpTextOffsetX', 0], [314, 'enemyVerticalHpTextOffsetY', 0], [315, 'allyVerticalHpTextOffsetY', 0]],
 ];
-test('record v13 to v25: each pinned slot keeps its id, key and default', () => {
+test('record v13 to v26: each pinned slot keeps its id, key and default', () => {
   const { codec, contract } = boot();
   for (const [version, ...slots] of SLOTS) {
     assert.ok(contract.recordVersion >= version);
@@ -239,4 +245,28 @@ test('the copy used everywhere equals a JSON round trip', () => {
   assert.deepEqual(plain(copy), JSON.parse(JSON.stringify(value)));
   assert.deepEqual(Object.keys(copy).sort(), Object.keys(JSON.parse(JSON.stringify(value))).sort());
   assert.deepEqual(Object.keys(copy.f), ['h']);
+});
+
+test('record v26: beta 6 saves, presets and codes stay horizontal; a beta 7 code reads back per side', () => {
+  const { codec, sharing, settings, contract } = boot();
+  const d = [3, '#123456', 27, 30];
+  const old = plain(settings);
+  old.side.enemy.barColorLow = '#123456'; old.side.enemy.barHeight = 30;
+  const single = sharing.importSettingsCode(frame(codec, { v: 25, k: 'settings', d }));
+  assert.deepEqual([single.ok, single.newer, plain(single.settings)], [true, false, old]);
+  const save = codec.classifyRecord(frame(codec, { v: 25, k: 'bundle', d, p: [{ id: 'one', name: 'One', d }] }, 'HPV2S1'));
+  assert.equal(save.kind, 'valid');
+  assert.deepEqual([plain(save.bundle.settings), plain(save.bundle.presets[0].settings)], [old, old]);
+  const shared = sharing.importBundleCode(frame(codec, { v: 25, k: 'bundle', d: [], p: [{ id: 'one', name: 'One', d }] }));
+  assert.ok(shared.ok, shared.message);
+  assert.deepEqual(plain(shared.bundle.presets[0].settings), old);
+  assert.deepEqual([old.side.enemy.hpType, old.side.ally.hpType], ['horizontal', 'horizontal']);
+
+  settings.side.enemy.hpType = 'vertical'; settings.side.enemy.barSide = 'right'; settings.side.enemy.verticalGap = -60;
+  const cell = contract.slots.find(slot => slot.key === 'enemyHpType').slot;
+  const rules = { [cell]: { slot: 1, minTier: 2, value: 'horizontal' } };
+  const code = sharing.exportSettingsCode(settings, rules);
+  assert.deepEqual(raw(code.code).d, [292, 'vertical', 294, 'right', 300, -60]);
+  const read = sharing.importSettingsCode(code.code);
+  assert.deepEqual([read.ok, read.newer, plain(read.settings), plain(read.rules)], [true, false, plain(settings), rules]);
 });

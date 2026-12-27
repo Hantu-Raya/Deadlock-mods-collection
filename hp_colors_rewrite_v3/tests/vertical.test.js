@@ -1,0 +1,417 @@
+// HP type Vertical: the places the pure layout gives, the window's regions and marker, and a world bar that takes them
+// and gives them back.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { fixture, engineLines } = require('./renderer-fixture');
+const { latestPublishedConfig } = require('./boot-layout');
+const { enableCanvasWindow } = require('../tools/stage-scripts');
+
+const RENDERER = 'panorama/scripts/hp_colors_v3_renderer.js';
+const VERTICAL = { hpType: 'vertical', barSide: 'left', verticalLength: 90, verticalThickness: 14.4, verticalGap: 6, verticalOffsetY: 0,
+  verticalStatusSize: 65, verticalNameSize: 14, verticalNameOffsetY: 0, verticalHpTextSize: 14.5, verticalHpTextOffsetX: 0, verticalHpTextOffsetY: 0 };
+// name: [HT, W, visible height where it is not 130 - HT]; "" is a unit without a hero class.
+const BODIES = { '': [-8, 22, 103], hero_inferno: [36, 25], hero_atlas: [20, 30], hero_krill: [44, 58], hero_ratking: [-8, 47, 136],
+  hero_familiar: [68, 19], hero_newcomer: [40, 22] };
+const SLIDERS = {
+  defaults: {},
+  least: { verticalLength: 40, verticalThickness: 6, verticalGap: -60, verticalOffsetY: -210, verticalStatusSize: 30, verticalNameSize: 8,
+    verticalNameOffsetY: -210, verticalHpTextSize: 7, verticalHpTextOffsetX: -200, verticalHpTextOffsetY: -210 },
+  most: { verticalLength: 130, verticalThickness: 40, verticalGap: 120, verticalOffsetY: 210, verticalStatusSize: 250, verticalNameSize: 40,
+    verticalNameOffsetY: 210, verticalHpTextSize: 32, verticalHpTextOffsetX: 200, verticalHpTextOffsetY: 210 },
+};
+const near = (actual, expected, note) => assert.ok(Math.abs(actual - expected) < 0.01, `${note}: ${actual} is not ${expected}`);
+const clone = value => JSON.parse(JSON.stringify(value));
+
+// The window edition with Vertical forced on both sides: `$.vertical` in a world replaces what is forced, null forces
+// nothing. The keys reach the renderer as settings do, with each accepted config.
+function source(relative, text) {
+  if (!relative.endsWith('hp_colors_v3_renderer.js')) return text;
+  const from = 'settings = next.settings;';
+  const window = enableCanvasWindow(fs.readFileSync(path.join(__dirname, '..', RENDERER), 'utf8'));
+  assert.equal(window.split(from).length, 2, 'one place takes the settings');
+  return window.replace(from, `settings = (function (accepted, forced) {
+    if (forced === null) return accepted;
+    forced = forced || ${JSON.stringify(VERTICAL)};
+    return Object.assign({}, accepted, { side: { enemy: Object.assign({}, accepted.side.enemy, forced), ally: Object.assign({}, accepted.side.ally, forced) } });
+  })(next.settings, $.vertical);`);
+}
+const world = (classes = ['player', 'enemy', 'hero_inferno']) => {
+  const fx = fixture({ classes, transformScript: source });
+  fx.advance(1700); fx.advance(1700);
+  return fx;
+};
+const base = world();
+const PUBLISHED = latestPublishedConfig(base.net.menu.harness).settings;
+const api = base.api;
+function config(side = {}, shared = {}) {
+  const made = clone(PUBLISHED);
+  Object.assign(made.shared, shared);
+  for (const name of ['enemy', 'ally']) Object.assign(made.side[name], VERTICAL, side);
+  return made;
+}
+
+test('the bar, the header and the status column stand where the body says, on both sides', () => {
+  for (const [hero, [ht, w, height = 130 - ht]] of Object.entries(BODIES)) for (const barSide of ['left', 'right']) for (const [name, sliders] of Object.entries(SLIDERS)) {
+    const settings = config({ barSide, ...sliders }), side = settings.side.enemy, note = [hero, barSide, name].join(' ');
+    const layout = api.verticalLayout(settings, 'enemy', hero, 1), away = barSide === 'right' ? 1 : -1, head = 105 + ht;
+    assert.deepEqual([layout.body.ht, layout.body.w], [ht, w], note);
+    const tall = height * side.verticalLength / 100;
+    near(layout.bar.y1 - layout.bar.y0, tall, note + ' drawn length');
+    // The frame's edge on the hero's side is W + gap + push from the middle; the top is 8 above the head.
+    near(away * (layout.bar.x - 100), w + side.verticalGap + layout.push + side.verticalThickness / 2, note + ' x');
+    near(layout.bar.top, Math.max(-760, Math.min(800 - tall, head - 8 + side.verticalOffsetY)), note + ' top');
+    near(layout.stamina.top, head - 8, note + ' stamina');
+    assert.ok(layout.row.y - side.verticalHpTextOffsetY < layout.stamina.top, note + ' the number is above the stamina bar');
+    if (!side.verticalNameOffsetY) assert.ok(layout.name.top + layout.name.height <= layout.stamina.top, note + ' the name is above it');
+    near(layout.ult.y, layout.row.y, note + ' the ultimate is on the badge line');
+    const outside = away > 0 ? layout.effects.x - layout.bar.x : layout.bar.x - (layout.effects.x + layout.effects.width);
+    assert.ok(outside > 0 || Math.abs(layout.effects.x) >= 180, note + ' icons outside the bar');
+    near(layout.effects.y, layout.bar.top, note + ' icons start at the bar top');
+  }
+});
+
+test('a shrunk panel moves the header and the column down with the head and the column out with the body', () => {
+  const settings = config();
+  for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const sd of [0.5, 0.2]) {
+    settings.side.enemy.barSide = barSide;
+    const full = api.verticalLayout(settings, 'enemy', hero, 1), small = api.verticalLayout(settings, 'enemy', hero, sd);
+    const g = 1 / sd - 1, [ht, w] = BODIES[hero], note = `${hero} ${barSide} ${sd}`;
+    const out = (barSide === 'right' ? 1 : -1) * Math.max(0, w * g - full.push);
+    near(small.name.top - full.name.top, ht * g, note); near(small.row.y - full.row.y, ht * g, note); near(small.stamina.top - full.stamina.top, ht * g, note);
+    near(small.bar.top - full.bar.top, ht * g, note); near(small.bar.length, full.bar.length * (1 + g), note);
+    near(small.bar.x - full.bar.x, out, note); near(small.ult.x - full.ult.x, out, note); near(small.effects.x - full.effects.x, out, note);
+    near(small.row.x, full.row.x, note); near(small.effects.height, full.effects.height, note);
+  }
+});
+
+test('nothing overlaps at full size, whatever the body, the side and the style', () => {
+  for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const barStyle of ['none', 'original', 'old']) {
+    const settings = config({ barSide, hpTextFormat: barStyle === 'none' ? 'number' : 'both' }, { barStyle, killBountyEnabled: true });
+    const rows = barStyle === 'old' ? 4 : 0, at = api.verticalLayout(settings, 'enemy', hero, 1, { rows }), charge = at.stamina;
+    const boxes = {
+      bar: [at.bar.x0, at.bar.y0, at.bar.x1, at.bar.y1],
+      ult: [at.ult.x - 8, at.ult.y - 8, at.ult.x + 8, at.ult.y + 8],
+      row: [at.row.x - at.row.width / 2, at.row.y - at.row.height / 2, at.row.x + at.row.width / 2, at.row.y + at.row.height / 2],
+      name: [15, at.name.top, 185, at.name.top + at.name.height],
+      stamina: [100 - charge.cap / 2, charge.top, 100 + charge.cap / 2, charge.top + charge.height],
+      icons: [at.effects.x, at.effects.y, at.effects.x + at.effects.width, at.effects.y + at.effects.height],
+      bounty: [100 + at.bounty.x - 40, at.bounty.top, 100 + at.bounty.x + 40, at.bounty.top + 24],
+      rejuv: [at.rejuv.x - 12, at.rejuv.y - 12, at.rejuv.x + 12, at.rejuv.y + 12],
+    };
+    const names = Object.keys(boxes);
+    for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+      const a = boxes[names[i]], b = boxes[names[j]];
+      assert.ok(!(a[0] < b[2] - 0.01 && b[0] < a[2] - 0.01 && a[1] < b[3] - 0.01 && b[1] < a[3] - 0.01), `${hero} ${barSide} ${barStyle}: ${names[i]} over ${names[j]}`);
+    }
+  }
+});
+
+function decode(colors) {
+  const symbols = colors.map(color => {
+    const [r, g, b] = color.match(/\d+/g).map(Number);
+    return r / 85 | (g / 85) << 2 | (b / 85) << 4;
+  });
+  let check = 0;
+  const read = at => { check = (check * 5 + symbols[at] + 1) & 4095; return symbols[at]; };
+  let head = read(3); head |= read(4) << 6;
+  const out = { version: head >> 9, ht: read(7) * 2 - 32, w: read(8), d: read(9), regions: [] };
+  for (let i = 0; i <= (head & 7); i++) {
+    const s = [];
+    for (let k = 0; k < 10; k++) s.push(read(10 + 10 * i + k));
+    const a = s[0] | s[1] << 6 | s[2] << 12 | s[3] << 18 | (s[4] & 3) << 24;
+    const b = s[4] >> 2 | s[5] << 4 | s[6] << 10 | s[7] << 16 | s[8] << 22;
+    out.regions.push({ X: (a & 2047) - 1024, Y: (a >> 11 & 2047) - 1024, x: (b & 127) * 2, y: (b >> 7 & 127) * 2,
+      w: (b >> 14 & 127) * 2, h: (b >> 21 & 127) * 2, mode: s[9] });
+  }
+  assert.equal(symbols[5] | symbols[6] << 6, check, 'check');
+  assert.equal(colors.length, 10 + 10 * out.regions.length);
+  return out;
+}
+
+test('every vertical window is at most seven regions, each in its part’s mode, inside the canvas, with the body in the marker', () => {
+  for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const [name, sliders] of Object.entries(SLIDERS))
+    for (const barStyle of ['none', 'old']) {
+      const settings = config({ barSide, ...sliders }, { barStyle }), note = [hero, barSide, name, barStyle].join(' ');
+      const drawn = api.windowFor(settings, 'enemy', true, hero);
+      assert.ok(drawn.vertical && drawn.flat.vertical, note + ' is drawn upright');
+      const marker = decode(api.markerColors(drawn.marker));
+      assert.deepEqual([marker.version, marker.ht, marker.w], [6, ...BODIES[hero].slice(0, 2)], note);
+      assert.equal(marker.d, Math.min(63, api.verticalLayout(settings, 'enemy', hero, 1).push), note);
+      assert.ok(marker.regions.length <= 7, note);
+      const column = barSide === 'right' ? 4 : 2;
+      for (const region of marker.regions) {
+        assert.ok([1, column, column + 1].includes(region.mode), `${note} mode ${region.mode}`);
+        assert.ok(region.x + region.w <= 200 && region.y + region.h <= 206, note + ' inside the canvas');
+      }
+      assert.equal(marker.regions.filter(region => region.mode === column + 1).length, 1, note + ' one stretched region: the bar');
+      // Each part's box, moved to its place in the canvas, lies inside one region of its mode: the number with its
+      // outline and the badge are never cut.
+      for (const box of api.verticalBoxes(settings, 'enemy', hero)) {
+        const part = box.parts[0], to = drawn.to[part], s = drawn.s;
+        const moved = [box.x0 + to[0], box.y0 + to[1], box.x1 + to[0], box.y1 + to[1]];
+        assert.ok(marker.regions.some(r => r.mode === box.mode && moved[0] >= r.x * s - 0.01 && moved[1] >= r.y * s - 0.01 &&
+          moved[2] <= (r.x + r.w) * s + 0.01 && moved[3] <= (r.y + r.h) * s + 0.01), `${note} ${part} is cut`);
+      }
+    }
+});
+
+test('a horizontal marker carries an empty body and ignores the hero', () => {
+  const settings = config({ hpType: 'horizontal', barOffsetX: -300 });
+  const drawn = api.windowFor(settings, 'enemy', true, 'hero_inferno'), marker = decode(api.markerColors(drawn.marker));
+  assert.deepEqual([marker.version, marker.ht, marker.w, marker.d, marker.regions[0].mode], [6, 0, 0, 0, 0]);
+  assert.equal(drawn.vertical, undefined);
+  assert.deepEqual(api.windowFor(settings, 'enemy', true), drawn);
+  assert.equal(api.windowFor(config(), 'enemy', false, 'hero_inferno').marker, null, 'the standard edition has no Vertical');
+});
+
+// Where a plan draws the bar's fill, from what it writes and the panels it measured.
+function drawnFill(facts, plan) {
+  const g = facts.geometry, style = plan.styles.primary;
+  const [wx, wy] = style.transform.match(/translate3d\(([-\d.]+)px, ([-\d.]+)px/).slice(1).map(Number);
+  assert.ok(style.transform.endsWith('rotateZ(-90deg)'));
+  const sx = parseFloat(style.uiScaleX) / 100, sy = parseFloat(style.uiScaleY) / 100;
+  // The turn takes (x, y) to (y, -x), and the translation with it.
+  const x = g.status.x + g.info.x + g.stack.x + g.primary.x + g.primary.width / 2 + wy;
+  const y = g.status.y + g.info.y + g.stack.y + g.primary.y + g.primary.height / 2 - wx - g.primary.height / 2 * (1 - sy);
+  return { x, y, sx, sy, middle: x + (g.inner.y + g.inner.height / 2 - g.primary.height / 2) * sy };
+}
+
+test('the ultimate is centred over the drawn bar in every style, thickness and side', () => {
+  const facts = api.facts();
+  assert.equal(facts.hero, 'hero_inferno');
+  for (const barSide of ['left', 'right']) for (const verticalThickness of [6, 14.4, 40]) for (const barStyle of ['none', 'original', 'old']) {
+    const settings = config({ barSide, verticalThickness }, { barStyle }), note = [barSide, verticalThickness, barStyle].join(' ');
+    // 2,500 HP: three OLD box rows.
+    const input = barStyle === 'old' ? { ...facts, old: { total: 2500, spans: { shield: null, armor: null, healing: null, delta: null }, clipped: true } } : facts;
+    const plan = api.plan(input, settings, { flat: true }), fill = drawnFill(facts, plan);
+    const layout = api.verticalLayout(settings, 'enemy', 'hero_inferno', 1);
+    near(fill.x, layout.bar.x, note + ' bar x'); near(fill.y, layout.bar.y, note + ' bar y');
+    near(fill.sx * 79, layout.bar.length, note + ' length'); near(fill.sy * 18, verticalThickness, note + ' thickness');
+    const ult = parseFloat(plan.styles.ult.marginLeft) + 8, away = barSide === 'right' ? 1 : -1;
+    // OLD boxes: 6 px a row from 2.5 px above the frame's lower edge (turned: its right edge), mirrored on the right.
+    near(ult, barStyle === 'old' ? fill.x + away * (3 * 3 - 6.5) * fill.sy : fill.middle, note);
+    assert.equal(!!(plan.old && plan.old.flip), barStyle === 'old' && barSide === 'right', note + ': OLD columns grow away from the hero');
+    assert.equal(plan.classes.root.HPColorsV3VerticalRight, barSide === 'right' ? true : undefined, note);
+  }
+});
+
+test('the drawn bar, not the panel around it, is the share of the body and starts at the top', () => {
+  const facts = api.facts();
+  // Native px along the bar: the fill box runs from 6 to 75 of the panel's 79, the ten OLD boxes to 74.95, plus the outline.
+  for (const barStyle of ['none', 'original', 'old']) for (const barOutlineThickness of [0, 1, 6]) {
+    const settings = config({ barOutlineThickness, barOutlineEnabled: barOutlineThickness > 0 }, { barStyle }), note = [barStyle, barOutlineThickness].join(' ');
+    const input = barStyle === 'old' ? { ...facts, old: { total: 2500, spans: { shield: null, armor: null, healing: null, delta: null }, clipped: true } } : facts;
+    const fill = drawnFill(facts, api.plan(input, settings, { flat: true })), layout = api.verticalLayout(settings, 'enemy', 'hero_inferno', 1);
+    const edge = barOutlineThickness, end = (barStyle === 'old' ? 74.95 : 75) + edge;
+    // Turned, native 0 is at the bottom of the screen.
+    const screenY = native => fill.y - (native - 39.5) * fill.sx;
+    near(screenY(end), layout.bar.top, note + ' top');
+    near(screenY(6 - edge) - screenY(end), 94 * settings.side.enemy.verticalLength / 100, note + ' length');
+  }
+});
+
+test('upright, the kill streak flame keeps its size against the smaller badge', () => {
+  const facts = api.facts();
+  for (const ultimateTimerEnabled of [true, false]) for (const ultSize of [10, 20, 30]) for (const [hpType, badge] of [['horizontal', 20], ['vertical', 16]]) {
+    const { killStreak } = api.plan(facts, config({ hpType }, { ultimateTimerEnabled, ultSize }), { flat: true }).styles;
+    const scale = killStreak ? Number(killStreak.preTransformScale2d) : 1;
+    near(scale, (ultimateTimerEnabled ? ultSize / 20 : 1) * badge / 20, [hpType, ultSize, ultimateTimerEnabled].join(' '));
+  }
+});
+
+test('upright, the percent stands as close to the number as it does in the horizontal window', () => {
+  const facts = api.facts();
+  const sideways = value => parseFloat(String(value).split(' ').at(-1));
+  for (const hpType of ['horizontal', 'vertical']) for (const hpTextOutline of [1, 4]) {
+    const { value, hpPercent } = api.plan(facts, config({ hpType, hpTextFormat: 'both', hpTextOutline }), { flat: true }).styles;
+    const gap = sideways(value.padding) + (parseFloat(value.marginRight) || 0) + parseFloat(hpPercent.marginLeft) + sideways(hpPercent.padding);
+    near(gap, Math.round(0.3 * parseFloat(value.fontSize)), hpType + ' ' + hpTextOutline);
+  }
+});
+
+// Screen y of a point of a part, as the shader draws it at shrink sd: the region moves down by HT g and a stretched one
+// scales by 1 + g from its top edge.
+function onScreen(drawn, marker, box, y, sd) {
+  const part = box.parts[0], to = drawn.to[part], s = drawn.s, g = 1 / sd - 1;
+  const cx = (box.x0 + box.x1) / 2 + to[0], region = marker.regions.find(r => r.mode === box.mode && cx >= r.x * s && cx <= (r.x + r.w) * s &&
+    y + to[1] >= r.y * s - 0.01 && y + to[1] <= (r.y + r.h) * s);
+  assert.ok(region, part + ' has its region');
+  const inside = (y + to[1]) - region.y * s;
+  return region.Y + (region.mode ? marker.ht * g : 0) + inside * (region.mode === 3 || region.mode === 5 ? 1 + g : 1);
+}
+
+test('bar top, stamina top and the ultimate keep their distances at every shrink', () => {
+  for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const barStyle of ['none', 'old'])
+    for (const barOutlineThickness of [2, 10]) {
+      const settings = config({ barSide, barOutlineThickness }, { barStyle }), note = [hero, barSide, barStyle, barOutlineThickness].join(' ');
+      const drawn = api.windowFor(settings, 'enemy', true, hero), marker = decode(api.markerColors(drawn.marker));
+      const layout = api.verticalLayout(settings, 'enemy', hero, 1), boxes = api.verticalBoxes(settings, 'enemy', hero);
+      const box = part => boxes.find(b => b.parts[0] === part);
+      const at = sd => [onScreen(drawn, marker, box('bar'), layout.bar.top, sd), onScreen(drawn, marker, box('stamina'), layout.stamina.top, sd),
+        onScreen(drawn, marker, box('ult'), layout.ult.y + 8, sd)];
+      const [bar, stamina, ult] = at(1);
+      near(bar, stamina, note + ': level at full size');
+      for (const sd of [0.59, 0.4]) {
+        const [barThen, staminaThen, ultThen] = at(sd);
+        assert.ok(Math.abs((barThen - staminaThen) - (bar - stamina)) < 1 && Math.abs((barThen - ultThen) - (bar - ult)) < 1,
+          `${note} sd ${sd}: ${[barThen - staminaThen, barThen - ultThen]} instead of ${[bar - stamina, bar - ult]}`);
+      }
+    }
+});
+
+// Default settings (enemy): how far the column moves out, [left, right] for V1 and V2, then for OLD. The level and number
+// row is 69 wide ("1,385" at 14.5 px with its outline room, and the badge); the stamina bar is never wider.
+const PUSH = { hero_inferno: [[8, 7], [11, 11]], hero_atlas: [[3, 2], [6, 6]], hero_familiar: [[14, 13], [17, 17]],
+  hero_krill: [[0, 0], [0, 0]], '': [[11, 10], [14, 14]] };
+
+test('with default settings the column stays beside the body, moving out only as far as the level and number row needs', () => {
+  for (const [hero, [plain, boxes]] of Object.entries(PUSH)) for (const [barStyle, want] of [['none', plain], ['original', plain], ['old', boxes]]) {
+    const got = ['left', 'right'].map(barSide => api.verticalLayout(config({ barSide }, { barStyle }), 'enemy', hero, 1).push);
+    assert.deepEqual(got, want, `${hero || 'dummy'} ${barStyle}`);
+  }
+  const push = side => api.verticalLayout(config(side), 'enemy', 'hero_inferno', 1).push;
+  assert.ok(push({ hpTextFormat: 'percent' }) <= push({}), '100% is no wider than 1,385');
+  assert.ok(push({ hpTextFormat: 'both' }) > push({}) + 20, '1,385 / 100% is');
+  assert.equal(push({ verticalStatusSize: 250 }), push({}), 'status icons never count');
+  assert.equal(push({ verticalNameSize: 40 }), push({}), 'a name above the ultimate does not count');
+  // The player's own offsets move only what they name.
+  for (const offsets of [{ verticalNameOffsetY: 24 }, { verticalHpTextOffsetX: 40 }, { verticalHpTextOffsetX: -40 }, { verticalHpTextOffsetY: 30 }])
+    assert.equal(push(offsets), push({}), JSON.stringify(offsets));
+});
+
+test('the column never goes further out than the marker can say', () => {
+  const settings = config({ hpTextFormat: 'both', verticalHpTextSize: 40 });
+  const layout = api.verticalLayout(settings, 'enemy', 'hero_inferno', 1);
+  assert.equal(layout.push, 63);
+  assert.equal(decode(api.markerColors(api.windowFor(settings, 'enemy', true, 'hero_inferno').marker)).d, 63);
+});
+
+test('the status column keeps room for the two largest icons and shrinks only when they do not fit', () => {
+  const column = (scales, icons) => api.verticalLayout(config({}, scales), 'enemy', 'hero_inferno', 1, { icons }).effects;
+  const stock = 34.6 * 0.65, big = scale => (30 * scale + 4.6) * 0.65;
+  near(column({}, 0).width, 3 * stock, 'stock icons: three columns');
+  near(column({ statusScaleFixation: 250 }, 0).width, big(2.5) + 2 * stock, 'one large and two stock');
+  near(column({ statusScaleFixation: 250, statusScaleMalice: 200 }, 0).width, big(2.5) + big(2) + stock, 'two large and one stock');
+  for (const scales of [{}, { statusScaleFixation: 250 }, { statusScaleFixation: 250, statusScaleMalice: 250 }]) {
+    assert.equal(column(scales, 6).scale, 0.65, 'six fit ' + JSON.stringify(scales));
+    assert.ok(column(scales, 24).scale < 0.65, 'twenty-four do not ' + JSON.stringify(scales));
+  }
+});
+
+test('in Vertical the critical growth of the turned bar is off', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'panorama', 'styles', 'hp_colors_v3_world.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const held = new Set(['enemy', 'health_critical', 'ShowCriticalState', 'WindowRoot', 'HPColorsV3Layout', 'HPColorsV3Core', 'HPColorsV3Vertical']);
+  let best = -1, scale = null;
+  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const value = /pre-transform-scale2d:\s*([\d.]+)/.exec(body);
+    if (!value) continue;
+    for (const selector of selectors.split(',')) {
+      if (!/#HPColorsV3MotionFrame #UnitHealthbar\s*$/.test(selector)) continue;
+      const classes = selector.match(/\.[\w-]+/g) || [], rank = (selector.match(/#/g) || []).length * 100 + classes.length;
+      if (classes.every(name => held.has(name.slice(1))) && rank >= best) { best = rank; scale = value[1]; }
+    }
+  }
+  assert.equal(scale, '1');
+});
+
+test('the shake turns about the bar’s top: the bar never rises and stays in its region', () => {
+  for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const barStyle of ['none', 'old'])
+    for (const damageShakeStrength of [3, 10]) {
+      const settings = config({ barSide }, { barStyle, damageShakeStrength, damageShakeEnabled: true }), note = [hero, barSide, barStyle, damageShakeStrength].join(' ');
+      const drawn = api.windowFor(settings, 'enemy', true, hero), marker = decode(api.markerColors(drawn.marker)), s = drawn.s;
+      const box = api.verticalBoxes(settings, 'enemy', hero).find(entry => entry.parts[0] === 'bar');
+      const region = marker.regions.find(entry => entry.mode === box.mode), [px, py] = drawn.pivot, to = drawn.to.bar;
+      near(px, box.x1 + to[0], note + ' pivot x'); near(py, box.y0 + to[1], note + ' pivot y');
+      const angle = damageShakeStrength * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
+      for (const x of [box.x0 + to[0] - px, box.x1 + to[0] - px]) for (const y of [box.y0 + to[1] - py, box.y1 + to[1] - py]) {
+        const turnedX = px + x * cos + y * sin, turnedY = py - x * sin + y * cos;
+        assert.ok(turnedY >= py - 1e-6, note + ' rises');
+        assert.ok(turnedX <= (region.x + region.w) * s + 0.01 && turnedX >= region.x * s - 0.01 && turnedY <= (region.y + region.h) * s + 0.01, note + ' cut');
+      }
+    }
+  const settings = config(), drawn = api.windowFor(settings, 'enemy', true, 'hero_inferno'), fx = world();
+  const [x, y] = fx.stage.FindChild('HPColorsV3MotionFrame').style.transformOrigin.split(' ').map(parseFloat);
+  near(x, (drawn.pivot[0] + 800) / 1800 * 100, 'origin x'); near(y, (drawn.pivot[1] + 800) / 1810 * 100, 'origin y');
+});
+
+test('a panel reused for another hero takes the new body on the next tick', () => {
+  const fx = world();
+  const read = () => decode(fx.root.FindChild('HPColorsV3CanvasMarker').Children().filter(block => block.style.visibility !== 'collapse').map(block => block.style.backgroundColor));
+  for (const hero of ['hero_familiar', 'hero_atlas']) {
+    fx.h.root.classes = ['player', 'enemy', hero];
+    fx.advance(200);
+    assert.deepEqual([read().ht, read().w], BODIES[hero].slice(0, 2), hero);
+  }
+});
+
+test('more stamina charges than the number row holds are drawn smaller', () => {
+  const facts = api.facts(), settings = config();
+  const cap = api.verticalLayout(settings, 'enemy', 'hero_inferno', 1).stamina.cap;
+  assert.equal(cap, 69);
+  for (const [count, shrunk] of [[3, false], [6, false], [8, true], [12, true]]) {
+    const plan = api.plan({ ...facts, stamina: Array(count).fill(false) }, settings, { flat: true });
+    const widths = plan.styles.staminaIcons.map(icon => icon.width === undefined ? 8 : parseFloat(icon.width));
+    assert.equal(widths[0] < 8, shrunk, `${count} charges`);
+    assert.ok(count * (widths[0] + 2) <= cap + 0.01, `${count} charges stay within the row`);
+  }
+});
+
+test('a preview shrink moves the flat plan as the shader would', () => {
+  const facts = api.facts(), settings = config();
+  const full = api.plan(facts, settings, { flat: true }), small = api.plan(facts, settings, { flat: true, sd: 0.5 });
+  const a = drawnFill(facts, full), b = drawnFill(facts, small);
+  near(b.sx, 2 * a.sx, 'stretched');
+  near(b.x - a.x, -Math.max(0, 25 - api.verticalLayout(settings, 'enemy', 'hero_inferno', 1).push), 'out with the body');
+});
+
+test('a world bar turns, groups badge and number, columns its icons, and gives everything back', () => {
+  const fx = world(), effects = fx.stage.FindChild('StatusEffects'), level = fx.level, value = fx.value;
+  assert.ok(fx.root.BHasClass('HPColorsV3Vertical') && fx.root.BHasClass('HPColorsV3Window'));
+  assert.ok(fx.primary.style.transform.endsWith('rotateZ(-90deg)'));
+  assert.ok(effects.BHasClass('HPColorsV3FxColumn') && !effects.BHasClass('HPColorsV3FxColumnRight'));
+  assert.equal(effects.style.uiScaleX, '65%');
+  assert.ok(value.GetParent() === fx.row && level.GetParent() === fx.row, 'both in the readout row');
+  assert.ok(fx.row.children.indexOf(level) < fx.row.children.indexOf(value), 'badge before number');
+  assert.equal(value.style.marginLeft, undefined, 'the label keeps its outline room');
+  assert.ok(parseFloat(value.style.padding) >= 5);
+  const marker = fx.root.FindChild('HPColorsV3CanvasMarker');
+  const read = () => decode(marker.Children().filter(block => block.style.visibility !== 'collapse').map(block => block.style.backgroundColor));
+  assert.deepEqual([read().ht, read().w], BODIES.hero_inferno.slice(0, 2));
+  // Another hero takes the overlay: the window follows its body.
+  fx.h.root.classes = ['player', 'enemy', 'hero_familiar'];
+  fx.advance(1700); fx.advance(1700);
+  assert.deepEqual([read().ht, read().w], BODIES.hero_familiar.slice(0, 2));
+  // Back to Horizontal with the same overlay.
+  fx.h.$.vertical = null;
+  fx.edit('barStyle', 'original'); fx.advance(1700); fx.advance(1700);
+  assert.ok(!fx.root.BHasClass('HPColorsV3Vertical'));
+  assert.ok(value.GetParent() === fx.row && level.GetParent() === fx.info);
+  assert.ok(!effects.BHasClass('HPColorsV3FxColumn'));
+  for (const key of ['uiScaleX', 'width', 'height', 'transform']) assert.ok(!effects.style[key], 'icons ' + key);
+  assert.ok(!/rotateZ\(-90deg\)/.test(fx.primary.style.transform || ''));
+  // And released: the stock parents, no inline leftovers.
+  fx.h.$.vertical = undefined;
+  fx.edit('barStyle', 'none'); fx.advance(1700);
+  assert.ok(level.GetParent() === fx.row);
+  fx.edit('enabled', false); fx.advance(1700);
+  assert.ok(value.GetParent() === fx.info && level.GetParent() === fx.info && fx.name.GetParent() === fx.stage);
+  for (const [panel, keys] of [[fx.primary, ['transform', 'uiScaleX', 'uiScaleY']], [effects, ['transform', 'uiScaleX', 'uiScaleY', 'width', 'height']],
+    [fx.ult, ['marginLeft', 'marginTop']], [level, ['border', 'marginLeft']], [value, ['padding', 'transform']]])
+    for (const key of keys) assert.ok(!panel.style[key], `${panel.id || 'panel'} ${key} left as ${panel.style[key]}`);
+  for (const name of ['HPColorsV3Vertical', 'HPColorsV3VerticalRight', 'HPColorsV3Window']) assert.ok(!fx.root.BHasClass(name), name);
+});
+
+test('OLD box rows stack the other way for a bar on the right', () => {
+  for (const [barSide, first] of [['left', 2 / 3], ['right', 0]]) {
+    const fx = fixture({ classes: ['player', 'enemy', 'hero_inferno'], transformScript: source });
+    fx.h.$.vertical = { ...VERTICAL, barSide };
+    engineLines(fx, 2500); fx.advance(1800);
+    fx.edit('barStyle', 'old'); fx.advance(1700); fx.advance(1700);
+    const rows = fx.primary.FindChild('HPColorsV3PipGrid').FindChild('HPColorsV3PipEmpty').children;
+    assert.equal(rows.length, 3);
+    // Row 0 (the first 1,000 HP) is the one beside the hero: the grid's lower edge on the left, its upper on the right.
+    near(parseFloat(rows[0].style.position.split(/\s+/)[1]), first * 100, barSide);
+  }
+});

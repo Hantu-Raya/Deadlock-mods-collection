@@ -12,6 +12,10 @@
 //                 corners, and the steps of a region's own sideways stretch
 //   marker        colour blocks the shader reads: left edge of the first, their centre line, their size, the blocks
 //                 before the first region and those of one region
+//   body          the hero's body in the marker: head distance in steps of heightStep, from -heightBias up; cMin and
+//                 headRadius are the shader's own: the least share of the bar's length left when the camera looks
+//                 steeply down or up, and the world units the head reaches towards such a camera
+//   modes         how the shader moves a region with the body
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -38,7 +42,7 @@ function frameRule(css, owner) {
 }
 
 function windowDifferences(root) {
-  const want = readWindow(root), { canvas: [width, height], frame: { left, top, right, bottom }, regions, marker } = want, found = [];
+  const want = readWindow(root), { canvas: [width, height], frame: { left, top, right, bottom }, regions, marker, body, modes } = want, found = [];
   const expect = (where, actual, expected) => {
     if (JSON.stringify(actual) !== JSON.stringify(expected)) found.push(`${where} is ${JSON.stringify(actual)}, ${FILE} says ${JSON.stringify(expected)}`);
   };
@@ -46,7 +50,9 @@ function windowDifferences(root) {
   for (const [name, value] of Object.entries({ STOCK_CANVAS_WIDTH: width, STOCK_CANVAS_HEIGHT: height, FRAME_PAD_X: -left, FRAME_PAD_Y: -top, USABLE_HEIGHT: want.usableHeight, SCALE_STEPS: want.scaleSteps, HIDDEN_CODE: want.hiddenCode,
     MARKER_LEFT: marker.left, MARKER_LINE: marker.line, MARKER_SIZE: marker.size,
     MARKER_HEAD: marker.head, MARKER_REGION: marker.region, MARKER_VERSION: want.version, REGIONS_MOST: regions.most, REGION_GRID: regions.grid,
-    REGION_ORIGIN: regions.origin, STRETCH_STEPS: regions.stretchSteps })) expect(`${RENDERER} ${name}`, constant(source, name), value);
+    REGION_ORIGIN: regions.origin, STRETCH_STEPS: regions.stretchSteps, HEIGHT_STEP: body.heightStep, HEIGHT_BIAS: body.heightBias,
+    MODE_PLAIN: modes.plain, MODE_HEADER: modes.header, MODE_LEFT: modes.left, MODE_LEFT_TALL: modes.leftTall,
+    MODE_RIGHT: modes.right, MODE_RIGHT_TALL: modes.rightTall })) expect(`${RENDERER} ${name}`, constant(source, name), value);
   // The plan pads both sides alike, so the frame is centred on the canvas.
   expect(`${FILE} frame`, [right - width, bottom - height], [-left, -top]);
   const frame = { width: right - left + 'px', height: bottom - top + 'px', margin: `${top}px 0px 0px ${left}px`,

@@ -1,0 +1,81 @@
+# 55: HP type horizontal or vertical
+
+**What to build:** A setting "HP type". Horizontal is today's look and the default. Vertical puts a tall bar on the left of the hero.
+
+**Request:** the user, 2026-12-27, with a sketch: bar left of the enemy, status effects left of the bar, text at the top middle, sliders with fitting vertical defaults.
+
+**Project:** normal v3 (`hp_colors_rewrite_v3`); every menu or schema change also reaches QOLLOCK and ShowRank.
+
+**Status:** design chosen on a mockup (layout A) and proven in the game with a lab pack, 2026-12-27. Built for 3.8.0-beta.7 and checked in the game on DX11 and Vulkan; the points under "Still open" are not. Packed for testers as 3.8.0-beta.7: window edition `09e5e4e0`, QOLLOCK window edition `76a0c4d1`.
+
+## Decisions
+
+- **Layout (user):** A. The mockup is `.tmp/hp_type_mockup/index.html` in the repository root (local, git-ignored); `source.html` holds the numbers. B (effects on the right) and C (bar above the head) were not chosen.
+- **Sliders (user):** each type keeps its own values. Changing one type never moves the other. Colors and on/off settings stay common (proposal).
+- **Places,** in css px, `head` = top of the hero, x = 100 is the hero's middle:
+
+| Part | Place |
+|---|---|
+| Bar | left of the body with a 6 px gap, 14.4 px thick, 90% of the body's height long, top at `head - 8`, fills from the bottom up |
+| Stamina | centered, top at `head - 8`, so level with the bar's top |
+| Level and HP number | one centered group, level first, above the stamina bar |
+| Ultimate | straight above the bar, on the line of the level badge, same size as it |
+| Name | centered, above the HP number |
+| Status effects | down the left side of the bar from its top, 65% size, 4 px gap; a new column further left when the bar's length is used up |
+| Kill marker | a line across the bar |
+
+- **Tight space:** when the header is wider than the body (far away, short heroes) the whole left column moves out until it clears the level badge and the stamina bar. The ultimate stays above the bar.
+- **Health lines and boxes:** the game's rule turned with the bar (250 HP small, 1000 HP across). OLD: 100-HP boxes, 10 a column, further columns away from the hero.
+- **Slider names in Vertical:** Bar width is Bar length (% of body), Bar height is Bar thickness, Bar horizontal offset is Side gap to the enemy.
+- **Setting:** `hpType` on page Bar, card General, after Bar style; `barSide` (Left default, Right; user, 2026-12-27) and ten own sliders. All enemy and ally apart, slots 292-315, record v26.
+
+## Known limits
+
+- The game draws the panel at `s = 0.2 + 0.8 * min(1, distance / 800 units)` of its size, so a bar at a fixed panel place leaves the body up close. The bar has to follow the body.
+- Only the window edition can do that: its vertex shader sees the panel's drawn size and so can derive `s`. The standard edition stays horizontal only (user, 2026-12-27).
+- Measured on one screenshot (`L2_2_test.png`): the panel's center is about 142 units above the ground for Infernus and 148 for Abrams; Infernus is about 107 units tall.
+
+- Your own hero covers part of a bar left of the enemy up close: at 5 m the gun hides a small piece on Infernus and Rem, and the body hides the lower half on Mo & Krill. Nothing was covered at 8 m (Infernus) and 12 m (all four heroes tried). Any object in front of the bar hides it too, as with today's bar.
+
+## Game proof
+
+Lab pack `.tmp/vs_probe/out/v55_dir.vpk`, md5 `1bdaa841` in the last run, game build 6965, DX11 and Vulkan, RX 9070, 1280 x 720, hero testing. Parts, contract and evidence are in `.tmp/vertical_lab/` (git-ignored).
+
+- [x] The native bar turned by `rotateZ(-90deg)` fills bottom to top. Health, lagging, damage, healing and bullet shield layers, lines and a kill marker all draw. A shield sits on top of the health.
+- [x] The shader keeps the bar beside the body at 5, 12, 18 and 25 m. Marker version 6 carries the hero's body, and a mode for each region. DX11 and Vulkan agree within 1 px.
+- [x] Status effects draw as a column left of the bar; three at once were seen. A second column was not seen.
+- [x] Hero identity: the overlay's parent panel has the class `hero_<name>` (seen for 7 heroes), so a table per hero is possible.
+- [x] The panel's center is about 142 units above the ground, so the head is near `142 - height`; places made this way fitted Infernus, Abrams, Mo & Krill, Rem, Wraith, Bebop and Billy by eye. One common value is wrong for short heroes: Rem's bar started far above her head.
+- [x] The level badge and HP number must share one row panel. Moving them one by one made both vanish on every change.
+- Not seen: stamina pips, OLD and V2, a moving or crouching enemy, a real match, NVIDIA or Intel cards, frame rate.
+
+## Built
+
+- **Problems from the lab copy, fixed:** the ultimate is centered on the drawn bar (within 0.5 px); the HP number has room for its outline; the target dummy, Rat King and short heroes have their own body height (`130 - HT`, dummy 103, Rat King 136); the drawn frame, not the native box, starts level with the stamina bar at every distance.
+- **Camera tilt (user, 2026-12-27):** the panel faces the camera, so from above the whole layout slid down the screen. The shader takes the panel's up axis from the object matrix, projects the head distance with it, shortens the bar to no less than half and lifts the header by a head radius (`cMin`, `headRadius` in `settings/window.json`).
+- **Debate with a second model:** the player's own HP text and name offsets do not move the column; two enlarged status effects are reserved, not six; critical growth is off on a vertical bar; the shake turns about the bar's top; the hero is part of the fast identity check.
+- **Menu:** rows of the other type are grey, per side; the standard edition locks the 12 vertical rows ("Window edition only"). The preview shows Vertical.
+
+## Still open
+
+- [x] Preview right after switching the type: places were stale; fixed, and right in the game after four switches and a reopened menu (DX11).
+- [x] Low-health pulse on a vertical bar below its threshold, left and right, with shake (DX11 and Vulkan).
+- [ ] Six status effects at once, two of them enlarged: hero testing did not give that many; one enlarged effect beside others was seen.
+- [ ] A sliding or crouching enemy. An enemy lifted into the air was seen: the layout follows.
+- [ ] Panels reused between heroes: right body on the first paint in three cases, only one of them a true reuse.
+- [ ] Frame rate, a real match, NVIDIA and Intel cards.
+
+## Data flow and performance
+
+- World bars: every counted scenario stays at its beta 6 cost and limit; an active vertical bar makes 154 tree reads in 10 s (limit 180). Menu `syncAll`: 570 to 610 checks for 24 new controls, limit raised to 638.
+- Longest settings code: 4,430 of 8,192 characters.
+
+## Acceptance
+
+- [x] With Horizontal selected, every plan is the same as before (600 random configurations against beta 6; only the marker's version and body blocks differ).
+- [x] Switching the type and back keeps each type's own values and the ally side (seen in the menu); saving and codes by tests.
+- [x] Behavior covered by focused tests (renderer, preview, codec).
+- [x] Counted per-bar ceilings hold (deltas above).
+- [x] Generators current; QOLLOCK and ShowRank layouts recomposed (`tools/doctor.js`), `tools/test.js --all` green (1,231).
+- [x] Builds: v3 and QOLLOCK window editions, ShowRank.
+- [x] In game, DX11 and Vulkan: the real build at 5 and 12 m (Infernus) and 5 m (Mo & Krill, Rem, Abrams, target dummy), left and right, V1, V2 and OLD, camera level to 85 degrees down and 30 up; a console check for `Parsing error`, `FATAL` and `Uncaught` (`tools/logscan.js` exits 0; installed pak hash recorded).

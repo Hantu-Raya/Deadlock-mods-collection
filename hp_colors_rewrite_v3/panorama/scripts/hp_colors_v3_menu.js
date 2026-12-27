@@ -1036,20 +1036,39 @@
   var requirementRows = {}, requirementKeys = {}, shownActive = {};
   // The rows with a condition and, parallel to them, the ids of the panels each greys.
   var requirementList = [], requirementIds = [];
+  // Only the window edition can stand a bar upright; the renderer this menu loads is its own edition's.
+  var WINDOW_ONLY = "Window edition only", uprightDrawn = null;
+  function drawsVertical() {
+    if (uprightDrawn === null) {
+      var renderer = $.HPColorsV3Renderer;
+      uprightDrawn = !!(renderer && renderer.pictureOf && renderer.pictureOf(null).canvasMoves);
+    }
+    return uprightDrawn;
+  }
   // The words of every unmet condition for one side; a met switch passes on its own row's missing words.
   function conditionMissing(condition, side) {
     if (condition.any) {
       return condition.any.some(function (inner) { return !conditionMissing(inner, side).length; }) ? [] : [condition.text];
     }
+    // The standard edition draws every bar horizontal, whatever a preset says.
+    if (condition.key === "hpType" && !drawsVertical()) return condition.is.indexOf("horizontal") >= 0 ? [] : [WINDOW_ONLY];
     var holder = condition.shared ? config.settings.shared : config.settings.side[side];
-    var value = holder ? holder[condition.key] : undefined;
-    var held = condition.is ? condition.is.indexOf(value) >= 0 : condition.above !== undefined ? value > condition.above : value === true;
-    if (!held) return [condition.text];
     var target = requirementRows[condition.key + "|" + (condition.shared ? "shared" : side)];
+    function holds(value) {
+      return condition.is ? condition.is.indexOf(value) >= 0 : condition.above !== undefined ? value > condition.above : value === true;
+    }
+    var held = holds(holder ? holder[condition.key] : undefined);
+    // HP type picks one of two sets of sliders: an ability rule that switches it must keep both sets editable.
+    if (!held && condition.key === "hpType" && target) {
+      var rule = config.rules[cellFor(target)];
+      held = !!rule && holds(rule.value);
+    }
+    if (!held) return [condition.text];
     return target ? missing(target) : [];
   }
   // A shared row is usable when either side qualifies, so it reports the side missing the least.
   function missing(row) {
+    if (row.key === "hpType" && !drawsVertical()) return [WINDOW_ONLY];
     if (!row.requires || !config) return [];
     var best = null;
     (row.side === "shared" ? SIDES : [row.side]).forEach(function (side) {
@@ -1065,6 +1084,7 @@
   function rowHelp(row) {
     var list = missing(row);
     if (!list.length) return row.help;
+    if (list.indexOf(WINDOW_ONLY) >= 0) return WINDOW_ONLY + ". " + row.help.replace(WINDOW_ONLY + ".", "").trim();
     var text = list.join(" and ");
     return text.charAt(0).toUpperCase() + text.slice(1) + " to change this. " + row.help;
   }
@@ -2567,7 +2587,7 @@
       // One pass over the controls: key|side -> row (unique in the contract).
       contract.controls.forEach(function (row) {
         requirementRows[row.key + "|" + row.side] = row;
-        if (row.requires) {
+        if (row.requires || row.key === "hpType" && !drawsVertical()) {
           requirementList.push(row);
           requirementIds.push(controlType(row).ids(row).filter(Boolean));
         }

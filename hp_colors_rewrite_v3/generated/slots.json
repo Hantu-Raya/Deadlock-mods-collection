@@ -2007,5 +2007,173 @@
     "setting": "shrineLineOpacity",
     "side": "ally",
     "type": "number"
+  },
+  {
+    "slot": 292,
+    "key": "enemyHpType",
+    "setting": "hpType",
+    "side": "enemy",
+    "type": "enum"
+  },
+  {
+    "slot": 293,
+    "key": "allyHpType",
+    "setting": "hpType",
+    "side": "ally",
+    "type": "enum"
+  },
+  {
+    "slot": 294,
+    "key": "enemyBarSide",
+    "setting": "barSide",
+    "side": "enemy",
+    "type": "enum"
+  },
+  {
+    "slot": 295,
+    "key": "allyBarSide",
+    "setting": "barSide",
+    "side": "ally",
+    "type": "enum"
+  },
+  {
+    "slot": 296,
+    "key": "enemyVerticalLength",
+    "setting": "verticalLength",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 297,
+    "key": "allyVerticalLength",
+    "setting": "verticalLength",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 298,
+    "key": "enemyVerticalThickness",
+    "setting": "verticalThickness",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 299,
+    "key": "allyVerticalThickness",
+    "setting": "verticalThickness",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 300,
+    "key": "enemyVerticalGap",
+    "setting": "verticalGap",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 301,
+    "key": "allyVerticalGap",
+    "setting": "verticalGap",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 302,
+    "key": "enemyVerticalOffsetY",
+    "setting": "verticalOffsetY",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 303,
+    "key": "allyVerticalOffsetY",
+    "setting": "verticalOffsetY",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 304,
+    "key": "enemyVerticalStatusSize",
+    "setting": "verticalStatusSize",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 305,
+    "key": "allyVerticalStatusSize",
+    "setting": "verticalStatusSize",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 306,
+    "key": "enemyVerticalNameSize",
+    "setting": "verticalNameSize",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 307,
+    "key": "allyVerticalNameSize",
+    "setting": "verticalNameSize",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 308,
+    "key": "enemyVerticalNameOffsetY",
+    "setting": "verticalNameOffsetY",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 309,
+    "key": "allyVerticalNameOffsetY",
+    "setting": "verticalNameOffsetY",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 310,
+    "key": "enemyVerticalHpTextSize",
+    "setting": "verticalHpTextSize",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 311,
+    "key": "allyVerticalHpTextSize",
+    "setting": "verticalHpTextSize",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 312,
+    "key": "enemyVerticalHpTextOffsetX",
+    "setting": "verticalHpTextOffsetX",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 313,
+    "key": "allyVerticalHpTextOffsetX",
+    "setting": "verticalHpTextOffsetX",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 314,
+    "key": "enemyVerticalHpTextOffsetY",
+    "setting": "verticalHpTextOffsetY",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 315,
+    "key": "allyVerticalHpTextOffsetY",
+    "setting": "verticalHpTextOffsetY",
+    "side": "ally",
+    "type": "number"
   }
 ]
