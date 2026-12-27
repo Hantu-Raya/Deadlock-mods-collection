@@ -9,7 +9,7 @@ const { cutRegions } = require('../../scripts/showrank-barebones-editions');
 
 const OXLINT = 'oxlint@1.79.0';
 // Functions older than the limit of 15. Lower or delete a number when its function gets simpler.
-const knownComplexity = { 'profile.js look': 41, 'history.js update': 24 };
+const knownComplexity = { 'history.js update': 24 };
 
 const project = path.join(__dirname, '..');
 const unused = ['warn', { caughtErrors: 'none' }];
