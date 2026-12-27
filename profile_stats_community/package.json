@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "lint": "npx --yes oxlint@1.79.0 --config oxlint.config.mjs panorama/scripts/profile_stats_community.js panorama/scripts/profile_stats_community_context_menu.js",
+    "lint": "cd .. && npx --yes oxlint@1.79.0 --config profile_stats_community/oxlint.config.mjs profile_stats_community/panorama/scripts/profile_stats_community.js profile_stats_community/panorama/scripts/profile_stats_community_context_menu.js scripts/viewed-profile-identity-policy.js",
     "validate": "npm test && npm run lint && node --check panorama/scripts/profile_stats_community.js && node --check panorama/scripts/profile_stats_community_context_menu.js"
   }
 }

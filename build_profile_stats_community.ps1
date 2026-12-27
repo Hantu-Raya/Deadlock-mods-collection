@@ -151,8 +151,6 @@ function Invoke-ProfileStatsClosureMinification {
     $protocolGroupIds = @()
     if ($ValidateProtocolKeys) {
         $dynamicLookupKeys = @(
-            'kda', 'player_damage_per_health', 'kd',
-            'accuracy', 'critical_hit_rate', 'damage_taken_per_minute',
             'invalid_query', 'network_error', 'upstream_error',
             'rate_limit', 'empty_sample', 'invalid_payload', 'payload_too_large', 'internal_error'
         )
@@ -183,7 +181,7 @@ function Invoke-ProfileStatsClosureMinification {
             source = $StagedSourcePath
             output = $minifiedPath
             externs = $externsPath
-            flags = @('--language_in', 'ECMASCRIPT5', '--language_out', 'ECMASCRIPT5', '--warning_level', 'QUIET')
+            flags = @('--language_in', 'ECMASCRIPT_NEXT', '--language_out', 'ECMASCRIPT_2020', '--rewrite_polyfills=false', '--warning_level', 'QUIET')
             minBytes = 512
         })
         $minifiedSource = [System.IO.File]::ReadAllText($minifiedPath)

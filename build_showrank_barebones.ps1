@@ -159,8 +159,6 @@ function Invoke-BarebonesClosureMinification {
     $externsPath = Join-Path $TemporaryRoot 'showrank_barebones.externs.js'
     $minifiedPath = Join-Path $TemporaryRoot 'showrank_barebones.min.js'
     $dynamicLookupKeys = @(
-        'kda', 'player_damage_per_health', 'kd',
-        'accuracy', 'critical_hit_rate', 'damage_taken_per_minute',
         'invalid_query', 'network_error', 'upstream_error',
         'rate_limit', 'empty_sample', 'invalid_payload', 'payload_too_large', 'internal_error'
     )
