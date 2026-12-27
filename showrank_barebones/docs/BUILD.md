@@ -28,6 +28,8 @@ node --test .\showrank_barebones\tests\match.property.test.js
 
 Property tests use random or exhaustive inputs, fake panels and a fake clock. Replay a printed seed with `$env:PROPERTY_SEED = '<n>'`, then `Remove-Item Env:PROPERTY_SEED`. They do not prove rendering.
 
+`validate` also lints (`tests/lint.js`, pinned Oxlint; the first run downloads it).
+
 ## Release
 
 1. Set the version in `package.json` and the credit label in `citadel_db_page_profile.xml`.

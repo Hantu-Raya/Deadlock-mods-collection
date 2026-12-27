@@ -93,7 +93,6 @@ function unsortHeroRows(list) {
     }
 }
 
-// The stats title names the chosen hero with the same text as its list row.
 function chosenHero(title, rows) {
     var section = readText(findByClass(title, "statSectionName")[0]);
     var chosen = rows.filter(function (row) {

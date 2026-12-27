@@ -20,7 +20,6 @@ Object.assign(Panel.prototype, {
 const PANORAMA = path.join(__dirname, '..', 'panorama');
 const TEAM = 6;
 const HIDEOUT = 'connectedToHideout';
-const RANKS_OFF = 'ShowRankBarebonesTopbarRanksOff';
 // Clock readings whose missing-lane timer (480 s minus the reading) is longer than any renewal of the match ranks.
 const CLOCKS = ['-0:30', '1:00', '4:00', '7:00', '9:00', '41:07', ''];
 const LONGEST_RENEWAL = 16;

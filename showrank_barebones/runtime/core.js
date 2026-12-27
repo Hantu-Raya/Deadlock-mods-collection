@@ -67,8 +67,7 @@ function canonicalAccount(value) {
 function after(seconds, callback) {
     $.Schedule(seconds, callback);
 }
-// Panorama has no event for text changes, but Deadlock changes classes with them. Never observe a top bar card: the game
-// changes classes below it about ten times a second.
+// Panorama has no event for text changes, but Deadlock changes classes with them.
 function observe(panel, look) {
     var waiting = false;
     function wake() {
