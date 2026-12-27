@@ -63,7 +63,8 @@ Lab pack `.tmp/vs_probe/out/v55_dir.vpk`, md5 `1bdaa841` in the last run, game b
 - [ ] Six status effects at once, two of them enlarged: hero testing did not give that many; one enlarged effect beside others was seen.
 - [ ] A sliding or crouching enemy. An enemy lifted into the air was seen: the layout follows.
 - [ ] Panels reused between heroes: right body on the first paint in three cases, only one of them a true reuse.
-- [ ] Frame rate, a real match, NVIDIA and Intel cards.
+- [x] Frame rate on one machine (RX 9070, 1280 x 720, four to five bars): on DX11 vertical costs 0.09 ms a frame more than horizontal (2.97 to 3.06 ms). Vulkan runs at 31 FPS there without any mod file; vertical adds 0.75 ms.
+- [ ] A real match, NVIDIA and Intel cards.
 
 ## Data flow and performance
 
