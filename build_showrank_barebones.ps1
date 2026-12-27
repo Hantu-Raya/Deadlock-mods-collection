@@ -193,7 +193,7 @@ function Invoke-BarebonesClosureMinification {
             source = $SourcePath
             output = $minifiedPath
             externs = $externsPath
-            flags = @('--language_in', 'ECMASCRIPT5', '--language_out', 'ECMASCRIPT5', '--warning_level', 'QUIET')
+            flags = @('--language_in', 'ECMASCRIPT_NEXT', '--language_out', 'ECMASCRIPT_2020', '--rewrite_polyfills=false', '--warning_level', 'QUIET')
             minBytes = 512
         })
         $minifiedSource = [System.IO.File]::ReadAllText($minifiedPath)

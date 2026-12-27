@@ -9,7 +9,7 @@ const { cutRegions } = require('../../scripts/showrank-barebones-editions');
 
 const OXLINT = 'oxlint@1.79.0';
 // Functions older than the limit of 15. Lower or delete a number when its function gets simpler.
-const knownComplexity = { 'history.js update': 24 };
+const knownComplexity = {};
 
 const project = path.join(__dirname, '..');
 const unused = ['warn', { caughtErrors: 'none' }];
@@ -17,7 +17,10 @@ const config = {
     categories: { correctness: 'off' },
     overrides: [
         { files: ['**/*.joined.js'], globals: { $: 'readonly' }, rules: { 'no-undef': 'warn', 'no-redeclare': 'warn', 'no-unused-vars': unused } },
-        { files: ['**/runtime/**/*.js'], rules: { complexity: ['warn', { max: 15, variant: 'modified' }], 'no-inline-comments': 'warn' } },
+        { files: ['**/runtime/**/*.js'], rules: {
+            complexity: ['warn', { max: 15, variant: 'modified' }], 'no-inline-comments': 'warn',
+            'no-var': 'warn', 'prefer-const': 'warn', 'prefer-arrow-callback': 'warn', 'object-shorthand': 'warn', 'prefer-rest-params': 'warn', 'prefer-spread': 'warn'
+        } },
         { files: ['**/tests/**/*.js'], rules: { 'no-unused-vars': unused } }
     ]
 };

@@ -30,7 +30,8 @@ Each with its test: `tests/<name>.property.test.js`.
 - Accept only the latest request's answer. `bridge` P12
 - A reused profile page shows nothing of the previous player. `profile` P01
 - XML handlers, exports and IDs agree in both editions. `layouts`
-- One shared ES5 scope: unique top-level names, dotted own properties, quoted protocol keys. `integration`
+- One shared scope: unique top-level names, dotted own and game properties (never only `const {heroid} = badge`), quoted protocol keys. `integration`
+- Newer JavaScript only, no ES5 ([ADR 0006](docs/adr/0006-newer-javascript-and-remembered-searches.md)). `lint.js`
 
 Also: missing-lane code goes in cut regions. Never edit staging or packed output. VS Community's source is `../profile_stats_community/panorama/`, shared with other mods. Bridge deploys reach released versions at once. `-Install` needs the user's go. Only claim a live smoke you ran.
 

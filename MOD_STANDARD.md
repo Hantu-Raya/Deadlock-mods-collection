@@ -27,6 +27,7 @@ Example paths start at the collection root. `NS/` means `D:/deadlock-night-shift
 - Put shared panel helpers and waiting code in one core module. Example: `showrank_barebones/runtime/core.js`.
 - Give each screen surface one script context as owner. Example: `showrank_barebones/docs/adr/0005-one-owner-for-the-top-bar.md`.
 - Choose what to install from the context panel type, in the entry only. Example: `showrank_barebones/panorama/scripts/showrank_barebones.js`.
+- Write newer JavaScript and cut engine calls. Method and traps for converting an ES5 mod: `showrank_barebones/docs/adr/0006-newer-javascript-and-remembered-searches.md`. Lint that keeps ES5 out: `showrank_barebones/tests/lint.js`.
 
 ## Joining scripts
 

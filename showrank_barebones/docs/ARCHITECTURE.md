@@ -4,11 +4,11 @@ Rules that a change must keep. Terms: [GLOSSARY.md](../GLOSSARY.md). Layout chan
 
 ## Modules
 
-`panorama/scripts/showrank_barebones.js` is the entry: the build pastes `runtime/*.js` into it, with `../../scripts/viewed-profile-identity-policy.js` and, for the profile page, the script from `../../profile_stats_community/`. Strict ES5.
+`panorama/scripts/showrank_barebones.js` is the entry: the build pastes `runtime/*.js` into it, with `../../scripts/viewed-profile-identity-policy.js` and, for the profile page, the script from `../../profile_stats_community/`. Newer JavaScript, built to ES2020 ([ADR 0006](adr/0006-newer-javascript-and-remembered-searches.md)).
 
 | Module | Owns | Interface |
 | --- | --- | --- |
-| `core` | Panel helpers, the two waiting mechanisms | `observe`, `sense`, `setClass`, `setText`, `setShown` |
+| `core` | Panel helpers, remembered searches, the two waiting mechanisms | `findChild`, `firstByClass`, `observe`, `sense`, `attempt`, `setClass`, `setText`, `setStyle`, `setShown` |
 | `rank` | Badge or rank image, load spinner, team average | `readBadge`, `showRank`, `clearRank`, `showTeamAverage` |
 | `bridge` | One HTML panel's requests and answers | `createBridge(panel, prefix, page, limits, answer)` → `open`, `close`, `busy` |
 | `matching` | Which account is on which card | `matchPlayers(cards, players)` → an account or `""` per card |

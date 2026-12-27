@@ -24,7 +24,7 @@ const OPTIONAL_IDS = new Set(['ProfileStatsCommunityRankImage']);
 
 const BUILT_IDS = {
   'MATCH_COUNT_ID_PREFIX': ['ProfileStatsCommunityMatchCount'],
-  '"Team" + team + "Players"': ['Team1Players', 'Team2Players'],
+  '`Team${team}Players`': ['Team1Players', 'Team2Players'],
   '"ShowRankBarebonesMatch" + index': Array.from({ length: 9 }, (_, index) => `ShowRankBarebonesMatch${index}`),
   '"ShowRankBarebonesRankHistoryGroup" + size': [1, 5, 10, 25].map((size) => `ShowRankBarebonesRankHistoryGroup${size}`),
   'imageId': ['ShowRankBarebonesAverageFriendlyImage', 'ShowRankBarebonesAverageEnemyImage'],
@@ -162,7 +162,7 @@ function checkIds(edition, files, layouts) {
   for (const [, id] of script.matchAll(/CreatePanel(?:WithProperties)?\(\s*"\w+",[^;]*?,\s*"(\w+)"/g)) known.add(id);
   const found = [];
   const source = script.replace(/^\s*\/\/.*$/gm, '');
-  for (const match of source.matchAll(/\b(findChild|FindChildTraverse|find)\(/g)) {
+  for (const match of source.matchAll(/\b(findChild|FindChildTraverse|(?<!\.)find)\(/g)) {
     if (/function\s+$/.test(source.slice(0, match.index))) continue;
     const parts = [''];
     let depth = 0;

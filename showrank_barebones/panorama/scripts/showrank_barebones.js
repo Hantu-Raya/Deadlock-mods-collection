@@ -1,8 +1,8 @@
-(function () {
+(() => {
     "use strict";
     /* VIEWED_PROFILE_IDENTITY_POLICY: scripts/viewed-profile-identity-policy.js */
-    var root = $.GetContextPanel();
-    var missing = null;
+    const root = $.GetContextPanel();
+    let missing = null;
     /* RUNTIME_MODULE: core.js */
     /* RUNTIME_MODULE: rank.js */
     /* RUNTIME_MODULE: bridge.js */
@@ -36,5 +36,4 @@
     } else if (root.paneltype === "CitadelPostGameScoreboardNew") {
         installScoreboard(root);
     }
-}
-());
+})();
