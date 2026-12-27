@@ -55,12 +55,12 @@
   var HIDDEN_CODE = 63, WIDEST_CODE = 32;                 // HIDDEN_CODE draws nothing; the largest scale a layout may use
   // The marker (settings/window.json): block 0's left edge, the centre line, a block's size, the blocks before the first
   // region and those of one region, all in canvas px.
-  var MARKER_LEFT = 20, MARKER_LINE = 209, MARKER_SIZE = 2, MARKER_HEAD = 10, MARKER_REGION = 10, MARKER_VERSION = 6;
+  var MARKER_LEFT = 20, MARKER_LINE = 209, MARKER_SIZE = 2, MARKER_HEAD = 10, MARKER_REGION = 10, MARKER_VERSION = 7;
   var REGIONS_MOST = 8, REGION_GRID = 2, REGION_ORIGIN = 1024, STRETCH_STEPS = 16;
   // The marker's body (settings/window.json): block 7 = (HT + HEIGHT_BIAS) / HEIGHT_STEP, then W and D.
   var HEIGHT_STEP = 2, HEIGHT_BIAS = 32, VERTICAL_REGIONS_MOST = 7;
   // A region's mode: how the shader moves it with the panel's shrink (0 stays).
-  var MODE_PLAIN = 0, MODE_HEADER = 1, MODE_LEFT = 2, MODE_LEFT_TALL = 3, MODE_RIGHT = 4, MODE_RIGHT_TALL = 5;
+  var MODE_PLAIN = 0, MODE_HEADER = 1, MODE_LEFT = 2, MODE_RIGHT = 3;
   // REACH: how far from the stock canvas the window edition may place a hero part: every slider's end at the default bar
   // size (HP text moves further on a larger bar). A unit's number shares one window with the unit's stock bar: a wider reach would blur both.
   var REACH = Object.freeze({ x0: -780, y0: -760, x1: 834, y1: 800, tilted: true });
@@ -495,7 +495,7 @@
     var layouts = (old ? [1, PIP_TALL_ROWS] : [0]).map(function (rows) { return verticalLayout(config, sideName, hero, 1, { rows: rows }); });
     var at = layouts[0];
     if (side.barVisible || !side.barColorEnabled) {
-      begin("bar", column + 1);
+      begin("bar", column);
       layouts.forEach(function (l) { add(l.bar.x0, l.bar.y0, l.bar.x1, l.bar.y1); });
     }
     begin("ult", column);
@@ -577,7 +577,7 @@
     for (sets[groups.length] = frontToBack(groups, boxOf); groups.length > 1; sets[groups.length] = frontToBack(groups, boxOf)) {
       var pairs = [];
       for (var i = 0; i < groups.length; i++) for (var j = i + 1; j < groups.length; j++) {
-        if (groups[i] === alone || groups[j] === alone || groups[i].mode !== groups[j].mode) continue;
+        if (groups[i] === alone || groups[j] === alone || groups[i].mode !== groups[j].mode || uprightBar(groups[i]) || uprightBar(groups[j])) continue;
         var both = joined(groups[i], groups[j]);
         pairs.push({ i: i, j: j, both: both, waste: size(both) - size(groups[i]) - size(groups[j]) });
       }
@@ -614,14 +614,14 @@
     }
     return null;
   }
-  function stretchedTall(group) { return group.mode === MODE_LEFT_TALL || group.mode === MODE_RIGHT_TALL; }
+  // The vertical type's bar is always a region of its own: the shake turns about its corner.
+  function uprightBar(group) { return !!group.mode && group.parts[0] === "bar"; }
   // Where the shake turns, on the canvas. A vertical window turns about the drawn bar's top right corner: no point of the
-  // bar then rises above its rest, so its stretched region needs no room at the top, where room would move the bar as the
-  // stretch grows.
+  // bar then rises above its rest, so its region needs no extra room at the top.
   function swingPivot(regions, s) {
     for (var i = 0; i < regions.length; i++) {
       var region = regions[i], group = region.group;
-      if (stretchedTall(group)) return [region.x * s + (group.x1 - region.X) / (1 + region.stretch / STRETCH_STEPS), region.y * s + group.y0 - region.Y];
+      if (uprightBar(group)) return [region.x * s + (group.x1 - region.X) / (1 + region.stretch / STRETCH_STEPS), region.y * s + group.y0 - region.Y];
     }
     return [PIVOT_X, PIVOT_Y];
   }
@@ -631,8 +631,7 @@
     var across = STOCK_CANVAS_WIDTH / REGION_GRID, down = USABLE_HEIGHT / REGION_GRID, cos = Math.sqrt(1 - turn * turn);
     var room = groups.map(function (group) {               // left, top, right, bottom
       var icons = group.parts.indexOf("effects") >= 0, side = icons && pulse === "around" ? ICON_PULSE : REGION_GAP;
-      // A stretched region scales from its top edge: any room there would move its content as the stretch grows.
-      return [side, stretchedTall(group) ? 0 : icons && pulse ? ICON_PULSE : REGION_GAP, side, side];
+      return [side, icons && pulse ? ICON_PULSE : REGION_GAP, side, side];
     });
     for (var round = 0; round < 6; round++) {
       var total = 0, regions = groups.map(function (group, i) {
@@ -658,9 +657,7 @@
         var k = 1 + region.stretch / STRETCH_STEPS, x0 = region.x * s + (group.x0 - region.X) / k - pivot[0], x1 = x0 + (group.x1 - group.x0) / k;
         var y0 = region.y * s + group.y0 - region.Y - pivot[1], y1 = y0 + group.y1 - group.y0;
         var swept = [x0 - (x0 * cos + y0 * turn), y0 - (y0 * cos - x1 * turn), x1 * cos + y1 * turn - x1, y1 * cos - x0 * turn - y1];
-        // A stretched region takes no room above; turned about its own top, nothing in it rises.
         for (var edge = 0; edge < 4; edge++) {
-          if (edge === 1 && stretchedTall(group)) continue;
           var need = REGION_GAP + swept[edge] * (edge % 2 ? 1 : k);
           if (need > room[i][edge] + 0.01) { still = false; room[i][edge] = need + 0.5; }
         }

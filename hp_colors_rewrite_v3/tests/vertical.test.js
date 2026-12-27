@@ -137,15 +137,15 @@ test('every vertical window is at most seven regions, each in its part’s mode,
       const drawn = api.windowFor(settings, 'enemy', true, hero);
       assert.ok(drawn.vertical && drawn.flat.vertical, note + ' is drawn upright');
       const marker = decode(api.markerColors(drawn.marker));
-      assert.deepEqual([marker.version, marker.ht, marker.w], [6, ...BODIES[hero].slice(0, 2)], note);
+      assert.deepEqual([marker.version, marker.ht, marker.w], [7, ...BODIES[hero].slice(0, 2)], note);
       assert.equal(marker.d, Math.min(63, api.verticalLayout(settings, 'enemy', hero, 1).push), note);
       assert.ok(marker.regions.length <= 7, note);
-      const column = barSide === 'right' ? 4 : 2;
+      const column = barSide === 'right' ? 3 : 2;
       for (const region of marker.regions) {
-        assert.ok([1, column, column + 1].includes(region.mode), `${note} mode ${region.mode}`);
+        assert.ok([1, column].includes(region.mode), `${note} mode ${region.mode}`);
         assert.ok(region.x + region.w <= 200 && region.y + region.h <= 206, note + ' inside the canvas');
       }
-      assert.equal(marker.regions.filter(region => region.mode === column + 1).length, 1, note + ' one stretched region: the bar');
+      assert.ok(marker.regions.some(region => region.mode === column), note + ' the bar moves with the hero\'s side');
       // Each part's box, moved to its place in the canvas, lies inside one region of its mode: the number with its
       // outline and the badge are never cut.
       for (const box of api.verticalBoxes(settings, 'enemy', hero)) {
@@ -160,7 +160,7 @@ test('every vertical window is at most seven regions, each in its part’s mode,
 test('a horizontal marker carries an empty body and ignores the hero', () => {
   const settings = config({ hpType: 'horizontal', barOffsetX: -300 });
   const drawn = api.windowFor(settings, 'enemy', true, 'hero_inferno'), marker = decode(api.markerColors(drawn.marker));
-  assert.deepEqual([marker.version, marker.ht, marker.w, marker.d, marker.regions[0].mode], [6, 0, 0, 0, 0]);
+  assert.deepEqual([marker.version, marker.ht, marker.w, marker.d, marker.regions[0].mode], [7, 0, 0, 0, 0]);
   assert.equal(drawn.vertical, undefined);
   assert.deepEqual(api.windowFor(settings, 'enemy', true), drawn);
   assert.equal(api.windowFor(config(), 'enemy', false, 'hero_inferno').marker, null, 'the standard edition has no Vertical');
@@ -231,18 +231,21 @@ test('upright, the percent stands as close to the number as it does in the horiz
   }
 });
 
-// Screen y of a point of a part, as the shader draws it at shrink sd: the region moves down by HT g and a stretched one
-// scales by 1 + g from its top edge.
+// Screen y of a point of a part, as the shader draws it at shrink sd, seen level: the header keeps its size, the side column
+// scales with the hero about the line of its default top. The head stands HT / sd below the middle.
+const { columnTop: COLUMN_TOP, mostScale: MOST_SCALE } = require('../settings/window.json').body, scaleAt = sd => Math.min(1 / sd, MOST_SCALE);
 function onScreen(drawn, marker, box, y, sd) {
-  const part = box.parts[0], to = drawn.to[part], s = drawn.s, g = 1 / sd - 1;
+  const part = box.parts[0], to = drawn.to[part], s = drawn.s;
   const cx = (box.x0 + box.x1) / 2 + to[0], region = marker.regions.find(r => r.mode === box.mode && cx >= r.x * s && cx <= (r.x + r.w) * s &&
     y + to[1] >= r.y * s - 0.01 && y + to[1] <= (r.y + r.h) * s);
   assert.ok(region, part + ' has its region');
-  const inside = (y + to[1]) - region.y * s;
-  return region.Y + (region.mode ? marker.ht * g : 0) + inside * (region.mode === 3 || region.mode === 5 ? 1 + g : 1);
+  const Y = region.Y + (y + to[1]) - region.y * s;
+  if (!region.mode) return Y;
+  const line = 105 - COLUMN_TOP, q = region.mode === 1 ? 1 : scaleAt(sd);
+  return line + marker.ht / sd + q * (Y - line - marker.ht);
 }
 
-test('bar top, stamina top and the ultimate keep their distances at every shrink', () => {
+test('bar top and stamina stay level, and the bar and ultimate keep their proportions, at every shrink', () => {
   for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const barStyle of ['none', 'old'])
     for (const barOutlineThickness of [2, 10]) {
       const settings = config({ barSide, barOutlineThickness }, { barStyle }), note = [hero, barSide, barStyle, barOutlineThickness].join(' ');
@@ -250,13 +253,14 @@ test('bar top, stamina top and the ultimate keep their distances at every shrink
       const layout = api.verticalLayout(settings, 'enemy', hero, 1), boxes = api.verticalBoxes(settings, 'enemy', hero);
       const box = part => boxes.find(b => b.parts[0] === part);
       const at = sd => [onScreen(drawn, marker, box('bar'), layout.bar.top, sd), onScreen(drawn, marker, box('stamina'), layout.stamina.top, sd),
-        onScreen(drawn, marker, box('ult'), layout.ult.y + 8, sd)];
-      const [bar, stamina, ult] = at(1);
+        onScreen(drawn, marker, box('ult'), layout.ult.y + 8, sd), onScreen(drawn, marker, box('bar'), layout.bar.y1, sd)];
+      const [bar, stamina, ult, end] = at(1);
       near(bar, stamina, note + ': level at full size');
-      for (const sd of [0.59, 0.4]) {
-        const [barThen, staminaThen, ultThen] = at(sd);
-        assert.ok(Math.abs((barThen - staminaThen) - (bar - stamina)) < 1 && Math.abs((barThen - ultThen) - (bar - ult)) < 1,
-          `${note} sd ${sd}: ${[barThen - staminaThen, barThen - ultThen]} instead of ${[bar - stamina, bar - ult]}`);
+      for (const sd of [0.8, 0.59, 0.4, 0.2]) {
+        const [barThen, staminaThen, ultThen, endThen] = at(sd), q = scaleAt(sd);
+        near(barThen, staminaThen, `${note} sd ${sd} stamina`);
+        near(barThen - ultThen, q * (bar - ult), `${note} sd ${sd} ultimate`);
+        near(endThen - barThen, q * (end - bar), `${note} sd ${sd} length`);
       }
     }
 });

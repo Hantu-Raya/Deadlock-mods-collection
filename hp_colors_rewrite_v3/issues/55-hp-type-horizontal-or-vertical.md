@@ -6,7 +6,7 @@
 
 **Project:** normal v3 (`hp_colors_rewrite_v3`); every menu or schema change also reaches QOLLOCK and ShowRank.
 
-**Status:** design chosen on a mockup (layout A) and proven in the game with a lab pack, 2026-12-27. Built for 3.8.0-beta.7 and checked in the game on DX11 and Vulkan; the points under "Still open" are not. Packed for testers as 3.8.0-beta.7: window edition `09e5e4e0`, QOLLOCK window edition `76a0c4d1`.
+**Status:** design chosen on a mockup (layout A) and proven in the game with a lab pack, 2026-12-27. Built for 3.8.0-beta.7 and checked in the game on DX11 and Vulkan; the points under "Still open" are not. Packed for testers as 3.8.0-beta.7: window edition `09e5e4e0`, QOLLOCK window edition `76a0c4d1`. 3.8.0-beta.8 changes how the bar behaves with the camera (see "Keeps its shape") and was checked in the game on DX11: window edition `e90cfa3b`, QOLLOCK window edition `bd8cc188`.
 
 ## Decisions
 
@@ -52,7 +52,9 @@ Lab pack `.tmp/vs_probe/out/v55_dir.vpk`, md5 `1bdaa841` in the last run, game b
 ## Built
 
 - **Problems from the lab copy, fixed:** the ultimate is centered on the drawn bar (within 0.5 px); the HP number has room for its outline; the target dummy, Rat King and short heroes have their own body height (`130 - HT`, dummy 103, Rat King 136); the drawn frame, not the native box, starts level with the stamina bar at every distance.
-- **Camera tilt (user, 2026-12-27):** the panel faces the camera, so from above the whole layout slid down the screen. The shader takes the panel's up axis from the object matrix, projects the head distance with it, shortens the bar to no less than half and lifts the header by a head radius (`cMin`, `headRadius` in `settings/window.json`).
+- **Camera tilt, beta 7 (replaced):** the shader projected the head distance with the panel's up axis and shortened the bar to no less than half when the camera looked down or up.
+- **Keeps its shape, beta 8 (user, 2026-12-27, option 1 of two; the other was a bar that leans with the body):** the bar, the ultimate and the effects are one block that never leans and scales as a whole with the hero, between 0.5 and 3 (`leastScale`, `mostScale` in `settings/window.json`). The scale follows the distance to the middle of the body, not the camera's pitch. Name, level and HP number keep the game's own size. Source: a tester's mock-up of six views, where the bar is 65 to 75% of the hero's height at eye level from 10 m down to about 1 m, its thickness in proportion.
+- **Real head, beta 8:** the block is placed at the hero's head projected with the camera (`g_matWorldToProjection`, `g_vWorldToCameraOffset`), so it stays with a hero at the side of the screen when the camera looks down or up. In beta 7 it drifted by up to 100 px there. Marker version 7; the tall modes are gone.
 - **Debate with a second model:** the player's own HP text and name offsets do not move the column; two enlarged status effects are reserved, not six; critical growth is off on a vertical bar; the shake turns about the bar's top; the hero is part of the fast identity check.
 - **Menu:** rows of the other type are grey, per side; the standard edition locks the 12 vertical rows ("Window edition only"). The preview shows Vertical.
 
@@ -64,6 +66,7 @@ Lab pack `.tmp/vs_probe/out/v55_dir.vpk`, md5 `1bdaa841` in the last run, game b
 - [ ] A sliding or crouching enemy. An enemy lifted into the air was seen: the layout follows.
 - [ ] Panels reused between heroes: right body on the first paint in three cases, only one of them a true reuse.
 - [x] Frame rate on one machine (RX 9070, 1280 x 720, four to five bars): on DX11 vertical costs 0.09 ms a frame more than horizontal (2.97 to 3.06 ms). Vulkan runs at 31 FPS there without any mod file; vertical adds 0.75 ms.
+- [ ] Beta 8 on Vulkan in the game (offline checks pass), and status effect icons at their new size: they grow with the bar, up to 3 times up close.
 - [ ] A real match, NVIDIA and Intel cards.
 
 ## Data flow and performance

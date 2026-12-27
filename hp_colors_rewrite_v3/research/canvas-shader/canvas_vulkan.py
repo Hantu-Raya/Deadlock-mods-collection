@@ -333,6 +333,11 @@ _KINDS = ["float"] + ["v4float" if k == 3 else "v4uint" for k in C.KINDS]      #
 _PRIVATE = ["v4float"] * 4 + ["v4uint"] * 2                                     # the parts' q0..q3, r0, r1
 
 
+def _position_load(m, pos):
+    """The id of the stock code's one load of the position input."""
+    return m.lines[m.index(r"OpLoad %s %s$" % (pos[1], pos[0]))].partition(" = ")[0]
+
+
 def _object_matrix(m, position):
     """(line of the load, id) of the object-to-world matrix the stock code transforms the position by: the first
     vector-times-matrix on (position, 1). It is a column-major float4 x 3 of the 48-byte transform buffer, so column k
@@ -362,9 +367,46 @@ def _object_matrix(m, position):
     return at, matrix
 
 
+def _view(m, object_matrix):
+    """[(operands of an access chain, type)] of g_matWorldToProjection and g_vWorldToCameraOffset, traced back from the
+    store of SV_Position: position = (world, 1) + offset, times the matrix, then y flipped; world = the object matrix
+    on the position."""
+    d = lambda i: m.definition(i).split()
+    built = [line.split()[1] for line in m.lines if re.match(r"OpDecorate %\d+ BuiltIn Position$", line)]
+    assert len(built) == 1, built
+    value = m.lines[m.index(r"^OpStore %s %%" % built[0])].split()[2]
+    while d(value)[0] == "OpCompositeInsert":                          # the y flip
+        value = d(value)[3]
+    assert d(value)[0] == "OpVectorTimesMatrix", d(value)
+    _, _, vector, matrix = d(value)
+    while d(vector)[0] == "OpVectorShuffle":
+        vector = d(vector)[2]
+    assert d(vector)[0] == "OpFAdd", d(vector)
+    _, _, world, moved = d(vector)
+    assert d(world)[0] == "OpCompositeConstruct" and d(d(world)[2])[0] == "OpVectorShuffle" \
+        and d(d(d(world)[2])[2])[0] == "OpVectorTimesMatrix" and d(d(d(world)[2])[2])[3] == object_matrix, \
+        "SV_Position is not made from the object matrix on the position"
+    assert d(moved)[0] == "OpVectorTimesScalar", d(moved)
+    four = m.type("v4float")
+    out = []
+    for load, offset, kind in ((d(matrix), 0, "OpTypeMatrix %s 4" % four), (d(d(moved)[2]), 384, None)):
+        assert load[0] == "OpLoad" and (m.definition(load[1]) == kind if kind else load[1] == four), load
+        chain = d(load[2])
+        assert chain[0] == "OpAccessChain" and len(chain) == 4, chain
+        _, pointer, variable, member = chain
+        struct_id, number = d(d(variable)[1])[2], d(member)[2]
+        decorated = ["Offset %d" % offset] + (["RowMajor", "MatrixStride 16"] if kind else [])
+        for decoration in decorated:
+            line = "OpMemberDecorate %s %s %s" % (struct_id, number, decoration)
+            assert line in m.lines, "the per-view buffer is not laid out as expected: " + line
+        out.append(((pointer, variable, member), load[1]))
+    assert out[0][0][1] == out[1][0][1], "two buffers"
+    return out
+
+
 def patch_vs(spv, part):
-    """The vertex shader: part VERTEX on the position, the uv and the quad's up axis in the world, right after the stock
-    code has loaded the object-to-world matrix; its flag and regions at locations 8..14. The D_CS_VERTEX_ANIMATION
+    """The vertex shader: part VERTEX on the position, the uv, the object-to-world matrix and the view constants, right
+    after the stock code has loaded the object matrix; its flag and regions at locations 8..14. The D_CS_VERTEX_ANIMATION
     variants do not read a position: they only write flag 0 and zeros. Returns (module, whether it reads the canvas)."""
     m = Module(spv)
     assert not set(LOCATIONS) & set(m.locations("Output")), "locations taken"
@@ -379,10 +421,13 @@ def patch_vs(spv, part):
         return m.finish(), False
     v2, v3 = m.type("v2float"), m.type("v3float")
     assert pos[1] == v3 and uv[1] == v2, (pos, uv)
+    view = _view(m, _object_matrix(m, _position_load(m, pos))[1])
     texture = add_canvas_vk(m)
-    a, b, up = m.variable("v3float", "Private"), m.variable("v2float", "Private"), m.variable("v3float", "Private")
+    a, b = m.variable("v3float", "Private"), m.variable("v2float", "Private")
+    given = [m.variable("v4float", "Private") for _ in range(8)]        # the part's C..J
     results = [m.variable(kind, "Private") for kind in ["v4float", "v4float"] + _PRIVATE]
-    function = m.link(part, {"A": a, "B": b, "C": up, **{"SV_Target%d" % k: v for k, v in enumerate(results)}}, texture)
+    function = m.link(part, {"A": a, "B": b, **dict(zip("CDEFGHIJ", given)),
+                             **{"SV_Target%d" % k: v for k, v in enumerate(results)}}, texture)
     place, spot, regions = results[0], results[1], results[2:]
     # the stock code reads the part's position and uv
     reads = []
@@ -397,8 +442,19 @@ def patch_vs(spv, part):
     code = []
     m.copy(code, "v3float", pos[0], a)
     m.copy(code, "v2float", uv[0], b)
-    axis = [m.emit(code, "float", "OpCompositeExtract %s %d 1" % (matrix, k)) for k in range(3)]    # the y of each row
-    code.append("OpStore %s %s" % (up, m.emit(code, "v3float", "OpCompositeConstruct %s %s %s" % tuple(axis))))
+    for k in range(3):                                       # column k of the object matrix is its row k
+        code.append("OpStore %s %s" % (given[k], m.emit(code, "v4float", "OpCompositeExtract %s %d" % (matrix, k))))
+
+    def load(chain, kind):
+        pointer, value = m.fresh(), m.fresh()
+        code.append("%s = OpAccessChain %s %s %s" % ((pointer,) + chain))
+        code.append("%s = OpLoad %s %s" % (value, kind, pointer))
+        return value
+    projection, turned = load(*view[0]), m.fresh()
+    code.append("%s = OpTranspose %s %s" % (turned, view[0][1], projection))     # its columns as DX11's cb1[0..3]
+    for k in range(4):
+        code.append("OpStore %s %s" % (given[3 + k], m.emit(code, "v4float", "OpCompositeExtract %s %d" % (turned, k))))
+    code.append("OpStore %s %s" % (given[7], load(*view[1])))
     code.append(m.call(function))
     whole = m.emit(code, "v4float", "OpLoad %s" % place)
     code.append("OpStore %s %s" % (outputs[0], m.emit(code, "float", "OpCompositeExtract %s 3" % whole)))

@@ -4,9 +4,9 @@
   "usableHeight": 206,
   "scaleSteps": 16,
   "hiddenCode": 63,
-  "version": 6,
+  "version": 7,
   "regions": { "most": 8, "grid": 2, "origin": 1024, "stretchSteps": 16 },
   "marker": { "left": 20, "line": 209, "size": 2, "head": 10, "region": 10 },
-  "body": { "heightStep": 2, "heightBias": 32, "cMin": 0.5, "headRadius": 18 },
-  "modes": { "plain": 0, "header": 1, "left": 2, "leftTall": 3, "right": 4, "rightTall": 5 }
+  "body": { "heightStep": 2, "heightBias": 32, "headRadius": 18, "feet": 144, "columnTop": 8, "leastScale": 0.5, "mostScale": 3 },
+  "modes": { "plain": 0, "header": 1, "left": 2, "right": 3 }
 }

@@ -129,23 +129,27 @@ def parts(lib):
         source = f.read()
     out = {"fxc": [S.V.compile_hlsl(source, target="ps_5_0", defines=S.defines(p))[0] for p in ("VERTEX", "PIXEL")]}
     if lib:
-        out["dxc"] = [S.V.compile_hlsl(to_hlsl(lib, spv), target="ps_5_0")[0] for spv in spirv]
+        # unoptimized: fxc's optimizer fails on SPIRV-Cross's text of the vertex part ("negate modifier")
+        out["dxc"] = [S.V.compile_hlsl(to_hlsl(lib, spv), target="ps_5_0", flags=4)[0] for spv in spirv]
     return out, spirv
 
 
-def pipeline(gpu, compiled, canvas, box, size, sd=1.0, pitch=0.0, yaw=0.0, scale=1.0):
+def pipeline(gpu, compiled, canvas, box, size, sd=1.0, pitch=0.0, yaw=0.0, scale=1.0, scene=None):
     """One compiler's parts from the canvas to the picture: the vertex part for the four corners of the canvas quad (shrunk
-    by sd, as the game draws it; pitch, yaw, scale: its transform, canvas_checks.facing), the pixel part over the rectangle
-    they span, box in the canvas' css. Returns (the corners' 8 outputs, colour, spot)."""
+    by sd, as the game draws it; scene: its transform and view constants, by default canvas_checks.Parallel(pitch, yaw,
+    scale)), the pixel part over the rectangle they span, box in the canvas' css. Returns (the corners' 8 outputs, colour,
+    spot)."""
     import canvas_checks as K
-    up = [scale * v for v in K.facing(pitch, yaw)[1]]
+    scene = scene or K.Parallel(pitch, yaw, scale)
+    constant = np.frombuffer(scene.cb1(), np.float32).reshape(29, 4)
+    given_to = struct.unpack("<12f", scene.t0()) + tuple(float(v) for k in S.VIEW for v in constant[k])
     vertex, pixel = compiled
     vs, _ = feeder(vertex, 1)
     W, H = canvas.shape[1], canvas.shape[0]
     corners = []
     for cx, cy in ((-1, 1), (1, 1), (-1, -1), (1, -1)):
         u, v = 1 / W if cx < 0 else 1 - 1 / W, 1 / H if cy > 0 else 1 - 1 / H
-        constants = struct.pack("<4f4f4f", cx * 100.0 * sd, cy * 105.0 * sd, 0, 0, u, v, 0, 0, *up, 0)
+        constants = struct.pack("<4f4f32f", cx * 100.0 * sd, cy * 105.0 * sd, 0, 0, u, v, 0, 0, *given_to)
         got = run(gpu, vs, vertex, constants, canvas, (1, 1), [2] * 6 + [3] * 2)
         corners.append([g[0, 0] for g in got])
     vs, registers = feeder(pixel, 4)
@@ -216,6 +220,9 @@ def check_twins(gpu, check, count=80, first=1):
     import canvas_checks as K
     K.mode_checks(lambda canvas, sd, box, size, **seen: pipeline(gpu, compiled["dxc"], canvas, box, size, sd, **seen)[1],
                   "Vulkan (the DXC parts through SPIRV-Cross, on WARP)", check)
+    K.camera_checks(lambda canvas, camera, box, size: pipeline(gpu, compiled["dxc"], canvas, box, size, camera.sd,
+                                                               scene=camera)[1],
+                    "Vulkan (the DXC parts through SPIRV-Cross, on WARP)", check)
     v5_twins(gpu, lib, compiled["dxc"], check)
 
 

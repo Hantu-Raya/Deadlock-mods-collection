@@ -82,7 +82,7 @@ function decode(fx) {
   });
   assert.deepEqual(symbols.slice(0, 3), [63, 42, 21], 'white and the two greys');
   const head = symbols[3] + 64 * symbols[4], count = head % 8 + 1, code = (head >> 3) % 64;
-  assert.equal(head >> 9, 6, 'version');
+  assert.equal(head >> 9, 7, 'version');
   assert.equal(blocks.length, 10 + 10 * Math.max(1, count), 'no blocks without a region');
   let check = 0;
   for (const symbol of [symbols[3], symbols[4], ...symbols.slice(7)]) check = (check * 5 + symbol + 1) % 4096;

@@ -17,7 +17,7 @@
       "usableHeight": 206,
       "scaleSteps": 16,
       "hiddenCode": 63,
-      "version": 6,
+      "version": 7,
       "regions": {
         "most": 8,
         "grid": 2,
@@ -34,16 +34,17 @@
       "body": {
         "heightStep": 2,
         "heightBias": 32,
-        "cMin": 0.5,
-        "headRadius": 18
+        "headRadius": 18,
+        "feet": 144,
+        "columnTop": 8,
+        "leastScale": 0.5,
+        "mostScale": 3
       },
       "modes": {
         "plain": 0,
         "header": 1,
         "left": 2,
-        "leftTall": 3,
-        "right": 4,
-        "rightTall": 5
+        "right": 3
       }
     },
     "sharpFilterMaxTexels": 2.0,
@@ -52,15 +53,15 @@
     "sources": [
       {
         "path": "research/canvas-shader/canvas_window.hlsl",
-        "sha256": "e7c96745e60fe96cc23b605907560e1c2874c72ebce5171c6ce3e61b86c94bf4"
+        "sha256": "2bafdeccd5a331ec603c1e7683ed41554be7276cade817233067131191d10a88"
       },
       {
         "path": "research/canvas-shader/canvas_shader.py",
-        "sha256": "cced634e3b331301ee2f27c0b8c9958a4f2a327eb8d8455dcd8ce4df76bfb8ea"
+        "sha256": "77e13f01de1e5a1c69312aed55c559ef1be1e412f4bbbbc2dc1ee3beaa6bc78d"
       },
       {
         "path": "research/canvas-shader/canvas_vulkan.py",
-        "sha256": "88c8a338e51b2b9f891526ba0e07ad40aa71df972e511e895bc22db2b7b6bf71"
+        "sha256": "856001803e20056ba00be9128e8df259b30959cc561cc1a2e76666f7c9fcce37"
       }
     ]
   },
@@ -87,8 +88,8 @@
     },
     {
       "path": "shaders/vfx/hpv3_canvas_pc_50_vs.vcs",
-      "size": 31929,
-      "sha256": "7b5b23c8d3799957f06e0e7a85e5fa6ef0f7eee123167037225d61b92011761c"
+      "size": 32788,
+      "sha256": "a5b69706f49fbb8b1d49ee6374d74562156a02707f7b0cb97ac3f1233c83757f"
     },
     {
       "path": "shaders/vfx/hpv3_canvas_vulkan_50_features.vcs",
@@ -102,8 +103,8 @@
     },
     {
       "path": "shaders/vfx/hpv3_canvas_vulkan_50_vs.vcs",
-      "size": 59258,
-      "sha256": "641f35b28f1722be572518a24eda2777b2860a2561d22ff8614483ab3d2ebb3a"
+      "size": 64011,
+      "sha256": "b7a754b8c82d9fdc30739ee740e88f5c482549c3672ba69ddda8c0260c311b51"
     }
   ],
   "stock": [

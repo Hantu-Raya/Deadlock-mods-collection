@@ -54,15 +54,16 @@ MARK_X0, MARK_Y, MARK_SIZE = float(MARK["left"]), float(MARK["line"]), float(MAR
 SCALE_STEPS, HIDDEN_CODE, VERSION = float(WINDOW["scaleSteps"]), int(WINDOW["hiddenCode"]), int(WINDOW["version"])
 ORIGIN, STRETCH_STEPS = int(REGIONS["origin"]), int(REGIONS["stretchSteps"])
 HEIGHT_STEP, HEIGHT_BIAS = int(WINDOW["body"]["heightStep"]), int(WINDOW["body"]["heightBias"])
-C_MIN = float(WINDOW["body"]["cMin"])              # least cosine of the camera's pitch a stretched column follows
+FEET, COLUMN_TOP = float(WINDOW["body"]["feet"]), float(WINDOW["body"]["columnTop"])    # units, css
+LEAST_SCALE, MOST_SCALE = float(WINDOW["body"]["leastScale"]), float(WINDOW["body"]["mostScale"])  # of a hero's column
 HEAD_RADIUS = float(WINDOW["body"]["headRadius"])   # world units the head reaches towards a camera that looks down
 MODES = WINDOW["modes"]                              # name -> the value of a region's mode block
 # What the block layout fixes: 3 bits of region count and eight interpolator slots, 11 bits a place, 4 a stretch, the
 # head's version, check and body blocks, the 54 bits and the mode block of a region, and every block on the canvas.
 assert REGIONS["most"] == 8 and ORIGIN == 1024 and STRETCH_STEPS == 16 and MARK["head"] == 10 and MARK["region"] == 10
 assert MARK_X0 + MARK_SIZE * (MARK["head"] + MARK["region"] * REGIONS["most"]) <= CANVAS[0]
-assert 0 <= VERSION < 8 and 0 <= HIDDEN_CODE < 64 and 0 < C_MIN <= 1
-assert sorted(MODES.values()) == list(range(len(MODES))) and len(MODES) == 6 and MODES["plain"] == 0
+assert 0 <= VERSION < 8 and 0 <= HIDDEN_CODE < 64 and 0 < LEAST_SCALE <= 1 <= MOST_SCALE and FEET > 0
+assert MODES == {"plain": 0, "header": 1, "left": 2, "right": 3}
 MAX_TEXELS = 2.0        # the sharp filter runs while a screen pixel spans at most this many canvas texels per axis
 NAME = "hpv3_canvas"
 VENDOR = os.path.join(PROJECT, "vendor", "canvas-shader")
@@ -487,6 +488,7 @@ def bind_canvas(sh, combo_id, like, reg=VERTEX_TEX):
 # ---- DXBC shader tokens ------------------------------------------------------------------------------------------------
 _C = {"x": 0, "y": 1, "z": 2, "w": 3}
 DCL_RESOURCE, DCL_INPUT, DCL_INPUT_PS, DCL_OUTPUT, DCL_TEMPS, DCL_STRUCTURED = 88, 95, 98, 101, 104, 162
+ADD, MAD, MUL, DCL_CONSTANT_BUFFER = 0, 50, 56, 89
 DP4, ENDIF, ENDLOOP, ENDSWITCH, IF, LOOP, SWITCH, LD_STRUCTURED = 17, 21, 22, 23, 31, 48, 76, 167
 MOV, MOVC, RET, RETC, SAMPLE = 54, 55, 62, 63, 69
 NZ = 0x40000
@@ -644,7 +646,8 @@ def defines(part):
             "MARK_SIZE": num(MARK_SIZE), "HEAD": str(MARK["head"]), "REGION": str(MARK["region"]), "VERSION": str(VERSION),
             "SCALE_STEPS": num(SCALE_STEPS), "HIDDEN_CODE": str(HIDDEN_CODE), "ORIGIN": str(ORIGIN),
             "GRID": num(REGIONS["grid"]), "STRETCH_STEPS": num(STRETCH_STEPS), "MAX_TEXELS": num(MAX_TEXELS),
-            "HEIGHT_STEP": num(HEIGHT_STEP), "HEIGHT_BIAS": num(HEIGHT_BIAS), "C_MIN": num(C_MIN),
+            "HEIGHT_STEP": num(HEIGHT_STEP), "HEIGHT_BIAS": num(HEIGHT_BIAS), "FEET": num(FEET), "COLUMN_TOP": num(COLUMN_TOP),
+            "LEAST_SCALE": num(LEAST_SCALE), "MOST_SCALE": num(MOST_SCALE),
             "HEAD_RADIUS": num(HEAD_RADIUS), "PART_" + part: "1",
             **{"MODE_" + re.sub("(?=[A-Z])", "_", name).upper(): str(value) for name, value in MODES.items()}}
 
@@ -757,8 +760,9 @@ def _set_temps(w, n):
 
 
 def object_rows(w):
-    """(token index after the load, [temp of row x, y, z]): where the stock code loads the quad's object-to-world matrix,
-    three rows of 16 bytes of the 48-byte transform buffer t0, and then transforms the position by them."""
+    """(token index after the load, [temp of row x, y, z], temp of the world position): where the stock code loads the
+    quad's object-to-world matrix, three rows of 16 bytes of the 48-byte transform buffer t0, and transforms the position
+    by them."""
     assert any(c == DCL_STRUCTURED and w[i + 2:i + 4] == [0, 48] for i, c, _ in walk(w)), "no 48-byte structures at t0"
 
     def operands(i, count):
@@ -793,25 +797,69 @@ def object_rows(w):
     after = code[first + 3:]
     position = {operands(i, 2)[0][1] for i, c, _ in after if c == MOV and operands(i, 2)[0][0] == 0x00100072
                 and operands(i, 2)[1][1:] == [0] and (operands(i, 2)[1][0] >> 12) & 0xFF == 1}
+    world = set()
     for row, temp in enumerate(rows):
         for i, c, ln in after:
             found = operands(i, 3) if c == DP4 else None
             if found and found[1] == [0x00100E46, temp] and found[2][1] in position and found[0][0] == 0x00100002 | (1 << row) << 4:
+                world.add(found[0][1])
                 break
             written = _operands(w, i, ln)[:1]
             assert not any(kind == 0 and at is not None and w[at] == temp for _, kind, _, at in written), \
                 ("transform row overwritten before the position uses it", row)
         else:
             raise AssertionError(("the position is not transformed by row", row))
+    assert len(world) == 1, ("world position", world)
     i, _, ln = code[first + 2]
-    return i + ln, rows
+    return i + ln, rows, world.pop()
+
+
+# cb1 = PerViewConstantBuffer_t: g_matWorldToProjection (four columns) and g_vWorldToCameraOffset, at these registers
+VIEW = (0, 1, 2, 3, 24)
+VIEW_LAYOUT = (r"cbuffer PerViewConstantBuffer_t\s*\n// \{[^}]*?float4x4 g_matWorldToProjection;\s*// Offset:\s+0 Size:\s+64"
+               r"[^}]*?float4 g_vWorldToCameraOffset;\s*// Offset:\s+384 Size:\s+16")
+
+
+def view_constants(blob, w, world):
+    """Asserts that this blob keeps the two view constants where the part reads them: by name in its reflection, and by
+    use - SV_Position is the world position in `world` plus cb1[24], times the columns cb1[0..3]."""
+    text = V.disassemble(blob)
+    assert re.search(VIEW_LAYOUT, text) and re.search(r"PerViewConstantBuffer_t\s+cbuffer\s+NA\s+NA\s+cb1\b", text), \
+        "the per-view constant buffer is not laid out as expected"
+    assert any(c == DCL_CONSTANT_BUFFER and w[i + 2:i + 4] and w[i + 2] == 1 and w[i + 3] > max(VIEW) for i, c, _ in walk(w)), \
+        "cb1 is declared too short"
+    out = [reg for name, _, _, reg, _, _ in signature(blob, "OSGN") if name == "SV_Position"]
+    assert len(out) == 1, "SV_Position"
+    code = [(i, c, ln, _operands(w, i, ln)) for i, c, ln in walk(w) if not is_dcl(c)]
+
+    def constant(found):
+        return [w[at + 1] for _, kind, dims, at in found if kind == 8 and dims == 2 and at is not None and w[at] == 1]
+    # add rS, r<world>, cb1[24]
+    sums = [k for k, (i, c, ln, found) in enumerate(code) if c == ADD and constant(found) == [24]
+            and any(kind == 0 and w[at] == world for _, kind, _, at in found[1:])]
+    assert sums, "the world position is not offset by cb1[24]"
+    first = sums[0]
+    offset_sum = w[code[first][3][0][3]]
+    # mul/mad with cb1[k] and rS.kkkk for each column, the last of them writing SV_Position
+    used, last = {}, None
+    for i, c, ln, found in code[first + 1:]:
+        column = constant(found)
+        if c in (MUL, MAD) and len(column) == 1 and column[0] < 4:
+            scalar = [token for token, kind, _, at in found[1:] if kind == 0 and w[at] == offset_sum]
+            if scalar and column[0] not in used:
+                used[column[0]] = (w[scalar[0]] >> 4) & 0xFF
+                last = found[0]
+                if len(used) == 4:
+                    break
+    assert used == {0: 0x00, 1: 0x55, 2: 0xAA, 3: 0xFF} and last[1] == 2 and w[last[3]] == out[0], \
+        ("SV_Position is not world-to-projection from cb1[0..3]", used, last)
 
 
 def patch_vs(blob, part, tex=VERTEX_TEX):
     """Part VERTEX inside the stock code, right after it has loaded the quad's object-to-world matrix: the stock code
-    reads the part's position and uv instead of its own inputs; o0.w = the flag, o10..o15 = the regions. The
-    D_CS_VERTEX_ANIMATION blobs never read the vertex position (a compute shader supplies it), which a world-panel quad
-    cannot use: they only write flag 0 and zeros."""
+    reads the part's position and uv instead of its own inputs; o0.w = the flag, o10..o15 = the regions. The part also
+    gets the matrix and the view constants. The D_CS_VERTEX_ANIMATION blobs never read the vertex position (a compute
+    shader supplies it), which a world-panel quad cannot use: they only write flag 0 and zeros."""
     def tokens(w):
         base = _temps(w)
         reads = reroute_inputs(list(w), {0: 0})[0]
@@ -827,16 +875,18 @@ def patch_vs(blob, part, tex=VERTEX_TEX):
             for k in range(len(KINDS)):
                 zeros += op(MOV, odst(REGISTER + k, "xyzw"), imm(0, 0, 0, 0))
             return w[:first] + zeros + w[first:]
-        place, spot, up = base, base + 1, base + 2
-        load_end, rows = object_rows(w)
-        code, n = splice(part, base + 3, {0: (1, 0), 1: (1, 1), 2: (0, up)},
+        place, spot, view = base, base + 1, base + 2
+        load_end, rows, world = object_rows(w)
+        view_constants(blob, w, world)
+        # the part's inputs: position, uv, the three rows as loaded, the view constants in temps
+        code, n = splice(part, view + len(VIEW), {0: (1, 0), 1: (1, 1), **{2 + k: (0, row) for k, row in enumerate(rows)},
+                                                  **{5 + k: (0, view + k) for k in range(len(VIEW))}},
                          {0: (0, place), 1: (0, spot), **{2 + k: (2, REGISTER + k) for k in range(len(KINDS))}}, tex)
-        # the quad's up axis in the world: the y column of the rows
-        code = [t for axis, row in zip("xyz", rows) for t in op(MOV, dst(up, axis), one(row, "y"))] + code
+        code = [t for k, element in enumerate(VIEW) for t in op(MOV, dst(view + k, "xyzw"), [0x00208E46, 1, element])] + code
         hits = reroute_inputs(w, {0: place, 1: spot})
         assert hits[0] and hits[1]
         w = w[:load_end] + code + op(MOV, odst(0, "w"), src(place, "wwww")) + w[load_end:]
-        _set_temps(w, base + 3 + n)
+        _set_temps(w, view + len(VIEW) + n)
         # the canvas: dcl_resource_texture2d (float) t<tex>, after the other resources
         at = max(i + ln for i, c, ln in walk(w) if c in (DCL_RESOURCE, 161, 162))
         return w[:at] + [0x04001858, 0x00107000, tex, 0x00005555] + w[at:]

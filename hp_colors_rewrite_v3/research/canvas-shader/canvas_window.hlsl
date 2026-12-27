@@ -14,13 +14,15 @@
 // nothing. Region width on screen: w * s * (1 + stretch / STRETCH_STEPS).
 //
 // The game shrinks the panel by sd (0.2..1, seen in the quad's height): a css px is sd world units while the hero keeps
-// its size. The quad faces the view direction, so a length straight down is c times as long on it, c = the world-up
-// (z) part of its own up axis: the cosine of the camera's pitch. HT: units from the panel's centre down to the head;
-// W: half the hero's width in units; D: css px the column keeps clear of the hero at sd 1; g = 1 / sd - 1. A mode moves
-// a region with the hero:
-//   PLAIN nothing; HEADER: Y + (HT c - HEAD_RADIUS sin) / sd - HT, the head having depth: seen from above or below its
-//   edge stands higher; LEFT: as HEADER and X - max(0, W g - D); RIGHT: the same with X + ...;
-//   *_TALL: as LEFT or RIGHT and max(c, C_MIN) / sd times as high, Y staying the top edge.
+// its size. HT: units from the panel's centre down to the head; W: half the hero's width in units; D: css px at sd 1
+// the column stands further out than the hero needs, to clear the header. Plain regions stay where the marker puts them.
+// The others stay upright and hang on the hero's head: the point HT units under the panel's centre, projected with the
+// camera (the panel is parallel to the image), HEAD_RADIUS sin(pitch) / sd higher for the head's depth; head at sd 1 is
+// the panel's centre + HT. HEADER keeps its size: place = head + (place - head at sd 1). LEFT and RIGHT, the column beside
+// the hero, grow with the hero's body: zoom = eye / (sd w), w the depth of the body's middle (half way down to FEET
+// units under the centre) and eye the panel's, and q = zoom held in LEAST_SCALE..MOST_SCALE. Size q size; place = head
+// + q (place - head at sd 1), but scaled about COLUMN_TOP above the head, where the bar's top starts; and moved out by
+// max(W zoom, W + D) - q (W + D), to clear the hero or the header, whichever is wider.
 
 Texture2D<float4> canvas;
 
@@ -31,6 +33,8 @@ Texture2D<float4> canvas;
 #else
 #define PART_OUT(n) SV_Target##n
 #endif
+
+#define K_MAX 2.0               // the head is magnified at most this much against the panel: nearer, it slides up or down
 
 static float3 step1, step2, step3;
 static float2 texels;           // canvas texels a css px
@@ -56,10 +60,12 @@ uint checked(int i)
     return v;
 }
 
-// a = position, b = uv, c = the quad's up axis in the world; place.xyz = position, place.w = s (0: stock), spot.xy = uv
-// of the stock picture.
-void main(float3 pos : A, float2 uv : B, float3 up : C, out float4 place : PART_OUT(0), out float4 spot : PART_OUT(1),
-          out float4 q0 : PART_OUT(2), out float4 q1 : PART_OUT(3), out float4 q2 : PART_OUT(4), out float4 q3 : PART_OUT(5),
+// a = position, b = uv, c..e = the rows of the quad's object-to-world matrix, f..i = the columns of world-to-projection,
+// j = what the stock code adds to a world position first. place.xyz = position, place.w = s (0: stock), spot.xy = uv of
+// the stock picture.
+void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float4 row2 : E, float4 col0 : F,
+          float4 col1 : G, float4 col2 : H, float4 col3 : I, float4 offset : J,
+          out float4 place : PART_OUT(0), out float4 spot : PART_OUT(1), out float4 q0 : PART_OUT(2), out float4 q1 : PART_OUT(3), out float4 q2 : PART_OUT(4), out float4 q3 : PART_OUT(5),
           out uint4 r0 : PART_OUT(6), out uint4 r1 : PART_OUT(7))
 {
     place = float4(pos, 0.0);
@@ -91,10 +97,10 @@ void main(float3 pos : A, float2 uv : B, float3 up : C, out float4 place : PART_
             float ht = checked(7) * HEIGHT_STEP - HEIGHT_BIAS;
             float wide = checked(8);
             float clear = checked(9);
-            float zoom = 0.5 * CANVAS_H / abs(pos.y);          // 1 / sd; pos is still the quad's own corner
-            float c = abs(up.z) / max(length(up), 1e-6);
-            float tilted = length(up.xy) / max(length(up), 1e-6);        // the pitch's sine: 0 seen level
-            float down = ht * (c * zoom - 1.0) - HEAD_RADIUS * tilted * zoom, out_by = max(0.0, wide * (zoom - 1.0) - clear);
+            float sd = abs(pos.y) / (0.5 * CANVAS_H);          // pos is still the quad's own corner
+            float q = 1.0, out_by = 0.0;                       // the column's scale and its shift away from the hero
+            float2 head0 = float2(0.5 * CANVAS_W, 0.5 * CANVAS_H + ht), head_at = head0;
+            bool seen = false;                                 // the camera terms: only for a region that hangs on the head
             uint code = head >> 3 & 63;
             int count = int(head & 7) + 1;
             float s = 1.0 + code / SCALE_STEPS;
@@ -115,12 +121,47 @@ void main(float3 pos : A, float2 uv : B, float3 up : C, out float4 place : PART_
                 b |= checked(at + 7) << 16;
                 b |= checked(at + 8) << 22;
                 uint mode = checked(at + 9);
-                bool left = mode == MODE_LEFT || mode == MODE_LEFT_TALL, right = mode == MODE_RIGHT || mode == MODE_RIGHT_TALL;
                 float2 to = float2(int(a & 2047) - ORIGIN, int(a >> 11 & 2047) - ORIGIN);
-                to += float2(left ? -out_by : right ? out_by : 0.0, left || right || mode == MODE_HEADER ? down : 0.0);
                 float2 size = max(1.0, float2(b >> 14 & 127, b >> 21 & 127) * GRID) * s;
                 size.x *= 1.0 + (a >> 22 & 15) / STRETCH_STEPS;
-                size.y *= mode == MODE_LEFT_TALL || mode == MODE_RIGHT_TALL ? max(c, C_MIN) * zoom : 1.0;
+                [branch] if (mode != MODE_PLAIN)
+                {
+                    [branch] if (!seen)
+                    {
+                        seen = true;
+                        float3 ex = float3(row0.x, row1.x, row2.x), ey = float3(row0.y, row1.y, row2.y);
+                        float3 origin = float3(row0.w, row1.w, row2.w) + offset.xyz;
+                        // clip of the panel's centre, and its change a local unit along x and y
+                        float4 eye = col0 * origin.x + col1 * origin.y + col2 * origin.z + col3 * (1.0 + offset.w);
+                        float4 ax = col0 * ex.x + col1 * ex.y + col2 * ex.z, ay = col0 * ey.x + col1 * ey.y + col2 * ey.z;
+                        // the head: col2 is clip's change a world unit up
+                        float4 clip = eye - col2 * (ht * length(ex));
+                        float nearest = eye.w / K_MAX;
+                        if (clip.w < nearest && abs(col2.w) > 1e-6)
+                            clip += col2 * ((nearest - clip.w) / col2.w);
+                        float2 diff = clip.xy / clip.w - eye.xy / eye.w;
+                        float2 local = eye.w * float2(ay.y * diff.x - ay.x * diff.y, ax.x * diff.y - ax.y * diff.x)
+                            / (ax.x * ay.y - ay.x * ax.y);
+                        head_at = float2(0.5 * CANVAS_W, 0.5 * CANVAS_H) + float2(local.x, -local.y) / sd;
+                        head_at.y -= HEAD_RADIUS * length(ey.xy) / max(length(ey), 1e-6) / sd;
+                        // whole 64ths: seen level and centred at sd 1 the head is exactly where the marker's layout has it
+                        head_at = floor(head_at * 64.0 + 0.5) / 64.0;
+                        // the body's middle, no nearer than the head's clamp; q in whole 1024ths, for the same reason
+                        float depth = max(eye.w - col2.w * (0.5 * (ht + FEET) * length(ex)), nearest);
+                        float body_zoom = eye.w / (depth * sd);
+                        q = floor(clamp(body_zoom, LEAST_SCALE, MOST_SCALE) * 1024.0 + 0.5) / 1024.0;
+                        out_by = max(wide * body_zoom, wide + clear) - q * (wide + clear);
+                    }
+                    if (mode == MODE_HEADER)
+                        to = head_at + (to - head0);
+                    else
+                    {
+                        float2 top = float2(0.0, COLUMN_TOP);
+                        to = head_at - top + q * (to - head0 + top);
+                        to.x += mode == MODE_LEFT ? -out_by : out_by;
+                        size *= q;
+                    }
+                }
                 low = min(low, to);
                 far = max(far, to + size);
                 bool4 pair = uint4(0, 1, 2, 3) == uint(i) >> 1;

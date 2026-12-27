@@ -38,7 +38,7 @@ function copies(at) {
   if (/^canvas/.test(at)) return ['renderer', 'menu.css', 'world.css'];
   if (/^frame\.(left|top)$/.test(at)) return ['renderer', 'menu.css', 'world.css'];
   if (/^frame\./.test(at)) return ['menu.css', 'world.css'];
-  if (at === 'body.cMin' || at === 'body.headRadius') return []; // the shader's alone
+  if (/^body\.(headRadius|feet|columnTop|leastScale|mostScale)$/.test(at)) return []; // the shader's alone
   return ['renderer'];
 }
 
@@ -63,8 +63,8 @@ test('changing any number of the contract alone is refused, by the shader and by
 test('a copy that drifts is named', t => {
   const root = matchingManifest(copy(t));
   for (const [file, from, to, says] of [['renderer', 'FRAME_PAD_X = 800', 'FRAME_PAD_X = 801', /FRAME_PAD_X is 801/], ['renderer', 'MARKER_LINE = 209', 'MARKER_ROW = 209', /MARKER_LINE is undefined/],
-    ['renderer', 'REGIONS_MOST = 8', 'REGIONS_MOST = 7', /REGIONS_MOST is 7/], ['renderer', 'MARKER_VERSION = 6', 'MARKER_VERSION = 4', /MARKER_VERSION is 4/],
-    ['renderer', 'HEIGHT_BIAS = 32', 'HEIGHT_BIAS = 0', /HEIGHT_BIAS is 0/], ['renderer', 'MODE_RIGHT_TALL = 5', 'MODE_RIGHT_TALL = 3', /MODE_RIGHT_TALL is 3/],
+    ['renderer', 'REGIONS_MOST = 8', 'REGIONS_MOST = 7', /REGIONS_MOST is 7/], ['renderer', 'MARKER_VERSION = 7', 'MARKER_VERSION = 4', /MARKER_VERSION is 4/],
+    ['renderer', 'HEIGHT_BIAS = 32', 'HEIGHT_BIAS = 0', /HEIGHT_BIAS is 0/], ['renderer', 'MODE_RIGHT = 3', 'MODE_RIGHT = 4', /MODE_RIGHT is 4/],
     ['world', 'margin: -800px 0px 0px -800px;', 'margin: -800px 0px 0px -799px;', /world\.css window frame margin/], ['menu', '#HPColorsPreviewReadoutAnchor\n{\n\twidth: 1800px;', '#HPColorsPreviewReadoutAnchor\n{\n\twidth: 1801px;', /menu\.css window frame width/]]) {
     const target = path.join(root, FILES[file]), text = fs.readFileSync(target, 'utf8').replace(/\r\n/g, '\n');
     assert.equal(text.split(from).length, 2, from);
