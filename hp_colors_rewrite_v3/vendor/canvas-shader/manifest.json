@@ -35,10 +35,13 @@
         "heightStep": 2,
         "heightBias": 32,
         "headRadius": 18,
-        "feet": 144,
+        "feet": 130,
         "columnTop": 8,
         "leastScale": 0.5,
-        "mostScale": 3
+        "mostScale": 3,
+        "leanMost": 80,
+        "leanFull": 52,
+        "leanNone": 88
       },
       "modes": {
         "plain": 0,
@@ -53,11 +56,11 @@
     "sources": [
       {
         "path": "research/canvas-shader/canvas_window.hlsl",
-        "sha256": "2bafdeccd5a331ec603c1e7683ed41554be7276cade817233067131191d10a88"
+        "sha256": "0e20c087ef0539a87809b633c0198197bf883bbb6f3ed02bb88cf03fe99c88f7"
       },
       {
         "path": "research/canvas-shader/canvas_shader.py",
-        "sha256": "77e13f01de1e5a1c69312aed55c559ef1be1e412f4bbbbc2dc1ee3beaa6bc78d"
+        "sha256": "a717b0eb45a6ee07d758eb78a192a582a4f350f5d8fe8cc22760a81d59e0dd0a"
       },
       {
         "path": "research/canvas-shader/canvas_vulkan.py",
@@ -88,8 +91,8 @@
     },
     {
       "path": "shaders/vfx/hpv3_canvas_pc_50_vs.vcs",
-      "size": 32788,
-      "sha256": "a5b69706f49fbb8b1d49ee6374d74562156a02707f7b0cb97ac3f1233c83757f"
+      "size": 36251,
+      "sha256": "29e8c3e329f95effdaf120cfeb82c8f0fd882b7607cabaf396955f9bb6259a52"
     },
     {
       "path": "shaders/vfx/hpv3_canvas_vulkan_50_features.vcs",
@@ -103,8 +106,8 @@
     },
     {
       "path": "shaders/vfx/hpv3_canvas_vulkan_50_vs.vcs",
-      "size": 64011,
-      "sha256": "b7a754b8c82d9fdc30739ee740e88f5c482549c3672ba69ddda8c0260c311b51"
+      "size": 76520,
+      "sha256": "074ff5ff687fa2f167888422582717b61b135e86d1418dfcf89696871138951a"
     }
   ],
   "stock": [

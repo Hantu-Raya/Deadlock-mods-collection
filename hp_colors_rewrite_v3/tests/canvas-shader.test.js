@@ -116,6 +116,8 @@ test('the marker of the most regions fits the canvas, and every mode and body he
   assert.equal(modes.plain, 0, 'a horizontal layout writes 0 and draws what it drew before');
   assert.ok(body.leastScale > 0 && body.leastScale <= 1 && body.mostScale >= 1, 'a hero seen level at full size leaves the column as it is');
   assert.ok(body.feet > 94, 'the feet are below every head');
+  assert.ok(body.leanMost > 0 && body.leanMost < 90, 'the column never lies flat or turns over');
+  assert.ok(body.leanFull > 0 && body.leanFull < body.leanNone && body.leanNone < 90, 'the lean is gone before the camera looks straight up or down');
   assert.ok(body.headRadius >= 0, 'the head reaches towards the camera, never away');
   for (const height of [-32, 0, 36, 94]) {
     const block = (height + body.heightBias) / body.heightStep;

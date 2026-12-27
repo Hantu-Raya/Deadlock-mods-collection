@@ -7,6 +7,6 @@
   "version": 7,
   "regions": { "most": 8, "grid": 2, "origin": 1024, "stretchSteps": 16 },
   "marker": { "left": 20, "line": 209, "size": 2, "head": 10, "region": 10 },
-  "body": { "heightStep": 2, "heightBias": 32, "headRadius": 18, "feet": 144, "columnTop": 8, "leastScale": 0.5, "mostScale": 3 },
+  "body": { "heightStep": 2, "heightBias": 32, "headRadius": 18, "feet": 130, "columnTop": 8, "leastScale": 0.5, "mostScale": 3, "leanMost": 80, "leanFull": 52, "leanNone": 88 },
   "modes": { "plain": 0, "header": 1, "left": 2, "right": 3 }
 }

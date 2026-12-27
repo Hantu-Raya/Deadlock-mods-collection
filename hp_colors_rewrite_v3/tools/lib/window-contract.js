@@ -15,8 +15,9 @@
 //   body          the hero's body in the marker: head distance in steps of heightStep, from -heightBias up;
 //                 The rest is the shader's own: headRadius, the world units the head reaches towards a camera
 //                 that looks down or up; feet, the ground below the panel's centre in units; the side column (bar,
-//                 ultimate, effects) scales as one with the hero, between leastScale and mostScale, about the line
-//                 columnTop css above the head
+//                 ultimate, effects) scales as one with the hero, between leastScale and mostScale, from the line
+//                 columnTop css above the head, and leans with the body, by leanMost degrees at most:
+//                 fully while the camera looks up or down by leanFull degrees or less, not at all from leanNone on
 //   modes         how the shader moves a region with the body
 const fs = require('node:fs');
 const path = require('node:path');

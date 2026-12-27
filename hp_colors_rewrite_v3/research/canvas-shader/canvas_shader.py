@@ -23,7 +23,7 @@ blocks; then marker.region blocks a region: X + origin | (Y + origin) << 11 | st
 scaleSteps, the region is w * s * (1 + stretch / stretchSteps) css wide; hiddenCode draws nothing. The first region
 is on top. Without a valid marker the picture is stock.
 """
-import collections, ctypes as C, hashlib, json, os, re, struct, sys
+import collections, ctypes as C, hashlib, json, math, os, re, struct, sys
 import lz4.block as LZ
 import zstandard as Z
 
@@ -56,13 +56,16 @@ ORIGIN, STRETCH_STEPS = int(REGIONS["origin"]), int(REGIONS["stretchSteps"])
 HEIGHT_STEP, HEIGHT_BIAS = int(WINDOW["body"]["heightStep"]), int(WINDOW["body"]["heightBias"])
 FEET, COLUMN_TOP = float(WINDOW["body"]["feet"]), float(WINDOW["body"]["columnTop"])    # units, css
 LEAST_SCALE, MOST_SCALE = float(WINDOW["body"]["leastScale"]), float(WINDOW["body"]["mostScale"])  # of a hero's column
+LEAN_MOST = float(WINDOW["body"]["leanMost"])      # degrees: the column's softly limited lean
+LEAN_FULL, LEAN_NONE = float(WINDOW["body"]["leanFull"]), float(WINDOW["body"]["leanNone"])  # degrees of elevation
 HEAD_RADIUS = float(WINDOW["body"]["headRadius"])   # world units the head reaches towards a camera that looks down
 MODES = WINDOW["modes"]                              # name -> the value of a region's mode block
 # What the block layout fixes: 3 bits of region count and eight interpolator slots, 11 bits a place, 4 a stretch, the
 # head's version, check and body blocks, the 54 bits and the mode block of a region, and every block on the canvas.
 assert REGIONS["most"] == 8 and ORIGIN == 1024 and STRETCH_STEPS == 16 and MARK["head"] == 10 and MARK["region"] == 10
 assert MARK_X0 + MARK_SIZE * (MARK["head"] + MARK["region"] * REGIONS["most"]) <= CANVAS[0]
-assert 0 <= VERSION < 8 and 0 <= HIDDEN_CODE < 64 and 0 < LEAST_SCALE <= 1 <= MOST_SCALE and FEET > 0
+assert 0 <= VERSION < 8 and 0 <= HIDDEN_CODE < 64 and 0 < LEAST_SCALE <= 1 <= MOST_SCALE and FEET > 0 and 0 < LEAN_MOST < 90
+assert 0 <= LEAN_FULL < LEAN_NONE <= 90
 assert MODES == {"plain": 0, "header": 1, "left": 2, "right": 3}
 MAX_TEXELS = 2.0        # the sharp filter runs while a screen pixel spans at most this many canvas texels per axis
 NAME = "hpv3_canvas"
@@ -647,7 +650,8 @@ def defines(part):
             "SCALE_STEPS": num(SCALE_STEPS), "HIDDEN_CODE": str(HIDDEN_CODE), "ORIGIN": str(ORIGIN),
             "GRID": num(REGIONS["grid"]), "STRETCH_STEPS": num(STRETCH_STEPS), "MAX_TEXELS": num(MAX_TEXELS),
             "HEIGHT_STEP": num(HEIGHT_STEP), "HEIGHT_BIAS": num(HEIGHT_BIAS), "FEET": num(FEET), "COLUMN_TOP": num(COLUMN_TOP),
-            "LEAST_SCALE": num(LEAST_SCALE), "MOST_SCALE": num(MOST_SCALE),
+            "LEAST_SCALE": num(LEAST_SCALE), "MOST_SCALE": num(MOST_SCALE), "LEAN_MOST": num(math.radians(LEAN_MOST)),
+            "LEAN_FULL": num(math.radians(LEAN_FULL)), "LEAN_NONE": num(math.radians(LEAN_NONE)),
             "HEAD_RADIUS": num(HEAD_RADIUS), "PART_" + part: "1",
             **{"MODE_" + re.sub("(?=[A-Z])", "_", name).upper(): str(value) for name, value in MODES.items()}}
 

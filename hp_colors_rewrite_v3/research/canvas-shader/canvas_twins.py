@@ -222,7 +222,7 @@ def check_twins(gpu, check, count=80, first=1):
                   "Vulkan (the DXC parts through SPIRV-Cross, on WARP)", check)
     K.camera_checks(lambda canvas, camera, box, size: pipeline(gpu, compiled["dxc"], canvas, box, size, camera.sd,
                                                                scene=camera)[1],
-                    "Vulkan (the DXC parts through SPIRV-Cross, on WARP)", check)
+                    "Vulkan (the DXC parts through SPIRV-Cross, on WARP)", check, views=60)
     v5_twins(gpu, lib, compiled["dxc"], check)
 
 
