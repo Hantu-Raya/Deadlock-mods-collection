@@ -10,7 +10,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build_showrank_barebones.p
 
 No switch builds the missing edition; `-NoMissing` the other; `-Both` both.
 
-- `-Archive`: also write `<edition>_v<version>.7z`.
+- `-Archive`: also write `dist\showrank_barebones\<edition>_v<version>.7z`.
 - `-Install`: replace `citadel\addons\pak89_dir.vpk`; close Deadlock first.
 - `-KeepStaging`: keep `_showrank_barebones_build\`.
 - `-AddonsPath`: use another addons folder.

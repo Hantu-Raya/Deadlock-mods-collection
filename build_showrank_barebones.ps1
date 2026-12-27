@@ -343,7 +343,7 @@ try {
         # Release archive: <edition>_v<version>.7z holding the same <edition>_dir.vpk member as earlier GameBanana files.
         $version = (Get-Content -Raw -LiteralPath (Join-Path $root 'showrank_barebones\package.json') | ConvertFrom-Json).version
         if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "showrank_barebones/package.json has no x.y.z version: $version" }
-        $archivePath = Join-Path $root ('{0}_v{1}.7z' -f ($vpkOutputName -replace '_dir\.vpk$', ''), $version)
+        $archivePath = Join-Path $root ('dist\showrank_barebones\{0}_v{1}.7z' -f ($vpkOutputName -replace '_dir\.vpk$', ''), $version)
         Write-ReleaseArchive -Archive $archivePath -Root $root -Entries $vpkOutputName
     }
 
