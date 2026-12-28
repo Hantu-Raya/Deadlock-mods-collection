@@ -46,7 +46,7 @@ test('Native rules survive settings/bundle codes and save/restart, validate ever
     (row.side === 'shared' ? settings.shared : settings.side[row.side])[row.key] = value;
   });
   const oversize = m.sharing.exportSettingsCode(settings, all);
-  assert.equal(oversize.ok, false); assert.equal(oversize.message, 'Settings code exceeds 4,096 characters');
+  assert.equal(oversize.ok, false); assert.equal(oversize.message, 'Settings code exceeds 8,192 characters');
 });
 
 function frame(record, tag = 'HPV2S1') {

@@ -189,7 +189,7 @@ function check(seed) {
   stable(clean.bundle);
   stable(loaded.bundle);
   const exported = sharing.exportSettingsCode(plain(clean.settings), plain(clean.rules));
-  if (exported.ok) { // a settings code is capped at 4,096 characters
+  if (exported.ok) { // a settings code is capped at 8,192 characters
     const again = sharing.importSettingsCode(exported.code);
     assert.equal(again.ok, true, again.message);
     assert.deepEqual(plain(again.settings), clean.settings);

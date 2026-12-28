@@ -464,7 +464,7 @@
   $.HPColorsV3Sharing = Object.freeze({
     exportSettingsCode: function (settings, rules) { return attempt(function () {
       var record = { v: version(), k: "settings", d: sparse(settings) }; writeRules(record, rules);
-      return exportCode(record, RECORD.settingsCodeChars, "Settings code exceeds 4,096 characters");
+      return exportCode(record, RECORD.settingsCodeChars, "Settings code exceeds 8,192 characters");
     }); },
     importSettingsCode: function (code) { return attempt(function () { return readRecord(unframe(pastedCode(code), "HPC3", RECORD.settingsCodeChars).record, "settings"); }); },
     exportBundleCode: function (bundle) { return attempt(function () { return exportCode(bundleRecord(bundle, true), RECORD.bundleCodeChars, "Bundle exceeds 32,768 characters; export fewer presets"); }); },
