@@ -869,17 +869,17 @@ def placed(region, sd, body, code=0, pitch=0.0, head=None, zoom=None):
         if head is None:
             head = (CW / 2, snapped(CH / 2 + ((HT - RISE) * np.cos(p) - S.HEAD_RADIUS * abs(np.sin(p))) / sd))
         head0 = np.array((CW / 2, CH / 2 + HT))
+        zoom = 1 / sd if zoom is None else zoom
+        q = column_scale(zoom)
+        size = q * size
         if name == "header":
-            at = head + (at - head0 + (0, RISE))
+            at = head + q * (at - head0 + (0, RISE))
         else:
-            zoom = 1 / sd if zoom is None else zoom
-            q = column_scale(zoom)
             hang = np.floor(HANG * H + 0.5)
             middle = np.array((CW / 2, snapped(CH / 2 + (HT + hang - RAISE * H * float(smooth(0, 0.6, abs(np.sin(p))))) * np.cos(p) / sd)))
             at = middle - (0, q * hang) + q * (at - head0)
-            out_by = max(W * zoom, W + D) - q * (W + D)
+            out_by = max(W * zoom, max(q, 1) * (W + D) + max(q - 1, 0) * GROWN_GAP) - q * (W + D)
             at[0] += -out_by if name == "left" else out_by
-            size = q * size
     return np.array((*at, *(at + size)))
 
 
@@ -1073,6 +1073,7 @@ def lean_rule(way_x, way_y, shows, elevation):  # way * shows = a
 # canvas_window.hlsl's own numbers
 KEEP, HANG, RAISE, WIDEST = (0.8, 1.6), 0.46, 0.11, 1.35     # and these
 LEAN_SHARE, UPRIGHT, UPRIGHT_UP = 0.72, 0.3, 0.35
+GROWN_GAP, GROWN_LEAN = 12.0, 46.0
 
 
 def vertical(camera, HT):
@@ -1103,7 +1104,8 @@ def frame(camera, HT, W, D, H, RISE=0):
     lift = S.HEAD_RADIUS * abs(np.sin(np.radians(camera.pitch))) / camera.sd
     bare = snapped(camera.css(camera.screen(camera.O - HT * camera.UP)))
     a, depth = vertical(camera, HT)
-    header = (W + D) * (down[1] + 0.75 * abs(down[0]))
+    grown = max(q, 1)
+    header = grown * (W + D) * (down[1] + 0.75 * abs(down[0])) + (grown - 1) * (GROWN_GAP + GROWN_LEAN * abs(down[0]))
 
     def seen_at(z):
         """(css, depth) of the hero's axis z units under the panel's centre, no nearer than the head's clamp."""
@@ -1136,7 +1138,7 @@ def quad(region, seen, HT):
     head0 = np.array((CW / 2, CH / 2 + HT))
     size = np.array((w * (1 + stretch / S.STRETCH_STEPS), h), float)
     if mode == S.MODES["header"]:
-        return seen["head"] + (np.array((X, Y)) - head0 + (0, seen["rise"])), np.array((1.0, 0.0)), np.array((0.0, 1.0)), *size
+        return seen["head"] + seen["q"] * (np.array((X, Y)) - head0 + (0, seen["rise"])), np.array((1.0, 0.0)), np.array((0.0, 1.0)), *(seen["q"] * size)
     from_top = seen["q"] * (np.array((X, Y)) - head0)
     from_top[0] += -seen["out_by"][0] if mode == S.MODES["left"] else seen["out_by"][1]
     corner = seen["pivot"] + seen["across"] * from_top[0] + seen["down"] * from_top[1]
@@ -1174,7 +1176,7 @@ def drawn_bands(draw, camera, region, blocks, want):
 
 def camera_checks(draw, api, check, views=None):
     """draw(canvas, camera, box, size) = the picture of the css box. Under the camera: the head anchor against the
-    projected world point; the header the same in every view; the column one block of q times its size along the axis
+    projected world point; the header upright, q times its size; the column one block of q times its size along the axis
     through the head, top beside the head and bottom beside the line to the feet; seen level, the bar a fixed share of the
     hero's height on screen. views: how many random cameras beside the fixed ones."""
     print("\na perspective camera, %s" % api)
@@ -1204,7 +1206,7 @@ def camera_checks(draw, api, check, views=None):
             worst["area"] = max(worst["area"], abs(area / (w * h) - 1))
             if region[7] == S.MODES["header"]:
                 corner_seen = (red + blue) / 2 - (w / 2, h / 2)
-                worst["head"] = max(worst["head"], float(np.abs(corner_seen - (region[:2] - head0 + (0, seen["rise"])) - seen["head"]).max()))
+                worst["head"] = max(worst["head"], float(np.abs(corner_seen - seen["q"] * (region[:2] - head0 + (0, seen["rise"])) - seen["head"]).max()))
             if k == 2:                                                 # the bar: its ends from the two bands
                 run = blue - red
                 along = run / np.linalg.norm(run)
@@ -1240,8 +1242,8 @@ def camera_checks(draw, api, check, views=None):
     check(worst["lean"] <= 0.5 and max(map(abs, leans)) > 45, "the bar's angle is the rule's to %.3f degrees" % worst["lean"])
     check(worst["top"] <= 0.6, "the bar's top is where the layout has it against the head, to %.3f css" % worst["top"])
     spread = max(max(v for _, v in rows) / min(v for _, v in rows) - 1 for rows in shares.values())
-    check(spread <= 0.01 and all([m for m, _ in rows] == [4, 8, 12, 25] for rows in shares.values()) and len(shares) == 6,
-          "seen level, bar length / projected body height at 4, 8, 12, 25 m: %.3f, the same within %.2f %%"
+    check(spread <= 0.01 and all([m for m, _ in rows] == [8, 12, 25] for rows in shares.values()) and len(shares) == 6,
+          "seen level, bar length / projected body height at 8, 12, 25 m (nearer, q is at its most): %.3f, the same within %.2f %%"
           % (shares[("left", 0)][0][1], 100 * spread))
     check(max(ends) - min(ends) <= 0.01, "seen level, the bar's lower end stays at %.3f..%.3f of the way from the head to the ground, "
           "at every distance" % (min(ends), max(ends)))

@@ -23,8 +23,8 @@
 // limited to LEAN_MOST. It fades to 0 as the camera's elevation goes from LEAN_FULL to LEAN_NONE (steeply above or below
 // him the column stands upright), but not where he is far enough aside for a to run across the screen (KEEP_FROM,
 // KEEP_FULL); and always where a is short or points up the screen, where its angle would flip.
-// HEADER keeps its size and stays upright. It hangs RISE units over the head, beside the bar's top on a short hero: place =
-// that point - (0, lift) + (place - that point at sd 1).
+// HEADER stays upright and grows with the column: size q size. It hangs RISE units over the head, beside the bar's top on a
+// short hero: place = that point - (0, lift) + q (place - that point at sd 1).
 // LEFT and RIGHT, the column beside the hero, are one rigid block turned by lean. It grows with the hero's body: zoom =
 // eye / (sd w), w the depth of the body's middle (half way from the head to the ground, H) and eye the panel's, q =
 // zoom held in LEAST_SCALE..MOST_SCALE: size q size, place q (place - head at sd 1) in the axis' frame.
@@ -52,6 +52,8 @@ Texture2D<float4> canvas;
 #define HANG 0.46               // where the column hangs on the hero, in H from the head down: 50 units on Abrams
 #define RAISE 0.11              // of H: how far that point moves up to the chest when the camera looks down or up
 #define WIDEST 1.35             // times the hero's half width: no further out, also where his outline reaches further
+#define GROWN_GAP 12.0          // css further out per step of q over 1, and per step times the lean's sideways part: the header
+#define GROWN_LEAN 46.0         // grows too, and hangs on the head while the column turns about the bar's middle
 
 static float3 step1, step2, step3;
 static float2 texels;           // canvas texels a css px
@@ -229,11 +231,16 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                         float along_one = dot(one, down), way_down = max(dot(two - one, down), 1e-3);
                         float2 part = saturate((ends - along_one) / way_down);
                         float2 edge = clamp(max(lerp(reach, last, part.x), lerp(reach, last, part.y)), 0.8 * wide * body_zoom, WIDEST * wide * body_zoom);
-                        edge = max(edge, (wide + clear) * (down.y + 0.75 * abs(down.x)));
+                        // room for the header, which grows with q: more than its own growth, most where the column leans
+                        float grown = max(q, 1.0);
+                        edge = max(edge, grown * (wide + clear) * (down.y + 0.75 * abs(down.x)) + (grown - 1.0) * (GROWN_GAP + GROWN_LEAN * abs(down.x)));
                         out_by = floor(edge * 64.0 + 0.5) / 64.0 - q * (wide + clear);
                     }
                     if (mode == MODE_HEADER)
-                        to = head_at + (to - head0 + float2(0.0, rise));
+                    {
+                        to = head_at + q * (to - head0 + float2(0.0, rise));
+                        size *= q;
+                    }
                     else
                     {
                         // from beside the head, as an upright column would have it, then turned

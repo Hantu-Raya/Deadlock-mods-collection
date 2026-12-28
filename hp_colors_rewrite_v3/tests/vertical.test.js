@@ -214,9 +214,8 @@ test('upright, the percent stands as close to the number as it does in the horiz
   }
 });
 
-// Screen y of a point of a part, as the shader draws it at shrink sd, seen level: the header keeps its size and hangs
-// `rise` over the head, the side column
-// scales with the hero about the head line, which stands HT / sd below the middle.
+// Screen y of a point of a part, as the shader draws it at shrink sd, seen level: header and side column scale with the
+// hero about the head line, which stands HT / sd below the middle; the header hangs `rise` over it.
 const { mostScale: MOST_SCALE } = require('../settings/window.json').body, scaleAt = sd => Math.min(1 / sd, MOST_SCALE);
 function onScreen(drawn, marker, box, y, sd) {
   const part = box.parts[0], to = drawn.to[part], s = drawn.s;
@@ -225,7 +224,7 @@ function onScreen(drawn, marker, box, y, sd) {
   assert.ok(region, part + ' has its region');
   const Y = region.Y + (y + to[1]) - region.y * s;
   if (!region.mode) return Y;
-  const hung = region.mode === 1 ? marker.ht - marker.rise : marker.ht, q = region.mode === 1 ? 1 : scaleAt(sd);
+  const hung = region.mode === 1 ? marker.ht - marker.rise : marker.ht, q = scaleAt(sd);
   return 105 + hung / sd + q * (Y - 105 - hung);
 }
 

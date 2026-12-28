@@ -313,8 +313,8 @@
   // Laid out for a panel at full size, in canvas css px; x = 100 is the hero's middle and BODY_PANEL_Y the panel's. The
   // game hangs the panel 16 units over the head bone, and one rule for every hero starts from there: the bar begins at the
   // panel's middle, where the game has its own bar, and ends V_BAR_END under it; the text stands above. The game shrinks
-  // the panel up close but not the body: the shader moves the header with the bar's top and scales the column (bar,
-  // ultimate, status effects) with the body from the head line.
+  // the panel up close but not the body: the shader scales the header and the column (bar, ultimate, status effects)
+  // with the body from the head line and moves the header with the bar's top.
   var BODY_PANEL_Y = 105, V_BAR_END = 55;                 // the panel's middle on the canvas; from there down to the bar's lower end
   var V_HEAD = 12, V_HEADER = 4;                          // units from the panel's middle down to the head line and to the header's line
   // name:W:H per hero, only sizes, in world units of build 6965: W the body's half width, H from the head line to the
