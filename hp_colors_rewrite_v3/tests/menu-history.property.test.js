@@ -11,9 +11,7 @@ const test = require('node:test');
 const { loadLayout, createPanoramaHarness, createVmContext, runInVm, sourceRoot, latestPublishedConfig } = require('./boot-layout');
 const { launch, profile, CURRENT } = require('./storage-fixture');
 const { installTopBarIdentityTree } = require('../../scripts/hp-colors-panorama-test-adapter');
-const seeds = count => process.env.PROP_SEED ? [Number(process.env.PROP_SEED)] : Array.from({ length: Number(process.env.PROP_SEEDS) || count }, (_, i) => i + 1);
-function propRng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return n => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n; }; }
-const copy = value => JSON.parse(JSON.stringify(value));
+const { clone: copy, propRng, seeds } = require('./seeded');
 
 function editor() {
   const boot = loadLayout('hud_escape_menu.xml'), h = boot.harness;

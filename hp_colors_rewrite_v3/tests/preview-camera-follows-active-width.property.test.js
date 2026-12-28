@@ -7,8 +7,7 @@ const path = require('node:path');
 const { loadLayout, runInVm, sourceRoot, latestPublishedConfig } = require('./boot-layout');
 const { computed } = require('./style-cascade');
 const { booted } = require('./preview-fixture');
-const seeds = count => process.env.PROP_SEED ? [Number(process.env.PROP_SEED)] : Array.from({ length: Number(process.env.PROP_SEEDS) || count }, (_, i) => i + 1);
-function propRng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return n => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n; }; }
+const { propRng, seeds } = require('./seeded');
 
 // The canvas (200x210) maps onto the stage at K; above 136.7 px of bar the camera pulls back about the head anchor,
 // canvas point (100, 105) = stage point (142, 149.1), so the bar keeps its on-stage width.

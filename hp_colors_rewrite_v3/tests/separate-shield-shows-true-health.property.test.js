@@ -4,8 +4,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { profile, launch } = require('./storage-fixture');
 const { hudTree, setStyle, master, legacyJobs, own, ownZero, ownBarrier, ownBarrierNumber, ownLines, expectTicks, fill, shown, allWrites, expectOldCounters } = require('./shield-fixture');
-const seeds = count => process.env.PROP_SEED ? [Number(process.env.PROP_SEED)] : Array.from({ length: Number(process.env.PROP_SEEDS) || count }, (_, i) => i + 1);
-function propRng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return n => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n; }; }
+const { propRng, seeds } = require('./seeded');
 // The watch runs at most 120 times a second (one game frame at 120 fps); FRAME steps one callback.
 const WATCH = 1 / 120, FRAME = 9;
 const OLD_LOOK = {

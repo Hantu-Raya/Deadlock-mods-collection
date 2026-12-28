@@ -5,8 +5,7 @@ const test = require('node:test');
 const { MockPanel } = require('./boot-layout');
 const { profile, launch } = require('./storage-fixture');
 const { TEXTURE, PROPS, WHITE, hudTree, look, contract, find, setMode, setHex, STOCK } = require('./own-hud-fixture');
-const seeds = count => process.env.PROP_SEED ? [Number(process.env.PROP_SEED)] : Array.from({ length: Number(process.env.PROP_SEEDS) || count }, (_, i) => i + 1);
-function propRng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return n => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n; }; }
+const { propRng, seeds } = require('./seeded');
 function master(f) { find(f, contract(f).controls.find(r => r.key === 'enabled').toggleId).events.onactivate(); }
 function hudJobs(f) { return f.harness.scheduler.jobs.filter(job => job.fn && job.fn.name === 'hudWatch'); }
 function rejectOnce(panel, property) {

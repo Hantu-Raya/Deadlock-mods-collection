@@ -41,19 +41,7 @@ const slotsOf = perVersion(version => {
 const retiredOf = perVersion(version => Array.from(contract.retiredSlots).filter(id =>
   contract.slotAdditions.some(change => change.version <= version && Array.from(change.slots).includes(id))));
 
-function random(seed) { // mulberry32
-  let state = seed >>> 0;
-  const next = () => {
-    state = (state + 0x6D2B79F5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), state | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  next.int = n => Math.floor(next() * n);
-  next.pick = list => list[next.int(list.length)];
-  next.chance = p => next() < p;
-  return next;
-}
+const { random } = require('./seeded');
 
 function value(rng, row) {
   if (row.type === 'boolean') return rng.chance(0.5);

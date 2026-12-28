@@ -58,8 +58,7 @@ test('PROP news: activating any item lands on one visible target row after its p
 });
 
 // Rule news-state-survives-navigation-and-reinclusion.
-const seeds = count => process.env.PROP_SEED ? [Number(process.env.PROP_SEED)] : Array.from({ length: Number(process.env.PROP_SEEDS) || count }, (_, i) => i + 1);
-function propRng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return n => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n; }; }
+const { propRng, seeds } = require('./seeded');
 const withRows = news.filter(item => item.targets.length);
 
 test('PROP news state: a pending scroll belongs to the latest click and dies with any other navigation', () => {

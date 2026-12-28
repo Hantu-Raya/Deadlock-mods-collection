@@ -22,19 +22,7 @@ const controls = new Map(contract.controls.map(row => [row.side + '/' + row.key,
 const slots = Array.from(contract.slots);
 const rowOf = slot => controls.get(slot.side + '/' + slot.setting);
 
-function random(seed) { // mulberry32
-  let state = seed >>> 0;
-  const next = () => {
-    state = (state + 0x6D2B79F5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), state | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  next.int = n => Math.floor(next() * n);
-  next.pick = list => list[next.int(list.length)];
-  next.chance = p => next() < p;
-  return next;
-}
+const { random } = require('./seeded');
 function property(name, first, cases, run) {
   test(name, () => {
     const replay = process.env.PROP_SEED;

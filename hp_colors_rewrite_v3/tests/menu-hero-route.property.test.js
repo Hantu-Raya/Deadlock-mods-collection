@@ -6,9 +6,7 @@ const test = require('node:test');
 const { profile, launch, CURRENT } = require('./storage-fixture');
 const { installTopBarIdentityTree } = require('../../scripts/hp-colors-panorama-test-adapter');
 const { latestPublishedConfig } = require('./boot-layout');
-const seeds = count => process.env.PROP_SEED ? [Number(process.env.PROP_SEED)] : Array.from({ length: Number(process.env.PROP_SEEDS) || count }, (_, i) => i + 1);
-function propRng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return n => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s % n; }; }
-const copy = value => JSON.parse(JSON.stringify(value));
+const { clone: copy, propRng, seeds } = require('./seeded');
 const BAKED = 'baked_default';
 const HEROES = ['Infernus', 'Seven', 'Vindicta'], MAP = { hero_inferno: 'A', hero_gigawatt: 'B' };
 const MAPPED = { Infernus: 'A', Seven: 'B' };

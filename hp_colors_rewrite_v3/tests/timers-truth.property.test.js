@@ -8,19 +8,7 @@ const test = require('node:test');
 const { MockPanel, loadLayout } = require('./boot-layout');
 const { setup, ring } = require('./timers-fixture');
 
-const replay = Number(process.env.PROP_SEED) || null;
-const seeds = count => replay === null ? Array.from({ length: count }, (_, i) => i + 1) : [replay];
-function random(seed) { // mulberry32
-  let state = seed >>> 0;
-  const next = () => {
-    state = state + 0x6D2B79F5 >>> 0;
-    let t = Math.imul(state ^ state >>> 15, 1 | state);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-  next.int = n => Math.floor(next() * n);
-  return next;
-}
+const { random, seeds } = require('./seeded');
 const clockLabel = f => f.top.harness.contextPanel.FindChildTraverse('GameTime');
 const pill = f => f.r.BHasClass('HPColorsV3KillBounty') ? f.r.FindChildTraverse('HPColorsV3BountyValue').text : null;
 const arc = f => {
