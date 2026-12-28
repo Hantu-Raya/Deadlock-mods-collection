@@ -1,0 +1,9 @@
+{
+  "scripts": [
+    "panorama/scripts/*.js"
+  ],
+  "knownComplexity": {
+    "recent_purchase_queue_costs.js applyLabels": 16,
+    "recent_purchase_queue_costs.js getItems": 20
+  }
+}

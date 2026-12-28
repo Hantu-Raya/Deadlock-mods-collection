@@ -25,6 +25,10 @@ shop open 90px -> 290px); the layouts are unchanged. Client **6905** (Dec 10 202
 CSS). Verified at 6871: the built VPK decompiled with Source2Viewer-CLI 21.2 differs from the 6871 stock
 only in the mod's own lines and the `.vcss_c` suffix.
 
+Checked on client **6965** (Dec 25 2026): the two layouts and two stock stylesheets equal the mod's copies
+apart from the mod's own lines and header comments, and `RECIPES_RAW` equals the component lists in
+`abilities.vdata` (64 upgrades).
+
 - `panorama/layout/hud_quickbuy.xml` and `hud_quickbuy_entry.xml`: stock layout plus the mod additions listed below. Refresh with a three-way merge (`git merge-file ours base theirs`: local file, old stock, new stock). `hud_quickbuy_entry.xml` was unchanged between 6711 and 6871.
 - `panorama/styles/hud_quickbuy.css` and `citadel_hud_hero_shop.css`: copied **verbatim** to `panorama/styles/base/` (only the imports carry `.vcss_c`). Replace them wholesale on refresh; never put mod rules there. The top-level files with the same names hold the mod's own rules.
 
@@ -43,13 +47,17 @@ Parameters: `-SkipDeploy` stops after packing; without it the VPK is copied to `
 (default `F:\SteamLibrary\steamapps\common\Deadlock\game\citadel\addons`). Pass `-AddonsDir` when the
 game lives elsewhere.
 
-The script compiles the runtime with Closure ADVANCED into `recent_purchase_terser/`,
+The script first runs the type and lint gates (`gates.json`, `tsconfig.json`, `globals.d.ts`; see
+`../tools/gates/README.md`, run alone with `node tools/gates/run.js recent_purchase`). `getItems` and
+`applyLabels` are above the complexity limit and have a ceiling in `gates.json`: they may not grow.
+The script then compiles the runtime with Closure ADVANCED into `recent_purchase_terser/`,
 compiles that copy to `recent_purchase_terser_compiled/`, syncs `recent_purchase_compiled/`,
 and packs `pak81_dir.vpk`.
 It runs `recent_purchase/scripts/validate-queue-costs.js` on the readable source and again on the
 Closure output, and fails the build if either run fails. The check loads the runtime into a mock
-quickbuy HUD and asserts TOTAL, per-item remaining souls, recipe deduction, sell credit, and
-unchanged-write behavior. Run it alone with `node recent_purchase/scripts/validate-queue-costs.js [script.js]`.
+quickbuy HUD and asserts TOTAL, per-item remaining souls, recipe deduction, sell credit,
+unchanged-write behavior, a queue that changes between ticks (souls, order, removals, reused and rebuilt
+entries) and the team-chat click. Run it alone with `node recent_purchase/scripts/validate-queue-costs.js [script.js]`.
 
 Closure ADVANCED renames dot properties that are not in the externs. Never mix `obj['key']` and
 `obj.key` for the same property: this once made every item cost read as 0 in the shipped VPK while
@@ -90,6 +98,19 @@ cp ".\pak81_dir.vpk" "F:\SteamLibrary\steamapps\common\Deadlock\game\citadel\add
 - **Total summary**: total is the effective queue cost after recipe deductions and planned sell credit, clamped to 0. Per-item remaining souls use current spendable souls only.
 - **Panel caching**: `_totalLbl`, `_queuePanel`, `_sellPanel` cached with `.IsValid()` check each tick. Dynamic quickbuy entries are traversed every 50ms in visual order into reused item records; their child references are cached on each entry and reacquired when invalid. Cost math and label writes run only when queue membership/order, item name/cost text, sell queue, child refs, or gold change. Each deficit label gets one `onactivate` handler that reads its current `_lastChatMsg`.
 
+## Team Chat
+
+A click on a remaining cost sends `say_chat_team`, waits until `ChatTargetLabel` reads a team target twice,
+then writes `Need X more for <item>` into `ChatInput` and submits it.
+
+- If `ChatInput` still holds text, send nothing and leave it. This does not save a draft from a mouse click: a click
+  anywhere on a queue row takes the focus, and the stock chat box empties itself on blur before our handler runs, so the
+  message is sent (seen in game 2026-12-28).
+- On `new_player_basics`, `say_chat_team` opens the box as `To (PARTY):`, so test clicks go to the real party chat.
+- Never post to all chat. The label is translated, so compare with `$.Localize("#citadel_chat_placeholder")`;
+  `(ALL)` only matches the English client.
+- The helper is a smaller copy of the one in `buff_timer_virgin`. Check a chat fix in both.
+
 ## DOM Traversal Order (Critical)
 
 The stack-based item collection in `getItems()` must preserve DOM top-to-bottom order. Push children in **reverse** to counteract LIFO pop:
@@ -122,3 +143,5 @@ Forward-order push (`0..n-1`) reverses queue order, causing the wrong item to re
 3. Total cost panel visible when shop open
 4. Per-item `/ -X` appears in red when more souls are needed, same font size as base cost
 5. First queued item gets reduced first as souls increase
+6. Clicking a remaining cost posts to team chat and the chat box closes; a typed draft is lost,
+   because the stock box clears itself when the row takes the focus
