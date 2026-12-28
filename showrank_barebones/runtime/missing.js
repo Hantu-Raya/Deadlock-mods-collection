@@ -15,7 +15,8 @@ function installMissing(topbar) {
     function matchSeconds() {
         const time = /^(-)?(\d+):([0-5]\d)$/.exec(readText(findChild(topbar, "GameTime")));
         // The clock counts down with a leading minus before the match starts.
-        return !time ? null : time[1] ? 0 : Number(time[2]) * 60 + Number(time[3]);
+        if (!time) return null;
+        return time[1] ? 0 : Number(time[2]) * 60 + Number(time[3]);
     }
     function wentMissing(entry, hideout, open, expired) {
         const visible = hasClass(entry.card, "HealthVisible");

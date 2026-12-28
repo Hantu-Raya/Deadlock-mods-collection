@@ -82,9 +82,11 @@ function createHistory(root) {
     function update(page, matches) {
         const account = page.account;
         const valid = validMatchRows(matches.rows);
-        const state = !account ? "" : matches.state === "ready" && !valid ? "failed" : matches.state;
+        let state = account ? matches.state : "";
+        if (state === "ready" && !valid) state = "failed";
         const known = valid && matches.rows.length ? matches.rows : memory.get(account) || null;
-        const rows = !account ? HISTORY_NONE : state === "ready" ? remember(account, matches.rows) : known;
+        let rows = account ? known : HISTORY_NONE;
+        if (state === "ready") rows = remember(account, matches.rows);
         const shown = state === "failed" ? rows || HISTORY_NONE : rows;
         if (state !== "slow") {
             setClass(bar, "ShowRankBarebonesMatchesBarStart", state === "loading");

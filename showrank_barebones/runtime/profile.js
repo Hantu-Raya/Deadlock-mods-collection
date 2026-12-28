@@ -136,7 +136,8 @@ function createProfileVisit(root, wake) {
         const success = historyHas("AsyncSuccessState");
         staleFailure = staleFailure && failure;
         failed = !success && (failed || !!account && failure && !staleFailure);
-        return failed ? "failed" : success && account ? "ready" : "loading";
+        if (failed) return "failed";
+        return success && account ? "ready" : "loading";
     }
     function readStats() {
         const filled = statsFilled();
@@ -174,7 +175,8 @@ function createRankHistory(root, look, wake) {
         if (!failed) return;
         const rows = payload && payload["matches"];
         const valid = validMatchRows(rows);
-        const state = payload && payload["kind"] === "progress" ? "getting" : valid ? "ready" : "failed";
+        const outcome = valid ? "ready" : "failed";
+        const state = payload && payload["kind"] === "progress" ? "getting" : outcome;
         matches = {state, rows: valid && (state === "ready" || rows.length) ? rows : matches.rows};
         wake();
     }

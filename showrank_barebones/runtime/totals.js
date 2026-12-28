@@ -33,6 +33,10 @@ function parseHeroTotals(text) {
     return rows.length ? heroes : null;
 }
 const formatTotal = (value) => String(Math.round(value)).replace(/\B(?=(\d{3})+$)/g, ",");
+function totalText(value) {
+    if (typeof value === "number") return formatTotal(value);
+    return value === null ? "-" : "...";
+}
 // Deadlock names a hero's list row only by its class.
 function rowHeroName(panel, heroes) {
     const known = panel.__showrankHero;
@@ -42,7 +46,8 @@ function rowHeroName(panel, heroes) {
 function findHeroRows(list, heroes) {
     return findByClass(list, "heroRow").map((panel, place) => {
         const all = hasClass(panel, "AllHeroesRow");
-        const hero = !heroes ? "" : all ? TOTALS_ALL : rowHeroName(panel, heroes);
+        let hero = "";
+        if (heroes) hero = all ? TOTALS_ALL : rowHeroName(panel, heroes);
         return {panel, place, all, hero, games: hero ? heroes[hero][0] : 0};
     });
 }
@@ -101,9 +106,10 @@ function createTotals(root, look) {
     function showTotals(hero) {
         TOTALS_STATS.forEach((stat) => {
             const panel = stat.id ? findChild(left, stat.id) : firstByClass(right, stat.block);
-            const value = !hero || !heroes ? null : stat.column < 0 ? healing[hero] : heroes[hero][stat.column];
-            const text = typeof value === "number" ? formatTotal(value) : value === null ? "-" : "...";
-            if (hero) setText(findChild(panel, "ShowRankBarebonesTotal"), text);
+            if (hero && heroes) {
+                const value = stat.column < 0 ? healing[hero] : heroes[hero][stat.column];
+                setText(findChild(panel, "ShowRankBarebonesTotal"), totalText(value));
+            }
             setClass(panel, "ShowRankBarebonesTotalFilled", !!hero);
         });
         // Commends are not in the public records, so the stock 0 says nothing here.
@@ -138,7 +144,8 @@ function createTotals(root, look) {
         const shown = empty ? heroes : null;
         if (shown || painted) paint(shown);
         painted = !!shown;
-        return state === "ready" ? "filled" : state === "none" ? "none" : "waiting";
+        if (state === "ready") return "filled";
+        return state === "none" ? "none" : "waiting";
     }
 
     return {update};

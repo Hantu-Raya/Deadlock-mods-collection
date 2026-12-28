@@ -11,12 +11,16 @@ function readPlayerName(label) {
     // Deadlock shows "#" or "..." for a name Steam has not loaded.
     return name === "#" || name === "..." ? "" : name;
 }
-function readSeat(card) {
+function readSide(card) {
     const team = closest(card, (panel) => panel.id === "TeamFriendly" || panel.id === "TeamEnemy");
+    if (!team) return "";
+    return team.id === "TeamFriendly" ? "friendly" : "enemy";
+}
+function readSeat(card) {
     const badge = findChild(card, "HeroBadge");
     return {
         name: readPlayerName(findChild(card, "ShowRankBarebonesTopbarPlayerName")),
-        side: !team ? "" : team.id === "TeamFriendly" ? "friendly" : "enemy",
+        side: readSide(card),
         heroId: badge ? badge.heroid : 0
     };
 }
@@ -40,7 +44,8 @@ function teamAccounts(seats, side, rosters) {
     const own = known.filter((seat) => seat.side === side).map((seat) => seat.account);
     const roster = rosters[side === "friendly" ? 0 : 1] || [];
     const agrees = own.length > 0 && known.every((seat) => roster.includes(seat.account) === (seat.side === side));
-    const accounts = own.length === MATCH_AVERAGE_TEAM ? own : agrees ? roster : [];
+    const listed = agrees ? roster : [];
+    const accounts = own.length === MATCH_AVERAGE_TEAM ? own : listed;
     return seats.length === MATCH_SIZE && accounts.length === MATCH_AVERAGE_TEAM && accounts.every(Boolean) ? accounts : [];
 }
 function installMatch(root) {
