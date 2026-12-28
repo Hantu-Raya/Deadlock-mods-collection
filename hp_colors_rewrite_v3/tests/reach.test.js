@@ -78,3 +78,18 @@ test('no slider end takes a vertical part to the edge of the reach', () => {
     assert.ok(seen > 0, part + ' was never drawn');
   }
 });
+
+// Without the window's own frame a panel above its parent's top edge is never shown.
+test('default edition: the status row never goes above its native place or further aside than half the canvas', () => {
+  const stage = fixture({ classes: ['player', 'enemy', 'hero_krill'] });
+  stage.advance(1700); stage.advance(1700);
+  const facts = stage.api.facts();
+  let moved = 0;
+  for (const config of corners(['barOffsetX', 'barOffsetY', 'pickupTimersEnabled', 'pickupOffsetX', 'pickupOffsetY'])) {
+    const effects = stage.api.plan(facts, config, null).styles.effects, at = /translate3d\((-?[\d.]+)px, (-?[\d.]+)px/.exec(effects && effects.transform || '');
+    if (!at) continue;
+    moved++;
+    assert.ok(Math.abs(Number(at[1])) <= facts.geometry.canvas.width / 2 && Number(at[2]) >= 0, effects.transform);
+  }
+  assert.ok(moved > 0, 'the row was moved');
+});

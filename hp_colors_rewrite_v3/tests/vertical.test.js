@@ -431,3 +431,17 @@ test('OLD box rows stack the other way for a bar on the right', () => {
     near(parseFloat(rows[0].style.position.split(/\s+/)[1]), first * 100, barSide);
   }
 });
+
+test('the number row moves by exactly its own offsets, and nothing else of the layout does', () => {
+  const place = (x, y) => {
+    const settings = config({ verticalHpTextOffsetX: x, verticalHpTextOffsetY: y }), layout = api.verticalLayout(settings, 'enemy', 'hero_atlas');
+    const box = api.verticalBoxes(settings, 'enemy', 'hero_atlas').find(entry => entry.parts[0] === 'value');
+    return { row: [layout.row.x, layout.row.y], box: [(box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2], rest: JSON.stringify([layout.bar, layout.ult, layout.name, layout.stamina, layout.effects]) };
+  };
+  const still = place(0, 0);
+  for (const [x, y] of [[40, 0], [-75, 0], [0, 60], [-200, -210], [200, 210]]) {
+    const moved = place(x, y);
+    for (const part of ['row', 'box']) { near(moved[part][0] - still[part][0], x, `${part} across`); near(moved[part][1] - still[part][1], y, `${part} down`); }
+    assert.equal(moved.rest, still.rest, 'the other parts stay');
+  }
+});
