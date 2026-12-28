@@ -7,7 +7,7 @@ const path = require('node:path');
 const { composeBarebonesRuntime } = require('../../scripts/profile-stats-community-composition');
 const { cutRegions } = require('../../scripts/showrank-barebones-editions');
 
-const OXLINT = 'oxlint@1.79.0';
+const OXLINT = `oxlint@${require('../../tools/gates/run').VERSIONS.oxlint}`;
 // Functions older than the limit of 15. Lower or delete a number when its function gets simpler.
 const knownComplexity = {};
 

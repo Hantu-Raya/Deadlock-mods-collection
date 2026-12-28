@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "noImplicitAny": false,
+    "noEmit": true,
+    "target": "es2021",
+    "lib": ["es2021"],
+    "types": [],
+    "moduleDetection": "legacy"
+  }
+}

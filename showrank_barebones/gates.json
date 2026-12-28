@@ -1,0 +1,8 @@
+{
+  "scripts": ["runtime/*.js"],
+  "gates": ["types", "eslint"],
+  "banned": [{
+    "selector": "CallExpression[callee.name='setStyle'][arguments.1.value='position']",
+    "message": "Deadlock moves panels back by itself, and setStyle skips a value it wrote before: write style.position directly."
+  }]
+}
