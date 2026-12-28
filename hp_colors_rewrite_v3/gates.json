@@ -10,7 +10,7 @@
     "prefer-const"
   ],
   "knownFindings": {
-    "no-nested-ternary": 72,
+    "no-nested-ternary": 71,
     "no-restricted-syntax": 125
   },
   "knownComplexity": {
@@ -43,10 +43,10 @@
     "hp_colors_v3_renderer.js claim": 27,
     "hp_colors_v3_renderer.js classifyWith": 50,
     "hp_colors_v3_renderer.js onConfig": 19,
-    "hp_colors_v3_renderer.js paint": 38,
+    "hp_colors_v3_renderer.js paint": 37,
     "hp_colors_v3_renderer.js paintOld": 21,
     "hp_colors_v3_renderer.js partBoxes": 17,
-    "hp_colors_v3_renderer.js plan": 307,
+    "hp_colors_v3_renderer.js plan": 306,
     "hp_colors_v3_renderer.js publishedPartTable": 16,
     "hp_colors_v3_renderer.js reconcileAccessories": 22,
     "hp_colors_v3_renderer.js reconcileLines": 17,

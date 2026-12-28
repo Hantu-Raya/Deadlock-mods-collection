@@ -2186,12 +2186,12 @@
       }
     }
     if (player && side.barOutlineEnabled && !old) {
-      /** @type {number} */ var thickness = side.barOutlineThickness;
+      var rim = side.barOutlineThickness;
       styles.outline.backgroundColor = side.barOutlineCustomColor ? side.barOutlineColor : outlineColor(input);
       styles.outline.opacity = String(side.barOutlineOpacity / 100);
-      styles.outline.width = pixels(g.inner.width + 2 * thickness);
-      styles.outline.height = pixels(g.inner.height + 2 * thickness);
-      styles.outline.transform = translation(g.inner.x - thickness, g.inner.y - thickness);
+      styles.outline.width = pixels(g.inner.width + 2 * rim);
+      styles.outline.height = pixels(g.inner.height + 2 * rim);
+      styles.outline.transform = translation(g.inner.x - rim, g.inner.y - rim);
     }
     if (player && side.hpTextVisible) {
       // The percent is the bar's health fraction, in an owned label after the number; until it is known the number shows.
@@ -3114,8 +3114,7 @@
           if (next.classes.fill) next.classes[sample.mirror] = next.classes.fill;
         }
         var writes = applyTo(target, next);
-        var painted = false;
-        for (var styled in next.styles) { painted = true; break; }
+        var painted = next !== EMPTY_PLAN;
         return { facts: current, plan: next, writes: writes, settle: target.settle, painted: painted,
           reason: !config || !config.shared.enabled ? "off" : !current.laid ? "unlaid" : painted ? "painted" : "unstyled" };
       },
