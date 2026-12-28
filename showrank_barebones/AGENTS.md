@@ -25,7 +25,7 @@ Each with its test: `tests/<name>.property.test.js`.
 - A proof holds only for its card, hero and name. `match` I08
 - Never observe a top bar card. Settled means nothing scheduled. `match` B18
 - Write classes and text only on change, or an observer wakes itself for ever. `escape` I26
-- Never skip a write because of what we wrote before when Deadlock writes that value too: it moves the hero rows back. `totals` P06, `eslint.config.mjs`
+- Never skip a write because of what we wrote before when Deadlock writes that value too: it moves the hero rows back. `totals` P06, `gates.json`
 - A sensor is childless; its style depends on the ancestor's class. `missing` "each sensed state"
 - Escape asks one row at a time; a silent row ends the pass. `escape` E1
 - Accept only the latest request's answer. `bridge` P12

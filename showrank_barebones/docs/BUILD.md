@@ -39,7 +39,7 @@ The fake panels do only what we taught them. When Deadlock changes a panel by it
 | Types | `npm --prefix .\showrank_barebones run typecheck` | TypeScript 7.1.2 on `runtime\*.js`: a panel or page that can be null |
 | ESLint | `npm --prefix .\showrank_barebones run eslint` | ESLint 10.17.0: nested ternaries, an empty `{}` used as a map, `setStyle` for `position` |
 
-Untyped parameters are allowed (`noImplicitAny` is off). `panorama.d.ts` describes the engine; "unverified" there means nobody has confirmed that signature in Deadlock.
+Types and ESLint are the shared [gates](../../tools/gates/README.md), set up in `gates.json`; `globals.d.ts` holds what this mod adds. Untyped parameters are allowed (`noImplicitAny` is off).
 
 ## Release
 

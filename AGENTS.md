@@ -88,6 +88,7 @@ panorama/{layout,scripts,styles,images} -> sr2compiler -> <staging>_compiled -> 
 
 | Need | Tool |
 | --- | --- |
+| Type and lint gates of a mod; adding them to one | `node tools/gates/run.js <mod>`, [tools/gates/README.md](tools/gates/README.md) |
 | Check compiler, .NET and game install | `node hp_colors_rewrite_v3/tools/doctor.js` |
 | List, search, compare or hash a VPK | `node hp_colors_rewrite_v3/tools/vpk-check.js` |
 | Read `console.log` after a session | `node hp_colors_rewrite_v3/tools/logscan.js` |

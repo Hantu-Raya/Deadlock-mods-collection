@@ -55,6 +55,7 @@ Example paths start at the collection root. `NS/` means `D:/deadlock-night-shift
 - Name each test file after its module. Example: `showrank_barebones/tests/rank.property.test.js`.
 - Hide Node globals that Panorama lacks. Example: `showrank_barebones/tests/harness.js`.
 - Random tests print a seed and can replay it. Example: `showrank_barebones/docs/BUILD.md`.
+- Add the shared type and lint gates before the first module, and break each test once with `mutate.js`. Steps: `tools/gates/README.md`.
 - `npm run validate` runs tests, syntax checks and the stock check. Example: `showrank_barebones/package.json`.
 - A skipped check says so and is not reported as a pass. Example: `NS/docs/BUILD.md`.
 

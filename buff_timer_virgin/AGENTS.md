@@ -162,7 +162,7 @@ During reviews or change proposals, score each issue: Value (1 low-5 high), Effo
 - The XML IDs, `PANEL_IDS`, CSS selectors, Closure externs and validator mocks are one contract. Change them together.
 - Engine style setter (panorama.dll, client 6763): `null` clears a base property but throws for an alias ("Cannot set a property alias to undefined"); `""` always throws. `horizontalAlign`/`verticalAlign` are aliases of `align`, `uiScaleX/Y/Z` of `uiScale`; clear `align`/`uiScale` instead. Clearing an inline `visibility: collapse` with `null` did not show the panel again in game; write `"visible"`. `bt-test-harness.js` (`engineStyle`) models all three.
 - Panorama CSS is not browser CSS. Use `visibility: collapse`, `overflow: noclip`, `pre-transform-scale2d` and `style.clip`. Animate opacity only; do not use `box-shadow` or `clip-path`.
-- Production must not log. Debug output goes through `dbgPing` behind `DEBUG_PING_TIMER = false`. Closure ADVANCED checks call arity, so optional parameters need a JSDoc `{type=}` annotation. The build must finish with 0 Closure warnings.
+- Production must not log. Debug output goes through `dbgPing` behind `DEBUG_PING_TIMER = false`. Closure ADVANCED checks call arity, so optional parameters need a JSDoc `{type=}` annotation. The build must finish with 0 Closure warnings. Type comments use names both Closure and TypeScript know (`Panel`, `Loose`, `PanelGuard`): `tools/gates/README.md`.
 - Performance work follows `.agents/skills/optimize-measured/SKILL.md` and `refactor-pinned/SKILL.md`:
   - `scripts/measure-buff-timer.js --output <file>` boots both scripts in one VM context against a mock HUD (1600×900 at ui scale 0.8333, with window positions, so layout placement and look painting really run). Over twelve scenarios it reports calls into the game per second, attributed to each script, plus a digest of every observed output. `customLookClaim` loads a saved schema 4 record (moved widgets, picked colours, strength 140) and paints an ally and an enemy claim; `layoutEditDrag` moves, flips and resizes widgets, drags the edit box and moves, turns and resizes the map location label (created after both scripts, like hud.xml does) during a match, then DONE; `rejuvBuffExpiry` runs a Rejuv claim until its 180 s buff expires on the mini card. `BT_SOURCE_ROOT=<copied panorama dir>` runs the same harness on an old tree for equivalence, `BT_PROFILE=<file>` adds per-function counts, and `BT_PROFILE_DEPTH=2` names the caller's caller (for shared helpers such as `panelValid`).
   - Do not cache map_button team, id or type across snapshots without engine evidence that panels are never reused; the snapshot deliberately re-reads them.
@@ -173,6 +173,7 @@ During reviews or change proposals, score each issue: Value (1 low-5 high), Effo
 Run from the repository root:
 
 ```powershell
+node tools/gates/run.js buff_timer_virgin   # types, ESLint, Oxlint; see tools/gates/README.md
 node buff_timer_virgin/scripts/validate-runtime-engine.js
 node buff_timer_virgin/scripts/validate-team-chat-intent.js
 node buff_timer_virgin/scripts/validate-settings-store.js
@@ -187,7 +188,7 @@ powershell -ExecutionPolicy Bypass -File build_buff_timer_virgin.ps1 -SkipDeploy
 
 The wrapper runs these steps:
 
-1. Run all six validators.
+1. Run the type and lint gates (`gates.json`), then all six validators. `knownComplexity` is a ceiling for old functions: split, do not raise it.
 2. Stage `panorama/` in `buff_timer_virgin_closure/` and strip the `// TEST_EXPORTS_BEGIN` … `// TEST_EXPORTS_END` block from both scripts. The markers are required, and the build fails if they are missing.
 3. Run Closure ADVANCED (`Invoke-Closure`, the repo's pinned `tools/closure.js`) for `rejuvnbufftimer.js` and `bt_minimap_settings.js`, each with its own generated externs. Fail on a nonzero exit or any `WARNING - ` line, and assert the handler names, store URL, host ID, layout path and contract classes survive. Then run `validate-closure-layout.js` on the two minified scripts.
 4. Compile the eleven assets with `sr2compiler/New folder.exe`: two scripts, five layouts (`hud_minimap`, `bt_minimap_settings` and the three timer layouts) and four stylesheets (`hud_timer`, `buff_claim`, `bt_minimap_arrows`, `bt_minimap_settings`).
