@@ -22,7 +22,7 @@
     "rejuvnbufftimer.js computeNearestForTargets": 36,
     "rejuvnbufftimer.js doPretrack": 18,
     "rejuvnbufftimer.js doScan": 22,
-    "rejuvnbufftimer.js ensureTimerHosts": 26,
+    "rejuvnbufftimer.js ensureTimerHosts": 22,
     "rejuvnbufftimer.js gTime": 18,
     "rejuvnbufftimer.js layoutMetrics": 34,
     "rejuvnbufftimer.js layoutSanitize": 38,

@@ -729,17 +729,25 @@
       boot();
     });
   }
-  function ensureTimerHosts() {
-    if (!timerAlive()) { retire(); return false; }
+  // The stock panels our hosts go into; null while one of them is missing.
+  function findHostParents() {
     const context = $.GetContextPanel();
     /** @type {Panel | null} */ let persp = context;
+    while (panelValid(persp) && persp["id"] !== "minimap_persp") persp = persp.GetParent();
+    const container = panelValid(context.GetParent())
+      ? context.GetParent() : _hudRoot?.FindChildTraverse("HudMinimapContainer");
+    const clamp = panelValid(persp) ? persp.GetParent() : null;
+    if (!panelValid(clamp) || !panelValid(container) || !panelValid(persp)) return null;
+    return { persp: persp, container: container, clamp: clamp };
+  }
+  function ensureTimerHosts() {
+    if (!timerAlive()) { retire(); return false; }
     try {
-      while (panelValid(persp) && persp["id"] !== "minimap_persp") persp = persp.GetParent();
-      const container = panelValid(context.GetParent())
-        ? context.GetParent() : _hudRoot?.FindChildTraverse("HudMinimapContainer");
-      const clamp = panelValid(persp) ? persp.GetParent() : null;
-      if (!panelValid(clamp) || !panelValid(container) || !panelValid(persp)) return false;
-      const parents = [clamp, container, container, persp];
+      const found = findHostParents();
+      if (!found) return false;
+      const persp = found.persp;
+      const container = found.container;
+      const parents = [found.clamp, container, container, persp];
       Layout.persp = persp;
       const mapBox = container.GetParent();
       Layout.mapBox = panelValid(mapBox) && mapBox["id"] === "minimap_container"
@@ -1838,7 +1846,7 @@
 
   function startPhase(t, now) {
     spawnWait = false;
-    idx = t < 0 ? 0 : t > 3 ? 3 : t;
+    idx = Math.max(0, Math.min(3, t));
     counter = SEQ[idx].d;
     phaseStart = now;
     setRejuvPhaseDisplay(formatTime(counter, "pad"), SEQ[idx].n, idx);
@@ -2155,14 +2163,16 @@
   }
   function paintGlow(side) {
     if (!_look || !side) return;
-    const key = side.glowEnemy ? "e" : side.activeGlow ? GLOW_LOOK_KEY[side.activeGlow] : "";
+    let key = side.activeGlow ? GLOW_LOOK_KEY[side.activeGlow] : "";
+    if (side.glowEnemy) key = "e";
     if (!key) return;
     cachedWrite(side.glow, "backgroundColor", glowGradient(side === SIDES[0], _look[key], side.glowEnemy, _look["k"] / 100));
   }
   // A live claim uses the ally or enemy colour; an idle box in edit mode shows the ally sample.
   function paintClaim(side) {
     if (!_look || !side) return;
-    const key = side.claimStart > 0 ? (side.claimEnemy ? "e" : "a") : side.sample ? "a" : "";
+    let key = side.sample ? "a" : "";
+    if (side.claimStart > 0) key = side.claimEnemy ? "e" : "a";
     if (!key) return;
     const rgb = lookRgb(_look[key]);
     cachedWrite(side.bg, "backgroundColor", "gradient(linear, 0% 0%, 100% 100%, from(rgba(" + rgb + ",0.3)), to(rgba(0,0,0,0)))");

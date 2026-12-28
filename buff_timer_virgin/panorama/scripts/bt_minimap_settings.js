@@ -432,7 +432,9 @@
           _btArrowPaint.set(btn, paint);
         }
         const colors = BtSettings.colors;
-        const color = btn.BHasClass("arrowUp") ? colors["up"] : btn.BHasClass("arrowDown") ? colors["down"] : "";
+        let color = "";
+        if (btn.BHasClass("arrowUp")) color = colors["up"];
+        else if (btn.BHasClass("arrowDown")) color = colors["down"];
         if (!color || color === paint.color || !panelValid(paint.image)) continue;
         paint.image.style.washColor = color;
         paint.color = color;
@@ -1244,6 +1246,10 @@
     BtLayout.draft[key] = btLayoutEntry({ w: metrics["w"], h: metrics["h"] }, rect["x"], rect["y"], rect["s"], side);
     btLayoutPush();
   }
+  function btMetricsRect(metrics, key) {
+    if (key === "m") return metrics["map"];
+    return key === "lc" ? metrics["loc"] : metrics["slots"][key];
+  }
   // The engine moves our invisible proxy with the cursor (proven in game); the widget follows the proxy's offset
   // from where it was first seen, so the grab point stays under the cursor.
   function btLayoutDragStart(api, key, corner, id, callbacks) {
@@ -1251,7 +1257,7 @@
       return false;
     }
     const metrics = btLayoutMetrics(api);
-    const rect = metrics ? (key === "m" ? metrics["map"] : key === "lc" ? metrics["loc"] : metrics["slots"][key]) : null;
+    const rect = metrics ? btMetricsRect(metrics, key) : null;
     if (!rect || !panelValid(UI.host)) {
       return false;
     }
@@ -1413,8 +1419,10 @@
       else BtLayout.draft["m"] = entry.scale;
     } else if (drag.key === "lc") {
       // "": the drag area moves it, "K": the knob turns it, a corner handle resizes it.
-      const entry = !drag.corner ? btLayoutMoveLoc(drag, dx, dy)
-        : drag.corner === "K" ? btLayoutTurnLoc(drag, dx, dy) : btLayoutResizeLoc(drag, dx, dy);
+      let entry;
+      if (!drag.corner) entry = btLayoutMoveLoc(drag, dx, dy);
+      else if (drag.corner === "K") entry = btLayoutTurnLoc(drag, dx, dy);
+      else entry = btLayoutResizeLoc(drag, dx, dy);
       // At the stock spot, turn and size the timer hands the label back to the stock CSS.
       if (entry.length === 3 && entry[0] === 0 && entry[1] === 0 && entry[2] === BT_LOC_DEG) delete BtLayout.draft["lc"];
       else BtLayout.draft["lc"] = entry;
