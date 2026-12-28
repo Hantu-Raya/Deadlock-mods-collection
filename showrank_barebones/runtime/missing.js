@@ -103,8 +103,11 @@ function installMissing(topbar) {
 
     return {
         cardAdded: (card) => {
-            if (!cards.some((entry) => entry.card === card)) cards.push({card, seen: false, hero: 0});
-            sense(findChild(card, "ShowRankBarebonesMissingIndicator"), look);
+            const sensor = findChild(card, "ShowRankBarebonesMissingIndicator");
+            let entry = cards.find((known) => known.card === card);
+            if (!entry) cards.push(entry = {card, sensor: null, seen: false, hero: 0});
+            // A card that loads its layout again has a new sensor, without our handler.
+            if (entry.sensor !== sensor) sense(entry.sensor = sensor, look);
             look();
         },
         reset: () => {

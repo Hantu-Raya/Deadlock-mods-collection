@@ -427,3 +427,21 @@ property('a card without its hero badge is announced for nobody and breaks no ot
   world.game.advance(1);
   assert.deepEqual(world.shown(), [2]);
 });
+
+property('a card announced again is watched once, and a rebuilt sensor is watched anew', 1, () => {
+  const world = setup();
+  world.clock.text = '5:00';
+  const card = world.card(1, ['HealthVisible']);
+  const before = world.game.stats().handlers;
+  for (let again = 0; again < 5; again += 1) world.missing.cardAdded(card);
+  assert.equal(world.game.stats().handlers, before, 'no second handler on the same sensor');
+
+  card.FindChildTraverse('ShowRankBarebonesMissingIndicator').remove();
+  const sensor = card.add(new Panel('Panel', { id: 'ShowRankBarebonesMissingIndicator' }));
+  sensor.styledBy = [card, ...STATES, EXPIRED];
+  world.missing.cardAdded(card);
+  assert.equal(world.game.stats().handlers, before + 1);
+  card.RemoveClass('HealthVisible');
+  world.game.advance(1);
+  assert.deepEqual(world.shown(), [1]);
+});
