@@ -9,6 +9,7 @@
 // - planned sell credit leaking into per-item remaining souls
 // - gold label missing (must count as 0 souls, not crash)
 // - tick loop dying after the first run, or rewriting unchanged text every tick
+// - stale numbers after souls arrive, the queue changes, or the game rebuilds an entry or the soul counter
 // - chat: a click that sends nothing, erases an unsent draft, posts to all chat (in any language) or sends twice
 "use strict";
 const assert = require("node:assert");
@@ -26,7 +27,7 @@ function panel(id, opts = {}, children = []) {
     _text: opts.text === undefined ? "" : String(opts.text),
     get text() { return this._text; },
     set text(v) { writes++; this._text = String(v); },
-    IsValid() { return true; },
+    IsValid() { return !this.dead; },
     GetParent() { return this.parent; },
     GetChildCount() { return this.children.length; },
     GetChild(i) { return this.children[i] || null; },
@@ -120,20 +121,34 @@ assert.deepStrictEqual(results.sell.rows.map((r) => r.remaining), ["-150"]);
 results.noGold = run({ gold: null, queue: [["Sprint Boots", "800"]] });
 assert.deepStrictEqual(results.noGold.rows.map((r) => r.remaining), ["-800"]);
 
-// --- Team chat ------------------------------------------------------------------
-// A HUD with a chat box. The fake game opens it on `say_chat_team` and writes the team label `switchAfter` callback
-// rounds later; until then the box keeps the label it had. `words` are the client language's two labels.
+// --- A live HUD: the queue changes between ticks, and there is a chat box -------
+// The fake game opens the box on `say_chat_team` and writes the team label `switchAfter` callback rounds later;
+// until then the box keeps the label it had. `words` are the client language's two labels.
 const ENGLISH = { all: "To (ALL):", team: "To (ALLIES):" };
 const GERMAN = { all: "An (ALLE):", team: "An (VERB\u00dcNDETE):" };
+const NEED = "#d64259", OWNED = "#66ffd9";
 
-function chatHud({ words = ENGLISH, draft = "", switchAfter = 0, name = "Sprint Boots", gold = "650", ready = true } = {}) {
-  const label = panel("ChatTargetLabel", { text: words.all });
+// What the game does by itself: it swaps a panel's children for new ones, and the old ones stop being valid.
+function replace(parent, old, fresh) {
+  parent.children[parent.children.indexOf(old)] = fresh;
+  fresh.parent = parent;
+  const drop = (p) => { p.dead = true; p.children.forEach(drop); };
+  drop(old);
+}
+function add(parent, child) { parent.children.push(child); child.parent = parent; }
+const child = (p, id) => p.FindChildTraverse(id);
+
+function liveHud({ words = ENGLISH, label: labelText = words.all, localized = words.all, draft = "", switchAfter = 0,
+  queue = [["Sprint Boots", "800"]], gold = "650", ready = true } = {}) {
+  const label = panel("ChatTargetLabel", { text: labelText });
   const input = panel("ChatInput", { text: draft });
-  const queuePanel = panel("QuickbuyQueue", {}, [entry(name, "800")]);
+  const queuePanel = panel("QuickbuyQueue", {}, queue.map(([n, c]) => entry(n, c)));
+  const sellPanel = panel("QuickbuySellQueue", {});
   const total = panel("RecentPurchaseTotalCostLabel", { text: "0" });
-  const ctx = panel("HudQuickbuy", {}, [total, queuePanel]);
+  const ctx = panel("HudQuickbuy", {}, [total, sellPanel, queuePanel]);
+  const goldPanel = panel("CurrentGoldAmount", {}, [panel("hudCurGoldLabel", { text: gold })]);
   const chat = panel("Chat", {}, ready ? [panel("ChatControls", {}, [label, input])] : []);
-  panel("Hud", {}, [panel("CurrentGoldAmount", {}, [panel("hudCurGoldLabel", { text: gold })]), ctx, chat]);
+  const hud = panel("Hud", {}, [goldPanel, ctx, chat]);
 
   const sent = [], commands = [];
   let pending = [], rounds = -1, now = 100000;
@@ -142,7 +157,7 @@ function chatHud({ words = ENGLISH, draft = "", switchAfter = 0, name = "Sprint 
     $: {
       Schedule(_delay, fn) { pending.push(fn); },
       GetContextPanel() { return ctx; },
-      Localize(token) { return token === "#citadel_chat_placeholder" ? words.all : token; },
+      Localize(token) { return token === "#citadel_chat_placeholder" ? localized : token; },
       DispatchEvent(event, arg) {
         if (event === "CitadelConCommand") { commands.push(arg); rounds = switchAfter; }
         if (event === "CitadelChatInputSubmitted") sent.push({ to: label.text, text: arg.text });
@@ -157,56 +172,160 @@ function chatHud({ words = ENGLISH, draft = "", switchAfter = 0, name = "Sprint 
   };
   const settle = () => { for (let i = 0; i < 12; i++) step(); };
   settle();
-  const deficit = queuePanel.children[0].FindChildTraverse("RecentPurchaseDeficitLabel");
+  const rows = () => queuePanel.children.map((e) => child(e, "RecentPurchaseDeficitLabel").text);
   return {
-    sent, commands, input, label, deficit, settle,
-    click() { if (deficit.events.onactivate) deficit.events.onactivate(); settle(); },
+    sent, commands, input, label, total, hud, goldPanel, queuePanel, sellPanel, settle, step, rows,
+    row: (i) => queuePanel.children[i],
+    gold(text) { child(goldPanel, "hudCurGoldLabel").text = text; settle(); },
+    click(i = 0) {
+      const { onactivate } = child(queuePanel.children[i], "RecentPurchaseDeficitLabel").events;
+      if (onactivate) onactivate();
+      settle();
+    },
     wait(ms) { now += ms; },
     pending: () => pending.length,
   };
 }
+const colours = (row) => [
+  child(row, "RecentPurchaseDeficitLabel").style.color, child(row, "ModCost").style.color, child(row, "goldIcon").style.washColor,
+];
+const TWO = [["Sprint Boots", "800"], ["Counterspell", "3,200"]];
 
-const chatCases = {
+const cases = {
+  // The queue between ticks
+  "souls arrive: numbers, colours and the chat message follow"() {
+    const hud = liveHud();
+    assert.deepStrictEqual(colours(hud.row(0)), [NEED, NEED, NEED]);
+    hud.gold("700");
+    assert.deepStrictEqual(hud.rows(), ["-100"]);
+    hud.click();
+    assert.strictEqual(hud.sent[0].text, "Need 100 more for Sprint Boots");
+    hud.gold("800");
+    assert.deepStrictEqual(hud.rows(), ["0"]);
+    assert.deepStrictEqual(colours(hud.row(0)), [OWNED, OWNED, OWNED]);
+    hud.wait(1000);
+    hud.click();
+    assert.strictEqual(hud.sent.length, 1, "a covered item has nothing to say");
+  },
+  "a reordered queue moves the souls to the new first item"() {
+    const hud = liveHud({ queue: TWO, gold: "1,000" });
+    assert.deepStrictEqual(hud.rows(), ["0", "-3,000"]);
+    hud.queuePanel.children.reverse();
+    hud.settle();
+    assert.deepStrictEqual(hud.rows(), ["-2,200", "-800"]);
+  },
+  "a removed last item leaves the total, and an empty queue reads 0"() {
+    const hud = liveHud({ queue: TWO });
+    hud.queuePanel.children.pop();
+    hud.settle();
+    assert.strictEqual(hud.total.text, "800");
+    hud.queuePanel.children.pop();
+    hud.settle();
+    assert.strictEqual(hud.total.text, "0");
+  },
+  "a reused entry is read again when only its name changes"() {
+    const hud = liveHud({ queue: TWO, gold: "0" });
+    child(hud.row(1), "ModName").text = "Shadow Weave";
+    hud.settle();
+    assert.deepStrictEqual(hud.rows(), ["-800", "-2,400"]);
+  },
+  "a reused entry is read again when only its cost changes"() {
+    const hud = liveHud();
+    child(hud.row(0), "ModCost").text = "1,600";
+    hud.settle();
+    assert.deepStrictEqual(hud.rows(), ["-950"]);
+    assert.strictEqual(hud.total.text, "1600");
+  },
+  "an item queued for sale later lowers TOTAL"() {
+    const hud = liveHud();
+    add(hud.sellPanel, entry("Extra Health", "800"));
+    hud.settle();
+    assert.strictEqual(hud.total.text, "400");
+    assert.deepStrictEqual(hud.rows(), ["-150"]);
+  },
+  "rebuilt mod labels are filled, coloured and clickable"() {
+    const hud = liveHud();
+    for (const id of ["RecentPurchaseDeficitLabel", "RecentPurchaseCostDivider", "goldIcon"]) {
+      replace(hud.row(0), child(hud.row(0), id), panel(id, { text: "0" }));
+    }
+    hud.settle();
+    assert.deepStrictEqual(hud.rows(), ["-150"]);
+    assert.strictEqual(child(hud.row(0), "goldIcon").style.washColor, NEED);
+    assert.strictEqual(child(hud.row(0), "RecentPurchaseCostDivider").style.color, "#d8d0c088");
+    hud.click();
+    assert.strictEqual(hud.sent.length, 1);
+  },
+  "rebuilt name and cost labels are read"() {
+    const hud = liveHud();
+    replace(hud.row(0), child(hud.row(0), "ModName"), panel("ModName", { text: "Sprint Boots" }));
+    replace(hud.row(0), child(hud.row(0), "ModCost"), panel("ModCost", { text: "800" }));
+    hud.settle();
+    assert.strictEqual(child(hud.row(0), "ModCost").style.color, NEED);
+  },
+  "a rebuilt soul counter is found again"() {
+    const hud = liveHud();
+    replace(hud.hud, hud.goldPanel, panel("CurrentGoldAmount", {}, [panel("hudCurGoldLabel", { text: "750" })]));
+    hud.settle();
+    assert.deepStrictEqual(hud.rows(), ["-50"]);
+  },
+
+  // Team chat
   "a click sends the missing souls to team chat and empties the box"() {
-    const hud = chatHud();
+    const hud = liveHud();
     hud.click();
     assert.deepStrictEqual(hud.commands, ["say_chat_team"]);
     assert.deepStrictEqual(hud.sent, [{ to: ENGLISH.team, text: "Need 150 more for Sprint Boots" }]);
     assert.strictEqual(hud.input.text, "");
   },
   "an unsent draft stays in the box and nothing is sent"() {
-    const hud = chatHud({ draft: "gank mid" });
+    const hud = liveHud({ draft: "gank mid" });
     hud.click();
     assert.strictEqual(hud.input.text, "gank mid");
     assert.deepStrictEqual(hud.sent, []);
   },
   "waits for the box to leave all chat"() {
-    const hud = chatHud({ switchAfter: 3 });
+    const hud = liveHud({ switchAfter: 3 });
     hud.click();
     assert.deepStrictEqual(hud.sent.map((m) => m.to), [ENGLISH.team]);
   },
-  "English: a box that stays on all chat gets nothing"() {
-    const hud = chatHud({ switchAfter: 999 });
-    hud.click();
+  "one team reading is not enough"() {
+    const hud = liveHud({ label: ENGLISH.team, switchAfter: 999 });
+    const { onactivate } = child(hud.row(0), "RecentPurchaseDeficitLabel").events;
+    onactivate();
+    hud.step();
+    hud.label.text = ENGLISH.all;
+    hud.settle();
     assert.deepStrictEqual(hud.sent, []);
   },
   "German: a box that stays on all chat gets nothing"() {
-    const hud = chatHud({ words: GERMAN, switchAfter: 999 });
+    const hud = liveHud({ words: GERMAN, switchAfter: 999 });
     hud.click();
     assert.deepStrictEqual(hud.sent, []);
   },
   "German: team chat still works"() {
-    const hud = chatHud({ words: GERMAN, switchAfter: 3 });
+    const hud = liveHud({ words: GERMAN, switchAfter: 3 });
     hud.click();
     assert.deepStrictEqual(hud.sent.map((m) => m.to), [GERMAN.team]);
   },
+  '"(ALL)" is refused even when the game cannot translate the placeholder'() {
+    const hud = liveHud({ localized: "#citadel_chat_placeholder", switchAfter: 999 });
+    hud.click();
+    assert.deepStrictEqual(hud.sent, []);
+  },
+  "a box that has no label text yet gets nothing"() {
+    for (const label of ["", "#citadel_chat_placeholder"]) {
+      const hud = liveHud({ label, localized: ENGLISH.all, switchAfter: 999 });
+      hud.click();
+      assert.deepStrictEqual(hud.sent, [], JSON.stringify(label));
+    }
+  },
   "quotes and semicolons never reach the box"() {
-    const hud = chatHud({ name: 'Sprint "Boots";quit' });
+    const hud = liveHud({ queue: [['Sprint "Boots";quit', "800"]] });
     hud.click();
     assert.strictEqual(hud.sent[0].text, "Need 150 more for Sprint Boots quit");
   },
   "a second click within a second is ignored"() {
-    const hud = chatHud();
+    const hud = liveHud();
     hud.click();
     hud.wait(999);
     hud.click();
@@ -216,22 +335,17 @@ const chatCases = {
     assert.strictEqual(hud.sent.length, 2);
   },
   "no chat box: the click is dropped and the queue keeps updating"() {
-    const hud = chatHud({ ready: false });
+    const hud = liveHud({ ready: false });
     hud.click();
     assert.deepStrictEqual(hud.sent, []);
     assert.strictEqual(hud.pending(), 1, "only the tick loop is left waiting");
   },
-  "a covered item has nothing to say"() {
-    const hud = chatHud({ gold: "800" });
-    hud.click();
-    assert.deepStrictEqual(hud.commands, []);
-  },
 };
 
 const failures = [];
-for (const [title, check] of Object.entries(chatCases)) {
+for (const [title, check] of Object.entries(cases)) {
   try { check(); } catch (error) { failures.push(`${title}: ${error.message.split("\n")[0]}`); }
 }
-assert.deepStrictEqual(failures, [], `team chat:\n${failures.join("\n")}`);
+assert.deepStrictEqual(failures, [], `live HUD:\n${failures.join("\n")}`);
 
-console.log(JSON.stringify({ script: path.basename(scriptPath), ok: true, chat: Object.keys(chatCases).length, results }));
+console.log(JSON.stringify({ script: path.basename(scriptPath), ok: true, live: Object.keys(cases).length, results }));
