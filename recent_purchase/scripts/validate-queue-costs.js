@@ -9,6 +9,7 @@
 // - planned sell credit leaking into per-item remaining souls
 // - gold label missing (must count as 0 souls, not crash)
 // - tick loop dying after the first run, or rewriting unchanged text every tick
+// - chat: a click that sends nothing, erases an unsent draft, posts to all chat (in any language) or sends twice
 "use strict";
 const assert = require("node:assert");
 const fs = require("node:fs");
@@ -119,4 +120,118 @@ assert.deepStrictEqual(results.sell.rows.map((r) => r.remaining), ["-150"]);
 results.noGold = run({ gold: null, queue: [["Sprint Boots", "800"]] });
 assert.deepStrictEqual(results.noGold.rows.map((r) => r.remaining), ["-800"]);
 
-console.log(JSON.stringify({ script: path.basename(scriptPath), ok: true, results }));
+// --- Team chat ------------------------------------------------------------------
+// A HUD with a chat box. The fake game opens it on `say_chat_team` and writes the team label `switchAfter` callback
+// rounds later; until then the box keeps the label it had. `words` are the client language's two labels.
+const ENGLISH = { all: "To (ALL):", team: "To (ALLIES):" };
+const GERMAN = { all: "An (ALLE):", team: "An (VERB\u00dcNDETE):" };
+
+function chatHud({ words = ENGLISH, draft = "", switchAfter = 0, name = "Sprint Boots", gold = "650", ready = true } = {}) {
+  const label = panel("ChatTargetLabel", { text: words.all });
+  const input = panel("ChatInput", { text: draft });
+  const queuePanel = panel("QuickbuyQueue", {}, [entry(name, "800")]);
+  const total = panel("RecentPurchaseTotalCostLabel", { text: "0" });
+  const ctx = panel("HudQuickbuy", {}, [total, queuePanel]);
+  const chat = panel("Chat", {}, ready ? [panel("ChatControls", {}, [label, input])] : []);
+  panel("Hud", {}, [panel("CurrentGoldAmount", {}, [panel("hudCurGoldLabel", { text: gold })]), ctx, chat]);
+
+  const sent = [], commands = [];
+  let pending = [], rounds = -1, now = 100000;
+  const sandbox = {
+    Date: { now: () => now },
+    $: {
+      Schedule(_delay, fn) { pending.push(fn); },
+      GetContextPanel() { return ctx; },
+      Localize(token) { return token === "#citadel_chat_placeholder" ? words.all : token; },
+      DispatchEvent(event, arg) {
+        if (event === "CitadelConCommand") { commands.push(arg); rounds = switchAfter; }
+        if (event === "CitadelChatInputSubmitted") sent.push({ to: label.text, text: arg.text });
+      },
+    },
+  };
+  vm.runInNewContext(source, sandbox, { filename: scriptPath });
+  const step = () => {
+    if (rounds === 0) label.text = words.team;
+    if (rounds >= 0) rounds--;
+    const q = pending; pending = []; q.forEach((fn) => fn());
+  };
+  const settle = () => { for (let i = 0; i < 12; i++) step(); };
+  settle();
+  const deficit = queuePanel.children[0].FindChildTraverse("RecentPurchaseDeficitLabel");
+  return {
+    sent, commands, input, label, deficit, settle,
+    click() { if (deficit.events.onactivate) deficit.events.onactivate(); settle(); },
+    wait(ms) { now += ms; },
+    pending: () => pending.length,
+  };
+}
+
+const chatCases = {
+  "a click sends the missing souls to team chat and empties the box"() {
+    const hud = chatHud();
+    hud.click();
+    assert.deepStrictEqual(hud.commands, ["say_chat_team"]);
+    assert.deepStrictEqual(hud.sent, [{ to: ENGLISH.team, text: "Need 150 more for Sprint Boots" }]);
+    assert.strictEqual(hud.input.text, "");
+  },
+  "an unsent draft stays in the box and nothing is sent"() {
+    const hud = chatHud({ draft: "gank mid" });
+    hud.click();
+    assert.strictEqual(hud.input.text, "gank mid");
+    assert.deepStrictEqual(hud.sent, []);
+  },
+  "waits for the box to leave all chat"() {
+    const hud = chatHud({ switchAfter: 3 });
+    hud.click();
+    assert.deepStrictEqual(hud.sent.map((m) => m.to), [ENGLISH.team]);
+  },
+  "English: a box that stays on all chat gets nothing"() {
+    const hud = chatHud({ switchAfter: 999 });
+    hud.click();
+    assert.deepStrictEqual(hud.sent, []);
+  },
+  "German: a box that stays on all chat gets nothing"() {
+    const hud = chatHud({ words: GERMAN, switchAfter: 999 });
+    hud.click();
+    assert.deepStrictEqual(hud.sent, []);
+  },
+  "German: team chat still works"() {
+    const hud = chatHud({ words: GERMAN, switchAfter: 3 });
+    hud.click();
+    assert.deepStrictEqual(hud.sent.map((m) => m.to), [GERMAN.team]);
+  },
+  "quotes and semicolons never reach the box"() {
+    const hud = chatHud({ name: 'Sprint "Boots";quit' });
+    hud.click();
+    assert.strictEqual(hud.sent[0].text, "Need 150 more for Sprint Boots quit");
+  },
+  "a second click within a second is ignored"() {
+    const hud = chatHud();
+    hud.click();
+    hud.wait(999);
+    hud.click();
+    assert.strictEqual(hud.sent.length, 1);
+    hud.wait(1);
+    hud.click();
+    assert.strictEqual(hud.sent.length, 2);
+  },
+  "no chat box: the click is dropped and the queue keeps updating"() {
+    const hud = chatHud({ ready: false });
+    hud.click();
+    assert.deepStrictEqual(hud.sent, []);
+    assert.strictEqual(hud.pending(), 1, "only the tick loop is left waiting");
+  },
+  "a covered item has nothing to say"() {
+    const hud = chatHud({ gold: "800" });
+    hud.click();
+    assert.deepStrictEqual(hud.commands, []);
+  },
+};
+
+const failures = [];
+for (const [title, check] of Object.entries(chatCases)) {
+  try { check(); } catch (error) { failures.push(`${title}: ${error.message.split("\n")[0]}`); }
+}
+assert.deepStrictEqual(failures, [], `team chat:\n${failures.join("\n")}`);
+
+console.log(JSON.stringify({ script: path.basename(scriptPath), ok: true, chat: Object.keys(chatCases).length, results }));

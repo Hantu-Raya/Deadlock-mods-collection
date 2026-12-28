@@ -32,6 +32,7 @@ var $ = {};
 $.Schedule = function(delay, callback) {};
 $.DispatchEvent = function(opt_a, opt_b, opt_c, opt_d, opt_e) {};
 $.GetContextPanel = function() {};
+$.Localize = function(token) {};
 var GameUI = {};
 var module = {};
 module.exports = {};

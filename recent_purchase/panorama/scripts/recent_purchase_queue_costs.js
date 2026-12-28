@@ -345,7 +345,6 @@
     targetLabel: /** @type {Panel|null} */ (null),
   };
   const CHAT_RETRY_DELAYS = [0, 0.008, 0.012, 0.016, 0.032];
-  const CHAT_ALL_LABEL = "To (ALL):";
 
   /**
    * @param {Panel|null} p
@@ -374,13 +373,16 @@
       if (!label?.IsValid?.()) return false;
       const text = String(label.text || "").trim();
       if (!text || text === "#citadel_chat_placeholder") return false;
-      return text !== CHAT_ALL_LABEL && text.indexOf("(ALL)") === -1;
+      // The box's "to everyone" label is translated: ask the game for it. "(ALL)" covers an English label otherwise.
+      return text.indexOf("(ALL)") === -1 && text !== String($.Localize("#citadel_chat_placeholder")).trim();
     },
     /**
      * @param {Panel} input
      * @param {string} message
      */
     submit: function (input, message) {
+      // Text already in the box is the player's unsent draft; sending ours would replace it and then erase it.
+      if (String(input.text || "")) return false;
       if (submitWithoutFocus(input, message)) return true;
       submitWithMinimalFocus(input, message);
       return true;
