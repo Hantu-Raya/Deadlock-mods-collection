@@ -55,6 +55,20 @@ test('known complexity may not grow, and must be lowered when the function gets 
     assert.match(run({ 'a.js': branches(18) }, known(20)).text, /set its knownComplexity to 18/);
     assert.match(run({ 'a.js': branches(5) }, known(20)).text, /delete it from knownComplexity/);
 });
+test('old findings may not grow, and their number must come down with them', () => {
+    const maps = (count) => `(() => {\n${Array.from({ length: count }, (_, i) => `  const m${i} = {};\n  $.Msg(m${i});\n`).join('')}})();\n`;
+    const known = { knownFindings: { 'no-restricted-syntax': 2 } };
+    assert.equal(run({ 'a.js': maps(2) }, known).status, 0);
+    assert.match(run({ 'a.js': maps(3) }, known).text, /3 findings, allowed 2/);
+    assert.match(run({ 'a.js': maps(1) }, known).text, /set its knownFindings to 1/);
+    assert.match(run({ 'a.js': maps(2) + 'const x = 1 ? 2 : 3 ? 4 : 5;\n$.Msg(x);\n' }, known).text, /no-nested-ternary/);
+});
+test('a rule can be off for one mod, and only that rule', () => {
+    const old = '(() => {\n  var a = 1;\n  $.Msg(a);\n})();\n';
+    assert.match(run({ 'a.js': old }).text, /Unexpected var/);
+    assert.equal(run({ 'a.js': old }, { off: ['no-var', 'prefer-const'] }).status, 0);
+    assert.match(run({ 'a.js': old.replace('Msg(a)', 'Msg(1)') }, { off: ['no-var', 'prefer-const'] }).text, /never used/);
+});
 test("a mod's own ban works", () => {
     const banned = [{ selector: "CallExpression[callee.property.name='Msg']", message: 'no logging' }];
     assert.match(run({ 'a.js': '(() => { $.Msg("x"); })();\n' }, { banned }).text, /no logging/);

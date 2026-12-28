@@ -35,12 +35,23 @@ function types(mod, config, files) {
     if (run.status && !problems.length) problems.push(run.stdout + run.stderr);
     return problems;
 }
+// Findings a mod had when it got its gates ("knownFindings": rule -> count) may become fewer, never more.
+function held(found, known = {}) {
+    const problems = found.filter(({ rule }) => !(rule in known)).map(({ text }) => text);
+    for (const [rule, limit] of Object.entries(known)) {
+        const texts = found.filter(finding => finding.rule === rule).map(({ text }) => text);
+        if (texts.length > limit) problems.push(`${rule}: ${texts.length} findings, allowed ${limit}`, ...texts);
+        else if (texts.length < limit) problems.push(`${rule}: fewer findings, set its knownFindings to ${texts.length}`);
+    }
+    return problems;
+}
 function eslint(mod, config, files) {
     const run = npx([`eslint@${VERSIONS.eslint}`, '--config', 'tools/gates/eslint.config.mjs', '--format', 'json', ...files], { GATES_RULES: JSON.stringify(config.banned || []) });
     let report;
     try { report = JSON.parse(run.stdout); } catch { return [run.stdout + run.stderr]; }
     if (report.length !== files.length) return [`eslint read ${report.length} of ${files.length} files`];
-    return report.flatMap(({ filePath, messages }) => messages.map(({ line, ruleId, message }) => `${path.relative(REPO, filePath)}:${line} ${ruleId || 'parse'}: ${message}`));
+    return held(report.flatMap(({ filePath, messages }) => messages.map(({ line, ruleId, message }) =>
+        ({ rule: ruleId || 'parse', text: `${path.relative(REPO, filePath)}:${line} ${ruleId || 'parse'}: ${message}` }))), config.knownFindings);
 }
 function oxlint(mod, config, files) {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'gates-'));
@@ -50,7 +61,7 @@ function oxlint(mod, config, files) {
         fs.writeFileSync(settings, JSON.stringify({
             categories: { correctness: 'warn' }, env: { builtin: true, es2021: true }, globals,
             rules: { 'no-undef': 'warn', 'no-redeclare': 'warn', 'no-unused-vars': ['warn', { caughtErrors: 'none' }], 'no-var': 'warn', 'prefer-const': 'warn',
-                complexity: ['warn', { max: COMPLEXITY, variant: 'modified' }] }
+                complexity: ['warn', { max: COMPLEXITY, variant: 'modified' }], ...Object.fromEntries((config.off || []).map(rule => [rule, 'off'])) }
         }));
         const run = npx([`oxlint@${VERSIONS.oxlint}`, '-f', 'json', '-c', settings, ...files]);
         let report;

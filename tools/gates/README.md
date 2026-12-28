@@ -20,6 +20,7 @@ Used on ShowRank Barebones (13 small modules) and Buff Timer (two files, 5,000 l
 
 1. **Record.** Build the untouched mod and keep the pak. If it has a behaviour log (`buff_timer_virgin/scripts/measure-buff-timer.js`), record that too.
 2. **Configure.** Copy `gates.json`, `tsconfig.json` and, for the mod's own globals, `globals.d.ts` from Buff Timer. Put functions that are already too complex in `knownComplexity`: they may not grow, and the gate asks for the lower number when one gets simpler.
+   A mod written with `var` turns `no-var` and `prefer-const` off (`"off"`): rewriting every line proves nothing. Findings of ESLint that are there on purpose or not worth a rewrite get a ceiling (`"knownFindings"`: rule and count).
 3. **Types only.** Annotate the panel check (`PanelGuard`), then every `let x = null`. Build. **The pak must be byte-identical.** If it is not, an annotation changed Closure's output: loosen that one to `Loose`.
 4. **Fix.** Read the caller before each guard. A `return` where the caller waits for an exception to retry breaks the retry; throw there. Use what the code already does for a failure.
 5. **Ternaries**, as their own commit.
