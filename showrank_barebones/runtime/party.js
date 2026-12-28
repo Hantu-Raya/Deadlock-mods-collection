@@ -8,6 +8,7 @@ let partyGroups = [];
 /** @type {{root: Panel, players: {account: string, side: string}[], key: string} | null} */
 let partyView = null;
 let partyFailed = false;
+let partyPausedUntil = 0;
 
 const compareAccountNumbers = (left, right) => Number(left) - Number(right);
 function readPartyGroups(value) {
@@ -36,6 +37,7 @@ function renderParty(rows) {
 function answerParty(payload) {
     const groups = payload && payload["kind"] === "ok" ? readPartyGroups(payload["groups"]) : null;
     partyFailed = !groups;
+    if (partyFailed) partyPausedUntil = Date.now() + BRIDGE_RETRY_MS;
     partyGroups = groups || [];
     partyBridge?.close();
     if (partyView) renderParty(escapeRows(partyView.root, partyView.players));
@@ -43,7 +45,7 @@ function answerParty(payload) {
 const partyTeam = (players, side) => players.filter((player) => player.account && player.side === side)
     .map((player) => player.account).sort(compareAccountNumbers);
 function retryFailedParty() {
-    if (partyFailed) partyKey = "";
+    if (partyFailed && Date.now() >= partyPausedUntil) partyKey = "";
 }
 function updateParty(root, players, rows) {
     const friendly = partyTeam(players, "friendly");

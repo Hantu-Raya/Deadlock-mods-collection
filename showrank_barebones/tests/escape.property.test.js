@@ -99,6 +99,7 @@ function world(random, { delay, sharedCard = random.bool(), bots = true, size } 
       if (state.listener) state.listener();
       return true;
     },
+    retryRanks() { state.rankRetries = (state.rankRetries || 0) + 1; },
     changed(listener) { state.listener = listener; },
   };
 
@@ -367,4 +368,17 @@ property('a silent row named like an object key waits its turn like any other at
   }
   assert.equal(other.account, other.truth);
   test.check();
+});
+
+property('every opening lets the top bar retry failed ranks once', 50, (random) => {
+  const test = world(random);
+  const openings = 1 + random.int(4);
+  for (let opening = 0; opening < openings; opening += 1) {
+    test.open();
+    test.hover();
+    test.game.advance(3);
+    test.close();
+    test.game.advance(1);
+  }
+  assert.equal(test.state.rankRetries, openings);
 });

@@ -100,6 +100,7 @@ function installEscape(root) {
         if (!session) {
             session = {tried: Object.create(null), probe: null, stopped: false, tabbed: false};
             retryFailedParty();
+            hudMatch()?.retryRanks();
         }
         look();
     }

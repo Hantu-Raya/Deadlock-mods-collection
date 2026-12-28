@@ -238,6 +238,7 @@ function installMatch(root) {
         rankOf: (account) => ranks[account] || null,
         players: seats,
         prove,
+        retryRanks: () => { if (numbers.retry()) look(); },
         changed: (callback) => { listener = callback; }
     };
 }

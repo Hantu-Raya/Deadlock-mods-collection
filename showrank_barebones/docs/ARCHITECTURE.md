@@ -11,9 +11,9 @@ Rules that a change must keep. Terms: [GLOSSARY.md](../GLOSSARY.md). Layout chan
 | `core` | Panel helpers, remembered searches, the two waiting mechanisms | `findChild`, `firstByClass`, `observe`, `sense`, `attempt`, `setClass`, `setText`, `setStyle`, `setShown` |
 | `rank` | Badge or rank image, load spinner, team average | `readBadge`, `showRank`, `clearRank`, `showTeamAverage` |
 | `bridge` | One HTML panel's requests and answers | `createBridge(panel, prefix, page, limits, answer)` → `open`, `close`, `busy` |
-| `ranks` | Rank numbers from the service, for players Deadlock gives no rank | `createRankNumbers(root, answered)` → `ask`, `waitsFor`, `forget` |
+| `ranks` | Rank numbers from the service, for players Deadlock gives no rank | `createRankNumbers(root, answered)` → `ask`, `retry`, `waitsFor`, `forget` |
 | `matching` | Which account is on which card | `matchPlayers(cards, players)` → an account or `""` per card |
-| `match` | Player cards, match summary, ranks of one match | `ShowRankBarebonesCardAdded`; on the window root, `ShowRankBarebonesMatch`: `rankOf`, `players`, `prove`, `changed` |
+| `match` | Player cards, match summary, ranks of one match | `ShowRankBarebonesCardAdded`; on the window root, `ShowRankBarebonesMatch`: `rankOf`, `players`, `prove`, `retryRanks`, `changed` |
 | `missing` | ENEMY MISSING state and alert | `installMissing(topbar)` → `cardAdded`, `reset` |
 | `escape` | Escape rows, opening player cards | `installEscape`, `$.ShowRankBarebonesEscapeOpen` |
 | `party` | Party stacks | `updateParty(root, players)` |
@@ -93,10 +93,12 @@ A request is `<page>?protocol=1&request=<nonce>&...`. The answer is a title, or 
 | Page | Prefix | Title limit, time limit | Use |
 | --- | --- | --- | --- |
 | `settings.html` | `DLSET1:` | 512, 6 s | Top bar switch, the only setting; shared by HUD and profile through browser storage |
-| `ranks.html` | `DLRANKS1:` | 512, 5 s | Rank numbers of up to 12 players; asked once per match, only for those without a rank from Deadlock |
-| `party.html` | `DLPARTY1:` | 2048, 20 s | Friend groups; asked once per full 6v6 roster |
-| `hero-totals.html` | `DLHEROT1:` | 2048, 25 s | Totals when Deadlock shows none, hover card stats. A new hero needs a line in its `src/heroes.js` |
+| `ranks.html` | `DLRANKS1:` | 512, 5 s | Rank numbers of up to 12 players; asked once per match, only for those without a rank from Deadlock; see the retry rule |
+| `party.html` | `DLPARTY1:` | 2048, 20 s | Friend groups; asked once per full 6v6 roster; see the retry rule |
+| `hero-totals.html` | `DLHEROT1:` | 2048, 25 s | Totals when Deadlock shows none, hover card stats (retry rule). A new hero needs a line in its `src/heroes.js` |
 | `rank-history.html` | `DLRANKH1:` | 1024, 25 s | Chart, and match rows when stock history fails: keep the panel laid out (hide with `opacity`) |
 | `playstyle.html` | `DLPLAY1:` | 1024, 25 s | Radar |
+
+**Retry rule** for ranks, parties and hover card stats: after an error or a silent page, the next opening of the view asks again, but not within 60 s (`BRIDGE_RETRY_MS`). Nothing retries by itself. The top bar never closes, so opening Escape counts for its ranks; the service pictures stay up while they are asked again. A new match asks at once.
 
 Stock profile numbers are never replaced. They follow the chosen hero, so only the first ones of a visit say whether a player has any. Move hero rows with `style.position` only: Deadlock rewrites them by child position, and a transform or margin breaks clicks.

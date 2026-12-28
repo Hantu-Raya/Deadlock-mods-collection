@@ -33,6 +33,7 @@ function world(random) {
     rankOf: () => null,
     players: () => state.bars.map((bar) => ({ ...bar })),
     prove: () => false,
+    retryRanks() {},
     changed(listener) { state.listener = listener; },
   };
   newMatch();
@@ -65,6 +66,18 @@ function world(random) {
     },
   };
 }
+
+// The retry limit reads Date.now, which the game clock does not move.
+const withClock = (body) => (random) => {
+  const real = Date.now;
+  const clock = { now: 1e12 };
+  Date.now = () => clock.now;
+  try {
+    body(random, clock);
+  } finally {
+    Date.now = real;
+  }
+};
 
 function randomGroups(random, bars) {
   return ['friendly', 'enemy'].flatMap((side) => {
@@ -155,7 +168,7 @@ property('party: no request and no marker until all twelve accounts are known', 
   assert.equal(test.requests().length, 1);
 });
 
-property('party: a failed or unanswered lookup is asked again once per opening until one succeeds', 300, (random) => {
+property('party: a failed or unanswered lookup is asked again at the first opening after a minute, until one succeeds', 300, withClock((random, clock) => {
   const test = world(random);
   const groups = randomGroups(random, test.state.bars);
   const failures = 1 + random.int(3);
@@ -170,6 +183,11 @@ property('party: a failed or unanswered lookup is asked again once per opening u
     assert.equal(test.requests().length, opening);
     assert.ok(unmarked(test.markers()));
     test.close();
+    clock.now += 59000;
+    test.open();
+    assert.equal(test.requests().length, opening, 'not within a minute');
+    test.close();
+    clock.now += 1000;
   }
   test.open();
   test.answer(groups);
@@ -178,7 +196,7 @@ property('party: a failed or unanswered lookup is asked again once per opening u
   test.game.advance(30);
   assert.equal(test.requests().length, failures + 1);
   assert.deepEqual(test.markers(), expected(groups, test.state.bars));
-});
+}));
 
 property('party: groups that are not disjoint, one team and 2 to 6 known accounts mark nothing', 400, (random) => {
   const test = world(random);
@@ -219,3 +237,13 @@ property('party: malformed groups are refused, no groups is a valid answer', 1, 
   assert.equal(JSON.stringify(scope.readPartyGroups([])), '[]');
   assert.equal(JSON.stringify(scope.readPartyGroups([[4, 3], [2, 1]])), '[["1","2"],["3","4"]]');
 });
+
+property('party: a new match asks at once, also within a minute of a failure', 50, withClock((random) => {
+  const test = world(random);
+  test.open();
+  test.answer('none');
+  test.close();
+  test.newMatch();
+  test.open();
+  assert.equal(test.requests().length, 2);
+}));

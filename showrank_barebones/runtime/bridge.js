@@ -1,4 +1,5 @@
 const BRIDGE_SITE = "https://hantu-raya.github.io/deadlock-stats-bridge/";
+const BRIDGE_RETRY_MS = 60000;
 let bridgeRequests = 0;
 
 function bridgeEventText(args) {

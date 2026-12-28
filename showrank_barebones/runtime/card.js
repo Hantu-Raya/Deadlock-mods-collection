@@ -1,6 +1,5 @@
 const CARD_RANK_SECONDS = 0.3;
 const CARD_STATS_SECONDS = 0.45;
-const CARD_ERROR_PAUSE_MS = 60000;
 const CARD_MEMORY = 60;
 const CARD_STATS_CLASS = "ShowRankBarebonesCardStatsOn";
 const CARD_WAITING_CLASS = "ShowRankBarebonesCardStatsWaiting";
@@ -42,7 +41,7 @@ function installCard(root) {
         return createBridge(panel, "DLHEROT1:", "hero-totals.html", TOTALS_LIMITS, (payload) => {
             if (payload && payload["kind"] === "progress") return;
             if (payload && payload["kind"] !== "error") rememberStats(payload);
-            else cardMemory(windowRoot(root)).pausedUntil = Date.now() + CARD_ERROR_PAUSE_MS;
+            else cardMemory(windowRoot(root)).pausedUntil = Date.now() + BRIDGE_RETRY_MS;
             asked = "";
             bridge?.close();
             updateStats();

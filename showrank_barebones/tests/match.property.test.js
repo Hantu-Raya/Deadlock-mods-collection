@@ -853,3 +853,50 @@ property('I28: a team list that is absent, too long or agrees with nobody known 
   }
   assert.deepEqual([...teamAccounts(seats(6), 'friendly', [])], lists[0], 'six known seats need no list');
 });
+
+property('Ranks page: a failed request is repeated by the next opening after a minute, and its pictures stay meanwhile', 200, (random) => {
+  const real = Date.now;
+  let clock = 1e12;
+  Date.now = () => clock;
+  try {
+    const world = createWorld(random, { unranked: 1 });
+    world.service = random.pick(['error', 'silent']);
+    world.start();
+    world.game.advance(12);
+    const open = () => {
+      world.hud.ShowRankBarebonesMatch.retryRanks();
+      world.game.advance(0.01);
+    };
+    let sent = world.requests.length;
+    assert.equal(pictures(world).length, 12);
+    for (let failures = random.int(3); failures > 0; failures -= 1) {
+      clock += 60000;
+      open();
+      sent += 1;
+      world.game.advance(12);
+      assert.equal(world.requests.length, sent, 'a failure is not repeated by itself');
+    }
+    clock += 59000;
+    open();
+    assert.equal(world.requests.length, sent, 'not within a minute');
+    clock += 1000;
+    world.service = 'ready';
+    world.delay = 2;
+    open();
+    open();
+    assert.equal(world.requests.length, sent + 1, 'one request, also when opened twice');
+    for (const { card, person } of world.seats) {
+      assert.equal(world.shown(card), person.account, 'the picture stays while the number is on its way');
+      assert.equal(card.spinner.visible, false);
+    }
+    world.game.advance(3);
+    assert.ok(world.seats.every(({ card }) => card.box.visible), 'the numbers replace the pictures');
+    clock += 120000;
+    open();
+    world.game.advance(10);
+    assert.equal(world.requests.length, sent + 1, 'an answered player is not asked again');
+    assert.equal(world.game.pending(), 0);
+  } finally {
+    Date.now = real;
+  }
+});
