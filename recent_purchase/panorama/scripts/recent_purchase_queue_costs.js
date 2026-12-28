@@ -541,14 +541,6 @@
     $.Schedule(TICK, tick);
   }
 
-  if (typeof module !== "undefined" && module && module.exports) {
-    module.exports.__test = module.exports.__test || {};
-    module.exports.__test.TeamChatIntent = TeamChatIntent;
-    module.exports.__test.compute = compute;
-    module.exports.__test.getItemRefs = getItemRefs;
-    module.exports.__test.getItemVisualRefs = getItemVisualRefs;
-  }
-
   initRecipes();
   $.Schedule(0.0, tick);
 })();
