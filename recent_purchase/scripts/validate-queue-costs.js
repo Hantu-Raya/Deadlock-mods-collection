@@ -121,6 +121,16 @@ results.noRecipe = run({ gold: "0", queue: [["Extra Regen", "800"], ["Healing Bo
 assert.strictEqual(results.noRecipe.total, "2400");
 assert.deepStrictEqual(results.noRecipe.rows.map((r) => r.remaining), ["-800", "-1,600"]);
 
+// A component queued after its upgrade is bought later, so it takes nothing off. As seen in game, client 6965.
+results.componentAfter = run({ gold: "0", queue: [["Titanic Magazine", "1,600"], ["Extended Magazine", "800"]] });
+assert.strictEqual(results.componentAfter.total, "2400");
+assert.deepStrictEqual(results.componentAfter.rows.map((r) => r.remaining), ["-1,600", "-800"]);
+
+// One queued component pays for one upgrade, not for both.
+results.componentOnce = run({ gold: "0", queue: [["Rapid Rounds", "800"], ["Swift Striker", "1,600"], ["Burst Fire", "3,200"]] });
+assert.strictEqual(results.componentOnce.total, "4800");
+assert.deepStrictEqual(results.componentOnce.rows.map((r) => r.remaining), ["-800", "-800", "-3,200"]);
+
 // Planned sells lower TOTAL only; their souls are not spendable yet.
 results.sell = run({ gold: "650", queue: [["Sprint Boots", "800"]], sell: [["Extra Health", "800"]] });
 assert.strictEqual(results.sell.total, "400");
