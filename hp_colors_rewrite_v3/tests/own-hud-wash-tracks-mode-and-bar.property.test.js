@@ -18,7 +18,6 @@ function rejectOnce(panel, property) {
   return () => rejected;
 }
 test('PROP ownhud: any HUD history settles to the mode colour on the live bar only', () => {
-  const TEAM = { team1: '#E7B659', team2: '#5B79E6' };
   // A boot costs more than the game it plays: each seed boots once and plays four games on it in a row.
   for (const seed of seeds(8)) { try {
     { // A pending load paints nothing and releases an earlier context's leftovers.
@@ -30,7 +29,7 @@ test('PROP ownhud: any HUD history settles to the mode colour on the live bar on
       assert.notEqual(pending.status(), 'Saved'); assert.deepEqual(look(old.left), STOCK, 'pending load'); assert.equal(hudJobs(pending).length, 0, 'no watch while loading');
     }
     const armed = new Map(); const LOG = []; const r = propRng(seed), f = launch(profile()), bars = [], others = [];
-    let h = null, shell = null, on = true, mode = 'off', custom = '#FFFF00';
+    let h = null, shell = null, on = true, mode = 'off', custom = '#FFFF00', TEAM = { team1: '#E7B659', team2: '#5B79E6' };
     const mount = existing => { const t = ['team1', 'team2', ''][r(4) % 3]; h = hudTree(f, t, undefined, existing); bars.push(h.left); others.push(h.hud, h.container, h.bars, h.bar, h.right, h.decoy); shell = null; };
     const fresh = () => { h.left = new MockPanel('Panel', h.bar, 'health_bar_Left'); bars.push(h.left); };
     const want = () => { if (!on || !h) return STOCK; if (mode === 'custom') return [TEXTURE, '#FFFFFF', custom]; if (mode === 'off') return WHITE;
@@ -42,9 +41,10 @@ test('PROP ownhud: any HUD history settles to the mode colour on the live bar on
     for (let game = 0; game < 4; game++) {
     if (game && h && r(2)) { const old = h.left; h.hud.SetParent(null); h = null; handedBack(old); }
     for (let step = 0; step < 16; step++) {
-      const was = [mode, custom, on].join(); const op = r(11); LOG.push(op + (h ? '' : '-') + ':' + mode + ':' + custom + ':' + on);
+      const was = [mode, custom, on, TEAM.team1, TEAM.team2].join(); const op = r(12); LOG.push(op + (h ? '' : '-') + ':' + mode + ':' + custom + ':' + on);
       if (op === 0) { mode = ['off', 'team', 'custom'][r(3)]; setMode(f, mode); }
       else if (op === 1) { if (mode !== 'custom') { mode = 'custom'; setMode(f, mode); } if (!on) { on = true; master(f); } custom = ['#445566', '#12AB34', '#0A0B0C'][r(3)]; setHex(f, 'hudHealthColor', custom); }
+      else if (op === 11) { if (!on) { on = true; master(f); } const team = ['team1', 'team2'][r(2)]; TEAM[team] = ['#445566', '#12AB34', '#0A0B0C'][r(3)]; setHex(f, team === 'team1' ? 'teamAmberColor' : 'teamSapphireColor', TEAM[team]); }
       else if (op === 2) { on = !on; master(f); }
       else if (!h) { if (!shell && r(2)) { shell = new MockPanel('Panel', f.harness.root, 'Hud'); f.run(r(2) ? 0 : 3000); } else mount(shell || undefined); }
       else if (op === 3) { const c = ['team1', 'team2'][r(2)]; if (h.container.BHasClass(c)) h.container.RemoveClass(c); else h.container.AddClass(c); }
@@ -56,7 +56,7 @@ test('PROP ownhud: any HUD history settles to the mode colour on the live bar on
       else if (op === 9 && (!armed.has(h.left) || armed.get(h.left)())) { f.run(8000); const expected = want(); if (expected !== STOCK) { h.left.style.washColor = 'rgb(225, 0, 0)'; f.run(3000); assert.equal(h.left.style.washColor, 'rgb(225, 0, 0)', 'seed ' + seed + ': foreign colour left alone'); h.left.style.washColor = null; if (r(2)) h.left.style.backgroundColor = null; f.run(1000); assert.deepEqual(look(h.left), expected, 'seed ' + seed + ': cleared wash repainted'); } }
       else { h.left.DeleteAsync(0); f.run(r(2) ? 0 : 5000); fresh(); }
       // A settings edit paints at once, without waiting for the 1 s watch.
-      if (was !== [mode, custom, on].join() && h && !armed.has(h.left)) assert.deepEqual(look(h.left), want(), 'seed ' + seed + ': edit paints at once, ' + LOG.join(' | '));
+      if (was !== [mode, custom, on, TEAM.team1, TEAM.team2].join() && h && !armed.has(h.left)) assert.deepEqual(look(h.left), want(), 'seed ' + seed + ': edit paints at once, ' + LOG.join(' | '));
       if (r(2)) f.run([100, 1000, 5000][r(3)]);
     }
     if (h && on && seed % 3 === 0 && !armed.has(h.left)) { f.run(8000); rejectOnce(h.left, PROPS[r(3)]); on = false; master(f); }

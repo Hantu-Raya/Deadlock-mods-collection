@@ -16,11 +16,11 @@
     // The shared settings last shown, null while loading or retired.
     var /** @type {Loose} */ shared = null, shownKey = "";
     var HUD_TEXTURE = 'url("s2r://panorama/images/hud/healthbar/healthbar_fill_texture_png.vtex")';
-    var HUD_WHITE = "#FFFFFF", HUD_TEAM = { team1: "#E7B659", team2: "#5B79E6" };
+    var HUD_WHITE = "#FFFFFF";
     var HUD_PROPS = ["backgroundImage", "backgroundColor", "washColor"];
     var hud = { root: /** @type {Panel | null} */ (null), chain: /** @type {Loose} */ (null), container: /** @type {Panel | null} */ (null), owner: /** @type {Loose} */ (null), stale: /** @type {Array<Loose>} */ ([]), job: /** @type {number | null} */ (null) };
     // The settings the HUD work reads (paintHud, legacyWanted); a publish that changes none of them leaves the HUD alone.
-    var HUD_KEYS = ["enabled", "hudHealthColorMode", "hudHealthColor", "hudShieldStyle"];
+    var HUD_KEYS = ["enabled", "hudHealthColorMode", "hudHealthColor", "teamAmberColor", "teamSapphireColor", "hudShieldStyle"];
     // ==== HudPainter: own bottom-HUD bar; only this menu writes its wash. A refused release is retried every second. ====
     // OFF writes white (a cleared wash waits for a health update); HP Colors off, loading or unknown team release with null.
     function show(next) {
@@ -103,7 +103,7 @@
         if (mode === "custom") color = shared.hudHealthColor;
         else if (mode === "team") {
           var team1 = (/** @type {Panel} */ (hud.container)).BHasClass("team1"), team2 = (/** @type {Panel} */ (hud.container)).BHasClass("team2");
-          if (team1 !== team2) color = HUD_TEAM[team1 ? "team1" : "team2"];
+          if (team1 !== team2) color = team1 ? shared.teamAmberColor : shared.teamSapphireColor;
         } else color = HUD_WHITE;
       }
       if (color) {
