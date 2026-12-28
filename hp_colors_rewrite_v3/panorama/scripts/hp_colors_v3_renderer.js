@@ -82,7 +82,6 @@
   var IDENTITY_WINDOW = Object.freeze({ framed: false, code: 0, s: 1, x: 0, y: 0, left: 0, top: 0, move: STILL, marker: null, reach: REACH });
   var HIDDEN_WINDOW = Object.freeze({ framed: false, code: HIDDEN_CODE, s: 1, x: 0, y: 0, left: 0, top: 0, move: STILL, marker: Object.freeze({ code: HIDDEN_CODE, regions: [[0, 0, 0, 0, STOCK_CANVAS_WIDTH, USABLE_HEIGHT, 0]] }) });
   function alignWeight(align) { return align === "left" ? 1 : align === "center" ? 0.5 : 0; }
-  // ====== HOLD: the window edition keeps every part a setting can move whole inside its side's reach ======
   // Half extents of a box of half size hw x hh turned by `tilt` degrees about its centre.
   function turned(hw, hh, tilt) {
     var angle = (tilt || 0) * Math.PI / 180, c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
@@ -93,21 +92,12 @@
     var angle = (tilt || 0) * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
     return [x * c - y * s, x * s + y * c];
   }
-  // The centre moved just enough that the part, reaching `before` and `after` from it, stays inside the reach.
-  function holdX(reach, x, before, after) { return clamp(x, reach.x0 + before, reach.x1 - after); }
-  function holdY(reach, y, before, after) { return clamp(y, reach.y0 + before, reach.y1 - after); }
   // The bar's reach from its centre: sideways, down, and up (OLD rows stack upwards).
   function barExtent(side, shared) {
     var edge = side.barOutlineEnabled ? side.barOutlineThickness : 0, sy = side.barHeight / STOCK_BAR_HEIGHT;
     var down = (STOCK_BAR_HEIGHT / 2 + edge) * sy;
     return { half: (STOCK_BAR_WIDTH / 2 + edge) * side.barWidth / STOCK_BAR_WIDTH, down: down,
       up: shared.barStyle === "old" ? down + (PIP_TALL_ROWS * PIP_ROW_PX - STOCK_BAR_HEIGHT + 1) * sy : down };
-  }
-  // The bar first: numbers, labels, badges and the status row hang off its offsets.
-  function heldBar(reach, side, shared) {
-    var bar = barExtent(side, shared);
-    return Object.assign({}, side, { barOffsetX: clamp(side.barOffsetX, reach.x0 + bar.half - ADOPTED_BAR_X, reach.x1 - bar.half - ADOPTED_BAR_X),
-      barOffsetY: clamp(side.barOffsetY, reach.y0 + bar.up - ADOPTED_BAR_Y, reach.y1 - bar.down - ADOPTED_BAR_Y) });
   }
   // Level and ultimate badges around their centre (left, top, right, bottom); the kill streak flame hangs on the ultimate.
   function badgeExtent(shared, prefix) {
@@ -197,17 +187,18 @@
     return [side.barOffsetX + shared.killBountyOffsetX,
       barY + side.barOffsetY + barHeight * (side.barHeight / STOCK_BAR_HEIGHT) / 2 + 3 + shared.killBountyOffsetY];
   }
+  // The window edition keeps a badge whole inside its side's reach. No other part can leave it: REACH holds the ends of
+  // all their sliders together (tests/reach.test.js), so only the badges, which follow the bar's size, are held.
   function heldBadge(reach, shared, prefix, at) {
     var ext = badgeExtent(shared, prefix);
-    return [holdX(reach, at[0], ext[0], ext[2]), holdY(reach, at[1], ext[1], ext[3])];
+    return [clamp(at[0], reach.x0 + ext[0], reach.x1 - ext[2]), clamp(at[1], reach.y0 + ext[1], reach.y1 - ext[3])];
   }
-  function heldStamina(reach, side) {
+  // Eight charges' half width, and their lower end (67 covers a hidden name).
+  function staminaExtent(side) {
     var arrow = side.staminaShape === "arrow";
     var width = arrow ? 8 * side.staminaWidth / DEFAULT_STAMINA_WIDTH : side.staminaWidth;
     var height = arrow ? 12 * side.staminaHeight / DEFAULT_STAMINA_HEIGHT : side.staminaHeight;
-    var half = 4 * (width + 2), bottom = 67 + Math.max(0, height - 12); // eight charges; 67 covers a hidden name
-    return { x: clamp(side.staminaOffsetX, reach.x0 + half - 100, reach.x1 - half - 100),
-      y: clamp(side.staminaOffsetY, reach.y0 - 30, reach.y1 - bottom), half: half, bottom: bottom };
+    return { half: 4 * (width + 2), bottom: 67 + Math.max(0, height - 12) };
   }
   // The two largest set status icon sizes, 1 for a stock one.
   function largestIcons(shared) {
@@ -220,24 +211,6 @@
   }
   // The status row is one line of at most six icons of the largest set size (more are scaled into that width).
   function statusIcon(shared) { return largestIcons(shared)[0]; }
-  function heldRow(reach, shared, x, y) {
-    var icon = statusIcon(shared), half = STATUS_ROW_ICONS * 15 * icon;
-    return [clamp(x, reach.x0 + half - 100, reach.x1 - half - 100), clamp(y, reach.y0, reach.y1 - 32 * icon), half, 32 * icon];
-  }
-  // A status label's move from its stock place.
-  function heldLabel(reach, index, dx, dy) {
-    var at = LABEL_BOXES[index];
-    return [clamp(dx, reach.x0 - at[0], reach.x1 - at[2]), clamp(dy, reach.y0 - at[1], reach.y1 - at[3])];
-  }
-  function heldRejuv(reach, shared) {
-    var half = shared.rejuvSize / 2, ext = turned(half, half, shared.rejuvTilt);
-    return [holdX(reach, 147 + shared.rejuvOffsetX, ext[0], ext[0]) - 147, holdY(reach, 68 + shared.rejuvOffsetY, ext[1], ext[1]) - 68];
-  }
-  // The kill bounty pill: `x` from the canvas centre, `top` its upper edge.
-  function heldBounty(reach, shared, x, top) {
-    var scale = shared.killBountySize / 17, ext = turned(40 * scale, 12 * scale, shared.killBountyTilt);
-    return [holdX(reach, 100 + x, ext[0], ext[0]) - 100, holdY(reach, top + 12 * scale, ext[1], ext[1]) - 12 * scale];
-  }
   // Grows the box by a part, rotated about its own centre by `tilt` degrees, within the reach.
   function include(reach, box, x0, y0, x1, y1, tilt) {
     if (tilt) {
@@ -252,7 +225,7 @@
   // measured width, a live class or a live count, so the window only changes when the settings or the side do.
   // `sample`: the menu preview's name and HP are short.
   function partBoxes(config, sideName, sample) {
-    var shared = config.shared, side = heldBar(REACH, config.side[sideName], shared), boxes = [], /** @type {Loose} */ box = null;
+    var shared = config.shared, side = config.side[sideName], boxes = [], /** @type {Loose} */ box = null;
     function begin(part) { boxes.push(box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, parts: [part] }); }
     function add(x0, y0, x1, y1, tilt) { include(REACH, box, x0, y0, x1, y1, tilt); }
     function addText(text, width, height, turns) {
@@ -308,24 +281,23 @@
     if (side.levelsVisible) badge("level", STOCK_LEVEL);
     badge("ult", STOCK_ULT);
     begin("stamina");
-    var pips = heldStamina(REACH, side);
-    add(100 + pips.x - pips.half, 30 + pips.y, 100 + pips.x + pips.half, pips.bottom + pips.y);
+    var pips = staminaExtent(side), pipsX = 100 + side.staminaOffsetX;
+    add(pipsX - pips.half, 30 + side.staminaOffsetY, pipsX + pips.half, pips.bottom + side.staminaOffsetY);
     begin("effects");
-    var asked = rowMove(side, shared), row = heldRow(REACH, shared, asked[0], asked[1]);
-    add(100 + row[0] - row[2], row[1], 100 + row[0] + row[2], row[1] + row[3] + 20); // 20 lower under .HideName (citadel_status_effect.css); for the icons' pulse see ICON_PULSE
+    var row = rowMove(side, shared), icon = statusIcon(shared), half = STATUS_ROW_ICONS * 15 * icon;
+    add(100 + row[0] - half, row[1], 100 + row[0] + half, row[1] + 32 * icon + 20); // 20 lower under .HideName (citadel_status_effect.css); for the icons' pulse see ICON_PULSE
     STATUS_LABELS.forEach(function (key, index) {
       if (!shared[key + "IndicatorVisible"]) return;
       begin(key);
-      var at = LABEL_BOXES[index], move = labelMove(side, shared, key);
-      move = move ? heldLabel(REACH, index, move[0], move[1]) : [0, 0];
+      var at = LABEL_BOXES[index], move = labelMove(side, shared, key) || STILL;
       add(at[0] + move[0], at[1] + move[1], at[2] + move[0], at[3] + move[1]);
     });
     begin("rejuv");
-    var rejuv = heldRejuv(REACH, shared), rejuvHalf = shared.rejuvSize / 2, rejuvX = 147 + rejuv[0], rejuvY = 68 + rejuv[1];
+    var rejuvHalf = shared.rejuvSize / 2, rejuvX = 147 + shared.rejuvOffsetX, rejuvY = 68 + shared.rejuvOffsetY;
     add(rejuvX - rejuvHalf, rejuvY - rejuvHalf, rejuvX + rejuvHalf, rejuvY + rejuvHalf, shared.rejuvTilt);
     if (shared.killBountyEnabled && sideName === "enemy") {
       begin("bounty");
-      var scale = shared.killBountySize / 17, pill = bountyMove(side, shared, ADOPTED_BAR_Y, STOCK_BAR_HEIGHT), bounty = heldBounty(REACH, shared, pill[0], pill[1]);
+      var scale = shared.killBountySize / 17, bounty = bountyMove(side, shared, ADOPTED_BAR_Y, STOCK_BAR_HEIGHT);
       add(100 + bounty[0] - 40 * scale, bounty[1], 100 + bounty[0] + 40 * scale, bounty[1] + 24 * scale, shared.killBountyTilt);
     }
     return boxes.filter(function (part) { return part.x1 > part.x0; });
@@ -445,28 +417,21 @@
     var line = header - 10 - rowHeight / 2 + side.verticalHpTextOffsetY, nameAt = header - 10 - rowHeight - nameHeight + side.verticalNameOffsetY;
     push = Math.min(63, Math.ceil(push));                  // the marker's D block holds no more
     var middleX = 100 + away * (body.w + gap + push + thick / 2);
-    middleX = holdX(REACH, middleX, thick / 2, thick / 2);
     // The drawn bar (the fill box or the OLD boxes, with its outline) is `tall`, not the panel around it, which ends some
     // native px further at both ends. Its lower end is at the same place on every hero.
     var pipEnd = PIP_GRID_LEFT + PIP_GRID_WIDTH * ((PIPS_PER_ROW - 1) * 100 / PIPS_PER_ROW + PIP_WIDTH_PERCENT) / 100;
     var end = (old ? pipEnd : INNER_END) + edge;
     var length = STOCK_BAR_WIDTH * tall / (end - INNER_START + edge);
-    var top = Math.round(holdY(REACH, BODY_PANEL_Y + V_BAR_END - tall + side.verticalOffsetY, 0, tall));
+    var top = Math.round(BODY_PANEL_Y + V_BAR_END - tall + side.verticalOffsetY);
     var panelTop = top - (STOCK_BAR_WIDTH - end) * length / STOCK_BAR_WIDTH;
     var row = verticalRow(side, sideName, textEms(USUAL_HP[side.hpTextFormat]), live.size || side.verticalHpTextSize);
-    var rowX = holdX(REACH, 100 + side.verticalHpTextOffsetX, row.width / 2, row.width / 2);
-    var nameTop = holdY(REACH, nameAt, 0, nameHeight);
     // Above the name: bounty pill and Rejuvenator side by side, the CRITICAL-type tags above those.
-    var above = nameTop - 2, scale = shared.killBountySize / 17, bounty = sideName === "enemy" && shared.killBountyEnabled;
+    var above = nameAt - 2, scale = shared.killBountySize / 17, bounty = sideName === "enemy" && shared.killBountyEnabled;
     var rejuvHalf = shared.rejuvSize / 2;
     var labelBottom = above - Math.max(bounty ? 24 * scale : 0, shared.rejuvSize) - 2;
-    var rejuv = heldRejuv(REACH, { rejuvSize: shared.rejuvSize, rejuvTilt: shared.rejuvTilt,
-      rejuvOffsetX: 100 + (bounty ? 40 * scale + 4 + rejuvHalf : 0) + shared.rejuvOffsetX - 147,
-      rejuvOffsetY: above - rejuvHalf + shared.rejuvOffsetY - 68 });
-    var pill = heldBounty(REACH, shared, shared.killBountyOffsetX, above - 24 * scale + shared.killBountyOffsetY);
     var labels = STATUS_LABELS.map(function (key, index) {
       var at = LABEL_BOXES[index];
-      return heldLabel(REACH, index, 100 - (at[0] + at[2]) / 2 + shared[key + "OffsetX"], labelBottom - at[3] + shared[key + "OffsetY"]);
+      return [100 - (at[0] + at[2]) / 2 + shared[key + "OffsetX"], labelBottom - at[3] + shared[key + "OffsetY"]];
     });
     // Status icons: a column outside the bar from its top, the next one further out. It reserves the two largest set
     // icons and stock ones for the rest, and shrinks whole when the icons still do not fit. Its height is the set bar
@@ -477,18 +442,18 @@
     var boxWidth = columns === 1 ? size * big[0] : pair + (columns - 2) * size * stock, boxHeight = Math.max(side.verticalBarLength, size * big[0]);
     while (live.icons && size > 0.2 && iconRoom(size, big, boxWidth, boxHeight) < live.icons) size = Math.round((size - 0.05) * 100) / 100;
     var effectsX = right ? middleX + outer + V_ICON_GAP : middleX - outer - V_ICON_GAP - boxWidth;
-    effectsX = clamp(effectsX, REACH.x0, REACH.x1 - boxWidth);
     return { right: right, body: body, push: push, rise: rise,
       // x, y: the turned panel's middle.
       bar: { x: middleX, y: panelTop + length / 2, length: length, thickness: thick, top: top,
         x0: middleX - (right ? inner : outer), x1: middleX + (right ? outer : inner), y0: top, y1: top + tall },
       ult: { x: middleX + drawn, y: top - V_ULT_RISE, size: ult, half: ultHalf },
-      row: { x: rowX, y: line, width: row.width, height: row.height, room: row.room, top: line - row.height / 2 },
-      name: { x: 100, top: nameTop, height: nameHeight },
+      row: { x: 100 + side.verticalHpTextOffsetX, y: line, width: row.width, height: row.height, room: row.room, top: line - row.height / 2 },
+      name: { x: 100, top: nameAt, height: nameHeight },
       // width, height: one charge. cap: all of them; more charges are drawn smaller.
-      stamina: { x: 100, top: holdY(REACH, header - 8, 0, charge.height), width: charge.width, height: charge.height, cap: cap },
+      stamina: { x: 100, top: header - 8, width: charge.width, height: charge.height, cap: cap },
       effects: { x: effectsX, y: top, width: boxWidth, height: boxHeight, scale: size },
-      bounty: { x: pill[0], top: pill[1] }, rejuv: { x: 147 + rejuv[0], y: 68 + rejuv[1] }, labels: labels };
+      bounty: { x: shared.killBountyOffsetX, top: above - 24 * scale + shared.killBountyOffsetY }, labels: labels,
+      rejuv: { x: 100 + (bounty ? 40 * scale + 4 + rejuvHalf : 0) + shared.rejuvOffsetX, y: above - rejuvHalf + shared.rejuvOffsetY } };
   }
   // The window's boxes: the widest each part can be, a box a part, each with its region mode.
   function verticalBoxes(config, sideName, hero, sample) {
@@ -522,7 +487,7 @@
       var row = verticalRow(side, sideName, chars * 0.6, entry[1]);
       if (!row.width) return;
       begin(entry[0], MODE_HEADER);
-      var x = holdX(REACH, 100 + side.verticalHpTextOffsetX, row.width / 2, row.width / 2);
+      var x = at.row.x;
       add(x - row.width / 2, at.row.y - row.height / 2, x + row.width / 2, at.row.y + row.height / 2);
     });
     if (!side.hpTextVisible && sideName === "ally") {
@@ -823,36 +788,32 @@
   // STAGE, the default edition: the game cuts at the canvas, which most parts may be pushed past.
   var STAGE = {
     framing: false, windowFor: stageWindow,
-    bar: function (reach, side) { return side; },
     textArea: function (drawn, w, h) { return { tilted: false, x0: 0, y0: 0, x1: w, y1: h }; },
     // A unit's HP number stays on the canvas and on the moved stage.
     numberArea: function (drawn) {
       var x = drawn ? drawn.left : 0, y = drawn ? drawn.top : 0;
       return { x0: Math.max(0, -x), y0: Math.max(0, -y), x1: Math.min(STOCK_CANVAS_WIDTH, STOCK_CANVAS_WIDTH - x), y1: Math.min(STOCK_CANVAS_HEIGHT, STOCK_CANVAS_HEIGHT - y) };
     },
-    label: function (reach, index, dx, dy) { return [dx, dy]; },
     badge: function (reach, shared, prefix, at) { return at; },
     // A panel above its parent's top edge is never shown, so without window frames the row never moves up past its place.
-    row: function (reach, shared, x, y, w) { return [clamp(x, -w / 2, w / 2), Math.max(0, y)]; },
+    row: function (x, y, w) { return [clamp(x, -w / 2, w / 2), Math.max(0, y)]; },
     rowRoom: function () { return 0; },
-    rejuv: function (reach, shared) { return [shared.rejuvOffsetX, shared.rejuvOffsetY]; },
     // The pill stays inside the bar canvas (a panel outside its parent's rect is never shown).
-    bounty: function (reach, shared, x, top, w, h) {
+    bounty: function (shared, x, top, w, h) {
       var scale = shared.killBountySize / 17;
       return [clamp(x, 34 * scale - w / 2, w / 2 - 34 * scale), clamp(top, 0, h - 24 * scale)];
     },
-    stamina: function (reach, side) { return { x: side.staminaOffsetX, y: side.staminaOffsetY }; },
     shown: function (box) { return { x0: Math.max(0, box.x0), y0: Math.max(0, box.y0), x1: Math.min(STOCK_CANVAS_WIDTH, box.x1), y1: Math.min(STOCK_CANVAS_HEIGHT, box.y1) }; }
   };
   // WINDOW, the shader edition: every part a setting can move stays whole inside the reach.
   var WINDOW = {
-    framing: true, windowFor: shaderWindow, bar: heldBar,
+    framing: true, windowFor: shaderWindow, badge: heldBadge,
     textArea: function (drawn, w, h, part) { return drawnArea(drawn, part); },
     numberArea: function (drawn) { return drawn ? drawnArea(drawn) : STAGE.numberArea(drawn); },
-    label: heldLabel, badge: heldBadge, row: heldRow,
+    row: function (x, y) { return [x, y]; },
     // The width a longer status line is scaled into.
     rowRoom: function (shared) { return STATUS_ROW_ICONS * 30 * statusIcon(shared); },
-    rejuv: heldRejuv, bounty: heldBounty, stamina: heldStamina, shown: function (box) { return box; }
+    bounty: function (shared, x, top) { return [x, top]; }, shown: function (box) { return box; }
   };
   var EDITION = CANVAS_WINDOW ? WINDOW : STAGE;
   // Pure: settings and side (or unit kind) in, window out.
@@ -1943,7 +1904,6 @@
     if (drawn && drawn.flat && view && view.flat) drawn = drawn.flat;
     var upright = player && !!drawn && !!drawn.vertical;
     var reach = drawn ? drawn.reach : null, places = drawn && drawn.to;
-    if (player) side = surface.bar(reach, side, config.shared);
     // Where a part goes from its place on the screen when it is drawn from a region of its own.
     function to(part) { return places && places[part] || STILL; }
     // Unit bars (objectives, neutral camps) keep the game's layout and take only colors; everything that moves, sizes,
@@ -2102,7 +2062,7 @@
         /** @type {Loose} */ var move = labelMove(side, config.shared, key);
         if (move || places) {
           parents[key] = key + "Anchor";
-          move = upright ? V.labels[index] : move ? surface.label(reach, index, move[0], move[1]) : STILL;
+          move = upright ? V.labels[index] : move || STILL;
           styles[key + "Anchor"] = { transform: translation(move[0] + to(key)[0], move[1] + to(key)[1]) };
         }
       });
@@ -2154,14 +2114,14 @@
           height: pixels(column.height / column.scale), transform: translation(column.x + to("effects")[0], column.y + to("effects")[1]) };
       } else {
         var effectsMove = rowMove(side, config.shared), effectsX = effectsMove[0], effectsY = effectsMove[1];
-        var rowAt = surface.row(reach, config.shared, effectsX, effectsY, w);
+        var rowAt = surface.row(effectsX, effectsY, w);
         rowAt = [rowAt[0] + to("effects")[0], rowAt[1] + to("effects")[1]];
         var lineRoom = input.effects ? surface.rowRoom(config.shared) : 0, crowded = lineRoom > 0 && input.effects > lineRoom;
         if (rowAt[0] || rowAt[1]) styles.effects = { transform: translation(rowAt[0], rowAt[1]) };
         if (crowded) (styles.effects || (styles.effects = {})).preTransformScale2d = String(Math.round(lineRoom / input.effects * 1000000) / 1000000);
       }
       parents.rejuv = "rejuvAnchor";
-      var rejuvAt = upright ? [V.rejuv.x - 147, V.rejuv.y - 68] : surface.rejuv(reach, config.shared);
+      var rejuvAt = upright ? [V.rejuv.x - 147, V.rejuv.y - 68] : [config.shared.rejuvOffsetX, config.shared.rejuvOffsetY];
       styles.rejuvAnchor = { transform: translation(rejuvAt[0] + to("rejuv")[0], rejuvAt[1] + to("rejuv")[1]) };
       styles.rejuv = { transform: "rotateZ(" + config.shared.rejuvTilt + "deg)",
         preTransformScale2d: String(Math.round(config.shared.rejuvSize / 24 * 1000000) / 1000000) };
@@ -2171,7 +2131,7 @@
         // Size scales the pill by ui-scale (stays sharp), growing down from its top centre; tilt is about its centre.
         var bountyScale = config.shared.killBountySize / 17;
         var bountyMoved = bountyMove(side, config.shared, cy, barHeight), bountyLeft = bountyMoved[0], bountyTop = bountyMoved[1];
-        var bountyAt = upright ? [V.bounty.x, V.bounty.top] : surface.bounty(reach, config.shared, bountyLeft, bountyTop, w, h);
+        var bountyAt = upright ? [V.bounty.x, V.bounty.top] : surface.bounty(config.shared, bountyLeft, bountyTop, w, h);
         styles.bountyAnchor = { transform: translation(bountyAt[0] + to("bounty")[0], bountyAt[1] + to("bounty")[1]) };
         styles.bountyPill = {};
         if (bountyScale !== 1) styles.bountyPill.uiScale = Math.round(bountyScale * 1000) / 10 + "%";
@@ -2200,10 +2160,8 @@
         classes.stamina = { HPColorsV3StaminaCircle: side.staminaShape === "circle", HPColorsV3StaminaBox: side.staminaShape === "box" };
         styles.stamina = {};
         if (upright) styles.stamina.transform = translation(to("stamina")[0], V.stamina.top - STAMINA_STOCK_TOP + to("stamina")[1]);
-        else if (places || side.staminaOffsetX || side.staminaOffsetY) {
-          var pipsAt = surface.stamina(reach, side);
-          styles.stamina.transform = translation(pipsAt.x + to("stamina")[0], pipsAt.y + to("stamina")[1]);
-        }
+        else if (places || side.staminaOffsetX || side.staminaOffsetY)
+          styles.stamina.transform = translation(side.staminaOffsetX + to("stamina")[0], side.staminaOffsetY + to("stamina")[1]);
         if (colored) styles.stamina.washColor = shaped ? chargeColor : "#FFFFFF";
         styles.staminaIcons = charges.map(function (empty) {
           var icon = {};
