@@ -38,7 +38,7 @@ function createProfileChart(root, id, page, prefix, label, answered) {
             else answer(null);
             return !!query;
         },
-        forget: () => { shown = ""; },
+        expire: () => { shown = ""; },
         ready: () => ready
     };
 }
@@ -204,7 +204,7 @@ function createRankHistory(root, look, wake) {
     root.ShowRankBarebonesMatchesRetry = () => {
         if (!failed || !["ready", "failed"].includes(matches.state)) return;
         matches = {state: "loading", rows: matches.rows};
-        chart.forget();
+        chart.expire();
         look();
     };
     return (page) => {

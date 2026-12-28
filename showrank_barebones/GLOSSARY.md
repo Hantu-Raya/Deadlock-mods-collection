@@ -17,6 +17,7 @@
 **Look**: read the panels, write what is true now.
 **Observe**: run a look shortly after classes change on a panel or below it.
 **Sensor**: a childless panel whose style change reports that a class changed on an ancestor.
+**Seat**: one top bar card with its hero, name and side, and the account and rank matched to it. The summary's entries are players, not seats.
 **Summary**: the hidden stock panel that lists a match's accounts, names and game ranks.
 **Proof**: a player card seen to name the account for one top bar card's hero and name.
 **Escape pass**: one opening of Escape asking the rows without an account, one by one. _Avoid_: preload

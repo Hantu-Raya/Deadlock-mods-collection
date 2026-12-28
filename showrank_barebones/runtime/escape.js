@@ -4,11 +4,11 @@ function rowHero(row) {
     const badge = findChild(row, "HeroBadge");
     return badge && badge.heroid > 0 ? badge.heroid : 0;
 }
-function escapeRows(root, players) {
+function escapeRows(root, seats) {
     return findByClass(findChild(root, "PlayersList"), "ShowRankBarebonesPlayerRow").map((panel) => {
         const heroId = rowHero(panel);
-        const owners = players.filter((player) => player.heroId === heroId);
-        return {panel, heroId, player: heroId && owners.length === 1 ? owners[0] : null};
+        const owners = seats.filter((seat) => seat.heroId === heroId);
+        return {panel, heroId, seat: heroId && owners.length === 1 ? owners[0] : null};
     });
 }
 function dismissPlayerMenu() {
@@ -56,17 +56,17 @@ function installEscape(root) {
         }
     }
     // A late card for an unanswered row would also prove another row of the same name.
-    const mayAnswerFor = (row, players) => players.some((other) => other.heroId === unanswered[row.player.name] &&
-        other.heroId !== row.heroId && other.name === row.player.name && !other.account);
-    function probeNext(rows, players) {
+    const mayAnswerFor = (row, seats) => seats.some((other) => other.heroId === unanswered[row.seat.name] &&
+        other.heroId !== row.heroId && other.name === row.seat.name && !other.account);
+    function probeNext(rows, seats) {
         const current = session;
         if (!current) return;
-        const open = rows.filter((row) => row.player && !row.player.account && row.player.name &&
-            !current.tried[`${row.heroId} ${row.player.name}`] && !mayAnswerFor(row, players));
+        const open = rows.filter((row) => row.seat && !row.seat.account && row.seat.name &&
+            !current.tried[`${row.heroId} ${row.seat.name}`] && !mayAnswerFor(row, seats));
         // Bot rows never answer; they must not keep the others waiting at the next opening.
-        const next = open.find((row) => unanswered[row.player.name] !== row.heroId) || open[0];
+        const next = open.find((row) => unanswered[row.seat.name] !== row.heroId) || open[0];
         if (!next) return;
-        const probe = {heroId: next.heroId, name: next.player.name};
+        const probe = {heroId: next.heroId, name: next.seat.name};
         current.probe = probe;
         current.tried[`${probe.heroId} ${probe.name}`] = true;
         unanswered[probe.name] = probe.heroId;
@@ -82,18 +82,18 @@ function installEscape(root) {
             subscribed = match;
             match.changed(() => session && wake());
         }
-        const players = match ? match.players() : [];
-        const rows = escapeRows(root, players);
-        rows.forEach(({panel, player}) => showRank(findChild(panel, "ShowRankBarebonesPlayerListRankImage"),
-            player ? player.account : "", player ? player.rank : null, null));
-        updateParty(root, players, rows);
+        const seats = match ? match.seats() : [];
+        const rows = escapeRows(root, seats);
+        rows.forEach(({panel, seat}) => showRank(findChild(panel, "ShowRankBarebonesPlayerListRankImage"),
+            seat ? seat.account : "", seat ? seat.rank : null, null));
+        updateParty(root, seats, rows);
         if (inHideout(root)) return;
         if (!session.tabbed) {
             session.tabbed = true;
             dispatch("Activated", findChild(root, "PlayersTab"));
             // The rows of a tab just shown can be activated only a frame later.
             wake();
-        } else if (!session.probe && !session.stopped) probeNext(rows, players);
+        } else if (!session.probe && !session.stopped) probeNext(rows, seats);
     }
     function sync() {
         if (!menuOpen()) return stop();

@@ -437,7 +437,7 @@ property('I24 I27 B20 B21: the hideout clears every rank and stays idle, leaving
     world.enterHideout();
     world.check('entering');
     assert.ok(world.seats.every((seat) => !world.shown(seat.card) && !seat.card.spinner.visible));
-    assert.ok(world.api().players().every((player) => !player.account && !player.rank));
+    assert.ok(world.api().seats().every((player) => !player.account && !player.rank));
     assert.ok(world.roster.every((person) => world.api().rankOf(person.account) === null));
     world.game.advance(1);
     assert.equal(world.game.pending(), 0);
@@ -513,7 +513,7 @@ property('I12: the published players, ranks and listener follow the cards', 200,
   world.game.advance(1);
   assert.equal(replaced, 0);
   assert.ok(changes > 0);
-  const players = world.api().players();
+  const players = world.api().seats();
   assert.equal(players.length, world.seats.length);
   for (const player of players) {
     const seat = world.seats.find((one) => one.card.badge.heroid === player.heroId);

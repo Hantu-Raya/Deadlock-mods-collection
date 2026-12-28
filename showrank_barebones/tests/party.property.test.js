@@ -31,7 +31,7 @@ function world(random) {
 
   hud.ShowRankBarebonesMatch = {
     rankOf: () => null,
-    players: () => state.bars.map((bar) => ({ ...bar })),
+    seats: () => state.bars.map((bar) => ({ ...bar })),
     prove: () => false,
     retryRanks() {},
     changed(listener) { state.listener = listener; },

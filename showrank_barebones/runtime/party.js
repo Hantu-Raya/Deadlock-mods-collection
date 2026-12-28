@@ -5,7 +5,7 @@ let partyBridge = null;
 let partyKey = "";
 let partySides = Object.create(null);
 let partyGroups = [];
-/** @type {{root: Panel, players: {account: string, side: string}[], key: string} | null} */
+/** @type {{root: Panel, seats: {account: string, side: string}[], key: string} | null} */
 let partyView = null;
 let partyFailed = false;
 let partyPausedUntil = 0;
@@ -29,8 +29,8 @@ function showPartyStack(stack, size, color) {
 }
 function renderParty(rows) {
     const groups = partyView?.key === partyKey ? partyGroups : [];
-    rows.forEach(({panel, player}) => {
-        const index = groups.findIndex((group) => group.includes(player ? player.account : ""));
+    rows.forEach(({panel, seat}) => {
+        const index = groups.findIndex((group) => group.includes(seat ? seat.account : ""));
         showPartyStack(findChild(panel, "ShowRankBarebonesPartyStack"), index < 0 ? 0 : groups[index].length, index % PARTY_COLORS);
     });
 }
@@ -40,19 +40,19 @@ function answerParty(payload) {
     if (partyFailed) partyPausedUntil = Date.now() + BRIDGE_RETRY_MS;
     partyGroups = groups || [];
     partyBridge?.close();
-    if (partyView) renderParty(escapeRows(partyView.root, partyView.players));
+    if (partyView) renderParty(escapeRows(partyView.root, partyView.seats));
 }
-const partyTeam = (players, side) => players.filter((player) => player.account && player.side === side)
-    .map((player) => player.account).sort(compareAccountNumbers);
+const partyTeam = (seats, side) => seats.filter((seat) => seat.account && seat.side === side)
+    .map((seat) => seat.account).sort(compareAccountNumbers);
 function retryFailedParty() {
     if (partyFailed && Date.now() >= partyPausedUntil) partyKey = "";
 }
-function updateParty(root, players, rows) {
-    const friendly = partyTeam(players, "friendly");
-    const enemy = partyTeam(players, "enemy");
+function updateParty(root, seats, rows) {
+    const friendly = partyTeam(seats, "friendly");
+    const enemy = partyTeam(seats, "enemy");
     const full = friendly.length === PARTY_TEAM_SIZE && enemy.length === PARTY_TEAM_SIZE;
     const key = full ? `${friendly.join(",")}&enemy=${enemy.join(",")}` : "";
-    partyView = {root, players, key};
+    partyView = {root, seats, key};
     if (key && key !== partyKey) {
         partyKey = key;
         partyFailed = false;

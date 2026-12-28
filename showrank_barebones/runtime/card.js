@@ -14,7 +14,7 @@ function resolveAccount(root) {
     return identity.state === "valid" ? identity.account : "";
 }
 const isCardHost = (panel) => panel.paneltype === "CitadelContextMenuPlayer" || String(panel.paneltype).startsWith("CitadelTooltip");
-const cardMemory = (top) => top.ShowRankBarebonesCards ??= {players: Object.create(null), order: [], pausedUntil: 0};
+const cardMemory = (top) => top.ShowRankBarebonesCards ??= {stats: Object.create(null), order: [], pausedUntil: 0};
 function installCard(root) {
     const host = closest(root, isCardHost);
     const menu = !!host && host.paneltype === "CitadelContextMenuPlayer";
@@ -30,10 +30,10 @@ function installCard(root) {
     function rememberStats(payload) {
         const memory = cardMemory(windowRoot(root));
         const heroes = payload["kind"] === "ready" && payload["favorite"] > 0 ? parseHeroTotals(payload["heroes"]) : null;
-        if (!memory.players[asked]) memory.order.push(asked);
-        memory.players[asked] = heroes ?
+        if (!memory.stats[asked]) memory.order.push(asked);
+        memory.stats[asked] = heroes ?
             {favorite: payload["favorite"], matches: heroes[TOTALS_ALL][0], kills: heroes[TOTALS_ALL][2]} : {matches: 0};
-        if (memory.order.length > CARD_MEMORY) delete memory.players[memory.order.shift()];
+        if (memory.order.length > CARD_MEMORY) delete memory.stats[memory.order.shift()];
     }
     function createStatsBridge() {
         const panel = attempt(() => $.CreatePanel("CitadelHTMLPanel", root, "ShowRankBarebonesCardChart"));
@@ -51,8 +51,8 @@ function installCard(root) {
         if (!host || !account || hasClass(root, CARD_STATS_CLASS) || hasClass(root, "StatsActive") || hasClass(root, "Loading")) return false;
         if (rested) return asked === account;
         const memory = cardMemory(windowRoot(root));
-        const player = memory.players[account];
-        return player ? player.matches > 0 : Date.now() >= memory.pausedUntil;
+        const stats = memory.stats[account];
+        return stats ? stats.matches > 0 : Date.now() >= memory.pausedUntil;
     }
     function updateStats() {
         fillStats();
@@ -70,23 +70,23 @@ function installCard(root) {
         if (hasClass(root, "StatsActive")) return setClass(root, CARD_STATS_CLASS, false);
         if (!host || !rested || hasClass(root, CARD_STATS_CLASS) || hasClass(root, "Loading")) return;
         const memory = cardMemory(windowRoot(root));
-        const player = memory.players[account];
-        if (!player) return askStats(memory);
-        if (!player.matches) return;
+        const stats = memory.stats[account];
+        if (!stats) return askStats(memory);
+        if (!stats.matches) return;
         const row = findChild(root, "ShowRankBarebonesCardStats");
         const hero = findChild(row, "ShowRankBarebonesCardHero");
         if (!row || !hero) return;
-        hero.SetHeroID(player.favorite);
-        row.SetDialogVariableInt("showrank_hero_id", player.favorite);
-        setText(findChild(row, "ShowRankBarebonesCardMatches"), formatTotal(player.matches));
-        setText(findChild(row, "ShowRankBarebonesCardKills"), formatTotal(player.kills));
+        hero.SetHeroID(stats.favorite);
+        row.SetDialogVariableInt("showrank_hero_id", stats.favorite);
+        setText(findChild(row, "ShowRankBarebonesCardMatches"), formatTotal(stats.matches));
+        setText(findChild(row, "ShowRankBarebonesCardKills"), formatTotal(stats.kills));
         setClass(root, CARD_STATS_CLASS, true);
     }
     function showPlayerRank() {
         const match = windowRoot(root).ShowRankBarebonesMatch;
         showRank(image, account, match ? match.rankOf(account) : null, null);
     }
-    function later(seconds, load) {
+    function laterInVisit(seconds, load) {
         const mine = visit;
         after(seconds, () => {
             if (!isValid(root)) return;
@@ -98,7 +98,7 @@ function installCard(root) {
         rested = true;
         updateStats();
     }
-    function forget() {
+    function clearPlayer() {
         account = "";
         visit += 1;
         rested = false;
@@ -110,20 +110,20 @@ function installCard(root) {
         // Deadlock keeps a tooltip card, with its last player, after the mouse has left.
         const hidden = !!tooltip && !hasClass(tooltip, "TooltipVisible");
         setClass(root, "ShowRankBarebonesCardHidden", hidden);
-        if (hidden && !rested) forget();
+        if (hidden && !rested) clearPlayer();
         if (hidden) return;
         const found = resolveAccount(root);
         if (found !== account) {
-            forget();
+            clearPlayer();
             account = found;
             if (!account) return;
             if (menu) {
                 showPlayerRank();
-                later(CARD_STATS_SECONDS, loadStats);
+                laterInVisit(CARD_STATS_SECONDS, loadStats);
             } else {
-                later(CARD_RANK_SECONDS, () => {
+                laterInVisit(CARD_RANK_SECONDS, () => {
                     showPlayerRank();
-                    later(CARD_STATS_SECONDS - CARD_RANK_SECONDS, loadStats);
+                    laterInVisit(CARD_STATS_SECONDS - CARD_RANK_SECONDS, loadStats);
                 });
             }
         }

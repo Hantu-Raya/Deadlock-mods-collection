@@ -90,7 +90,7 @@ function world(random, { delay, sharedCard = random.bool(), bots = true, size } 
 
   hud.ShowRankBarebonesMatch = {
     rankOf: () => null,
-    players: () => state.bars.map(({ heroId, name, side, account, rank }) => ({ heroId, name, side, account, rank })),
+    seats: () => state.bars.map(({ heroId, name, side, account, rank }) => ({ heroId, name, side, account, rank })),
     prove(heroId, account) {
       const bars = state.bars.filter((bar) => bar.heroId === heroId);
       if (bars.length !== 1 || state.summary[account] !== bars[0].name || state.bars.some((bar) => bar.account === account)) return false;

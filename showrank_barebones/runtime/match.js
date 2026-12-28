@@ -56,7 +56,7 @@ function installMatch(root) {
     let listener = null;
     /** @type {Panel | null} */
     let summary = null;
-    let players = [];
+    let summaryPlayers = [];
     let rosters = [];
     let ranks = Object.create(null);
     let proofs = [];
@@ -78,7 +78,7 @@ function installMatch(root) {
         cards = cards.filter(isValid);
         const list = cards.map(readSeat);
         const bars = list.map((seat, index) => ({name: seat.name, proven: proofFor(cards[index], seat)}));
-        matchPlayers(bars, players).forEach((account, index) => {
+        matchPlayers(bars, summaryPlayers).forEach((account, index) => {
             list[index].account = account;
             list[index].rank = ranks[account] || null;
         });
@@ -117,7 +117,7 @@ function installMatch(root) {
         const found = teams.flat();
         // A new summary is empty until the game has filled it.
         if (found.length) {
-            players = found;
+            summaryPlayers = found;
             rosters = teams.map((team) => team.map((player) => player.account));
         }
         found.filter((player) => player.account && player.rank).forEach((player) => { ranks[player.account] = player.rank; });
@@ -148,7 +148,7 @@ function installMatch(root) {
         if (timer !== null) $.CancelScheduled(timer);
         timer = null;
     }
-    function later(seconds, callback) {
+    function setTimer(seconds, callback) {
         cancel();
         timer = $.Schedule(seconds, () => {
             timer = null;
@@ -158,11 +158,11 @@ function installMatch(root) {
     function retry() {
         const spinning = elapsed < MATCH_SPINNER_SECONDS ? MATCH_SPINNER_SECONDS - elapsed : Infinity;
         const wait = Math.min(backoff, elapsed < MATCH_EARLY_SECONDS ? MATCH_EARLY_WAIT : MATCH_RENEW_LAST, spinning);
-        later(wait, () => {
+        setTimer(wait, () => {
             elapsed += wait;
             backoff *= 2;
             // A summary never updates a name it has shown as "...", but a new one has every name loaded since.
-            if (!players.every((player) => player.name)) dropSummary();
+            if (!summaryPlayers.every((player) => player.name)) dropSummary();
             look();
         });
     }
@@ -170,7 +170,7 @@ function installMatch(root) {
         if (inHideout(root) || !cards.some(isValid)) return;
         if (!isValid(summary) && elapsed < MATCH_SECONDS && !refreshSeats().every(hasAccount)) makeSummary();
         readSummary();
-        numbers.ask(players.map((player) => player.account).filter((account) => account && !ranks[account]));
+        numbers.ask(summaryPlayers.map((player) => player.account).filter((account) => account && !ranks[account]));
         const list = refreshSeats();
         list.forEach((seat, index) => { cards[index].__showrankBar = barKey(seat); });
         const open = !list.every(hasAccount);
@@ -185,12 +185,12 @@ function installMatch(root) {
         backoff = MATCH_RENEW_FIRST;
         rosters = [];
         dropSummary();
-        later(SETTLE_DELAY, look);
+        setTimer(SETTLE_DELAY, look);
     }
-    function forget() {
+    function forgetMatch() {
         cancel();
         dropSummary();
-        players = [];
+        summaryPlayers = [];
         rosters = [];
         ranks = Object.create(null);
         proofs = [];
@@ -202,7 +202,7 @@ function installMatch(root) {
         const list = refreshSeats();
         const [seat, ...others] = list.filter((entry) => entry.heroId === heroId);
         if (!seat || others.length || !seat.name) return false;
-        if (!players.some((player) => player.account === account && player.name === seat.name)) return false;
+        if (!summaryPlayers.some((player) => player.account === account && player.name === seat.name)) return false;
         if (list.some((entry) => entry !== seat && entry.account === account)) return false;
         const card = cards[list.indexOf(seat)];
         proofs = proofs.filter((proof) => proof.card !== card);
@@ -214,7 +214,7 @@ function installMatch(root) {
     sense(findChild(root, "ShowRankBarebonesMatchSensor"), () => {
         if (inHideout(root) === hideout) return;
         hideout = !hideout;
-        forget();
+        forgetMatch();
         if (!hideout) restart();
     });
     // The left score changes its team class when the player swaps teams. A panel made inside a team panel would not get our CSS.
@@ -223,7 +223,7 @@ function installMatch(root) {
             () => after(SETTLE_DELAY, () => isValid(root) && showAverages(refreshSeats())));
     }
     root.ShowRankBarebonesCardAdded = (card) => {
-        if (cards.length && !cards.some(isValid)) forget();
+        if (cards.length && !cards.some(isValid)) forgetMatch();
         if (!cards.includes(card)) {
             cards.push(card);
             bindName(card);
@@ -236,7 +236,7 @@ function installMatch(root) {
     };
     windowRoot(root).ShowRankBarebonesMatch = {
         rankOf: (account) => ranks[account] || null,
-        players: refreshSeats,
+        seats: refreshSeats,
         prove,
         retryRanks: () => { if (numbers.retry()) look(); },
         changed: (callback) => { listener = callback; }

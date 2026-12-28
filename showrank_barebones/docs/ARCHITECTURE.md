@@ -13,10 +13,10 @@ Rules that a change must keep. Terms: [GLOSSARY.md](../GLOSSARY.md). Layout chan
 | `bridge` | One HTML panel's requests and answers | `createBridge(panel, prefix, page, limits, answer)` → `open`, `close`, `busy` |
 | `ranks` | Rank numbers from the service, for players Deadlock gives no rank | `createRankNumbers(root, answered)` → `ask`, `retry`, `waitsFor`, `forget` |
 | `matching` | Which account is on which card | `matchPlayers(cards, players)` → an account or `""` per card |
-| `match` | Player cards, match summary, ranks of one match | `ShowRankBarebonesCardAdded`; on the window root, `ShowRankBarebonesMatch`: `rankOf`, `players`, `prove`, `retryRanks`, `changed` |
+| `match` | Player cards, match summary, ranks of one match | `ShowRankBarebonesCardAdded`; on the window root, `ShowRankBarebonesMatch`: `rankOf`, `seats`, `prove`, `retryRanks`, `changed` |
 | `missing` | ENEMY MISSING state and alert | `installMissing(topbar)` → `cardAdded`, `reset` |
 | `escape` | Escape rows, opening player cards | `installEscape`, `$.ShowRankBarebonesEscapeOpen` |
-| `party` | Party stacks | `updateParty(root, players)` |
+| `party` | Party stacks | `updateParty(root, seats, rows)` |
 | `profile` | Profile page, Rank History choice, top bar switch | `installProfile`, `installTopbarSwitch` |
 | `history` | The nine match blocks | `createHistory(root)` → `update(page, matches)` |
 | `totals` | Hero bars and All Time Stats | `createTotals(root, look)` → `update(page)` |
