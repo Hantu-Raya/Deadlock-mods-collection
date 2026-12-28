@@ -39,6 +39,8 @@ $.DispatchEvent = function(var_args) {};
 $.CreatePanel = function(type, parent, id) {};
 /** @return {*} */
 $.GetContextPanel = function() {};
+/** @param {string} token @return {string} */
+$.Localize = function(token) {};
 var GameUI = {};
 var SteamOverlayAPI = {};
 /** @param {string} eventName @param {!Function} callback */

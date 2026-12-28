@@ -28,6 +28,7 @@ function runNextScheduled() {
   return item;
 }
 
+let allChatLabel = 'To (ALL):';
 const sandbox = {
   module: { exports: {} },
   exports: {},
@@ -53,6 +54,7 @@ const sandbox = {
     GetContextPanel: () => contextPanel,
     DispatchEvent: (...args) => events.push(args),
     Msg: () => {},
+    Localize: (token) => token === '#citadel_chat_placeholder' ? allChatLabel : token,
   },
 };
 
@@ -71,6 +73,20 @@ assert.equal(intent.canSend(1299, 1000, 300), false, 'cooldown must reject early
 assert.equal(intent.isTeamTarget({ IsValid: () => true, text: 'To (ALL):' }), false, 'all-chat must be rejected');
 assert.equal(intent.isTeamTarget({ IsValid: () => true, text: '#citadel_chat_placeholder' }), false, 'placeholder target must be rejected');
 assert.equal(intent.isTeamTarget({ IsValid: () => true, text: 'To (TEAM):' }), true, 'team chat target must be accepted');
+// Strings from citadel_main_<language>.txt, client 6965. Only the English all-chat label contains "(ALL)".
+for (const [language, all, team] of [
+  ['english', 'To (ALL):', 'To (ALLIES):'],
+  ['german', 'An (ALLE):', 'An (VERB\u00dcNDETE):'],
+  ['brazilian', 'Para TODOS:', 'Para ALIADOS:'],
+  ['russian', '(\u0412\u0421\u0415\u041c):', '(\u0421\u041e\u042e\u0417\u041d\u0418\u041a\u0410\u041c):'],
+  ['schinese', '\u5bf9\uff08\u6240\u6709\u4eba\uff09\uff1a', '\u5bf9\uff08\u53cb\u519b\uff09\uff1a'],
+]) {
+  allChatLabel = all;
+  assert.equal(intent.isTeamTarget({ IsValid: () => true, text: all }), false, `all-chat must be rejected in ${language}`);
+  assert.equal(intent.isTeamTarget({ IsValid: () => true, text: ` ${all} ` }), false, `padded all-chat must be rejected in ${language}`);
+  assert.equal(intent.isTeamTarget({ IsValid: () => true, text: team }), true, `team chat must be accepted in ${language}`);
+}
+allChatLabel = 'To (ALL):';
 
 const input = { IsValid: () => true, text: '' };
 const label = { IsValid: () => true, text: 'To (TEAM):' };

@@ -81,7 +81,7 @@ Generated output that you must not edit: `buff_timer_virgin_compiled/`, `buff_ti
   - `computeRiftState` returns text, sub, `inWindow`, `warning` and `confirmed`.
 - Team chat:
   1. `TeamChatIntent.send` sanitises the message, applies a 300 ms cooldown and allows one in-flight intent at a time. The intent has its own token and expires after 2 s.
-  2. It dispatches `say_chat_team`, then retries through `CHAT_RETRY_DELAYS` until `ChatInput` and a non-ALL `ChatTargetLabel` read ready twice in a row.
+  2. It dispatches `say_chat_team`, then retries through `CHAT_RETRY_DELAYS` until `ChatInput` and a non-ALL `ChatTargetLabel` read ready twice in a row. The all-chat label is translated: compare it with `$.Localize("#citadel_chat_placeholder")`, because only English says `(ALL)`.
   3. `submitWithMinimalFocus` checks the token, the generation, the input and the team target again immediately before submitting. It refuses to overwrite a non-empty user draft, and the deferred submit sends only while the box still holds exactly the staged text (a player who typed over it in that frame keeps their text, unsent; audit BT-01). `buildTimerChatMessage` returns nothing while `gTime()` is -1, so a ping never posts a made-up timer such as Bridge 5:01 (audit BT-04). On every exit path it clears only the text it wrote and releases focus.
 
 ## Invariants

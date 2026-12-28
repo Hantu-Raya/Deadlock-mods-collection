@@ -53,7 +53,6 @@
   const MINIMAP_SNAPSHOT_INTERVAL_IDLE_MS = 750;
   const DEBUG_PING_TIMER = false;
   const CHAT_RETRY_DELAYS = [0.01, 0.03, 0.06, 0.1, 0.15, 0.25];
-  const CHAT_ALL_LABEL = "To (ALL):";
   const CHAT_SEND_COOLDOWN_MS = 300;
   const CHAT_INTENT_TIMEOUT_MS = 2000;
   const WATCHDOG_GRACE_MS = 15000;
@@ -2674,8 +2673,9 @@
       try {
         if (!panelValid(label)) return false;
         const text = String(label.text || "").trim();
-        if (!text || text === CHAT_ALL_LABEL || text === "#citadel_chat_placeholder") return false;
-        return text.indexOf("(ALL)") === -1;
+        if (!text || text === "#citadel_chat_placeholder") return false;
+        // The all-chat label is translated: ask the game for it. "(ALL)" still covers an English label.
+        return text.indexOf("(ALL)") === -1 && text !== $.Localize("#citadel_chat_placeholder").trim();
       } catch {
         return false;
       }
