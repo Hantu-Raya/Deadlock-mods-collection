@@ -1436,6 +1436,9 @@
     editSettings(next, rules);
   }
   function words(text) { return String(text).toLowerCase().split(/[^a-z0-9#%]+/).filter(Boolean); }
+  function searchText(row) {
+    return [row.name, row.help, row.group, (row.options || []).map(function (option) { return option.label; }).join(" "), row.keywords || "", row.side].join(" ");
+  }
   function applySearch(raw) {
     var root = host();
     if (!root) return;
@@ -1447,16 +1450,16 @@
       if (valid(clean) && typeof clean.ScrollToTop === "function") clean.ScrollToTop();
       return;
     }
-    var index = contractRef.searchIndex;
-    if (!searchWords) searchWords = index.map(function (entry) { return words(entry.text); });
+    var rows = contractRef.controls;
+    if (!searchWords) searchWords = rows.map(function (row) { return words(searchText(row)); });
     var matched = Object.create(null);
     var count = 0;
-    for (var i = 0; i < index.length; i++) {
+    for (var i = 0; i < rows.length; i++) {
       var hit = searching && terms.every(function (term) {
         return searchWords[i].some(function (word) { return word.indexOf(term) === 0; });
       });
-      if (hit) { matched[index[i].id] = true; count++; }
-      rowClass(index[i].id, "SearchMiss", searching && !hit);
+      if (hit) { matched[rows[i].rowId] = true; count++; }
+      rowClass(rows[i].rowId, "SearchMiss", searching && !hit);
     }
     var containers = contractRef.menu.containers;
     for (var j = 0; j < containers.length; j++) {
@@ -1470,7 +1473,7 @@
     var list = panel("HPColorsSettingsList");
     if (valid(list) && typeof list.ScrollToTop === "function") list.ScrollToTop();
     if (searching && count) {
-      var first = index.filter(function (entry) { return matched[entry.id]; })[0];
+      var first = rows.filter(function (row) { return matched[row.rowId]; })[0];
       var group = contractRef.menu.groups.filter(function (entry) { return entry.page === first.page && entry.name === first.group; })[0];
       var card = group && panel(group.id);
       trigger(card && card.FindChildrenWithClassTraverse("HPC3CardTitle")[0], "HPC3SearchLanding");

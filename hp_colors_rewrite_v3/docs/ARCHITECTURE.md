@@ -6,7 +6,7 @@ Rules a change must keep. Terms: [GLOSSARY](../GLOSSARY.md). Behaviour: [SPEC](S
 
 `settings/schema.json`, `settings/record.json`, `settings/news.json`, `settings/window.json` (the window contract, checked only) and the pinned game data in `vendor/` go through `tools/generate.js`, which writes the generated scripts, layouts and styles. The handwritten scripts in `panorama/scripts/` are the runtime. `tools/build.js` stages, tests, compiles and packs one pak02 per lane.
 
-Never hand-edit generated files. `OUTPUTS` in `tools/generate.js` lists them: `generated/` (`defaults.json`, `slots.json`, `search-index.json`, `menu-rows.xml`), `hp_colors_v3_settings.js`, `hp_colors_v3_world_settings.js`, the layouts `hud_escape_menu`, `unit_status_overlay_v2`, `citadel_hud_top_bar`, `citadel_status_effect`, and `panorama/styles/unit_status_v2.css`. `hp_colors_v3_relay.xml` is handwritten.
+Never hand-edit generated files. `OUTPUTS` in `tools/generate.js` lists them: `generated/` (`defaults.json`, `slots.json`, `menu-rows.xml`), `hp_colors_v3_settings.js`, `hp_colors_v3_world_settings.js`, the layouts `hud_escape_menu`, `unit_status_overlay_v2`, `citadel_hud_top_bar`, `citadel_status_effect`, and `panorama/styles/unit_status_v2.css`. `hp_colors_v3_relay.xml` is handwritten.
 
 ## Runtime modules
 
@@ -108,7 +108,7 @@ Both variants consume v3 one way. v3 never imports or stages a variant. Each com
 - A named-constants block of plain locals at the top and a `PART REGISTRY` data table. `parts`, `statusScales`, `pickupKinds` and `defaults` are getters built on first read, so world bars never pay for them.
 - `apply()` skips `applyTo` while `stateVersion` and the plan are unchanged. Bump `stateVersion` at every cache panel write and ledger change; a new cache field that `applyTo` reads must bump it.
 - Restoration follows the [restoration contract](SPEC.md#renderer-restoration-contract).
-- World settings rows are a flat 7-value table (key, side code, type code, low, high, step, options joined by `|`) and the world validator re-checks only changed fields. A new field type needs a type code in `settings-scripts.js`.
+- World settings rows are a flat 8-value table (key, side code, type code, low, high, step, options joined by `|`, default) and the world validator re-checks only changed fields. A new field type needs a type code in `settings-scripts.js`.
 
 ### Menu and preview
 

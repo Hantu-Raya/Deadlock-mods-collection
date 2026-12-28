@@ -18,7 +18,8 @@ function menu() {
 test('PROP search: word-prefix matches and fold counts follow the query and side; the list starts at the top', () => {
   for (const seed of seeds(3)) { const LOG = []; try {
     const m = menu(), { contract, find, click, h } = m, root = find('HPColorsMenuHost'), field = find('HPColorsSearchField'), list = find('HPColorsSettingsList');
-    const index = Array.from(contract.searchIndex), terms = index.flatMap(entry => words(entry.text));
+    const index = Array.from(contract.controls, row => ({ id: row.rowId,
+      text: [row.name, row.help, row.group, ...Array.from(row.options || [], option => option.label), row.keywords || '', row.side].join(' ') })), terms = index.flatMap(entry => words(entry.text));
     const tabs = contract.menu.groups.find(group => group.sides).sides;
     let scrolls = [], focused = null;
     list.ScrollToTop = () => scrolls.push('top');

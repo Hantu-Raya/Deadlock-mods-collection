@@ -1,7 +1,7 @@
 'use strict';
 // Setting rows: one row per schema row and side (toggle, segment/dropdown, color or number controls),
 // grouped into side columns, BASIC/ADVANCED folds and group cards per page; plus the COLORBLIND card.
-// Every emitted control, search entry, container, fold and card is recorded in `state`.
+// Every emitted control, container, fold and card is recorded in `state`.
 const { NEW_ICON, SEGMENT_MAX, toggleHandles, resetIcon, idWord, esc } = require('./menu-markup');
 const { SIDES, LEVELS } = require('./schema');
 
@@ -15,9 +15,9 @@ const rowId = (key, side) => rowPrefix(key, side) + 'Row';
 const cardId = (pageKey, group) => 'HPColorsCard' + pageKey + idWord(group || 'General');
 const subNavId = (pageKey, group) => 'HPColorsSubNav' + pageKey + idWord(group || 'General') + 'Button';
 
-// state: { rows, newRows, controls, search, containers, folds, groups }; the arrays are filled in place.
+// state: { rows, newRows, controls, containers, folds, groups }; the arrays are filled in place.
 function settingRowsEmitter({ id, out }, state) {
-  const { rows, newRows, controls, search, containers, folds, groups } = state;
+  const { rows, newRows, controls, containers, folds, groups } = state;
   // Dependent rows: each condition carries whether its setting is shared and the words the greyed row's
   // tooltip uses ("turn on Custom name color", "set Your health bar color to Custom").
   const rowByKey = new Map(rows.map(entry => [entry.key, entry]));
@@ -95,8 +95,7 @@ function settingRowsEmitter({ id, out }, state) {
     out(depth + 1, '</Panel>');
     out(depth, '</Panel>');
     controls.push(control);
-    search.push({ key: row.key, side, page: row.page, level: row.level, group: row.group || '', id: panelId,
-      text: [row.name, row.help, row.group || '', ...(row.options || []).map(option => option.label), ...row.keywords, side].join(' ').toLowerCase() });
+    if (row.keywords.length) control.keywords = row.keywords.join(' ');
     return panelId;
   }
 

@@ -19,7 +19,6 @@ function buildMenu(rows, _sidesOf, reserved, release, news = []) {
   const writer = menuWriter(reserved);
   const { ids, id, lines, out } = writer;
   const controls = [];
-  const search = [];
   const containers = [];
   const folds = [];
   const pages = [];
@@ -29,7 +28,7 @@ function buildMenu(rows, _sidesOf, reserved, release, news = []) {
   const instances = [];
   for (const row of rows) for (const side of sidesOf(row)) instances.push({ row, side, value: side === 'shared' || row.side !== 'side-aware' ? row.default : row.default[side] });
   const { newsItems, newRows } = newsEntries(rows, news);
-  const { pageBody, colorblindPage } = settingRowsEmitter(writer, { rows, newRows, controls, search, containers, folds, groups });
+  const { pageBody, colorblindPage } = settingRowsEmitter(writer, { rows, newRows, controls, containers, folds, groups });
   const previewPane = previewPaneEmitter(writer, release);
   const { library, sharePanel } = presetsEmitter(writer);
   const newsPage = newsPageEmitter(writer, newsItems);
@@ -144,7 +143,7 @@ function buildMenu(rows, _sidesOf, reserved, release, news = []) {
     '\t\t\t\t\t\t<Label text="HP COLORS" class="menuButtonLabel" />\n' +
     `\t\t\t\t\t\t<Image class="HPC3MenuUpdateBadge" src="${NEW_ICON}" texturewidth="28px" textureheight="28px" scaling="stretch-to-fit-preserve-aspect" hittest="false" />\n` +
     '\t\t\t\t\t</Button>\n\t\t\t\t\t';
-  return { ids, controls, search, fragment, button,
+  return { ids, controls, fragment, button,
     menu: { rootId: root, pages, groups, folds, containers, startPage: startIndex,
       news: newsContract(newsItems) } };
 }

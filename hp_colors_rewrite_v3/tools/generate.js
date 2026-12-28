@@ -30,7 +30,6 @@ const ROOT = path.resolve(__dirname, '..');
 const OUTPUTS = Object.freeze({
   'generated/defaults.json': { make: b => json(b.defaults) },
   'generated/slots.json': { make: b => json(b.slots) },
-  'generated/search-index.json': { make: b => json(b.menu.search) },
   'panorama/styles/unit_status_v2.css': { make: b => b.gameData.stylesheet, stockSheet: true },
   'generated/menu-rows.xml': { make: b => b.menu.fragment },
   'panorama/layout/hud_escape_menu.xml': { make: b => b.layouts.menu },
@@ -56,7 +55,7 @@ function build(rows, gameData, metadata, news, { root = ROOT, stylesRoot } = {})
   const menu = buildMenu(rows, null, stockIds, metadata.release, news);
   const layouts = stockLayouts(gameData, menu);
   // version is the wire/contract version; release is the shipped version (settings/record.json) the update check compares.
-  const contract = { magic: 'HP_COLORS_V3_CONFIG', version: WIRE_VERSION, wireLayout: wireLayout(menu.controls), release: metadata.release, recordVersion: metadata.recordVersion, defaultChanges: metadata.defaultChanges, slotAdditions: metadata.slotAdditions, retiredSlots: metadata.retiredSlots || [], defaults, slots, ids: menu.ids, controls: menu.controls, searchIndex: menu.search, menu: menu.menu,
+  const contract = { magic: 'HP_COLORS_V3_CONFIG', version: WIRE_VERSION, wireLayout: wireLayout(menu.controls), release: metadata.release, recordVersion: metadata.recordVersion, defaultChanges: metadata.defaultChanges, slotAdditions: metadata.slotAdditions, retiredSlots: metadata.retiredSlots || [], defaults, slots, ids: menu.ids, controls: menu.controls, menu: menu.menu,
     heroes: gameData.catalog, gameDataCommit: gameData.pin.commit, gameDataClientVersion: gameData.pin.clientVersion };
   const pieces = { defaults, slots, gameData, menu, layouts, contract };
   const files = {}, stock = {};

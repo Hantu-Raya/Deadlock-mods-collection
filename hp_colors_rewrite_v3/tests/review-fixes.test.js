@@ -112,9 +112,7 @@ test('enemy-only, labeled enum and subgroup schema reach real VM defaults and ro
   const segment = boot.harness.contextPanel.FindChildTraverse('HPColorsMarkerModeSegment');
   assert.deepEqual(segment.Children().map(option => option.Children().find(child => child.paneltype === 'Label').text), ['Fixed color', 'Health gradient']);
   assert.deepEqual(segment.Children().filter(option => option.BHasClass('Selected')).map(option => option.id), ['HPColorsMarkerModeOptionFixed']);
-  const search = JSON.parse(fs.readFileSync(path.join(dir, 'generated/search-index.json')));
-  assert.equal(search.find(row => row.key === 'markerHeight').group, 'Kill marker');
-  assert.ok(search.find(row => row.key === 'markerMode').text.includes('health gradient'));
+  assert.equal(boot.harness.$.HPColorsV3Settings.controls.find(row => row.key === 'markerHeight').group, 'Kill marker');
   const card = boot.harness.contextPanel.FindChildTraverse('HPColorsCardIndicatorsKillMarker');
   assert.equal(card.children.find(panel => panel.BHasClass('HPC3CardHead')).children[0].text, 'KILL MARKER');
   const column = card.FindChildTraverse('HPColorsPageIndicatorsKillMarkerAdvancedEnemyColumn');
