@@ -118,6 +118,32 @@ test('after the computer clock runs back the world bar keeps following the topba
   }
 });
 
+test('after the computer clock runs back the topbar drops the old pickup timer and shows new ones', () => {
+  for (const seed of seeds(6)) {
+    const rng = random(seed), f = setup();
+    let offset = 0;
+    const TODAY = 1.8e12;                                  // a real date: times before 1970 are refused
+    for (const [h, ctx] of [[f.top.harness, f.top.context], [f.h, f.world.context], [f.menu.harness, f.menu.context]]) {
+      const Base = ctx.Date;
+      ctx.Date = class extends Base { static now() { return TODAY + h.now - offset; } };
+    }
+    f.advance(9000 + rng.int(6000));
+    const where = `seed ${seed}`;
+    assert.ok(shownRing(f.remote.owner), 'shown before, ' + where);
+    silence(f);
+    offset = 60000 + rng.int(3600000);
+    f.advance(1100);                                       // one progress tick; the gate would clear it after 5 s
+    assert.ok(!shownRing(f.remote.owner), `a timer from the future is still shown, ${where}: clock back ${offset} ms`);
+    // The same source under a new instance, as after a reload, on the new clock.
+    f.advance(5000);
+    const at = TODAY + f.h.now - offset;
+    f.broadcast(JSON.stringify({ magic: 'HPV3_PICKUP_SNAPSHOT', source: 'after', instance: 'after', seq: 1, at,
+      record: { name: 'REMOTE', mask: 1, at, progress: [{ angle: -300, rate: 0, at }, null, null, null] } }));
+    f.advance(1000);
+    assert.ok(shownRing(f.remote.owner), `a new timer is not shown, ${where}: clock back ${offset} ms`);
+  }
+});
+
 test('a pickup timer is never shown longer than its 24 s lifetime plus one watch second', () => {
   for (const seed of seeds(10)) {
     const rng = random(seed), f = setup();
