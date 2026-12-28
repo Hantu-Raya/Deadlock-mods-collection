@@ -168,6 +168,28 @@ test('a renamed topbar card drops the previous name\'s timer within a second', (
   }
 });
 
+// Bars and cards may carry the hero name, so a reading named after the hero can be the player's before.
+test('a death or a new player on the same hero ends the timer from before; the next reading shows', () => {
+  for (const seed of seeds(12)) {
+    const rng = random(seed), death = seed % 2 === 0, card = { REMOTE: 'Drifter', LOCAL: 'Abrams' };
+    const f = setup({ heroes: card, topClass: 'HPColorsV3TimersHeroNames' }), where = `seed ${seed}, ${death ? 'death' : 'new player'}`;
+    f.name.text = 'Drifter';
+    f.advance(9000 + rng.int(6000));
+    assert.ok(shownRing(f.remote.owner), 'shown before, ' + where);
+    const send = f.world.harness.$.DispatchEvent;
+    silence(f);
+    if (death) { f.remote.owner.AddClass('Dead'); f.advance(1100 + rng.int(6000)); f.remote.owner.RemoveClass('Dead'); }
+    else f.remote.label.text = 'NEWCOMER';
+    for (let second = 0; second < 8; second++) {
+      f.advance(1100);
+      assert.ok(!shownRing(f.remote.owner), `the timer from before is shown, ${where}, ${second + 1} s later`);
+    }
+    f.world.harness.$.DispatchEvent = send;
+    f.advance(7000);
+    assert.ok(shownRing(f.remote.owner), 'the next reading is not shown, ' + where);
+  }
+});
+
 test('a silent second source of a name stops hiding the live timer within 17 s; two live ones stay hidden', () => {
   for (const seed of seeds(8)) {
     const rng = random(seed), f = setup();
