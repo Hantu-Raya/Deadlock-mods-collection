@@ -182,6 +182,8 @@ if (Test-Path $vpkOut) { Remove-Item -Force $vpkOut }
 
 # [1/4] Validate and prepare both Closure ADVANCED scripts
 Write-Host "`n[1/4] Validating and preparing Closure ADVANCED buff_timer_virgin scripts..." -ForegroundColor Cyan
+& node (Join-Path $root 'tools\gates\run.js') buff_timer_virgin
+if ($LASTEXITCODE -ne 0) { throw "Type and lint gates failed with exit code $LASTEXITCODE" }
 New-Item -ItemType Directory -Path $closureSrc -Force | Out-Null
 Copy-Item -Path (Join-Path $modSrc 'panorama') -Destination $closureSrc -Recurse -Force
 
