@@ -963,7 +963,7 @@ test('HP type Vertical: the preview stands the bar beside the hero in the window
   const moved = p.model();
 
   const before = p.bar();
-  p.change(sides => { sides.enemy.verticalLength = 130; });
+  p.change(sides => { sides.enemy.verticalBarLength = 130; });
   assert.notEqual(p.bar(), before);
   p.change(sides => { sides.enemy.barSide = 'right'; });
   assert.equal(p.canvas.BHasClass('HPColorsV3VerticalRight'), true);

@@ -8,7 +8,7 @@
 // All places are css px of the canvas. Marker (settings/window.json): MARK_SIZE x MARK_SIZE css blocks in one line,
 // four levels a channel (0, 85, 170, 255), 6 bits a block, red low. Blocks: 0 white, 1 grey 170, 2 grey 85 (the levels
 // as they are measured on this surface: any fade, tint or colour space), 3-4 head = regions - 1 | scale code << 3
-// | version << 9, 5-6 check, 7-9 the body = (HT + HEIGHT_BIAS) / HEIGHT_STEP, W, D, then REGION blocks a region:
+// | version << 9, 5-6 check, 7-11 the body = HT + HEIGHT_BIAS, W, D, H / BODY_STEP, RISE / BODY_STEP, then REGION blocks:
 // X + ORIGIN | (Y + ORIGIN) << 11 | stretch << 22, x/2 | y/2 << 7 | w/2 << 14 | h/2 << 21, and the mode, where (X, Y)
 // is the place on the screen and (x, y, w, h) the source. Scale s = 1 + code / SCALE_STEPS; code HIDDEN_CODE draws
 // nothing. Region width on screen: w * s * (1 + stretch / STRETCH_STEPS).
@@ -23,10 +23,11 @@
 // limited to LEAN_MOST. It fades to 0 as the camera's elevation goes from LEAN_FULL to LEAN_NONE (steeply above or below
 // him the column stands upright), but not where he is far enough aside for a to run across the screen (KEEP_FROM,
 // KEEP_FULL); and always where a is short or points up the screen, where its angle would flip.
-// HEADER keeps its size and stays upright: place = head - (0, lift) + (place - head at sd 1).
+// HEADER keeps its size and stays upright. It hangs RISE units over the head, beside the bar's top on a short hero: place =
+// that point - (0, lift) + (place - that point at sd 1).
 // LEFT and RIGHT, the column beside the hero, are one rigid block turned by lean. It grows with the hero's body: zoom =
-// eye / (sd w), w the depth of the body's middle (half way down to FEET units under the centre) and eye the panel's, q =
-// zoom held in LEAST_SCALE..MOST_SCALE: size q size, place q (place - head at sd 1 + COLUMN_TOP down) in the axis' frame.
+// eye / (sd w), w the depth of the body's middle (half way from the head to the ground, H) and eye the panel's, q =
+// zoom held in LEAST_SCALE..MOST_SCALE: size q size, place q (place - head at sd 1) in the axis' frame.
 // It hangs at the bar's middle, not at its top: the point of the hero beside which the layout has it seen level, and his
 // chest (RAISE) when the camera looks down or up. Across the axis it moves out by edge - q (W + D). edge is how far the hero's outline reaches beside the bar on its side: two discs, W wide at their own
 // depths, at the shoulders and the feet, and the straight line between them; 0.8 to WIDEST times W zoom, and enough
@@ -48,8 +49,8 @@ Texture2D<float4> canvas;
 #define UPRIGHT_UP 0.35         // of the camera's elevation, > 0 when it looks up
 #define KEEP_FROM 0.8           // steeply down or up the lean is kept where the hero's axis runs across the screen: from this
 #define KEEP_FULL 1.6           // sideways part of a on, and fully from this
-#define BAR_SHARE 0.9           // the bar's default length in the hero's height
-#define RAISE 12.0              // units the bar's middle moves up to the chest when the camera looks down or up
+#define HANG 0.46               // where the column hangs on the hero, in H from the head down: 50 units on Abrams
+#define RAISE 0.11              // of H: how far that point moves up to the chest when the camera looks down or up
 #define WIDEST 1.35             // times the hero's half width: no further out, also where his outline reaches further
 
 static float3 step1, step2, step3;
@@ -126,9 +127,11 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
             head |= checked(4) << 6;
             uint want = symbol(5);
             want |= symbol(6) << 6;
-            float ht = checked(7) * HEIGHT_STEP - HEIGHT_BIAS;
+            float ht = checked(7) - HEIGHT_BIAS;
             float wide = checked(8);
             float clear = checked(9);
+            float tall = checked(10) * BODY_STEP;
+            float rise = checked(11) * BODY_STEP;
             float sd = abs(pos.y) / (0.5 * CANVAS_H);          // pos is still the quad's own corner
             float q = 1.0, lift = 0.0;                         // the column's scale, the head's depth on screen
             float2 out_by = 0.0;                                // the columns' shift away from the hero
@@ -175,7 +178,10 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                         float nearest = eye.w / K_MAX;
                         if (clip.w < nearest && abs(col2.w) > 1e-6)
                             clip += col2 * ((nearest - clip.w) / col2.w);
-                        head_at = on_canvas(clip, eye, ax, ay, sd);
+                        float4 over = eye - col2 * ((ht - rise) * length(ex));
+                        if (over.w < nearest && abs(col2.w) > 1e-6)
+                            over += col2 * ((nearest - over.w) / col2.w);
+                        head_at = on_canvas(over, eye, ax, ay, sd);
                         // the sine of the camera's elevation: how far the quad's up is from the world's
                         float sine = length(ey.xy) / max(length(ey), 1e-6);
                         lift = HEAD_RADIUS * sine / sd;
@@ -199,14 +205,14 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                         down = float2(sin(angle < 0.0 ? -big : big), cos(big));
 
                         // the body's middle, no nearer than the head's clamp; q in whole 1024ths, for the same reason
-                        float depth = max(eye.w - col2.w * (0.5 * (ht + FEET) * length(ex)), nearest);
+                        float depth = max(eye.w - col2.w * ((ht + 0.5 * tall) * length(ex)), nearest);
                         float body_zoom = eye.w / (depth * sd);
                         q = floor(clamp(body_zoom, LEAST_SCALE, MOST_SCALE) * 1024.0 + 0.5) / 1024.0;
                         // the bar's middle: the point of the hero beside which the layout has it seen level, or his chest
-                        float half_bar = floor(0.5 * BAR_SHARE * (FEET - ht) + 0.5);
-                        float4 mid = eye - col2 * ((ht + half_bar - RAISE * smoothstep(0.0, 0.6, sine)) * length(ex));
+                        float hang = floor(HANG * tall + 0.5);
+                        float4 mid = eye - col2 * ((ht + hang - RAISE * tall * smoothstep(0.0, 0.6, sine)) * length(ex));
                         // the hero's outline beside it: two discs, shoulders and feet, each as wide as he is there
-                        float4 high_ = eye - col2 * ((ht + 0.8 * wide) * length(ex)), low_ = eye - col2 * ((FEET - 10.0) * length(ex));
+                        float4 high_ = eye - col2 * ((ht + 0.8 * wide) * length(ex)), low_ = eye - col2 * ((ht + tall - 8.0) * length(ex));
                         if (abs(col2.w) > 1e-6)
                         {
                             mid += col2 * (max(nearest - mid.w, 0.0) / col2.w);
@@ -214,13 +220,12 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                             low_ += col2 * (max(nearest - low_.w, 0.0) / col2.w);
                         }
                         float2 centre = floor(on_canvas(mid, eye, ax, ay, sd) * 64.0 + 0.5) / 64.0;
-                        pivot = centre - down * (q * half_bar + COLUMN_TOP);
-                        centre -= down * COLUMN_TOP;
+                        pivot = centre - down * (q * hang);
                         float2 one = on_canvas(high_, eye, ax, ay, sd) - centre, two = on_canvas(low_, eye, ax, ay, sd) - centre;
                         float2 thick = wide * eye.w / (sd * float2(high_.w, low_.w)), across = float2(down.y, -down.x);
                         // their reach to the left and to the right, on the straight line between them as far as the bar goes
                         float2 reach = float2(-1.0, 1.0) * dot(one, across) + thick.x, last = float2(-1.0, 1.0) * dot(two, across) + thick.y;
-                        float2 ends = float2(-1.0, 1.0) * (q * half_bar + 0.3 * thick);
+                        float2 ends = float2(-1.0, 1.0) * (q * hang + 0.3 * thick);
                         float along_one = dot(one, down), way_down = max(dot(two - one, down), 1e-3);
                         float2 part = saturate((ends - along_one) / way_down);
                         float2 edge = clamp(max(lerp(reach, last, part.x), lerp(reach, last, part.y)), 0.8 * wide * body_zoom, WIDEST * wide * body_zoom);
@@ -228,11 +233,11 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                         out_by = floor(edge * 64.0 + 0.5) / 64.0 - q * (wide + clear);
                     }
                     if (mode == MODE_HEADER)
-                        to = head_at + (to - head0);
+                        to = head_at + (to - head0 + float2(0.0, rise));
                     else
                     {
-                        // from the column's top beside the head, as an upright column would have it, then turned
-                        float2 from_top = q * (to - head0 + float2(0.0, COLUMN_TOP));
+                        // from beside the head, as an upright column would have it, then turned
+                        float2 from_top = q * (to - head0);
                         from_top.x += mode == MODE_LEFT ? -out_by.x : out_by.y;
                         to = pivot + float2(down.y, -down.x) * from_top.x + down * from_top.y;
                         size *= q;

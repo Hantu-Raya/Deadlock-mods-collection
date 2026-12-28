@@ -342,13 +342,22 @@
     "text": "bar side window edition only. which side of the hero the vertical bar stands on. right keeps it clear of your own hero in close fights. size and position left right vertical side left right enemy"
   },
   {
-    "key": "verticalLength",
+    "key": "verticalBarLength",
     "side": "enemy",
     "page": "Bar",
     "level": "basic",
     "group": "Size and position",
-    "id": "HPColorsVerticalLengthEnemyRow",
-    "text": "bar length length of the vertical bar, in percent of the hero's body height. window edition only. size and position vertical length size height tall enemy"
+    "id": "HPColorsVerticalBarLengthEnemyRow",
+    "text": "bar length length of the vertical bar in pixels, the same on every hero. its lower end stays in place. window edition only. size and position vertical length size height tall pixels enemy"
+  },
+  {
+    "key": "verticalLengthByHero",
+    "side": "enemy",
+    "page": "Bar",
+    "level": "basic",
+    "group": "Size and position",
+    "id": "HPColorsVerticalLengthByHeroEnemyRow",
+    "text": "longer bar on taller heroes scales the bar length with the hero's height: longer on tall heroes, shorter on small ones. window edition only. size and position vertical length scale hero height size enemy"
   },
   {
     "key": "verticalThickness",
@@ -423,13 +432,22 @@
     "text": "bar side window edition only. which side of the hero the vertical bar stands on. right keeps it clear of your own hero in close fights. size and position left right vertical side left right ally"
   },
   {
-    "key": "verticalLength",
+    "key": "verticalBarLength",
     "side": "ally",
     "page": "Bar",
     "level": "basic",
     "group": "Size and position",
-    "id": "HPColorsVerticalLengthAllyRow",
-    "text": "bar length length of the vertical bar, in percent of the hero's body height. window edition only. size and position vertical length size height tall ally"
+    "id": "HPColorsVerticalBarLengthAllyRow",
+    "text": "bar length length of the vertical bar in pixels, the same on every hero. its lower end stays in place. window edition only. size and position vertical length size height tall pixels ally"
+  },
+  {
+    "key": "verticalLengthByHero",
+    "side": "ally",
+    "page": "Bar",
+    "level": "basic",
+    "group": "Size and position",
+    "id": "HPColorsVerticalLengthByHeroAllyRow",
+    "text": "longer bar on taller heroes scales the bar length with the hero's height: longer on tall heroes, shorter on small ones. window edition only. size and position vertical length scale hero height size ally"
   },
   {
     "key": "verticalThickness",

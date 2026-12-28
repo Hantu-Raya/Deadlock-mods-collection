@@ -274,13 +274,13 @@ def picture(seed, width=400, kind=None):
     return a
 
 
-def stamp(canvas, blocks, fade=1.0, mode="all"):
-    """The canvas with the marker blocks drawn in it. fade scales the blocks: "all" channels (premultiplied), "alpha"
+def stamp(canvas, blocks, fade=1.0, mode="all", left=S.MARK_X0):
+    """The canvas with the marker blocks drawn in it from css column `left` on. fade scales the blocks: "all" channels (premultiplied), "alpha"
     only, or "light" = the colour in linear light and the alpha."""
     c, k = canvas.copy(), canvas.shape[1] / CW
     top, bottom = S.MARK_Y - S.MARK_SIZE / 2, S.MARK_Y + S.MARK_SIZE / 2
     for i, levels in enumerate(blocks):
-        x0, x1 = (int(round((S.MARK_X0 + S.MARK_SIZE * j) * k)) for j in (i, i + 1))
+        x0, x1 = (int(round((left + S.MARK_SIZE * j) * k)) for j in (i, i + 1))
         rgb = np.array(levels, np.float64) * 85
         if mode == "all":
             rgb = rgb * fade
@@ -841,6 +841,8 @@ PITCHES = (0, 30, 60, 85, -30, -60, -85)                    # degrees, down posi
 QUARTERS = np.array([(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)], np.uint8)      # NW NE SW SE
 MIDDLE = np.array((CW / 2, CH / 2))
 # (X, Y, x, y, w, h, stretch, mode): a plain region and the parts of a vertical layout on both sides
+# (HT, H, RISE): how far down the head is, from there the ground, and how far over the head the header hangs
+BODIES = ((-32, 118, 0), (0, 90, 126), (13, 92, 8), (31, 62, 24))
 SIX = [(*place, *source, 0, S.MODES[name]) for name, place, source in (
     ("plain", (-60, 20), (4, 168, 40, 30)), ("header", (40, 88), (40, 0, 120, 52)), ("left", (53, 112), (26, 56, 18, 18)),
     ("left", (53, 133), (4, 56, 18, 96)), ("right", (172, 133), (130, 56, 64, 100)), ("right", (129, 112), (60, 60, 18, 96)))]
@@ -859,23 +861,22 @@ def placed(region, sd, body, code=0, pitch=0.0, head=None, zoom=None):
     the header hangs; zoom: eye / (sd w) of the body's middle. By default those of Panel's parallel view."""
     X, Y, _, _, w, h, stretch, *rest = region
     name = {v: k for k, v in S.MODES.items()}[rest[0] if rest else S.MODES["plain"]]
-    HT, W, D = body
+    HT, W, D, H, RISE = body
     s = 1 + code / S.SCALE_STEPS
     at, size = np.array((X, Y), float), np.array((w * s * (1 + stretch / S.STRETCH_STEPS), h * s))
     if name != "plain":
         p = np.radians(pitch)
         if head is None:
-            head = (CW / 2, snapped(CH / 2 + (HT * np.cos(p) - S.HEAD_RADIUS * abs(np.sin(p))) / sd))
+            head = (CW / 2, snapped(CH / 2 + ((HT - RISE) * np.cos(p) - S.HEAD_RADIUS * abs(np.sin(p))) / sd))
         head0 = np.array((CW / 2, CH / 2 + HT))
         if name == "header":
-            at = head + (at - head0)
+            at = head + (at - head0 + (0, RISE))
         else:
             zoom = 1 / sd if zoom is None else zoom
             q = column_scale(zoom)
-            top = np.array((0.0, S.COLUMN_TOP))
-            half = np.floor(0.5 * BAR_SHARE * (S.FEET - HT) + 0.5)
-            middle = np.array((CW / 2, snapped(CH / 2 + (HT + half - RAISE * float(smooth(0, 0.6, abs(np.sin(p))))) * np.cos(p) / sd)))
-            at = middle - (0, q * half) - top + q * (at - head0 + top)
+            hang = np.floor(HANG * H + 0.5)
+            middle = np.array((CW / 2, snapped(CH / 2 + (HT + hang - RAISE * H * float(smooth(0, 0.6, abs(np.sin(p))))) * np.cos(p) / sd)))
+            at = middle - (0, q * hang) + q * (at - head0)
             out_by = max(W * zoom, W + D) - q * (W + D)
             at[0] += -out_by if name == "left" else out_by
             size = q * size
@@ -945,29 +946,29 @@ def mode_checks(draw, api, check):
         return worst, failed
 
     for sd in (1.0, 0.8, 0.59, 0.4):
-        for HT in (-32, 0, 36, 94):
-            worst, failed = measured(SIX, sd, (HT, 25, 0))
+        for HT, H, RISE in BODIES:
+            worst, failed = measured(SIX, sd, (HT, 25, 0, H, RISE))
             check(not failed, "sd %-4g HT %3d W 25 D 0: plain, header, left and right within %.2f css of their rectangles %s"
                   % (sd, HT, worst, failed[:2]))
     for pitch in PITCHES:
         for sd in (1.0, 0.59, 0.4):
             worst, failed = 0.0, []
-            for HT in (-32, 36, 94):
-                off, bad = measured(SIX, sd, (HT, 25, 0), pitch=pitch, yaw=37.0)
+            for HT, H, RISE in BODIES:
+                off, bad = measured(SIX, sd, (HT, 25, 0, H, RISE), pitch=pitch, yaw=37.0)
                 worst, failed = max(worst, off), failed + [(HT,) + b for b in bad]
-            check(not failed, "parallel view, pitch %3d sd %-4g HT -32, 36, 94: within %.2f css %s" % (pitch, sd, worst, failed[:2]))
-    worst, failed = measured(SIX, 0.4, (36, 25, 0), pitch=60.0, yaw=200.0, scale=0.37)
+            check(not failed, "parallel view, pitch %3d sd %-4g, four bodies: within %.2f css %s" % (pitch, sd, worst, failed[:2]))
+    worst, failed = measured(SIX, 0.4, (13, 25, 0, 92, 8), pitch=60.0, yaw=200.0, scale=0.37)
     check(not failed, "a transform scaled by 0.37, pitch 60: within %.2f css %s" % (worst, failed[:2]))
     for text, sd, body, code, regions in (
-            ("D holds the columns (W zoom < W + D)", 0.59, (36, 25, 20), 0, SIX),
-            ("D takes part of the shift", 0.4, (36, 25, 12), 0, SIX),
-            ("scale 1.5, sideways stretch 5/16", 0.59, (36, 25, 0), 8, [r[:6] + (5,) + r[7:] for r in SIX]),
-            ("eight regions, sd 0.2, largest body", 0.2, (94, 63, 0), 0,
+            ("D holds the columns (W zoom < W + D)", 0.59, (13, 25, 20, 92, 8), 0, SIX),
+            ("D takes part of the shift", 0.4, (13, 25, 12, 92, 8), 0, SIX),
+            ("scale 1.5, sideways stretch 5/16", 0.59, (13, 25, 0, 92, 8), 8, [r[:6] + (5,) + r[7:] for r in SIX]),
+            ("eight regions, sd 0.2, largest body", 0.2, (31, 63, 0, 126, 126), 0,
              [(10 + 24 * k, 20 + 6 * k, 4 + 24 * k, 60, 20, 30, 0, k % 4) for k in range(8)])):
         worst, failed = measured(regions, sd, body, code)
         check(not failed, "%s: %d regions within %.2f css %s" % (text, len(regions), worst, failed[:2]))
     picture_, box, size = picture(3), (-40.0, -20.0, 280.0, 300.0), (560, 600)
-    moved = draw(stamp(picture_, S.marker(SIX, body=(94, 63, 0))), 1.0, box, size)
+    moved = draw(stamp(picture_, S.marker(SIX, body=(31, 63, 0, 126, 126))), 1.0, box, size)
     still = draw(stamp(picture_, S.marker([r[:7] for r in SIX])), 1.0, box, size)
     check(same(moved, still) and np.any(still), "sd 1 seen level: all modes with a large body draw the plain picture, byte equal")
 
@@ -977,24 +978,25 @@ def quad_of_modes(gpu, sh, check):
     solid_ps = S.V.compile_hlsl("float4 main() : SV_Target0 { return 1; }", target="ps_5_0")[0]
     bad = []
     for sd in (1.0, 0.59, 0.4):
-        for HT in (-32, 0, 36, 94):
+        for HT, H, RISE in BODIES:
             for pitch in PITCHES:
-                wants = np.array([placed(r, sd, (HT, 25, 0), pitch=pitch) for r in SIX])
+                wants = np.array([placed(r, sd, (HT, 25, 0, H, RISE), pitch=pitch) for r in SIX])
                 rim = np.array((*(wants[:, :2].min(0) - 1), *(wants[:, 2:].max(0) + 1)))
                 box, size = view(wants)
-                got, solid = drawn_box(gpu.draw(sh.vs, solid_ps, stamp(picture(1), S.marker(SIX, body=(HT, 25, 0))), box=box,
+                got, solid = drawn_box(gpu.draw(sh.vs, solid_ps, stamp(picture(1), S.marker(SIX, body=(HT, 25, 0, H, RISE))), box=box,
                                                 size=size, sd=sd, pitch=pitch), box)
                 if not (solid and np.abs(got - rim).max() <= 1.0):
                     bad.append((sd, HT, pitch, list(np.round(rim, 2)), list(got)))
-    check(not bad, "sd 1, 0.59, 0.4 x HT -32, 0, 36, 94 x pitch 0, 30, 60, 85 down and up: the quad is the box around the "
+    check(not bad, "sd 1, 0.59, 0.4 x four bodies x pitch 0, 30, 60, 85 down and up: the quad is the box around the "
           "moved and scaled regions + 1 css %s" % bad[:3])
 
 
 # ---- the head under a perspective camera ---------------------------------------------------------------------------------
 # A vertical layout at sd 1: (X, Y, x, y, w, h, stretch, mode) of header, ultimate, bar, status effects
-PARTS = {side: [(40, 89, 40, 0, 120, 52, 0, S.MODES["header"])] + [(X, Y, *source, 0, S.MODES[side]) for X, Y, source in
-                (((53 if side == "left" else 129), 112, (26, 56, 18, 18)), ((53 if side == "left" else 129), 133, (4, 56, 18, 96)),
-                 ((-12 if side == "left" else 148), 133, (130, 56, 64, 100)))] for side in ("left", "right")}
+HERO = (13, 92)                                             # Infernus: HT, H
+PARTS = {side: [(40, 66, 40, 0, 120, 52, 0, S.MODES["header"])] + [(X, Y, *source, 0, S.MODES[side]) for X, Y, source in
+                (((53 if side == "left" else 129), 79, (26, 56, 18, 18)), ((53 if side == "left" else 129), 101, (4, 56, 18, 64)),
+                 ((-12 if side == "left" else 148), 101, (130, 56, 64, 64)))] for side in ("left", "right")}
 
 
 class Camera:
@@ -1030,9 +1032,9 @@ class Camera:
             point = point + s.UP * (s.d / 2 - depth) / (s.UP @ s.F)
         return snapped(s.css(s.screen(point)) - (0, S.HEAD_RADIUS * abs(np.sin(np.radians(s.pitch))) / s.sd))
 
-    def zoom(s, HT):
+    def zoom(s, HT, H):
         """eye / (sd w) of the body's middle, from the projected world point."""
-        depth = max((s.O - (HT + S.FEET) / 2 * s.UP - s.EYE) @ s.F, s.d / 2)
+        depth = max((s.O - (HT + H / 2) * s.UP - s.EYE) @ s.F, s.d / 2)
         return float(s.d / (depth * s.sd))
 
     def look(s, box):
@@ -1069,7 +1071,7 @@ def lean_rule(way_x, way_y, shows, elevation):  # way * shows = a
 
 
 # canvas_window.hlsl's own numbers
-KEEP, BAR_SHARE, RAISE, WIDEST = (0.8, 1.6), 0.9, 12.0, 1.35     # and these
+KEEP, HANG, RAISE, WIDEST = (0.8, 1.6), 0.46, 0.11, 1.35     # and these
 LEAN_SHARE, UPRIGHT, UPRIGHT_UP = 0.72, 0.3, 0.35
 
 
@@ -1091,9 +1093,9 @@ def camera_lean(camera, HT):
     return float(lean_rule(a[0] / max(shows, 1e-9), a[1] / max(shows, 1e-9), shows, camera.pitch))
 
 
-def frame(camera, HT, W, D):
+def frame(camera, HT, W, D, H, RISE=0):
     """What the rules give a view: head (css, lifted), q, the axis (down, across), the pivot, the columns' side shift."""
-    head, zoom = camera.head(HT), camera.zoom(HT)
+    head, zoom = camera.head(HT - RISE), camera.zoom(HT, H)
     q = column_scale(zoom)
     lean = camera_lean(camera, HT)
     down = np.array((np.sin(lean), np.cos(lean)))
@@ -1110,22 +1112,21 @@ def frame(camera, HT, W, D):
         if near > 0:
             point = point + camera.UP * near / (camera.UP @ camera.F)
         return camera.css(camera.screen(point)), (point - camera.EYE) @ camera.F
-    half = np.floor(0.5 * BAR_SHARE * (S.FEET - HT) + 0.5)
-    raised = RAISE * float(smooth(0, 0.6, abs(np.sin(np.radians(camera.pitch)))))
-    centre = np.floor(seen_at(HT + half - raised)[0] * 64 + 0.5) / 64
-    pivot = centre - down * (q * half + S.COLUMN_TOP)
-    centre = centre - down * S.COLUMN_TOP
-    (one, depth1), (two, depth2) = seen_at(HT + 0.8 * W), seen_at(S.FEET - 10)
+    hang = np.floor(HANG * H + 0.5)
+    raised = RAISE * H * float(smooth(0, 0.6, abs(np.sin(np.radians(camera.pitch)))))
+    centre = np.floor(seen_at(HT + hang - raised)[0] * 64 + 0.5) / 64
+    pivot = centre - down * (q * hang)
+    (one, depth1), (two, depth2) = seen_at(HT + 0.8 * W), seen_at(HT + H - 8)
     one, two = one - centre, two - centre
     thick = W * camera.d / camera.sd / np.array((depth1, depth2))
-    ends = np.array((-1, 1)) * (q * half + 0.3 * thick)
+    ends = np.array((-1, 1)) * (q * hang + 0.3 * thick)
     part = np.clip((ends - one @ down) / max((two - one) @ down, 1e-3), 0, 1)
     edges = []
     for side in (-1, 1):
         reach, last = side * (one @ across) + thick[0], side * (two @ across) + thick[1]
         edges.append(max(np.clip(np.max(reach + (last - reach) * part), 0.8 * W * zoom, WIDEST * W * zoom), header))
     out_by = [np.floor(edge * 64 + 0.5) / 64 - q * (W + D) for edge in edges]
-    return dict(head=head, q=q, zoom=zoom, lean=lean, down=down, across=across, pivot=pivot,
+    return dict(head=head, rise=RISE, q=q, zoom=zoom, lean=lean, down=down, across=across, pivot=pivot,
                 bare=bare, lift=lift, edge=max(edges), header=header, out_by=out_by)
 
 
@@ -1135,8 +1136,8 @@ def quad(region, seen, HT):
     head0 = np.array((CW / 2, CH / 2 + HT))
     size = np.array((w * (1 + stretch / S.STRETCH_STEPS), h), float)
     if mode == S.MODES["header"]:
-        return seen["head"] + (np.array((X, Y)) - head0), np.array((1.0, 0.0)), np.array((0.0, 1.0)), *size
-    from_top = seen["q"] * (np.array((X, Y)) - head0 + (0, S.COLUMN_TOP))
+        return seen["head"] + (np.array((X, Y)) - head0 + (0, seen["rise"])), np.array((1.0, 0.0)), np.array((0.0, 1.0)), *size
+    from_top = seen["q"] * (np.array((X, Y)) - head0)
     from_top[0] += -seen["out_by"][0] if mode == S.MODES["left"] else seen["out_by"][1]
     corner = seen["pivot"] + seen["across"] * from_top[0] + seen["down"] * from_top[1]
     return corner, seen["across"], seen["down"], *(seen["q"] * size)
@@ -1177,13 +1178,13 @@ def camera_checks(draw, api, check, views=None):
     through the head, top beside the head and bottom beside the line to the feet; seen level, the bar a fixed share of the
     hero's height on screen. views: how many random cameras beside the fixed ones."""
     print("\na perspective camera, %s" % api)
-    HT, head0 = 36, np.array((CW / 2, CH / 2 + 36))
+    (HT, H), head0 = HERO, np.array((CW / 2, CH / 2 + HERO[0]))
     worst = dict.fromkeys(("part", "area", "head", "top", "lean"), 0.0)
-    cases, shares, leans, scales = 0, {}, [], []
+    cases, shares, leans, scales, ends = 0, {}, [], [], []
 
     def one(side, D, camera, header=True):
         nonlocal cases
-        regions, body = PARTS[side], (HT, 25, D)
+        regions, body = PARTS[side], (HT, 25, D, H, 0 if side == "left" else 24)
         blocks = S.marker(regions, body=body)
         seen = frame(camera, *body)
         cases += 1
@@ -1203,7 +1204,7 @@ def camera_checks(draw, api, check, views=None):
             worst["area"] = max(worst["area"], abs(area / (w * h) - 1))
             if region[7] == S.MODES["header"]:
                 corner_seen = (red + blue) / 2 - (w / 2, h / 2)
-                worst["head"] = max(worst["head"], float(np.abs(corner_seen - (region[:2] - head0) - seen["head"]).max()))
+                worst["head"] = max(worst["head"], float(np.abs(corner_seen - (region[:2] - head0 + (0, seen["rise"])) - seen["head"]).max()))
             if k == 2:                                                 # the bar: its ends from the two bands
                 run = blue - red
                 along = run / np.linalg.norm(run)
@@ -1211,18 +1212,21 @@ def camera_checks(draw, api, check, views=None):
                 bar_ends = (red - along * length * band / 2, blue + along * length * band / 2, along, length)
         top, bottom, along, length = bar_ends
         worst["lean"] = max(worst["lean"], abs(float(np.degrees(np.arctan2(along[0], along[1]) - seen["lean"]))))
-        # the bar starts beside the head: COLUMN_TOP (and the head's lift) back along the axis from the head point
-        worst["top"] = max(worst["top"], abs(float((top - seen["pivot"]) @ seen["down"])))
-        return seen, camera, length
+        # the bar starts where the layout has it against the head, q times as far along the axis
+        worst["top"] = max(worst["top"], abs(float((top - seen["pivot"]) @ seen["down"] - seen["q"] * (regions[2][1] - head0[1]))))
+        return seen, camera, length, bottom
 
     for side, D in (("left", 0), ("right", 12)):
         for pitch in (0, 35, 60, -35):
             for where in (-1, 0, 1):
                 for metres in (1.5, 4, 8, 12, 25):
-                    seen, camera, length = one(side, D, Camera(pitch, where, metres))
+                    seen, camera, length, bottom = one(side, D, Camera(pitch, where, metres))
                     if pitch == 0 and S.LEAST_SCALE < seen["zoom"] < S.MOST_SCALE:
-                        body_px = camera.screen(camera.O - S.FEET * camera.UP)[1] - camera.screen(camera.O - HT * camera.UP)[1]
-                        shares.setdefault((side, where), []).append((metres, length * camera.ppc / body_px))
+                        head_y, ground_y = (camera.css(camera.screen(camera.O - z * camera.UP))[1] for z in (HT, HT + H))
+                        shares.setdefault((side, where), []).append((metres, length / (ground_y - head_y)))
+                        ends.append((bottom[1] - head_y) / (ground_y - head_y))
+    for where in (-1.3, 1.3):                                   # the strongest lean: far aside, looking up at him
+        one("left", 0, Camera(-60, where, 4), header=False)
     rng = np.random.default_rng(11)
     for n in range(views or 0):
         camera = Camera(float(rng.uniform(-88, 88)) if n % 3 else float(rng.choice((-1, 1)) * rng.uniform(72, 88)),
@@ -1234,11 +1238,13 @@ def camera_checks(draw, api, check, views=None):
           % (text, worst["part"], 100 * worst["area"], min(scales), max(scales), min(leans), max(leans)))
     check(worst["head"] <= 0.3, "the head anchor, read off the header, is the projected world point to %.3f css" % worst["head"])
     check(worst["lean"] <= 0.5 and max(map(abs, leans)) > 45, "the bar's angle is the rule's to %.3f degrees" % worst["lean"])
-    check(worst["top"] <= 0.6, "the bar's top is beside the head to %.3f css" % worst["top"])
+    check(worst["top"] <= 0.6, "the bar's top is where the layout has it against the head, to %.3f css" % worst["top"])
     spread = max(max(v for _, v in rows) / min(v for _, v in rows) - 1 for rows in shares.values())
     check(spread <= 0.01 and all([m for m, _ in rows] == [4, 8, 12, 25] for rows in shares.values()) and len(shares) == 6,
           "seen level, bar length / projected body height at 4, 8, 12, 25 m: %.3f, the same within %.2f %%"
           % (shares[("left", 0)][0][1], 100 * spread))
+    check(max(ends) - min(ends) <= 0.01, "seen level, the bar's lower end stays at %.3f..%.3f of the way from the head to the ground, "
+          "at every distance" % (min(ends), max(ends)))
     # level, sd 1 (25 m), in the screen's middle: the marker's own layout, as beta 7 draws it
     differ, seen_px = [], 0
     for where in (0,):
@@ -1246,18 +1252,18 @@ def camera_checks(draw, api, check, views=None):
         box = (-40.0, -20.0, 280.0, 300.0)
         for side, D in (("left", 0), ("right", 12)):
             regions = PARTS[side]
-            hung = draw(stamp(picture(3), S.marker(regions, body=(HT, 25, D))), camera, box, (560, 600))
+            hung = draw(stamp(picture(3), S.marker(regions, body=(HT, 25, D, H, 24))), camera, box, (560, 600))
             flat = draw(stamp(picture(3), S.marker([r[:7] for r in regions])), camera, box, (560, 600))
             seen_px += int((flat[..., 3] > 0).sum())
             differ += [] if same(hung, flat) else [(where, side)]
     check(not differ and seen_px > 1000, "level, centred and sd 1 under the camera: the plain picture, byte equal %s" % differ)
 
 
-def clear_space(camera, bar, HT, W):
+def clear_space(camera, bar, HT, W, H):
     """css between a bar (corner, axes, width, height) and the hero's outline, a capsule; negative: he reaches into it."""
     corner, across, down, w, h = bar
     space = 1e9
-    for z in np.linspace(HT + W, S.FEET - W, 60):
+    for z in np.linspace(HT + W, HT + H - W, 60):
         point = camera.O - z * camera.UP
         depth = (point - camera.EYE) @ camera.F
         if depth < camera.d / 2:
@@ -1272,21 +1278,21 @@ def capsule_checks(check):
     """The rules' bar (14.4 css drawn, gap 6) against the hero as a capsule 2 W wide from head to feet, and the column
     against the header's content (64 css wide): pitch to 50 down and up, hero to 0.8 of the half width, 3 to 12 m."""
     print("\nthe column beside a leaning hero")
-    HT, W, D = 36, 25, 0
+    (HT, H), W, D = HERO, 25, 0
     head0 = np.array((CW / 2, CH / 2 + HT))
     views, crossed, hit, deepest = 0, 0, 0, 0.0
     for side, mode in (("left", S.MODES["left"]), ("right", S.MODES["right"])):
-        bar = (55, 133, 4, 56, 14, 96, 0, mode) if side == "left" else (131, 133, 4, 56, 14, 96, 0, mode)
-        ult = (PARTS[side][1][0], 112, 26, 56, 16, 16, 0, mode)
-        header = (68, 89, 40, 0, 64, 52, 0, S.MODES["header"])
+        bar = (55 if side == "left" else 131, 105, 4, 56, 14, 56, 0, mode)
+        ult = (PARTS[side][1][0], 80, 26, 56, 16, 16, 0, mode)
+        header = (68, 66, 40, 0, 64, 52, 0, S.MODES["header"])
         for pitch in range(-50, 51, 10):
             for x in (-0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8):
                 for metres in (3, 5, 8, 12):
                     camera = Camera(pitch, (x if side == "left" else -x) / 0.7, metres)
-                    seen = frame(camera, HT, W, D)
+                    seen = frame(camera, HT, W, D, H)
                     views += 1
                     corner, across, down, w, h = quad(bar, seen, HT)
-                    worst = -clear_space(camera, (corner, across, down, w, h), HT, W)
+                    worst = -clear_space(camera, (corner, across, down, w, h), HT, W, H)
                     crossed += worst > 1.0
                     deepest = max(deepest, worst, 0.0)
                     head_box = quad(header, seen, HT)
@@ -1307,8 +1313,8 @@ def capsule_checks(check):
         for x in (-0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8):
             for metres in (3, 5, 8, 12):
                 camera = Camera(pitch, x / 0.7, metres)
-                seen = frame(camera, HT, W, D)
-                space = clear_space(camera, quad(bar, seen, HT), HT, W)
+                seen = frame(camera, HT, W, D, H)
+                space = clear_space(camera, quad(bar, seen, HT), HT, W, H)
                 if space < 1e9:                             # else he stands over the camera, no part of the outline is seen
                     gaps.append(space / (W * seen["zoom"]))
     gaps = np.array(gaps)
@@ -1341,6 +1347,9 @@ def lean_steps(check):
 V5 = os.environ.get("HPV3_SHADER_V5") or os.path.join(VK.ROOT, ".tmp", "vertical_lab", "shader", "v5")
 
 
+V5_LEFT = 20.0                                               # where version 5 reads its marker
+
+
 def marker5(regions, code=0):
     """The version 5 marker: no body blocks, 9 blocks a region."""
     blocks = []
@@ -1357,8 +1366,8 @@ def marker5(regions, code=0):
 
 
 def any_body(seed):
-    ht, w, d = (int(v) for v in np.random.default_rng(seed).integers(0, 64, 3))
-    return ht * S.HEIGHT_STEP - S.HEIGHT_BIAS, w, d
+    ht, w, d, h, rise = (int(v) for v in np.random.default_rng(seed).integers(0, 64, 5))
+    return ht - S.HEIGHT_BIAS, w, d, h * S.BODY_STEP, rise * S.BODY_STEP
 
 
 def v5_checks(gpu, sh, check):
@@ -1380,12 +1389,12 @@ def v5_checks(gpu, sh, check):
             j = cases % len(sh.ps_all)
             kw = dict(box=box, size=size, sd=sd, tex=sh.tex[j], pitch=PITCHES[seed % len(PITCHES)], yaw=13.0 * seed)
             new = gpu.draw(sh.vs, sh.new_ps_all[j], stamp(canvas, S.marker(regions, code, body=any_body(seed))), **kw)
-            was = gpu.draw(old["vs"][0], old["ps"][j], stamp(canvas, marker5(regions, code)), **kw)
+            was = gpu.draw(old["vs"][0], old["ps"][j], stamp(canvas, marker5(regions, code), left=V5_LEFT), **kw)
             cases, drawn = cases + 1, drawn + int((new[..., 3] > 0).sum())
             if not same(new, was):
                 differ.append((seed, sd))
-            if not same(gpu.draw(sh.vs, sh.new_ps_all[j], stamp(canvas, marker5(regions, code)), **kw),
-                        gpu.draw(sh.vs0, sh.ps_all[j], stamp(canvas, marker5(regions, code)), **kw)):
+            if not same(gpu.draw(sh.vs, sh.new_ps_all[j], stamp(canvas, marker5(regions, code), left=V5_LEFT), **kw),
+                        gpu.draw(sh.vs0, sh.ps_all[j], stamp(canvas, marker5(regions, code), left=V5_LEFT), **kw)):
                 stock.append((seed, sd))
     check(not differ and drawn > 100000, "plain mode: %d pictures (120 layouts of 1..8 regions x sd 1, 0.59, 0.4, any body "
           "and view) "

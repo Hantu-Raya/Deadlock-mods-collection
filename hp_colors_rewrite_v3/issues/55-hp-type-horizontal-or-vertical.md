@@ -6,7 +6,7 @@
 
 **Project:** normal v3 (`hp_colors_rewrite_v3`); every menu or schema change also reaches QOLLOCK and ShowRank.
 
-**Status:** design chosen on a mockup (layout A) and proven in the game with a lab pack, 2026-12-27. Built for 3.8.0-beta.7 and checked in the game on DX11 and Vulkan; the points under "Still open" are not. Packed for testers as 3.8.0-beta.7: window edition `09e5e4e0`, QOLLOCK window edition `76a0c4d1`. 3.8.0-beta.8 changes how the bar behaves with the camera (see "Keeps its shape") and was checked in the game on DX11: window edition `e90cfa3b`, QOLLOCK window edition `bd8cc188`. 3.8.0-beta.9 ("Leans with the body"): window edition `307eb426`, QOLLOCK window edition `055c1ba0`.
+**Status:** design chosen on a mockup (layout A) and proven in the game with a lab pack, 2026-12-27. Built for 3.8.0-beta.7 and checked in the game on DX11 and Vulkan; the points under "Still open" are not. Packed for testers as 3.8.0-beta.7: window edition `09e5e4e0`, QOLLOCK window edition `76a0c4d1`. 3.8.0-beta.8 changes how the bar behaves with the camera (see "Keeps its shape") and was checked in the game on DX11: window edition `e90cfa3b`, QOLLOCK window edition `bd8cc188`. 3.8.0-beta.9 ("Leans with the body"): window edition `307eb426`, QOLLOCK window edition `055c1ba0`. 3.8.0-beta.10 ("Same place on every hero"), built 2026-12-28 and not packed for testers yet: window edition `3ab9e2fc`, QOLLOCK window edition `1f2af8f5`.
 
 ## Decisions
 
@@ -16,17 +16,17 @@
 
 | Part | Place |
 |---|---|
-| Bar | left of the body with a 6 px gap, 14.4 px thick, 90% of the body's height long, top at `head - 8`, fills from the bottom up |
+| Bar | beside the body with a 6 px gap, 14.4 px thick, 55 px long on every hero, its lower end at half the hero's height, fills from the bottom up (beta 7 to 9: 90% of the body's height, top at `head - 8`) |
 | Stamina | centered, top at `head - 8`, so level with the bar's top |
 | Level and HP number | one centered group, level first, above the stamina bar |
-| Ultimate | straight above the bar, on the line of the level badge, same size as it |
+| Ultimate | straight above the bar, 17.5 px over its top, beside the name and number, same size as the level badge |
 | Name | centered, above the HP number |
 | Status effects | down the left side of the bar from its top, 65% size, 4 px gap; a new column further left when the bar's length is used up |
 | Kill marker | a line across the bar |
 
 - **Tight space:** when the header is wider than the body (far away, short heroes) the whole left column moves out until it clears the level badge and the stamina bar. The ultimate stays above the bar.
 - **Health lines and boxes:** the game's rule turned with the bar (250 HP small, 1000 HP across). OLD: 100-HP boxes, 10 a column, further columns away from the hero.
-- **Slider names in Vertical:** Bar width is Bar length (% of body), Bar height is Bar thickness, Bar horizontal offset is Side gap to the enemy.
+- **Slider names in Vertical:** Bar width is Bar length (px, from beta 10; % of the body before), Bar height is Bar thickness, Bar horizontal offset is Side gap to the enemy.
 - **Setting:** `hpType` on page Bar, card General, after Bar style; `barSide` (Left default, Right; user, 2026-12-27) and ten own sliders. All enemy and ally apart, slots 292-315, record v26.
 
 ## Known limits
@@ -59,6 +59,10 @@ Lab pack `.tmp/vs_probe/out/v55_dir.vpk`, md5 `1bdaa841` in the last run, game b
 - **Debate with a second model:** the player's own HP text and name offsets do not move the column; two enlarged status effects are reserved, not six; critical growth is off on a vertical bar; the shake turns about the bar's top; the hero is part of the fast identity check.
 - **Menu:** rows of the other type are grey, per side; the standard edition locks the 12 vertical rows ("Window edition only"). The preview shows Vertical.
 
+- **Same place on every hero, beta 10 (tester and user, 2026-12-28):** the numbers for the head fitted only a game whose `gameinfo.gi` puts every panel at one height (`citadel_unit_status_offset_player_min_z` 128, `_z_offset_adjustment` -500), as on the user's PC since November. In the normal game the panel already hangs lower on short heroes, so the bar stood up to 60 units too low (Rem). Now HT and the way to the ground (H) come from the game's own formula, and Rat King's number is corrected. The bar ends at the waist and has one length (`verticalBarLength`, px, default 55; slots 316/317; the % setting is retired); `verticalLengthByHero` (off; 318/319) scales it with the hero, Abrams at the set length. The status column's height is the set length, so icons stand the same way on every hero.
+- **Header at the bar's top, beta 10 (user, after the red, yellow and green sheet `persp/preview/beta8.png`):** where the bar starts over the head, name, level, number, stamina and tags go up with it (`rise`), so the ultimate is beside the name on Rem as on Abrams, at every distance. Marker version 1 again (three bits), 12 head blocks.
+- **One rule for every hero, beta 11 (user, 2026-12-28; replaces the waist and the header steps of beta 10):** no hero has a place of its own any more. The bar starts at the panel's middle, where the game hangs its own health bar (16 units over the head bone), and ends 55 under it; name, level, number, stamina, tags and ultimate stand at its top, the same on every hero. A longer bar grows upward and takes the header with it; a shorter one (*Longer bar on taller heroes* on a small hero) keeps the header over the head and only the ultimate goes down with the bar. Only a size list stays (`HERO_BODIES`, name:W:H): W for the gap beside the body, H for *Longer bar on taller heroes* (Abrams at the set length). Rejected: the real waist per hero, because it needs 44 numbers; by the model data the one rule ends at the waist on Rem, Abrams and Dynamo, up to 17 units lower on others (Paige) and 28 higher on Rat King.
+
 ## Still open
 
 - [x] Preview right after switching the type: places were stale; fixed, and right in the game after four switches and a reopened menu (DX11).
@@ -67,7 +71,11 @@ Lab pack `.tmp/vs_probe/out/v55_dir.vpk`, md5 `1bdaa841` in the last run, game b
 - [ ] A sliding or crouching enemy. An enemy lifted into the air was seen: the layout follows.
 - [ ] Panels reused between heroes: right body on the first paint in three cases, only one of them a true reuse.
 - [x] Frame rate on one machine (RX 9070, 1280 x 720, four to five bars): on DX11 vertical costs 0.09 ms a frame more than horizontal (2.97 to 3.06 ms). Vulkan runs at 31 FPS there without any mod file; vertical adds 0.75 ms.
-- [ ] Beta 8 and 9 on Vulkan in the game (offline checks pass), and status effect icons at their new size: they grow with the bar, up to 3 times up close.
+- [x] Vulkan in the game: beta 10 on Rat King, Rem, Abrams and Infernus, level camera. Beta 11 on Rem and Rat King.
+- [ ] Vulkan in the game with the camera looking steeply down or up (offline checks pass).
+- [ ] Name, HP text and tags do not follow the bar's lean and scale, the name has no horizontal slider, the damage shake turns, and the menu mixes the rows of both types (yesdaddy, 2026-12-28).
+- [ ] Players with their own `citadel_unit_status_offset_player_*` lines get a wrong height; whether the mod can detect them is not checked.
+- [ ] Status effect icons at their new size: they grow with the bar, up to 3 times up close.
 - [ ] A real match, NVIDIA and Intel cards.
 
 ## Data flow and performance

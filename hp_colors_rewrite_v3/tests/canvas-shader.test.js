@@ -111,18 +111,16 @@ test('the export is of the current window contract and shader sources', () => {
 test('the marker of the most regions fits the canvas, and every mode and body height has a block value', () => {
   const { canvas: [width], marker, regions, body, modes } = contract();
   assert.ok(marker.left + marker.size * (marker.head + marker.region * regions.most) <= width);
-  // 6 bits a block: the modes are told apart, and the body's height reaches from -32 to 94 units in even steps.
+  // 6 bits a block: the modes are told apart, the head stands from 32 units over the panel's centre to 31 under it, and the
+  // ground up to 126 further down, in even steps.
   assert.deepEqual(Object.values(modes), [0, 1, 2, 3]);
   assert.equal(modes.plain, 0, 'a horizontal layout writes 0 and draws what it drew before');
   assert.ok(body.leastScale > 0 && body.leastScale <= 1 && body.mostScale >= 1, 'a hero seen level at full size leaves the column as it is');
-  assert.ok(body.feet > 94, 'the feet are below every head');
   assert.ok(body.leanMost > 0 && body.leanMost < 90, 'the column never lies flat or turns over');
   assert.ok(body.leanFull > 0 && body.leanFull < body.leanNone && body.leanNone < 90, 'the lean is gone before the camera looks straight up or down');
   assert.ok(body.headRadius >= 0, 'the head reaches towards the camera, never away');
-  for (const height of [-32, 0, 36, 94]) {
-    const block = (height + body.heightBias) / body.heightStep;
-    assert.ok(Number.isInteger(block) && block >= 0 && block < 64, 'height ' + height);
-  }
+  for (const block of [-32 + body.heightBias, 31 + body.heightBias, 126 / body.bodyStep])
+    assert.ok(Number.isInteger(block) && block >= 0 && block < 64, 'block ' + block);
 });
 
 test('a window.json or shader source that differs from the export stops staging and names the command', t => {

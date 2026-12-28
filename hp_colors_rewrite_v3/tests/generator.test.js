@@ -167,7 +167,7 @@ test('an appended enum option needs a recordVersion bump but not defaultChanges'
 // their numbers never come back, the list never shrinks, and every other slot still cannot be removed.
 test('retired slots may leave the schema but are never reused or un-retired; other removals still fail',t=>{
  const version=record.recordVersion+1;
- assert.deepEqual(record.retiredSlots,[193,194,152,153,198]);
+ assert.deepEqual(record.retiredSlots,[193,194,152,153,198,296,297]);
  assert.equal(table.some(row=>row.key==='staminaLowEmpty'),false);
  const reuse=structuredClone(table);reuse.push({...table.find(row=>row.key==='staminaLowColor'),key:'reusedFlag',slot:{enemy:193,ally:10001}});
  assert.throws(()=>build(reuse,{...record,recordVersion:version,slotAdditions:[...record.slotAdditions,{version,slots:[193,10001]}]}),/retired slot 193/);

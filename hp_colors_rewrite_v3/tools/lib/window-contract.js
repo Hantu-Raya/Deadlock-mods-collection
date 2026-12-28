@@ -7,16 +7,16 @@
 //   frame         the padded panel frames around the canvas (world and preview stylesheets), in canvas coordinates
 //   usableHeight  canvas rows below it carry the marker and are never shown
 //   scaleSteps    scale s = 1 + code / scaleSteps; `hiddenCode` draws nothing, the codes below it are scales
-//   version       of the marker; a shader ignores every other one
+//   version       of the marker, 1 to 7 and then 1 again (three bits); a shader ignores every other one
 //   regions       how many the shader draws, the grid of their canvas corners and sizes, the zero of their screen
 //                 corners, and the steps of a region's own sideways stretch
 //   marker        colour blocks the shader reads: left edge of the first, their centre line, their size, the blocks
 //                 before the first region and those of one region
-//   body          the hero's body in the marker: head distance in steps of heightStep, from -heightBias up;
-//                 The rest is the shader's own: headRadius, the world units the head reaches towards a camera
-//                 that looks down or up; feet, the ground below the panel's centre in units; the side column (bar,
-//                 ultimate, effects) scales as one with the hero, between leastScale and mostScale, from the line
-//                 columnTop css above the head, and leans with the body, by leanMost degrees at most:
+//   body          the hero's body in the marker: head distance in units, from -heightBias up, and in steps of bodyStep the
+//                 way from there to the ground and how far over the head the header hangs. The rest is the shader's own: headRadius, the world units the head
+//                 reaches towards a camera that looks down or up; the side column (bar, ultimate, effects) scales as
+//                 one with the hero, between leastScale and mostScale, from the head, and leans with the body, by
+//                 leanMost degrees at most:
 //                 fully while the camera looks up or down by leanFull degrees or less, not at all from leanNone on
 //   modes         how the shader moves a region with the body
 const fs = require('node:fs');
@@ -53,7 +53,7 @@ function windowDifferences(root) {
   for (const [name, value] of Object.entries({ STOCK_CANVAS_WIDTH: width, STOCK_CANVAS_HEIGHT: height, FRAME_PAD_X: -left, FRAME_PAD_Y: -top, USABLE_HEIGHT: want.usableHeight, SCALE_STEPS: want.scaleSteps, HIDDEN_CODE: want.hiddenCode,
     MARKER_LEFT: marker.left, MARKER_LINE: marker.line, MARKER_SIZE: marker.size,
     MARKER_HEAD: marker.head, MARKER_REGION: marker.region, MARKER_VERSION: want.version, REGIONS_MOST: regions.most, REGION_GRID: regions.grid,
-    REGION_ORIGIN: regions.origin, STRETCH_STEPS: regions.stretchSteps, HEIGHT_STEP: body.heightStep, HEIGHT_BIAS: body.heightBias,
+    REGION_ORIGIN: regions.origin, STRETCH_STEPS: regions.stretchSteps, HEIGHT_BIAS: body.heightBias, BODY_STEP: body.bodyStep,
     MODE_PLAIN: modes.plain, MODE_HEADER: modes.header, MODE_LEFT: modes.left, MODE_RIGHT: modes.right })) expect(`${RENDERER} ${name}`, constant(source, name), value);
   // The plan pads both sides alike, so the frame is centred on the canvas.
   expect(`${FILE} frame`, [right - width, bottom - height], [-left, -top]);

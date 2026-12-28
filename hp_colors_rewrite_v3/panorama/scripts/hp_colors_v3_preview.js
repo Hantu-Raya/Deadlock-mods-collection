@@ -79,7 +79,7 @@
   // pre-transform-scale2d scales about the centre (transform-origin is ignored), so a matching translateX keeps the
   // fill left-anchored; both transition together.
   var INNER_W = 69, visualKey = "";
-  // A vertical bar hangs on the hero's body: the scene's hero, full size (sd 1, the smallest layout). Its hat tops out at
+  // A vertical bar hangs on the hero's body: the scene's hero, full size. Its hat tops out at
   // canvas y HERO_HAT_TOP (menu.css framing) while the layout's head is at 105 + body.ht, so the model moves down to it.
   var PREVIEW_HERO = "hero_inferno", HERO_HAT_TOP = 130.6;
   var UPRIGHT_ICONS = 6, ICON_PITCH = 34.6; // the sample's most status icons; one icon and its gap at 100%
@@ -300,7 +300,7 @@
     ["enemy", "ally"].forEach(function (name) {
       var own = settings.side[name];
       if (own.hpType !== "vertical") return;
-      var at = renderer.verticalLayout(settings, name, PREVIEW_HERO, 1, { rows: shared.barStyle === "old" ? 1 : 0, icons: UPRIGHT_ICONS });
+      var at = renderer.verticalLayout(settings, name, PREVIEW_HERO, { rows: shared.barStyle === "old" ? 1 : 0, icons: UPRIGHT_ICONS });
       out.head = 105 + at.body.ht;
       hold(at.bar.x0, at.bar.y0, at.bar.x1, at.bar.y1);
       hold(at.ult.x - at.ult.size / 2, at.ult.y - at.ult.size / 2, at.ult.x + at.ult.size / 2, at.ult.y + at.ult.size / 2);

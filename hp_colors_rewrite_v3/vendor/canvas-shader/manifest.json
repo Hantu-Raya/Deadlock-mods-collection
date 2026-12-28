@@ -17,7 +17,7 @@
       "usableHeight": 206,
       "scaleSteps": 16,
       "hiddenCode": 63,
-      "version": 7,
+      "version": 1,
       "regions": {
         "most": 8,
         "grid": 2,
@@ -25,18 +25,16 @@
         "stretchSteps": 16
       },
       "marker": {
-        "left": 20,
+        "left": 16,
         "line": 209,
         "size": 2,
-        "head": 10,
+        "head": 12,
         "region": 10
       },
       "body": {
-        "heightStep": 2,
         "heightBias": 32,
+        "bodyStep": 2,
         "headRadius": 18,
-        "feet": 130,
-        "columnTop": 8,
         "leastScale": 0.5,
         "mostScale": 3,
         "leanMost": 80,
@@ -56,11 +54,11 @@
     "sources": [
       {
         "path": "research/canvas-shader/canvas_window.hlsl",
-        "sha256": "0e20c087ef0539a87809b633c0198197bf883bbb6f3ed02bb88cf03fe99c88f7"
+        "sha256": "7310bd812f4bcb8e0faae0a628f4edd6fa5584205859c02ea486b3e532007bb2"
       },
       {
         "path": "research/canvas-shader/canvas_shader.py",
-        "sha256": "a717b0eb45a6ee07d758eb78a192a582a4f350f5d8fe8cc22760a81d59e0dd0a"
+        "sha256": "bdd95468fc84429793877bd038df30a28e45e34da23ea35df8129347932e13a5"
       },
       {
         "path": "research/canvas-shader/canvas_vulkan.py",
@@ -91,8 +89,8 @@
     },
     {
       "path": "shaders/vfx/hpv3_canvas_pc_50_vs.vcs",
-      "size": 36251,
-      "sha256": "29e8c3e329f95effdaf120cfeb82c8f0fd882b7607cabaf396955f9bb6259a52"
+      "size": 36704,
+      "sha256": "cc10b0632a1f844708b06fd1cd79001520c1f3bd46f7869820a63e5d3441cf48"
     },
     {
       "path": "shaders/vfx/hpv3_canvas_vulkan_50_features.vcs",
@@ -106,8 +104,8 @@
     },
     {
       "path": "shaders/vfx/hpv3_canvas_vulkan_50_vs.vcs",
-      "size": 76520,
-      "sha256": "074ff5ff687fa2f167888422582717b61b135e86d1418dfcf89696871138951a"
+      "size": 78647,
+      "sha256": "2d2caa3411a4785aafedfac635d40ce5463efe0b70e69b03ddabd51a8b56f638"
     }
   ],
   "stock": [

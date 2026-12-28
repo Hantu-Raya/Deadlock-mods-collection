@@ -14,7 +14,7 @@ const STRUCTURE = [
     ['Colors', [['barColorEnabled', EA], ['barColorMode', EA], ['barColorLow', EA], ['barColorMid', EA], ['barColorHigh', EA]], [['barColorTeamHigh', EA]]],
     ['Shared colors', [['lowThreshold', S], ['highThreshold', S], ['teamAmberColor', S], ['teamSapphireColor', S]], []],
     ['Feedback', [['damageShakeEnabled', S]], [['barHealingColor', EA], ['barDeltaColor', EA], ['barShieldColor', EA], ['barArmorColor', EA], ['barDeferredColor', EA], ['damageShakeStrength', S]]],
-    ['Size and position', [['hpPositionX', EA], ['hpPositionY', EA], ['barVisible', EA], ['barWidth', EA], ['barHeight', EA], ['barSide', EA], ['verticalLength', EA], ['verticalThickness', EA], ['verticalStatusSize', EA]], [['barOffsetX', EA], ['barOffsetY', EA], ['verticalGap', EA], ['verticalOffsetY', EA]]],
+    ['Size and position', [['hpPositionX', EA], ['hpPositionY', EA], ['barVisible', EA], ['barWidth', EA], ['barHeight', EA], ['barSide', EA], ['verticalBarLength', EA], ['verticalLengthByHero', EA], ['verticalThickness', EA], ['verticalStatusSize', EA]], [['barOffsetX', EA], ['barOffsetY', EA], ['verticalGap', EA], ['verticalOffsetY', EA]]],
     ['Outline', [['barOutlineEnabled', EA]], [['barOutlineCustomColor', EA], ['barOutlineColor', EA], ['barOutlineThickness', EA], ['barOutlineOpacity', EA]]],
     ['Your health bar', [['hudHealthColorMode', S], ['hudHealthColor', S], ['hudShieldStyle', S]], []],
   ]],

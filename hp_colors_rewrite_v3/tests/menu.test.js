@@ -764,7 +764,7 @@ test('HP type: each side keeps only its own sliders editable, also when an abili
   const row = (key, side) => controls.find(each => each.key === key && each.side === side);
   const off = (key, side) => m.find(row(key, side).rowId).BHasClass('HPC3RowDisabled');
   const pick = (key, side, value) => m.activate(row(key, side).options.find(option => option.value === value).id);
-  const vertical = ['barSide', 'verticalLength', 'verticalThickness', 'verticalGap', 'verticalOffsetY', 'verticalStatusSize',
+  const vertical = ['barSide', 'verticalBarLength', 'verticalLengthByHero', 'verticalThickness', 'verticalGap', 'verticalOffsetY', 'verticalStatusSize',
     'verticalNameSize', 'verticalNameOffsetY', 'verticalHpTextSize', 'verticalHpTextOffsetX', 'verticalHpTextOffsetY'];
   const horizontal = ['barWidth', 'barHeight', 'barOffsetX', 'barOffsetY', 'nameSize', 'nameOffsetX', 'nameOffsetY', 'nameAlign',
     'hpTextSize', 'hpTextOffsetX', 'hpTextOffsetY', 'hpTextAlign', 'hpTextTilt', 'staminaOffsetX', 'staminaOffsetY'];
@@ -793,11 +793,11 @@ test('HP type: each side keeps only its own sliders editable, also when an abili
   m.activate(row('nameVisible', 'enemy').id);
 
   // Card reset restores the type and the vertical sliders, and nothing is converted between the two types.
-  m.submit(row('verticalLength', 'enemy').entryId, '120');
-  assert.equal(m.settings().side.enemy.verticalLength, 120);
+  m.submit(row('verticalBarLength', 'enemy').entryId, '120');
+  assert.equal(m.settings().side.enemy.verticalBarLength, 120);
   assert.equal(m.settings().side.enemy.barWidth, before.side.enemy.barWidth);
   m.activate('HPColorsCardBarSizeAndPositionResetButton');
-  assert.equal(m.settings().side.enemy.verticalLength, 90);
+  assert.equal(m.settings().side.enemy.verticalBarLength, 55);
   assert.equal(m.settings().side.enemy.hpType, 'vertical', 'the type sits in the other card');
   m.activate('HPColorsCardBarGeneralResetButton');
   assert.deepEqual([m.settings().side.enemy.hpType, m.settings().side.ally.hpType], ['horizontal', 'horizontal']);
@@ -819,7 +819,7 @@ test('HP type in the standard edition: the row is locked and horizontal rows sta
   const off = (key, side) => m.find(row(key, side).rowId).BHasClass('HPC3RowDisabled');
   const locked = () => {
     for (const side of ['enemy', 'ally']) {
-      for (const key of ['hpType', 'barSide', 'verticalLength', 'verticalNameSize']) assert.equal(off(key, side), true, side + ' ' + key);
+      for (const key of ['hpType', 'barSide', 'verticalBarLength', 'verticalLengthByHero', 'verticalNameSize']) assert.equal(off(key, side), true, side + ' ' + key);
       for (const key of ['barWidth', 'barHeight', 'nameSize']) assert.equal(off(key, side), false, side + ' ' + key);
     }
     assert.equal(off('ultOffsetX', 'shared'), false);

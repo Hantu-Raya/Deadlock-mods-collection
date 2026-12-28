@@ -53,8 +53,7 @@ MARK, REGIONS = WINDOW["marker"], WINDOW["regions"]
 MARK_X0, MARK_Y, MARK_SIZE = float(MARK["left"]), float(MARK["line"]), float(MARK["size"])
 SCALE_STEPS, HIDDEN_CODE, VERSION = float(WINDOW["scaleSteps"]), int(WINDOW["hiddenCode"]), int(WINDOW["version"])
 ORIGIN, STRETCH_STEPS = int(REGIONS["origin"]), int(REGIONS["stretchSteps"])
-HEIGHT_STEP, HEIGHT_BIAS = int(WINDOW["body"]["heightStep"]), int(WINDOW["body"]["heightBias"])
-FEET, COLUMN_TOP = float(WINDOW["body"]["feet"]), float(WINDOW["body"]["columnTop"])    # units, css
+HEIGHT_BIAS, BODY_STEP = int(WINDOW["body"]["heightBias"]), int(WINDOW["body"]["bodyStep"])      # units
 LEAST_SCALE, MOST_SCALE = float(WINDOW["body"]["leastScale"]), float(WINDOW["body"]["mostScale"])  # of a hero's column
 LEAN_MOST = float(WINDOW["body"]["leanMost"])      # degrees: the column's softly limited lean
 LEAN_FULL, LEAN_NONE = float(WINDOW["body"]["leanFull"]), float(WINDOW["body"]["leanNone"])  # degrees of elevation
@@ -62,9 +61,9 @@ HEAD_RADIUS = float(WINDOW["body"]["headRadius"])   # world units the head reach
 MODES = WINDOW["modes"]                              # name -> the value of a region's mode block
 # What the block layout fixes: 3 bits of region count and eight interpolator slots, 11 bits a place, 4 a stretch, the
 # head's version, check and body blocks, the 54 bits and the mode block of a region, and every block on the canvas.
-assert REGIONS["most"] == 8 and ORIGIN == 1024 and STRETCH_STEPS == 16 and MARK["head"] == 10 and MARK["region"] == 10
+assert REGIONS["most"] == 8 and ORIGIN == 1024 and STRETCH_STEPS == 16 and MARK["head"] == 12 and MARK["region"] == 10
 assert MARK_X0 + MARK_SIZE * (MARK["head"] + MARK["region"] * REGIONS["most"]) <= CANVAS[0]
-assert 0 <= VERSION < 8 and 0 <= HIDDEN_CODE < 64 and 0 < LEAST_SCALE <= 1 <= MOST_SCALE and FEET > 0 and 0 < LEAN_MOST < 90
+assert 0 < VERSION < 8 and 0 <= HIDDEN_CODE < 64 and 0 < LEAST_SCALE <= 1 <= MOST_SCALE and 0 < LEAN_MOST < 90
 assert 0 <= LEAN_FULL < LEAN_NONE <= 90
 assert MODES == {"plain": 0, "header": 1, "left": 2, "right": 3}
 MAX_TEXELS = 2.0        # the sharp filter runs while a screen pixel spans at most this many canvas texels per axis
@@ -75,14 +74,14 @@ STOCK_VPK = {FEATURES: "citadel/shaders_pc_dir.vpk", STAGES["vs"]: "citadel/shad
              STAGES["ps"]: "citadel/shaders_pc_dir.vpk", MATERIAL: "citadel/pak01_dir.vpk"}
 
 
-def marker(regions, code=0, version=VERSION, body=(0, 0, 0)):
+def marker(regions, code=0, version=VERSION, body=(0, 0, 0, 0, 0)):
     """[(r, g, b) levels 0..3] of every block of a marker, left to right. regions = 1..8 of (X, Y, x, y, w, h, stretch
     [, mode]): place on the screen, source in the canvas (even css), stretch code, a value of MODES (none: plain).
-    body = (HT, W, D) as canvas_window.hlsl names them; HT in units, a multiple of HEIGHT_STEP."""
+    body = (HT, W, D, H, RISE) as canvas_window.hlsl names them; H and RISE multiples of BODY_STEP."""
     assert 1 <= len(regions) <= REGIONS["most"] and 0 <= code < 64 and 0 <= version < 8
-    HT, W, D = body
-    fixed = [(HT + HEIGHT_BIAS) // HEIGHT_STEP, W, D]
-    assert not HT % HEIGHT_STEP and all(0 <= v < 64 for v in fixed), body
+    HT, W, D, H, RISE = body
+    fixed = [HT + HEIGHT_BIAS, W, D, H // BODY_STEP, RISE // BODY_STEP]
+    assert not H % BODY_STEP and not RISE % BODY_STEP and all(0 <= v < 64 for v in fixed), body
     blocks = []
     for X, Y, x, y, w, h, stretch, *rest in regions:
         mode, = rest or [MODES["plain"]]
@@ -649,7 +648,7 @@ def defines(part):
             "MARK_SIZE": num(MARK_SIZE), "HEAD": str(MARK["head"]), "REGION": str(MARK["region"]), "VERSION": str(VERSION),
             "SCALE_STEPS": num(SCALE_STEPS), "HIDDEN_CODE": str(HIDDEN_CODE), "ORIGIN": str(ORIGIN),
             "GRID": num(REGIONS["grid"]), "STRETCH_STEPS": num(STRETCH_STEPS), "MAX_TEXELS": num(MAX_TEXELS),
-            "HEIGHT_STEP": num(HEIGHT_STEP), "HEIGHT_BIAS": num(HEIGHT_BIAS), "FEET": num(FEET), "COLUMN_TOP": num(COLUMN_TOP),
+            "HEIGHT_BIAS": num(HEIGHT_BIAS), "BODY_STEP": num(BODY_STEP),
             "LEAST_SCALE": num(LEAST_SCALE), "MOST_SCALE": num(MOST_SCALE), "LEAN_MOST": num(math.radians(LEAN_MOST)),
             "LEAN_FULL": num(math.radians(LEAN_FULL)), "LEAN_NONE": num(math.radians(LEAN_NONE)),
             "HEAD_RADIUS": num(HEAD_RADIUS), "PART_" + part: "1",

@@ -55,10 +55,11 @@
   var HIDDEN_CODE = 63, WIDEST_CODE = 32;                 // HIDDEN_CODE draws nothing; the largest scale a layout may use
   // The marker (settings/window.json): block 0's left edge, the centre line, a block's size, the blocks before the first
   // region and those of one region, all in canvas px.
-  var MARKER_LEFT = 20, MARKER_LINE = 209, MARKER_SIZE = 2, MARKER_HEAD = 10, MARKER_REGION = 10, MARKER_VERSION = 7;
+  var MARKER_LEFT = 16, MARKER_LINE = 209, MARKER_SIZE = 2, MARKER_HEAD = 12, MARKER_REGION = 10, MARKER_VERSION = 1;
   var REGIONS_MOST = 8, REGION_GRID = 2, REGION_ORIGIN = 1024, STRETCH_STEPS = 16;
-  // The marker's body (settings/window.json): block 7 = (HT + HEIGHT_BIAS) / HEIGHT_STEP, then W and D.
-  var HEIGHT_STEP = 2, HEIGHT_BIAS = 32, VERTICAL_REGIONS_MOST = 7;
+  // The marker's body (settings/window.json): block 7 = HT + HEIGHT_BIAS, then W, D, H / BODY_STEP and
+  // the header's rise / BODY_STEP.
+  var HEIGHT_BIAS = 32, BODY_STEP = 2, VERTICAL_REGIONS_MOST = 7;
   // A region's mode: how the shader moves it with the panel's shrink (0 stays).
   var MODE_PLAIN = 0, MODE_HEADER = 1, MODE_LEFT = 2, MODE_RIGHT = 3;
   // REACH: how far from the stock canvas the window edition may place a hero part: every slider's end at the default bar
@@ -338,31 +339,35 @@
   }
   // ====== VERTICAL: an upright bar beside the hero's body (window edition) ======
   // Laid out for a panel at full size, in canvas css px; x = 100 is the hero's middle and BODY_PANEL_Y the panel's. The
-  // game shrinks the panel by sd up close but not the body, so with g = 1/sd - 1 the shader moves the header and the
-  // column down by HT g (the head), the column out by max(0, W g - push) and stretches the bar by 1 + g.
-  var BODY_PANEL_Y = 105, BODY_HEIGHT = 130;              // panel centre on the canvas; visible height + HT of a hero
-  var DUMMY_BODY = Object.freeze({ ht: -8, w: 22, h: 103 }), UNKNOWN_BODY = Object.freeze({ ht: 40, w: 22, h: 90 });
-  // name:W:HT[:h] per hero: HT = round((142 - model height * 1.08) / 2) * 2, W the body's half width. h is the visible
-  // height where it is not 130 - HT (Rat King's panel is at 128). Model sizes of build 6965; Infernus and Abrams as
-  // measured in game.
-  var HERO_BODIES = "inferno:25:36 gigawatt:19:38 hornet:16:48 ghost:12:34 atlas:30:20 wraith:24:28 forge:19:42 chrono:20:42 " +
-    "dynamo:35:36 kelvin:33:38 haze:14:48 astro:25:46 bebop:42:30 nano:22:40 orion:15:54 krill:58:44 shiv:20:38 tengu:21:60 " +
-    "warden:31:36 yamato:23:36 lash:31:34 viscous:34:38 synth:21:42 mirage:18:34 viper:24:52 magician:26:36 vampirebat:16:46 " +
-    "drifter:29:32 priest:22:36 frank:30:28 bookworm:17:50 doorman:20:32 punkgoat:21:18 necro:22:46 fencer:18:34 " +
-    "deadpack:25:26 familiar:19:68 werewolf:17:42 unicorn:24:42 ratking:47:-8:136 chessmaster:24:36 artist:18:40 nurse:15:30 baba:30:34";
+  // game hangs the panel 16 units over the head bone, and one rule for every hero starts from there: the bar begins at the
+  // panel's middle, where the game has its own bar, and ends V_BAR_END under it; the text stands above. The game shrinks
+  // the panel up close but not the body: the shader moves the header with the bar's top and scales the column (bar,
+  // ultimate, status effects) with the body from the head line.
+  var BODY_PANEL_Y = 105, V_BAR_END = 55;                 // the panel's middle on the canvas; from there down to the bar's lower end
+  var V_HEAD = 12, V_HEADER = 4;                          // units from the panel's middle down to the head line and to the header's line
+  // name:W:H per hero, only sizes, in world units of build 6965: W the body's half width, H from the head line to the
+  // ground (even). No hero has a place of its own. A hero who is not listed gets UNKNOWN_BODY.
+  var DUMMY_BODY = Object.freeze({ ht: V_HEAD, w: 22, h: 82 }), UNKNOWN_BODY = Object.freeze({ ht: V_HEAD, w: 22, h: 90 });
+  var HERO_BODIES = "inferno:25:92 gigawatt:19:80 hornet:16:82 ghost:12:92 atlas:30:110 wraith:24:90 forge:19:84 chrono:20:86 " +
+    "dynamo:35:92 kelvin:33:88 haze:14:76 astro:25:80 bebop:42:98 nano:22:86 orion:15:78 krill:58:86 shiv:20:90 " +
+    "tengu:21:68 warden:31:86 yamato:23:92 lash:31:90 viscous:34:88 synth:21:88 mirage:18:94 viper:24:82 " +
+    "magician:26:90 vampirebat:16:84 drifter:29:96 priest:22:92 frank:30:102 bookworm:17:74 doorman:20:96 " +
+    "punkgoat:21:96 necro:22:82 fencer:18:92 deadpack:25:104 familiar:19:64 werewolf:17:86 unicorn:24:80 " +
+    "ratking:47:116 chessmaster:24:88 artist:18:86 nurse:15:96 baba:30:94";
   var heroTable = null; // parsed on first use: this file runs once per health bar
   function heroes() {
     if (heroTable) return heroTable;
     heroTable = {};
     HERO_BODIES.split(" ").forEach(function (entry) {
       var part = entry.split(":");
-      heroTable["hero_" + part[0]] = Object.freeze({ w: Number(part[1]), ht: Number(part[2]), h: Number(part[3] || BODY_HEIGHT - Number(part[2])) });
+      heroTable["hero_" + part[0]] = Object.freeze({ w: Number(part[1]), ht: V_HEAD, h: Number(part[2]) });
     });
     return heroTable;
   }
   // "" is a unit without a hero class (a target dummy).
   function heroBody(hero) { return hero ? heroes()[hero] || UNKNOWN_BODY : DUMMY_BODY; }
   var V_BADGE = 16, V_BADGE_GAP = 3;                      // level and ultimate badges; badge to number
+  var V_ULT_RISE = 17.5, V_SCALE_BODY = 110;              // bar top to the ultimate's middle; the H whose bar keeps its set length (Abrams)
   var V_CLEAR = 3, V_ICON_GAP = 4;                        // column to header; bar to status icons
   var V_ICON_COLUMNS = 3, V_ICON_WIDEST = 150;            // status columns reserved, and their most canvas px
   var V_ICON_PX = 30, V_ICON_MARGIN = 4.6;                // a stock status icon in the column, and its margin
@@ -407,15 +412,14 @@
     return { width: arrow ? 8 * side.staminaWidth / DEFAULT_STAMINA_WIDTH : side.staminaWidth,
       height: arrow ? 12 * side.staminaHeight / DEFAULT_STAMINA_HEIGHT : side.staminaHeight };
   }
-  // The only place that says where a vertical side's parts go. `sd` below 1 adds what the shader adds (the menu preview,
-  // which has no shader). `live` is what the bar shows now, the widest case without it: rows (OLD box rows, 0 none),
+  // The only place that says where a vertical side's parts go, at full size: the shader does the rest. `live` is what
+  // the bar shows now, the widest case without it: rows (OLD box rows, 0 none),
   // middle (the fill's middle below the frame's, native px), icons (status icons), size (HP text size).
-  function verticalLayout(config, sideName, hero, sd, live) {
+  function verticalLayout(config, sideName, hero, live) {
     var shared = config.shared, side = config.side[sideName], body = heroBody(hero);
     live = live || {};
     var right = side.barSide === "right", away = right ? 1 : -1, old = shared.barStyle === "old";
-    var g = sd > 0 && sd < 1 ? 1 / sd - 1 : 0, head = BODY_PANEL_Y + body.ht;
-    var tall = body.h * side.verticalLength / 100, thick = side.verticalThickness;
+    var tall = side.verticalBarLength * (side.verticalLengthByHero ? body.h / V_SCALE_BODY : 1), thick = side.verticalThickness;
     var sy = thick / STOCK_BAR_HEIGHT;
     var edge = side.barOutlineEnabled ? side.barOutlineThickness : 0;
     var rows = live.rows !== undefined ? live.rows : old ? PIP_TALL_ROWS : 0;
@@ -435,23 +439,23 @@
     var push = Math.max(0, cap / 2 + V_CLEAR - (body.w + gap));
     if (usual.width) push = Math.max(push, usual.width / 2 + V_CLEAR - ultInner);
     var rowHeight = Math.max(usual.height, ult), nameHeight = Math.ceil(side.verticalNameSize * 1.5) + 2;
-    var line = head - 10 - rowHeight / 2 + side.verticalHpTextOffsetY, nameAt = head - 10 - rowHeight - nameHeight + side.verticalNameOffsetY;
+    // The header (name, level, number, stamina, tags) ends at the bar's top, with the ultimate beside it. The bar's lower end
+    // stays: a longer one takes the header up with it. The bar's own offset does not count.
+    var rise = BODY_STEP * clamp(Math.round((V_HEAD - V_HEADER + Math.max(0, tall - V_BAR_END)) / BODY_STEP), 0, 63), header = BODY_PANEL_Y + V_HEAD - rise;
+    var line = header - 10 - rowHeight / 2 + side.verticalHpTextOffsetY, nameAt = header - 10 - rowHeight - nameHeight + side.verticalNameOffsetY;
     push = Math.min(63, Math.ceil(push));                  // the marker's D block holds no more
-    var out = away * Math.max(0, body.w * g - push), down = body.ht * g;
-    var middleX = 100 + away * (body.w + gap + push + thick / 2) + out;
+    var middleX = 100 + away * (body.w + gap + push + thick / 2);
     middleX = holdX(REACH, middleX, thick / 2, thick / 2);
     // The drawn bar (the fill box or the OLD boxes, with its outline) is `tall`, not the panel around it, which ends some
-    // native px further at both ends. Its top is level with the stamina bar and, in whole px, the top of the stretched
-    // region: only then does the stretch leave it in place at every distance.
+    // native px further at both ends. Its lower end is at the same place on every hero.
     var pipEnd = PIP_GRID_LEFT + PIP_GRID_WIDTH * ((PIPS_PER_ROW - 1) * 100 / PIPS_PER_ROW + PIP_WIDTH_PERCENT) / 100;
     var end = (old ? pipEnd : INNER_END) + edge;
-    var length = STOCK_BAR_WIDTH * tall * (1 + g) / (end - INNER_START + edge);
-    var top = Math.round(holdY(REACH, head - 8 + side.verticalOffsetY, 0, tall)) + down;
+    var length = STOCK_BAR_WIDTH * tall / (end - INNER_START + edge);
+    var top = Math.round(holdY(REACH, BODY_PANEL_Y + V_BAR_END - tall + side.verticalOffsetY, 0, tall));
     var panelTop = top - (STOCK_BAR_WIDTH - end) * length / STOCK_BAR_WIDTH;
     var row = verticalRow(side, sideName, textEms(USUAL_HP[side.hpTextFormat]), live.size || side.verticalHpTextSize);
-    var rowY = line + down;
     var rowX = holdX(REACH, 100 + side.verticalHpTextOffsetX, row.width / 2, row.width / 2);
-    var nameTop = holdY(REACH, nameAt + down, 0, nameHeight);
+    var nameTop = holdY(REACH, nameAt, 0, nameHeight);
     // Above the name: bounty pill and Rejuvenator side by side, the CRITICAL-type tags above those.
     var above = nameTop - 2, scale = shared.killBountySize / 17, bounty = sideName === "enemy" && shared.killBountyEnabled;
     var rejuvHalf = shared.rejuvSize / 2;
@@ -465,23 +469,24 @@
       return heldLabel(REACH, index, 100 - (at[0] + at[2]) / 2 + shared[key + "OffsetX"], labelBottom - at[3] + shared[key + "OffsetY"]);
     });
     // Status icons: a column outside the bar from its top, the next one further out. It reserves the two largest set
-    // icons and stock ones for the rest, and shrinks whole when the icons still do not fit.
+    // icons and stock ones for the rest, and shrinks whole when the icons still do not fit. Its height is the set bar
+    // length, so the icons stand the same way on every hero.
     var size = side.verticalStatusSize / 100, big = largestIcons(shared).map(function (icon) { return V_ICON_PX * icon + V_ICON_MARGIN; });
     var stock = V_ICON_PX + V_ICON_MARGIN, pair = size * (big[0] + big[1]);
     var columns = pair > V_ICON_WIDEST ? 1 : Math.min(V_ICON_COLUMNS, 2 + Math.floor((V_ICON_WIDEST - pair) / (size * stock) + 1e-6));
-    var boxWidth = columns === 1 ? size * big[0] : pair + (columns - 2) * size * stock, boxHeight = Math.max(tall, size * big[0]);
+    var boxWidth = columns === 1 ? size * big[0] : pair + (columns - 2) * size * stock, boxHeight = Math.max(side.verticalBarLength, size * big[0]);
     while (live.icons && size > 0.2 && iconRoom(size, big, boxWidth, boxHeight) < live.icons) size = Math.round((size - 0.05) * 100) / 100;
     var effectsX = right ? middleX + outer + V_ICON_GAP : middleX - outer - V_ICON_GAP - boxWidth;
     effectsX = clamp(effectsX, REACH.x0, REACH.x1 - boxWidth);
-    return { right: right, body: body, push: push,
+    return { right: right, body: body, push: push, rise: rise,
       // x, y: the turned panel's middle.
       bar: { x: middleX, y: panelTop + length / 2, length: length, thickness: thick, top: top,
-        x0: middleX - (right ? inner : outer), x1: middleX + (right ? outer : inner), y0: top, y1: top + tall * (1 + g) },
-      ult: { x: middleX + drawn, y: rowY, size: ult, half: ultHalf },
-      row: { x: rowX, y: rowY, width: row.width, height: row.height, room: row.room, top: rowY - row.height / 2 },
+        x0: middleX - (right ? inner : outer), x1: middleX + (right ? outer : inner), y0: top, y1: top + tall },
+      ult: { x: middleX + drawn, y: top - V_ULT_RISE, size: ult, half: ultHalf },
+      row: { x: rowX, y: line, width: row.width, height: row.height, room: row.room, top: line - row.height / 2 },
       name: { x: 100, top: nameTop, height: nameHeight },
       // width, height: one charge. cap: all of them; more charges are drawn smaller.
-      stamina: { x: 100, top: holdY(REACH, head - 8 + down, 0, charge.height), width: charge.width, height: charge.height, cap: cap },
+      stamina: { x: 100, top: holdY(REACH, header - 8, 0, charge.height), width: charge.width, height: charge.height, cap: cap },
       effects: { x: effectsX, y: top, width: boxWidth, height: boxHeight, scale: size },
       bounty: { x: pill[0], top: pill[1] }, rejuv: { x: 147 + rejuv[0], y: 68 + rejuv[1] }, labels: labels };
   }
@@ -492,7 +497,7 @@
     function begin(part, mode) { boxes.push(box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, parts: [part], mode: mode }); }
     function add(x0, y0, x1, y1, tilt) { include(REACH, box, x0, y0, x1, y1, tilt); }
     // One OLD box row puts the ultimate nearest the hero, four furthest out.
-    var layouts = (old ? [1, PIP_TALL_ROWS] : [0]).map(function (rows) { return verticalLayout(config, sideName, hero, 1, { rows: rows }); });
+    var layouts = (old ? [1, PIP_TALL_ROWS] : [0]).map(function (rows) { return verticalLayout(config, sideName, hero, { rows: rows }); });
     var at = layouts[0];
     if (side.barVisible || !side.barColorEnabled) {
       begin("bar", column);
@@ -728,8 +733,8 @@
     var boxes = verticalBoxes(config, name, hero);
     var split = regionsFor(boxes, shakeTurn(config.shared), HIDDEN_CODE, VERTICAL_REGIONS_MOST);
     if (!split) return null;
-    var layout = verticalLayout(config, name, hero, 1);
-    return regionWindow(split, boxes, move, { ht: layout.body.ht, w: layout.body.w, d: layout.push });
+    var layout = verticalLayout(config, name, hero);
+    return regionWindow(split, boxes, move, { ht: layout.body.ht, w: layout.body.w, d: layout.push, h: layout.body.h, rise: layout.rise });
   }
   function shaderWindow(config, name, hero) {
     var side = config.side[name], move = positionOf(config, name);
@@ -859,15 +864,15 @@
     return { x: x, y: y, padX: framed ? FRAME_PAD_X : 0, padY: framed ? FRAME_PAD_Y : 0, canvasMoves: EDITION.framing,
       shown: function (box) { return EDITION.shown({ x0: box.x0 + x, y0: box.y0 + y, x1: box.x1 + x, y1: box.y1 + y }); } };
   }
-  // The marker's block colours (window contract v6, settings/window.json): four levels a channel, 6 bits a block, low
+  // The marker's block colours (settings/window.json): four levels a channel, 6 bits a block, low
   // bits red. White and two greys (what the levels look like on this surface), the head (regions - 1, scale code,
-  // version), a check over all that follows, the body (HT, W, D; zeros unless vertical), then ten blocks a region: the
+  // version), a check over all that follows, the body (HT, W, D, H, rise; zeros unless vertical), then ten blocks a region: the
   // screen corner, the stretch, the canvas corner and size, the mode. The shader and the tests decode the same layout.
   function markerColors(marker) {
     var bits = [], check = 0;
     function put(value, count) { for (var i = 0; i < count; i++) bits.push(value >> i & 1); }
     put(marker.regions.length - 1, 3); put(marker.code, 6); put(MARKER_VERSION, 3);
-    put(((marker.ht || 0) + HEIGHT_BIAS) / HEIGHT_STEP, 6); put(marker.w || 0, 6); put(marker.d || 0, 6);
+    put((marker.ht || 0) + HEIGHT_BIAS, 6); put(marker.w || 0, 6); put(marker.d || 0, 6); put((marker.h || 0) / BODY_STEP, 6); put((marker.rise || 0) / BODY_STEP, 6);
     marker.regions.forEach(function (r) {
       put(r[0] + REGION_ORIGIN, 11); put(r[1] + REGION_ORIGIN, 11); put(r[6], 4);
       for (var i = 2; i < 6; i++) put(r[i] / REGION_GRID, 7);
@@ -1932,7 +1937,7 @@
     var known = input.side === "enemy" || input.side === "ally", surface = player && !known ? STAGE : EDITION;
     // The drawn window first: how far the parts may go hangs on it.
     var unitHp = player ? "" : neutral ? "neutral" : "objective";
-    // The preview names a sample hero and, without the shader, a shrink `sd`.
+    // The preview names a sample hero.
     var hero = input.hero || view && view.hero || "";
     var drawn = !player ? drawnFor(config, unitHp) : known ? drawnFor(config, input.side, hero) : null;
     if (drawn && drawn.flat && view && view.flat) drawn = drawn.flat;
@@ -1970,7 +1975,7 @@
     var bandColor = color, lowPulse = !neutral && side.pulseEnabled && healthKnown && Math.floor(input.fraction * 100) <= side.pulseThreshold;
     var barPulse = lowPulse && colorsEnabled, textPulse = player && lowPulse && side.hpTextVisible && side.pulseReadout;
     var pulseModifiers = player && lowPulse && side.hpTextVisible && side.pulseReadoutModifiers;
-    if (upright) V = verticalLayout(config, input.side, hero, view && view.sd, { rows: pipRows, icons: input.effects,
+    if (upright) V = verticalLayout(config, input.side, hero, { rows: pipRows, icons: input.effects,
       // The fill box's middle below the frame's: the drawn bar's middle, under the ultimate.
       middle: g.inner.height > 0 && g.primary.height > 0 ? g.inner.y + g.inner.height / 2 - g.primary.height / 2 : undefined,
       size: pulseModifiers ? side.pulseReadoutSize : side.verticalHpTextSize });
@@ -2771,7 +2776,7 @@
     if (!valid(root)) return 0;
     var next = hiding ? HIDDEN_WINDOW : windowWanted || IDENTITY_WINDOW, marker = next.marker;
     var key = !marker && !next.left && !next.top && next.s === 1 ? ""
-      : [next.s, next.left, next.top, marker ? marker.code + "," + marker.regions.join(";") + "," + marker.ht + "," + marker.w + "," + marker.d : ""].join("|");
+      : [next.s, next.left, next.top, marker ? marker.code + "," + marker.regions.join(";") + "," + marker.ht + "," + marker.w + "," + marker.d + "," + marker.h + "," + marker.rise : ""].join("|");
     var held = windowHeld || { key: "", s: 1, framed: false, marked: false, shifted: false }, shifted = !!(next.left || next.top);
     if (held.key === key) return 0;
     var writes = 0, stage = root.FindChild(ID_STAGE), block = root.FindChild(ID_MARKER);

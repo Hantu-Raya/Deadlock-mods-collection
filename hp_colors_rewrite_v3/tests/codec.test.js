@@ -51,13 +51,14 @@ const SLOTS = [
   [24, [226, 'enemyHpPositionX', 0], [227, 'allyHpPositionX', 0], [228, 'enemyHpPositionY', 0], [229, 'allyHpPositionY', 0]],
   [25, [234, 'neutralColorMode', 'single'], [237, 'smallCampOwn', false], [241, 'smallCampLineOpacity', 100], [252, 'enemyGuardianOwn', false], [291, 'allyShrineLineOpacity', 100]],
   [26, [292, 'enemyHpType', 'horizontal'], [293, 'allyHpType', 'horizontal'], [294, 'enemyBarSide', 'left'], [295, 'allyBarSide', 'left'],
-    [296, 'enemyVerticalLength', 90], [297, 'allyVerticalLength', 90], [298, 'enemyVerticalThickness', 14.4], [299, 'allyVerticalThickness', 14.4],
+    [298, 'enemyVerticalThickness', 14.4], [299, 'allyVerticalThickness', 14.4],
     [300, 'enemyVerticalGap', 6], [301, 'allyVerticalGap', 6], [302, 'enemyVerticalOffsetY', 0], [303, 'allyVerticalOffsetY', 0],
     [304, 'enemyVerticalStatusSize', 65], [305, 'allyVerticalStatusSize', 65], [306, 'enemyVerticalNameSize', 14], [307, 'allyVerticalNameSize', 14],
     [308, 'enemyVerticalNameOffsetY', 0], [309, 'allyVerticalNameOffsetY', 0], [310, 'enemyVerticalHpTextSize', 14.5], [311, 'allyVerticalHpTextSize', 14.5],
     [312, 'enemyVerticalHpTextOffsetX', 0], [313, 'allyVerticalHpTextOffsetX', 0], [314, 'enemyVerticalHpTextOffsetY', 0], [315, 'allyVerticalHpTextOffsetY', 0]],
+  [27, [316, 'enemyVerticalBarLength', 55], [317, 'allyVerticalBarLength', 55], [318, 'enemyVerticalLengthByHero', false], [319, 'allyVerticalLengthByHero', false]],
 ];
-test('record v13 to v26: each pinned slot keeps its id, key and default', () => {
+test('record v13 to v27: each pinned slot keeps its id, key and default', () => {
   const { codec, contract } = boot();
   for (const [version, ...slots] of SLOTS) {
     assert.ok(contract.recordVersion >= version);
@@ -70,10 +71,10 @@ test('record v13 to v26: each pinned slot keeps its id, key and default', () => 
 });
 
 // 2026-10-28/29: "Low color on empty charges" (193/194), Customize NPCs (152/153) and a test build's camp look (198)
-// were removed. Retired slots are skipped on read (not newer, not refused), conditions included, and never written.
+// were removed; 2026-12-28 the vertical bar's length in percent of the hero (296/297). Retired slots are skipped on read (not newer, not refused), conditions included, and never written.
 test('retired slots are dropped on read and never written', () => {
   const { codec, sharing, contract } = boot();
-  assert.deepEqual(Array.from(contract.retiredSlots), [193, 194, 152, 153, 198]);
+  assert.deepEqual(Array.from(contract.retiredSlots), [193, 194, 152, 153, 198, 296, 297]);
   assert.equal(contract.slots.some(slot => contract.retiredSlots.includes(slot.slot)), false);
   const imported = sharing.importSettingsCode(frame(codec, { v: 14, k: 'settings', d: [189, 1, 193, false, 194, true, 152, true, 198, 'color'], c: [193, 1, 1, true, 189, 2, 2, 3] }));
   assert.ok(imported.ok, imported.message);
@@ -245,6 +246,21 @@ test('the copy used everywhere equals a JSON round trip', () => {
   assert.deepEqual(plain(copy), JSON.parse(JSON.stringify(value)));
   assert.deepEqual(Object.keys(copy).sort(), Object.keys(JSON.parse(JSON.stringify(value))).sort());
   assert.deepEqual(Object.keys(copy.f), ['h']);
+});
+
+test('record v27: a length saved in percent is dropped, the length in pixels and its switch read back per side', () => {
+  const { codec, sharing, settings } = boot();
+  const old = sharing.importSettingsCode(frame(codec, { v: 26, k: 'settings', d: [292, 'vertical', 296, 120, 297, 40, 298, 20] }));
+  const want = plain(settings);
+  want.side.enemy.hpType = 'vertical'; want.side.enemy.verticalThickness = 20;
+  assert.deepEqual([old.ok, old.newer, plain(old.settings)], [true, false, want], 'beta 9: everything but the length stays');
+  assert.deepEqual([old.settings.side.enemy.verticalBarLength, old.settings.side.enemy.verticalLengthByHero], [55, false]);
+  assert.deepEqual(raw(sharing.exportSettingsCode(old.settings).code).d, [292, 'vertical', 298, 20]);
+  const changed = plain(settings);
+  changed.side.enemy.verticalBarLength = 70; changed.side.ally.verticalLengthByHero = true;
+  const code = sharing.exportSettingsCode(changed).code;
+  assert.deepEqual(raw(code).d, [316, 70, 319, true]);
+  assert.deepEqual(plain(sharing.importSettingsCode(code).settings), changed);
 });
 
 test('record v26: beta 6 saves, presets and codes stay horizontal; a beta 7 code reads back per side', () => {

@@ -2037,20 +2037,6 @@
     "type": "enum"
   },
   {
-    "slot": 296,
-    "key": "enemyVerticalLength",
-    "setting": "verticalLength",
-    "side": "enemy",
-    "type": "number"
-  },
-  {
-    "slot": 297,
-    "key": "allyVerticalLength",
-    "setting": "verticalLength",
-    "side": "ally",
-    "type": "number"
-  },
-  {
     "slot": 298,
     "key": "enemyVerticalThickness",
     "setting": "verticalThickness",
@@ -2175,5 +2161,33 @@
     "setting": "verticalHpTextOffsetY",
     "side": "ally",
     "type": "number"
+  },
+  {
+    "slot": 316,
+    "key": "enemyVerticalBarLength",
+    "setting": "verticalBarLength",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 317,
+    "key": "allyVerticalBarLength",
+    "setting": "verticalBarLength",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 318,
+    "key": "enemyVerticalLengthByHero",
+    "setting": "verticalLengthByHero",
+    "side": "enemy",
+    "type": "boolean"
+  },
+  {
+    "slot": 319,
+    "key": "allyVerticalLengthByHero",
+    "setting": "verticalLengthByHero",
+    "side": "ally",
+    "type": "boolean"
   }
 ]
