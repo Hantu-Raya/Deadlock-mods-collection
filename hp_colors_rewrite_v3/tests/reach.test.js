@@ -4,11 +4,15 @@
 // slider ends stays inside, everything between does too. It fails when somebody widens a slider or grows a part.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { fixture } = require('./renderer-fixture');
 const { latestPublishedConfig } = require('./boot-layout');
 const { enableCanvasWindow } = require('../tools/stage-scripts');
 
-const base = fixture({ classes: ['player', 'enemy', 'hero_krill'], transformScript: (relative, text) => relative.endsWith('hp_colors_v3_renderer.js') ? enableCanvasWindow(text) : text });
+// From the source, not the staged script: the switch is gone from a minified one.
+const WINDOW = enableCanvasWindow(fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'));
+const base = fixture({ classes: ['player', 'enemy', 'hero_krill'], transformScript: (relative, text) => relative.endsWith('hp_colors_v3_renderer.js') ? WINDOW : text });
 const api = base.api, menu = base.net.menu.harness, PUBLISHED = latestPublishedConfig(menu).settings;
 const ROWS = Array.from(menu.$.HPColorsV3Settings.controls);
 const rowOf = key => ROWS.find(row => row.key === key && row.side !== 'ally') || assert.fail('no setting ' + key);
