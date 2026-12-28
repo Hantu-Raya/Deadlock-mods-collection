@@ -52,6 +52,10 @@ Object.prototype.washColor;
 Object.prototype.fontSize;
 Object.prototype.fontWeight;
 Object.prototype.verticalAlign;
+// Types that only the type check knows (tools/gates/panorama.d.ts and recent_purchase/globals.d.ts).
+/** @typedef {?} */ var Panel;
+/** @typedef {?} */ var ItemRefs;
+/** @typedef {?} */ var QueueItem;
 '@
     Set-Content -LiteralPath $Path -Value $externs -Encoding ASCII
     return $Path

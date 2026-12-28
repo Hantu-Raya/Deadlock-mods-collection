@@ -73,23 +73,32 @@
     'Weapon Shielding': ['Grit'],
   };
 
+  /** @type {Object<string, Array<string>>} */
   const RECIPES = {};
 
+  /** @param {string} name */
   function canon(name) {
     if (!name) return '';
     return name.toString().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   }
 
+  /** @param {string} txt */
   function parseCost(txt) {
     if (!txt) return 0;
     const m = txt.toString().match(/\d+/g);
     return m ? parseInt(m.join(''), 10) || 0 : 0;
   }
 
+  /** @param {number} n */
   function formatSouls(n) {
     return String(Math.max(0, n | 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
+  /**
+   * @param {Panel|null|undefined} panel
+   * @param {string} prop
+   * @param {string} value
+   */
   function setStyle(panel, prop, value) {
     if (!panel?.IsValid?.()) return;
     const key = '_rpStyle_' + prop;
@@ -98,6 +107,10 @@
     panel[key] = value;
   }
 
+  /**
+   * @param {Panel|null} label
+   * @param {string} color
+   */
   function styleMoneyLabel(label, color) {
     if (!label) return;
     setStyle(label, 'color', color);
@@ -128,6 +141,12 @@
     return _gold;
   }
 
+  /**
+   * @param {Panel|null} panel
+   * @param {Panel|null} cached
+   * @param {string} id
+   * @return {Panel|null}
+   */
   function getValidChild(panel, cached, id) {
     if (cached?.IsValid?.()) return cached;
     if (!panel?.IsValid?.()) return null;
@@ -136,7 +155,12 @@
   }
 
   // Private refs use dot access exclusively so Closure renames reads and writes together.
+  /**
+   * @param {Panel} panel
+   * @return {ItemRefs}
+   */
   function getItemRefs(panel) {
+    /** @type {ItemRefs} */
     const refs = panel._rpItemRefs || (panel._rpItemRefs = {});
     const cost = getValidChild(panel, refs.cost, 'ModCost');
     const name = getValidChild(panel, refs.name, 'ModName');
@@ -146,6 +170,10 @@
     return refs;
   }
 
+  /**
+   * @param {Panel} panel
+   * @return {ItemRefs}
+   */
   function getItemVisualRefs(panel) {
     const refs = getItemRefs(panel);
     const deficit = getValidChild(panel, refs.deficit, 'RecentPurchaseDeficitLabel');
@@ -159,10 +187,19 @@
   }
 
   // Keep discovery live for inserts/reorders, but reuse records and traversal storage.
+  /** @type {Array<Panel|null>} */
   const _stack = [];
+  /** @type {Array<QueueItem>} */
   const _items = [];
+  /** @type {Array<QueueItem>} */
   const _sellItems = [];
 
+  /**
+   * @param {Panel|null} root
+   * @param {Array<QueueItem>} items
+   * @param {boolean} withVisuals
+   * @return {boolean} whether anything about the list changed
+   */
   function getItems(root, items, withVisuals) {
     let count = 0;
     let changed = false;
@@ -173,7 +210,7 @@
       if (!panel?.IsValid?.()) continue;
       if (panel.BHasClass && panel.BHasClass('QuickbuyItem')) {
         const refs = withVisuals ? getItemVisualRefs(panel) : getItemRefs(panel);
-        const item = refs.item || (refs.item = { panel: panel });
+        const item = refs.item || (refs.item = /** @type {QueueItem} */ ({ panel: panel }));
         const name = refs.name ? refs.name.text : '';
         const costText = refs.cost ? refs.cost.text : '';
         if (items[count] !== item || refs.changed) changed = true;
@@ -199,13 +236,21 @@
     return changed;
   }
 
+  /** @param {Array<QueueItem>} items */
   function getSellCredit(items) {
     let credit = 0;
     for (let i = 0; i < items.length; i++) credit += Math.floor(items[i].base / 2);
     return credit;
   }
 
+  /**
+   * @param {Array<QueueItem>} items
+   * @param {number} souls
+   * @param {number} sellCredit
+   * @return {number} the queue's total after recipes and planned sells
+   */
   function compute(items, souls, sellCredit) {
+    /** @type {Object<string, Array<{idx: number, cost: number, used: boolean}>>} */
     const pool = {};
     let total = 0;
 
@@ -249,6 +294,7 @@
     return Math.max(0, total - sellCredit);
   }
 
+  /** @param {Array<QueueItem>} items */
   function applyLabels(items) {
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
@@ -293,33 +339,57 @@
 
   // Chat helpers (adapted from buff_timer_virgin)
   let _lastChatTime = 0;
-  const _chat = { panel: null, input: null, targetLabel: null };
+  const _chat = {
+    panel: /** @type {Panel|null} */ (null),
+    input: /** @type {Panel|null} */ (null),
+    targetLabel: /** @type {Panel|null} */ (null),
+  };
   const CHAT_RETRY_DELAYS = [0, 0.008, 0.012, 0.016, 0.032];
   const CHAT_ALL_LABEL = "To (ALL):";
 
+  /**
+   * @param {Panel|null} p
+   * @return {Panel|null}
+   */
   function findRoot(p) {
     while (p?.GetParent?.()) p = p.GetParent();
     return p;
   }
 
   const TeamChatIntent = {
+    /** @param {string} message */
     sanitize: function (message) {
       return String(message || "").replace(/["\r\n;]/g, " ").replace(/\s+/g, " ").trim();
     },
+    /**
+     * @param {number} nowMs
+     * @param {number} lastSendMs
+     * @param {number} cooldownMs
+     */
     canSend: function (nowMs, lastSendMs, cooldownMs) {
       return Number(nowMs) - Number(lastSendMs || 0) >= Number(cooldownMs || 0);
     },
+    /** @param {Panel|null} label */
     isTeamTarget: function (label) {
       if (!label?.IsValid?.()) return false;
       const text = String(label.text || "").trim();
       if (!text || text === "#citadel_chat_placeholder") return false;
       return text !== CHAT_ALL_LABEL && text.indexOf("(ALL)") === -1;
     },
+    /**
+     * @param {Panel} input
+     * @param {string} message
+     */
     submit: function (input, message) {
       if (submitWithoutFocus(input, message)) return true;
       submitWithMinimalFocus(input, message);
       return true;
     },
+    /**
+     * @param {string} message
+     * @param {number} attempt
+     * @param {number} readyStreak
+     */
     retry: function (message, attempt, readyStreak) {
       const input = getChatInputPanel();
       const label = getChatTargetLabel();
@@ -334,6 +404,10 @@
       }
       TeamChatIntent.submit(input, message);
     },
+    /**
+     * @param {string} message
+     * @param {number} wallNowMs
+     */
     send: function (message, wallNowMs) {
       if (!TeamChatIntent.canSend(wallNowMs, _lastChatTime, 1000)) return false;
       const safe = TeamChatIntent.sanitize(message);
@@ -345,10 +419,15 @@
     }
   };
 
+  /** @param {string} message */
   function sendQuickbuyChatMessage(message) {
     TeamChatIntent.send(message, Date.now());
   }
 
+  /**
+   * @param {Panel} chatInput
+   * @param {string} message
+   */
   function submitWithoutFocus(chatInput, message) {
     try {
       chatInput.text = message;
@@ -358,6 +437,10 @@
     } catch { return false; }
   }
 
+  /**
+   * @param {Panel} chatInput
+   * @param {string} message
+   */
   function submitWithMinimalFocus(chatInput, message) {
     try { $.DispatchEvent("SetInputFocus", chatInput); } catch {}
     try {
@@ -369,6 +452,7 @@
     }
   }
 
+  /** @param {Panel} chatInput */
   function closeChatUi(chatInput) {
     const chat = getChatPanel();
     try { $.DispatchEvent("CitadelChatInputBlur", chatInput); } catch {}
@@ -382,12 +466,17 @@
     });
   }
 
+  /** @return {Panel|null} */
   function getChatPanel() {
     if (_chat.panel?.IsValid?.()) return _chat.panel;
     _chat.panel = getValidChild(findRoot($.GetContextPanel()), null, "Chat");
     return _chat.panel;
   }
 
+  /**
+   * @param {Panel|null} cached
+   * @param {string} id
+   */
   function getChatChild(cached, id) {
     if (cached?.IsValid?.()) return cached;
     const controls = getValidChild(getChatPanel(), null, "ChatControls");
@@ -405,10 +494,15 @@
   }
 
   // Cache frequently accessed panels
+  /** @type {Panel|null} */
   let _totalLbl = null;
+  /** @type {Panel|null} */
   let _goldLabel = null;
+  /** @type {Panel|null} */
   let _queuePanel = null;
+  /** @type {Panel|null} */
   let _sellPanel = null;
+  /** @type {string|null} */
   let _goldText = null;
   let _gold = 0;
   let _souls = -1;
