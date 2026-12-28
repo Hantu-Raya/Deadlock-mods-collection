@@ -62,7 +62,8 @@ function showHeroBars(rows) {
 }
 function sortHeroRows(list, rows) {
     const sorted = rows.filter((row) => !row.all).sort((a, b) => b.games - a.games || a.place - b.place);
-    sorted.forEach((row, index) => setStyle(row.panel, "position", `0px ${TOTALS_ROWS_TOP + index * TOTALS_ROW_HEIGHT}px 0px`));
+    // Deadlock puts the rows back in its own order, so setStyle, which skips a value it wrote before, does not work here.
+    sorted.forEach((row, index) => { row.panel.style.position = `0px ${TOTALS_ROWS_TOP + index * TOTALS_ROW_HEIGHT}px 0px`; });
     setStyle(list, "height", TOTALS_ROWS_TOP + sorted.length * TOTALS_ROW_HEIGHT + "px");
     setClass(list, "ShowRankBarebonesHeroesSorted", true);
 }

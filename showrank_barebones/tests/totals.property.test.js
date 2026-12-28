@@ -98,7 +98,7 @@ property('P06 P08: numbers, bars and order belong to the shown account and chose
   const records = {};
   const delivered = new Set();
   for (let step = 0; step < 60; step += 1) {
-    const action = random.pick(['visit', 'state', 'choose', 'answer', 'answer', 'answer', 'stale', 'wait', 'look']);
+    const action = random.pick(['visit', 'state', 'choose', 'answer', 'answer', 'answer', 'stale', 'wait', 'look', 'rewrite']);
     const requests = t.requests();
     if (action === 'visit') {
       const account = random.pick(['1', '2', '3', '']);
@@ -126,6 +126,10 @@ property('P06 P08: numbers, bars and order belong to the shown account and chose
       }
     } else if (action === 'wait') {
       t.game.advance(random.pick([0.1, 5, 30]));
+    } else if (action === 'rewrite') {
+      // Deadlock puts the rows back in its own order, and the mod looks again.
+      HEROES.forEach((hero, place) => { t.rows[hero].style.position = `0px ${52 + place * 48}px 0px`; });
+      t.look();
     } else {
       t.look();
     }
