@@ -17,14 +17,14 @@ const TOTALS_STATS = [
 const TOTALS_ROW_HEIGHT = 48;
 const TOTALS_ROWS_TOP = 52;
 
-// "atlas.a.6.24": a hero class and nine base 36 numbers per row. One malformed row rejects the whole list.
+// "atlas.a.6.24": a hero class and nine base 36 numbers per row. One malformed or repeated row rejects the whole list.
 function parseHeroTotals(text) {
     const heroes = Object.create(null);
     const sum = Array(TOTALS_COLUMNS).fill(0);
     const rows = typeof text === "string" && text ? text.split(",") : [];
     for (const row of rows) {
         const [hero, ...parts] = row.split(".");
-        if (parts.length !== TOTALS_COLUMNS || !/^[a-z][a-z0-9_]*$/.test(hero) || hero === TOTALS_ALL ||
+        if (parts.length !== TOTALS_COLUMNS || !/^[a-z][a-z0-9_]*$/.test(hero) || hero === TOTALS_ALL || heroes[hero] ||
             !parts.every((part) => /^[0-9a-z]{1,9}$/.test(part))) return null;
         heroes[hero] = parts.map((part) => parseInt(part, 36));
         heroes[hero].forEach((value, column) => { sum[column] += value; });
