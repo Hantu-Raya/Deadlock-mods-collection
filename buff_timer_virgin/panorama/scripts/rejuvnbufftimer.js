@@ -170,6 +170,8 @@
   function bindUiPanels(root) {
     const overlay = TIMER_HOSTS[0];
     const glow = TIMER_HOSTS[1];
+    // boot() catches this and tries again.
+    if (!overlay || !glow) throw new Error("timer hosts");
     UI.hud = root.FindChildTraverse(PANEL_IDS.hud);
     UI.topBar = root.FindChildTraverse(PANEL_IDS.topBar);
     UI.rLab = overlay.FindChildTraverse(PANEL_IDS.rLab);
@@ -273,7 +275,7 @@
   let prevBuffRem = BRIDGE_DUR;
   let buffResetTs = 0;
   let lastLingerCheck = 0;
-  let trackedPowerups = [];
+  const trackedPowerups = [];
   let monitoringActive = false;
   let pretrackActive = false;
   let pretrackData = {
@@ -734,10 +736,10 @@
     try {
       while (panelValid(persp) && persp["id"] !== "minimap_persp") persp = persp.GetParent();
       const container = panelValid(context.GetParent())
-        ? context.GetParent() : _hudRoot.FindChildTraverse("HudMinimapContainer");
+        ? context.GetParent() : _hudRoot?.FindChildTraverse("HudMinimapContainer");
       const clamp = panelValid(persp) ? persp.GetParent() : null;
+      if (!panelValid(clamp) || !panelValid(container) || !panelValid(persp)) return false;
       const parents = [clamp, container, container, persp];
-      if (parents.some((parent) => !panelValid(parent))) return false;
       Layout.persp = persp;
       const mapBox = container.GetParent();
       Layout.mapBox = panelValid(mapBox) && mapBox["id"] === "minimap_container"
@@ -1243,10 +1245,14 @@
       if (!sample) continue;
       setPanelText(side.timer, formatTime(POWERUP_BUFF_DUR, "compact"));
       side.lastTimer = "";
-      try { side.icon.style.backgroundImage = 'url("' + POWERUP_ICONS["powerup_gun"] + '")'; } catch {}
+      const icon = side.icon;
+      const ring = side.ring;
+      try { if (icon) icon.style.backgroundImage = 'url("' + POWERUP_ICONS["powerup_gun"] + '")'; } catch {}
       try {
-        side.ring.style.opacity = "1";
-        side.ring.style.preTransformScale2d = "1";
+        if (ring) {
+          ring.style.opacity = "1";
+          ring.style.preTransformScale2d = "1";
+        }
       } catch {}
       side.lastScale = -1;
       side.lastOpacity = -1;
@@ -1285,7 +1291,7 @@
     if (!timerAlive()) return null;
     const metrics = layoutMetrics();
     if (!metrics) return null;
-    const slots = {};
+    const slots = Object.create(null);
     for (const spec of LAYOUT_SLOTS) {
       const rect = layoutRect(spec, metrics);
       slots[spec.key] = { "x": rect.x, "y": rect.y, "w": rect.w, "h": rect.h, "s": rect.s, "side": rect.side, "bw": rect.bw, "bh": rect.bh };
@@ -2167,7 +2173,7 @@
   function applyLook(look) {
     if (!timerAlive()) { retire(); return false; }
     if (!look || typeof look !== "object") return false;
-    const next = {};
+    const next = Object.create(null);
     for (const key of LOOK_KEYS) {
       const value = look[key];
       if (typeof value !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(value)) return false;
@@ -3153,7 +3159,7 @@
   }
   // TEST_EXPORTS_BEGIN
   if (typeof module !== "undefined" && module && module.exports) {
-    module.exports.__test = module.exports.__test || {};
+    module.exports.__test = module.exports.__test || Object.create(null);
     module.exports.__test.computeRiftState = computeRiftState;
     module.exports.__test.observeRiftMarker = observeRiftMarker;
     module.exports.__test.computeUrnState = computeUrnState;
@@ -3211,7 +3217,7 @@
       if (!patch) return;
       knownSpawnPos = patch.knownSpawnPos || null;
       pretrackActive = !!patch.pretrackActive;
-      const data = patch.pretrackData || {};
+      const data = patch.pretrackData || Object.create(null);
       pretrackData = {
         left: Object.assign({ minAlly: Infinity, minEnemy: Infinity }, data.left),
         right: Object.assign({ minAlly: Infinity, minEnemy: Infinity }, data.right)

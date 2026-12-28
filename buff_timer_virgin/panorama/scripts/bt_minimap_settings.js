@@ -15,7 +15,7 @@
     btLayoutDone: "BTLayoutDone", btLayoutCancel: "BTLayoutCancel", btLayoutReset: "BTLayoutReset",
     btLayoutGrip: "BTLayoutBarGrip"
   };
-  const UI = { minimap: $.GetContextPanel(), host: /** @type {Panel | null} */ (null), colorRows: /** @type {Loose} */ ({}), widgetRows: /** @type {!Array<Loose>} */ ([]) };
+  const UI = { minimap: $.GetContextPanel(), host: /** @type {Panel | null} */ (null), colorRows: /** @type {Loose} */ (Object.create(null)), widgetRows: /** @type {!Array<Loose>} */ ([]) };
   /** @type {Panel | null} */ let _parent = null;
   let _gen = 0;
   let _stopped = false;
@@ -90,7 +90,7 @@
   const BtSettings = {
     /** @type {!Object} */ colors: btDefaultColors(), strength: BT_STRENGTH_DEFAULT,
     linger: true, glow: true, border: true, opacity: BT_OPACITY_MAX, widgetsOff: 0,
-    /** @type {!Object} */ layout: {}
+    /** @type {!Object} */ layout: Object.create(null)
   };
   // The stock minimap's look (ring frame + blur backdrop, whole-minimap opacity): its panels, found once, and the look
   // last written on them ("?" = nothing yet, so the first apply writes even the stock look a predecessor may have changed).
@@ -104,7 +104,7 @@
   // Last look handed to the timer (per timer instance), so unchanged looks are not re-sent every tick.
   const BtLook = { api: /** @type {Loose} */ (null), sent: "" };
   function btDefaultColors() {
-    const colors = {};
+    const colors = Object.create(null);
     for (const target of BT_COLORS) colors[target.key] = target.def;
     return colors;
   }
@@ -267,13 +267,13 @@
     for (const slot of BT_LAYOUT_SLOTS) {
       const entry = BtSettings.layout[slot[0]];
       if (!entry) continue;
-      if (!layout) layout = {};
+      if (!layout) layout = Object.create(null);
       layout[slot[0]] = entry.slice();
     }
     for (const key of ["m", "mp", "lc"]) {
       const value = BtSettings.layout[key];
       if (value === undefined) continue;
-      if (!layout) layout = {};
+      if (!layout) layout = Object.create(null);
       layout[key] = Array.isArray(value) ? value.slice() : value;
     }
     if (layout) data["t"] = layout;
@@ -281,7 +281,7 @@
     /** @type {Loose} */ let custom = null;
     for (const target of BT_COLORS) {
       if (target.top || colors[target.key] === target.def) continue;
-      if (!custom) custom = {};
+      if (!custom) custom = Object.create(null);
       custom[target.rec] = colors[target.key];
     }
     if (custom) data["c"] = custom;
@@ -295,7 +295,7 @@
   }
   // "c": {rec: "#RRGGBB"} for the non-top colours. Strict like the layout: one bad entry damages the record.
   function btDecodeCustom(value) {
-    const colors = {};
+    const colors = Object.create(null);
     if (value === undefined) return colors;
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     for (const rec of Object.keys(value)) {
@@ -311,7 +311,7 @@
   // Strict: one bad entry makes the whole record unreadable, like any other damage. "lc" (the map location label) is
   // a schema 6 key.
   function btDecodeLayout(value, schema) {
-    const layout = {};
+    const layout = Object.create(null);
     if (value === undefined) return layout;
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     for (const key of Object.keys(value)) {
@@ -364,7 +364,7 @@
     const result = {
       kind: "absent", /** @type {!Object} */ colors: btDefaultColors(), strength: BT_STRENGTH_DEFAULT,
       linger: true, glow: true, border: true, opacity: BT_OPACITY_MAX, widgetsOff: 0,
-      /** @type {!Object} */ layout: {}
+      /** @type {!Object} */ layout: Object.create(null)
     };
     if (record === null || record === undefined) return result;
     result.kind = "corrupt";
@@ -391,8 +391,8 @@
       down = typeof data["d"] === "string" && BT_HEX.test(data["d"]) ? data["d"] : "";
       glow = data["g"];
     }
-    const layout = schema >= 3 ? btDecodeLayout(data["t"], schema) : {};
-    const custom = schema >= 4 ? btDecodeCustom(data["c"]) : {};
+    const layout = schema >= 3 ? btDecodeLayout(data["t"], schema) : Object.create(null);
+    const custom = schema >= 4 ? btDecodeCustom(data["c"]) : Object.create(null);
     const strength = schema >= 4 && data["k"] !== undefined ? data["k"] : BT_STRENGTH_DEFAULT;
     if (!up || !down || !btIsFlag(glow) || !layout || !custom) return result;
     if (!Number.isInteger(strength) || strength < BT_STRENGTH_MIN || strength > BT_STRENGTH_MAX) return result;
@@ -497,7 +497,7 @@
     if (!btEditable()) return;
     const api = btLayoutApi();
     if (!api || typeof api["look"] !== "function") return;
-    const look = {};
+    const look = Object.create(null);
     for (const target of BT_COLORS) {
       if (!target.top) look[target.rec] = BtSettings.colors[target.key];
     }
@@ -971,14 +971,14 @@
       return;
     }
     BtStore.phase = "read";
-    btRequest("r", {});
+    btRequest("r", Object.create(null));
   }
   function btOnRead(reply) {
     if (BtStore.phase !== "read") return;
     if (!reply || reply["ok"] !== true) {
       if (!BtStore.readRetried) {
         BtStore.readRetried = true;
-        btRequest("r", {});
+        btRequest("r", Object.create(null));
       } else {
         btSetUnavailable("OFFLINE - SESSION ONLY");
       }
@@ -1056,7 +1056,7 @@
       typeof api["panel"] === "function" ? api : null;
   }
   function btLayoutCopy(model) {
-    const copy = {};
+    const copy = Object.create(null);
     for (const slot of BT_LAYOUT_SLOTS) {
       const entry = model[slot[0]];
       if (entry) copy[slot[0]] = entry.slice();
@@ -1185,7 +1185,7 @@
   function btLayoutLeave(save) {
     if (!BtLayout.editing) return;
     btLayoutDragStop();
-    const draft = BtLayout.draft || {};
+    const draft = BtLayout.draft || Object.create(null);
     BtLayout.editing = false;
     BtLayout.draft = null;
     setPanelClass(UI.btLayoutBar, "open", false);
@@ -1199,7 +1199,7 @@
   function btLayoutResetDraft() {
     if (!BtLayout.editing) return;
     btLayoutDragStop();
-    BtLayout.draft = {};
+    BtLayout.draft = Object.create(null);
     btLayoutPush();
   }
   function btLayoutClamp(value, low, high) {
@@ -1583,7 +1583,7 @@
     UI.btRoot = find(PANEL_IDS.btRoot);
     UI.btGear = find(PANEL_IDS.btGear);
     UI.btPanel = find(PANEL_IDS.btPanel);
-    UI.colorRows = {};
+    UI.colorRows = Object.create(null);
     for (const target of BT_COLORS) {
       const row = find(target.row);
       if (row) UI.colorRows[target.key] = { row: row, swatch: find(target.swatch), hex: find(target.hex) };
