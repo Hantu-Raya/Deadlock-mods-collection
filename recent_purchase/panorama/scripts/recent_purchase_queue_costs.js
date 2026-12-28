@@ -113,6 +113,8 @@
    */
   function styleMoneyLabel(label, color) {
     if (!label) return;
+    // The layout hides both labels, so a row we never price (marked for sell) shows no " / 0".
+    setStyle(label, 'visibility', 'visible');
     setStyle(label, 'color', color);
     setStyle(label, 'washColor', color);
     setStyle(label, 'fontSize', '16px');

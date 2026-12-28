@@ -82,7 +82,7 @@ cp ".\pak81_dir.vpk" "F:\SteamLibrary\steamapps\common\Deadlock\game\citadel\add
 | `panorama/layout/hud_quickbuy.xml` | Stock layout plus script include and `#RecentPurchaseCostSummary` after `.BuildOrderLabel` inside `.QuickbuyQueueOuter`. |
 | `panorama/layout/hud_quickbuy_entry.xml` | Stock entry layout plus `#RecentPurchaseCostDivider` and `#RecentPurchaseDeficitLabel` inside `.CostPanel`, `id="goldIcon"` on the cost icon, and `hittestchildren="true"` on `.NamePanel` so the remaining label is clickable. |
 | `panorama/styles/hud_quickbuy.css` | Imports `base/hud_quickbuy.vcss_c`, then mod overrides: queue positioning, total cost box, divider/remaining-cost label styling. |
-| `panorama/styles/citadel_hud_hero_shop.css` | Imports `base/citadel_hud_hero_shop.vcss_c`, then the `#RecentPurchasesPanel` position override (`margin-left: 18%; margin-bottom: 26.2%`). |
+| `panorama/styles/citadel_hud_hero_shop.css` | Imports `base/citadel_hud_hero_shop.vcss_c`, then the `#RecentPurchasesPanel` position: right of the stat rings, above the inventory, below the last shop tab even when the list is full (stats and rings overlapped it before). Check 16:9 and 16:10 after a change. |
 | `panorama/styles/base/*.css` | Verbatim stock copies; see Stock Base. |
 
 ## Architecture
@@ -126,6 +126,7 @@ Forward-order push (`0..n-1`) reverses queue order, causing the wrong item to re
 - **Total cost box**: `#RecentPurchaseCostSummary` at top of queue. `background-color: #00000040`, `border: 1px solid #ffffff15`, uppercase `"TOTAL"` label.
 - **Per-item remaining**: `#ModCost` is **never overwritten**. Remaining is displayed via `#RecentPurchaseDeficitLabel`; while more souls are needed, the deficit label, base cost, and gold icon use `NEED_COLOR` (`#d64259`). When covered, the label shows `0` and uses `OWNED_COLOR` (`#66ffd9`).
 - **Font parity**: Remaining cost and divider use `font-size: 16px; font-weight: bold; vertical-align: center;` to exactly match `#ModCost`.
+- **Rows marked for sell**: the layout starts the divider and deficit label at `visibility: collapse`; `styleMoneyLabel` shows them on rows the script prices. Rows in `#QuickbuySellQueue` are never priced, so they show no ` / 0`.
 - **Divider**: The current design intentionally uses `#RecentPurchaseCostDivider` with text ` / ` between base cost and remaining amount.
 
 ## Anti-Patterns

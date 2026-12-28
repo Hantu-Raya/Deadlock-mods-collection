@@ -3,10 +3,14 @@
 #RecentPurchasesPanel {
     opacity: 1;
     visibility: visible;
-    margin-left: 18%;
-    margin-bottom: 26.2%;
+    /* Between the stat rings and the shop page, above the inventory and below the last shop tab: a full list must not
+       cover their clicks. The page starts further left at 16:10 than at 16:9. */
+    width: 300px;
+    margin-left: 285px;
+    margin-bottom: 175px;
 }
 
 #RecentPurchasesContainer {
-    margin-right: 2%;
+    max-height: 140px;
+    padding-right: 10px;
 }

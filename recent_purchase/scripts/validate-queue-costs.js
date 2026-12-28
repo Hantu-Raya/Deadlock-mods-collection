@@ -46,13 +46,22 @@ function panel(id, opts = {}, children = []) {
   return p;
 }
 
+// A row starts the way the layout file makes it, before the script has seen it.
+const entryLayout = fs.readFileSync(path.join(__dirname, "..", "panorama", "layout", "hud_quickbuy_entry.xml"), "utf8");
+function modLabel(id, text) {
+  const label = panel(id, { text });
+  const tag = entryLayout.match(new RegExp(`<Label id="${id}"[^>]*>`))[0];
+  label.style.visibility = (tag.match(/visibility: (\w+)/) || [])[1] || "visible";
+  return label;
+}
+
 function entry(name, cost) {
   return panel("", { classes: ["QuickbuyItem"] }, [
     panel("ModName", { text: name }),
     panel("ModCost", { text: cost }),
     panel("goldIcon"),
-    panel("RecentPurchaseCostDivider", { text: " / " }),
-    panel("RecentPurchaseDeficitLabel", { text: "0" }),
+    modLabel("RecentPurchaseCostDivider", " / "),
+    modLabel("RecentPurchaseDeficitLabel", "0"),
   ]);
 }
 
@@ -242,6 +251,15 @@ const cases = {
     hud.settle();
     assert.strictEqual(hud.total.text, "400");
     assert.deepStrictEqual(hud.rows(), ["-150"]);
+  },
+  "a row marked for sell shows no remaining cost, a queued row does"() {
+    const hud = liveHud();
+    add(hud.sellPanel, entry("Extra Health", "800"));
+    hud.settle();
+    for (const id of ["RecentPurchaseCostDivider", "RecentPurchaseDeficitLabel"]) {
+      assert.strictEqual(child(hud.sellPanel.children[0], id).style.visibility, "collapse", `sell row ${id}`);
+      assert.strictEqual(child(hud.row(0), id).style.visibility, "visible", `queued row ${id}`);
+    }
   },
   "rebuilt mod labels are filled, coloured and clickable"() {
     const hud = liveHud();

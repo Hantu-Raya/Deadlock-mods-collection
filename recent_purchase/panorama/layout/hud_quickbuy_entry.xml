@@ -15,8 +15,8 @@
 				<Panel class="CostPanel">
 					<Image id="goldIcon" class="goldIcon" />
 					<Label id="ModCost" text="#Citadel_Hud_Quickbuy_ModCost" />
-					<Label id="RecentPurchaseCostDivider" class="RecentPurchaseCostDivider" text=" / " hittest="false" style="color: #d8d0c088; wash-color: #d8d0c088; font-size: 16px; font-weight: bold; vertical-align: center;" />
-					<Label id="RecentPurchaseDeficitLabel" text="0" hittest="true" style="color: #66ffd9; wash-color: #66ffd9; font-size: 16px; font-weight: bold; vertical-align: center;" />
+					<Label id="RecentPurchaseCostDivider" class="RecentPurchaseCostDivider" text=" / " hittest="false" style="visibility: collapse; color: #d8d0c088; wash-color: #d8d0c088; font-size: 16px; font-weight: bold; vertical-align: center;" />
+					<Label id="RecentPurchaseDeficitLabel" text="0" hittest="true" style="visibility: collapse; color: #66ffd9; wash-color: #66ffd9; font-size: 16px; font-weight: bold; vertical-align: center;" />
 					<Label id="ExceedItemSlotLabel" text="#Citadel_Hud_Quickbuy_Exceeds_Slots" />
 					<Label id="SellItemSlotLabel" text="#Citadel_Hud_Quickbuy_Sell_Slot" />
 				</Panel>
