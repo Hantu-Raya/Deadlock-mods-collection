@@ -74,7 +74,7 @@
   };
 
   /** @type {Object<string, Array<string>>} */
-  const RECIPES = {};
+  const RECIPES = Object.create(null);
 
   /** @param {string} name */
   function canon(name) {
@@ -161,7 +161,9 @@
    */
   function getItemRefs(panel) {
     /** @type {ItemRefs} */
-    const refs = panel._rpItemRefs || (panel._rpItemRefs = {});
+    const refs = panel._rpItemRefs || (panel._rpItemRefs = {
+      cost: null, name: null, deficit: null, divider: null, goldIcon: null, chatLabel: null, item: null, changed: false,
+    });
     const cost = getValidChild(panel, refs.cost, 'ModCost');
     const name = getValidChild(panel, refs.name, 'ModName');
     refs.changed = refs.cost !== cost || refs.name !== name;
@@ -251,7 +253,7 @@
    */
   function compute(items, souls, sellCredit) {
     /** @type {Object<string, Array<{idx: number, cost: number, used: boolean}>>} */
-    const pool = {};
+    const pool = Object.create(null);
     let total = 0;
 
     for (let i = 0; i < items.length; i++) {
