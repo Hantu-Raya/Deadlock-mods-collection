@@ -1,7 +1,7 @@
 {
   "name": "showrank-barebones",
   "private": true,
-  "version": "1.2.1",
+  "version": "1.2.2",
   "scripts": {
     "test": "node --test tests/*.property.test.js tests/profile-stats-community-runtime.test.js && node ../scripts/showrank-barebones-editions.js --check",
     "typecheck": "npx --yes -p typescript@7.1.2 tsc -p .",
