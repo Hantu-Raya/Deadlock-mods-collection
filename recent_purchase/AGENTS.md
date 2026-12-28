@@ -103,9 +103,10 @@ cp ".\pak81_dir.vpk" "F:\SteamLibrary\steamapps\common\Deadlock\game\citadel\add
 A click on a remaining cost sends `say_chat_team`, waits until `ChatTargetLabel` reads a team target twice,
 then writes `Need X more for <item>` into `ChatInput` and submits it.
 
-- If `ChatInput` still holds text, send nothing and leave it. This does not save a draft from a mouse click: a click
-  anywhere on a queue row takes the focus, and the stock chat box empties itself on blur before our handler runs, so the
-  message is sent (seen in game 2026-12-28).
+- If `ChatInput` still holds text, send nothing and leave it.
+- The cost label uses `onmouseactivate` and `SetAcceptsFocus(false)`. With `onactivate` it must accept focus, and Panorama
+  passes the focus of any click on the row to it: Esc then stops closing the shop, also after reopening it, and an open
+  chat box empties itself. `onactivate` without focus never fires. All three seen in game at 6965; stock rows take no focus.
 - On `new_player_basics`, `say_chat_team` opens the box as `To (PARTY):`, so test clicks go to the real party chat.
 - Never post to all chat. The label is translated, so compare with `$.Localize("#citadel_chat_placeholder")`;
   `(ALL)` only matches the English client.
@@ -144,5 +145,5 @@ Forward-order push (`0..n-1`) reverses queue order, causing the wrong item to re
 3. Total cost panel visible when shop open
 4. Per-item `/ -X` appears in red when more souls are needed, same font size as base cost
 5. First queued item gets reduced first as souls increase
-6. Clicking a remaining cost posts to team chat and the chat box closes; a typed draft is lost,
-   because the stock box clears itself when the row takes the focus
+6. Clicking a remaining cost posts to team chat and the chat box closes; a typed draft
+   stays and nothing is sent; Esc closes the shop after any click or drag in the queue

@@ -41,6 +41,7 @@ Object.prototype.GetChild = function(index) {};
 Object.prototype.GetChildCount = function() {};
 Object.prototype.BHasClass = function(className) {};
 Object.prototype.SetPanelEvent = function(eventName, callback) {};
+Object.prototype.SetAcceptsFocus = function(accepts) {};
 Object.prototype.IsValid = function() {};
 Object.prototype._rpText;
 Object.prototype._lastChatMsg;

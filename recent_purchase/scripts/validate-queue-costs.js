@@ -32,7 +32,9 @@ function panel(id, opts = {}, children = []) {
     GetChildCount() { return this.children.length; },
     GetChild(i) { return this.children[i] || null; },
     BHasClass(c) { return this.classes.includes(c); },
-    SetPanelEvent(name, fn) { this.events[name] = fn; },
+    // As in Deadlock 6965: "onactivate" lets a panel take the keyboard focus, and fires only while it may.
+    SetPanelEvent(name, fn) { this.events[name] = fn; if (/activate$/.test(name)) this.acceptsFocus = true; },
+    SetAcceptsFocus(on) { this.acceptsFocus = on; },
     FindChildTraverse(want) {
       for (const c of this.children) {
         if (c.id === want) return c;
@@ -45,6 +47,9 @@ function panel(id, opts = {}, children = []) {
   for (const c of children) c.parent = p;
   return p;
 }
+
+// What a mouse click runs in the game.
+const clickHandler = (p) => p.events.onmouseactivate || (p.acceptsFocus && p.events.onactivate) || null;
 
 // A row starts the way the layout file makes it, before the script has seen it.
 const entryLayout = fs.readFileSync(path.join(__dirname, "..", "panorama", "layout", "hud_quickbuy_entry.xml"), "utf8");
@@ -129,7 +134,7 @@ function run({ gold, queue, sell = [], language = "english" }) {
 
   const rows = queuePanel.children.map((e) => {
     const deficit = e.FindChildTraverse("RecentPurchaseDeficitLabel");
-    return { name: e.FindChildTraverse("ModName").text, remaining: deficit.text, color: deficit.style.color, hasChat: typeof deficit.events.onactivate === "function" };
+    return { name: e.FindChildTraverse("ModName").text, remaining: deficit.text, color: deficit.style.color, hasChat: !!clickHandler(deficit) };
   });
   writes = 0;
   tick();
@@ -249,7 +254,7 @@ function liveHud({ words = ENGLISH, label: labelText = words.all, localized = wo
     row: (i) => queuePanel.children[i],
     gold(text) { child(goldPanel, "hudCurGoldLabel").text = text; settle(); },
     click(i = 0) {
-      const { onactivate } = child(queuePanel.children[i], "RecentPurchaseDeficitLabel").events;
+      const onactivate = clickHandler(child(queuePanel.children[i], "RecentPurchaseDeficitLabel"));
       if (onactivate) onactivate();
       settle();
     },
@@ -314,6 +319,14 @@ const cases = {
     assert.strictEqual(hud.total.text, "400");
     assert.deepStrictEqual(hud.rows(), ["-150"]);
   },
+  "a clickable cost never takes the focus, so Esc still closes the shop"() {
+    const hud = liveHud();
+    replace(hud.row(0), child(hud.row(0), "RecentPurchaseDeficitLabel"), panel("RecentPurchaseDeficitLabel", { text: "0" }));
+    hud.settle();
+    const label = child(hud.row(0), "RecentPurchaseDeficitLabel");
+    assert.strictEqual(label.acceptsFocus, false);
+    assert.ok(clickHandler(label), "and still answers a click");
+  },
   "a row marked for sell shows no remaining cost, a queued row does"() {
     const hud = liveHud();
     add(hud.sellPanel, entry("Extra Health", "800"));
@@ -370,7 +383,7 @@ const cases = {
   },
   "one team reading is not enough"() {
     const hud = liveHud({ label: ENGLISH.team, switchAfter: 999 });
-    const { onactivate } = child(hud.row(0), "RecentPurchaseDeficitLabel").events;
+    const onactivate = clickHandler(child(hud.row(0), "RecentPurchaseDeficitLabel"));
     onactivate();
     hud.step();
     hud.label.text = ENGLISH.all;

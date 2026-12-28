@@ -336,9 +336,12 @@
       if (lbl) {
         lbl._lastChatMsg = hasNeed ? 'Need ' + needText + ' more for ' + (it.name || 'item') : null;
         if (hasNeed && refs.chatLabel !== lbl) {
-          lbl.SetPanelEvent('onactivate', () => {
+          // With 'onactivate' the label must accept the keyboard focus. Any click on its row then takes the focus from the
+          // shop, and Esc no longer closes it; an open chat box loses its text. 'onmouseactivate' works without focus.
+          lbl.SetPanelEvent('onmouseactivate', () => {
             if (lbl.IsValid() && lbl._lastChatMsg) sendQuickbuyChatMessage(lbl._lastChatMsg);
           });
+          lbl.SetAcceptsFocus(false);
           refs.chatLabel = lbl;
         }
       }
