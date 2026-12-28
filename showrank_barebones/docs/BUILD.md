@@ -28,7 +28,16 @@ node --test .\showrank_barebones\tests\match.property.test.js
 
 Property tests use random or exhaustive inputs, fake panels and a fake clock. Replay a printed seed with `$env:PROPERTY_SEED = '<n>'`, then `Remove-Item Env:PROPERTY_SEED`. They do not prove rendering.
 
-`validate` also lints (`tests/lint.js`, pinned Oxlint; the first run downloads it).
+`validate` runs every gate, and the build runs `validate` first: a failing gate means no pak. The tools are pinned; the first run downloads them.
+
+| Gate | Alone | Checks |
+| --- | --- | --- |
+| Tests | `npm --prefix .\showrank_barebones test` | behaviour, and both editions' names |
+| Oxlint | `node .\showrank_barebones\tests\lint.js` | undefined and unused names, complexity up to 15, newer syntax, comments |
+| Types | `npm --prefix .\showrank_barebones run typecheck` | TypeScript 7.1.2 on `runtime\*.js`: a panel or page that can be null |
+| ESLint | `npm --prefix .\showrank_barebones run eslint` | ESLint 10.17.0: nested ternaries, an empty `{}` used as a map |
+
+Untyped parameters are allowed (`noImplicitAny` is off). `panorama.d.ts` describes the engine; "unverified" there means nobody has confirmed that signature in Deadlock.
 
 ## Release
 
