@@ -6,71 +6,72 @@
   const OWNED_COLOR = '#66ffd9';
   const DIVIDER_COLOR = '#d8d0c088';
 
+  // Item tokens from abilities.vdata (m_vecComponentItems). The game translates "#<token>" to the name a row shows.
   const RECIPES_RAW = {
-    'Aerial Supremacy': ['Stamina Mastery'],
-    'Apex Combat': ['Ricochet'],
-    'Arcane Surge': ['Extra Stamina'],
-    'Arctic Blast': ['Cold Front'],
-    'Armor Piercer': ['High-Velocity Rounds'],
-    'Ballistic Enchantment': ['Mystic Expansion'],
-    'Boundless Spirit': ['Improved Spirit'],
-    'Burst Fire': ['Rapid Rounds'],
-    'Capacitor': ['Tesla Bullets'],
-    'Colossus': ['Extra Health'],
-    'Crippling Headshot': ['Weakening Headshot'],
-    'Crushing Fists': ['Melee Charge'],
-    'Cultist Sacrifice': ['Monster Rounds'],
-    'Disarming Hex': ['Rusted Barrel'],
-    'Divine Barrier': ['Guardian Ward'],
-    'Enduring Speed': ['Sprint Boots'],
-    'Escalating Exposure': ['Mystic Vulnerability'],
-    'Escalating Resilience': ['Extended Magazine'],
-    'Express Shot': ['High-Velocity Rounds'],
-    'Focus Lens': ['Spirit Sap'],
-    'Fortitude': ['Extra Health'],
-    'Fury Trance': ['Bullet Lifesteal'],
-    'Greater Expansion': ['Mystic Expansion'],
-    'Guardian Ward': ['Grit'],
-    'Headhunter': ['Headshot Booster'],
-    'Healing Nova': ['Healing Rite'],
-    'Healing Tempo': ['Healing Booster'],
-    'Improved Spirit': ['Extra Spirit'],
-    'Indomitable': ['Reactive Barrier'],
-    'Infuser': ['Spirit Lifesteal'],
-    'Juggernaut': ['Enduring Speed'],
-    'Kinetic Dash': ['Extra Stamina'],
-    'Leech': ['Bullet Lifesteal', 'Spirit Lifesteal'],
-    'Lifestrike': ['Melee Lifesteal'],
-    'Lightning Scroll': ['Mystic Slow'],
-    'Mercurial Magnum': ['Quicksilver Reload'],
-    'Opening Rounds': ['High-Velocity Rounds'],
-    'Point Blank': ['Close Quarters'],
-    'Radiant Regeneration': ['Mystic Regeneration'],
-    'Rapid Recharge': ['Extra Charge'],
-    'Reactive Barrier': ['Grit'],
-    'Rescue Beam': ['Healing Rite'],
-    'Shadow Weave': ['Sprint Boots'],
-    'Sharpshooter': ['Long Range', 'High-Velocity Rounds'],
-    'Spellbreaker': ['Debuff Reducer'],
-    'Spirit Rend': ['Spirit Shredder'],
-    'Spirit Snatch': ['Spirit Strike'],
-    'Spiritual Overflow': ['Spirit Lifesteal'],
-    'Spirit Shielding': ['Grit'],
-    'Stamina Mastery': ['Extra Stamina'],
-    'Superior Cooldown': ['Compress Cooldown'],
-    'Superior Duration': ['Duration Extender'],
-    'Surge of Power': ['Extra Spirit'],
-    'Swift Striker': ['Rapid Rounds'],
-    'Tankbuster': ['Mystic Burst'],
-    'Titanic Magazine': ['Extended Magazine'],
-    'Timeless Emblem': ['Transcendent Cooldown'],
-    'Transcendent Cooldown': ['Superior Cooldown'],
-    'Trophy Collector': ['Sprint Boots'],
-    'Unstoppable': ['Debuff Reducer'],
-    'Vampiric Burst': ['Bullet Lifesteal'],
-    'Vortex Web': ['Slowing Hex'],
-    'Weighted Shots': ['Slowing Bullets'],
-    'Weapon Shielding': ['Grit'],
+    'upgrade_aerial_supremacy': ['upgrade_superior_stamina'], // Aerial Supremacy: Stamina Mastery
+    'upgrade_apex_combat': ['upgrade_ricochet'], // Apex Combat: Ricochet
+    'upgrade_arcane_surge': ['upgrade_improved_stamina'], // Arcane Surge: Extra Stamina
+    'upgrade_arctic_blast': ['upgrade_cold_front'], // Arctic Blast: Cold Front
+    'upgrade_aprounds': ['upgrade_high_velocity_mag'], // Armor Piercer: High-Velocity Rounds
+    'upgrade_bulletshredimbue': ['upgrade_magic_reach'], // Ballistic Enchantment: Mystic Expansion
+    'upgrade_boundless_spirit': ['upgrade_soaring_spirit'], // Boundless Spirit: Improved Spirit
+    'upgrade_burst_fire': ['upgrade_rapid_rounds'], // Burst Fire: Rapid Rounds
+    'upgrade_capacitor': ['upgrade_chain_lightning'], // Capacitor: Tesla Bullets
+    'upgrade_colossus': ['upgrade_health'], // Colossus: Extra Health
+    'upgrade_banshee_slugs': ['upgrade_headshot_booster2'], // Crippling Headshot: Weakening Headshot
+    'upgrade_crushing_fists': ['upgrade_melee_charge'], // Crushing Fists: Melee Charge
+    'upgrade_non_player_bonus_sacrifice': ['upgrade_non_player_bonus'], // Cultist Sacrifice: Monster Rounds
+    'upgrade_greater_withering_whip': ['upgrade_withering_whip'], // Disarming Hex: Rusted Barrel
+    'upgrade_divine_barrier': ['upgrade_guardian_ward'], // Divine Barrier: Guardian Ward
+    'upgrade_cardio_calibrator': ['upgrade_sprint_booster'], // Enduring Speed: Sprint Boots
+    'upgrade_escalating_exposure': ['upgrade_magic_vulnerability'], // Escalating Exposure: Mystic Vulnerability
+    'upgrade_reinforcing_casings': ['upgrade_clip_size'], // Escalating Resilience: Extended Magazine
+    'upgrade_express_shot': ['upgrade_high_velocity_mag'], // Express Shot: High-Velocity Rounds
+    'upgrade_focus_lens': ['upgrade_spirit_sap'], // Focus Lens: Spirit Sap
+    'upgrade_chonky': ['upgrade_health'], // Fortitude: Extra Health
+    'upgrade_fury_trance': ['upgrade_vampire'], // Fury Trance: Bullet Lifesteal
+    'upgrade_tech_range': ['upgrade_magic_reach'], // Greater Expansion: Mystic Expansion
+    'upgrade_guardian_ward': ['upgrade_grit'], // Guardian Ward: Grit
+    'upgrade_headhunter': ['upgrade_headshot_booster'], // Headhunter: Headshot Booster
+    'upgrade_health_nova': ['upgrade_health_stimpak'], // Healing Nova: Healing Rite
+    'upgrade_healbuff': ['upgrade_healing_booster'], // Healing Tempo: Healing Booster
+    'upgrade_soaring_spirit': ['upgrade_improved_spirit'], // Improved Spirit: Extra Spirit
+    'upgrade_auto_cleanse': ['upgrade_vex_barrier'], // Indomitable: Reactive Barrier
+    'upgrade_infuser': ['upgrade_health_stealing_magic'], // Infuser: Spirit Lifesteal
+    'upgrade_juggernaut': ['upgrade_cardio_calibrator'], // Juggernaut: Enduring Speed
+    'upgrade_kinetic_sash': ['upgrade_improved_stamina'], // Kinetic Dash: Extra Stamina
+    'upgrade_damage_recycler': ['upgrade_vampire', 'upgrade_health_stealing_magic'], // Leech: Bullet Lifesteal, Spirit Lifesteal
+    'upgrade_boxing_glove': ['upgrade_lifestrike_gauntlets'], // Lifestrike: Melee Lifesteal
+    'upgrade_ultimate_burst': ['upgrade_magic_slow'], // Lightning Scroll: Mystic Slow
+    'upgrade_ethereal_bullets': ['upgrade_quick_silver'], // Mercurial Magnum: Quicksilver Reload
+    'upgrade_pristine_emblem': ['upgrade_high_velocity_mag'], // Opening Rounds: High-Velocity Rounds
+    'upgrade_close_quarter_combat': ['upgrade_close_range'], // Point Blank: Close Quarters
+    'upgrade_resonant_healing': ['upgrade_mystic_regeneration'], // Radiant Regeneration: Mystic Regeneration
+    'upgrade_rapid_recharge': ['upgrade_extra_charge'], // Rapid Recharge: Extra Charge
+    'upgrade_vex_barrier': ['upgrade_grit'], // Reactive Barrier: Grit
+    'upgrade_rescue_beam': ['upgrade_health_stimpak'], // Rescue Beam: Healing Rite
+    'upgrade_cloaking_device_active': ['upgrade_sprint_booster'], // Shadow Weave: Sprint Boots
+    'upgrade_sharpshooter': ['upgrade_long_range', 'upgrade_high_velocity_mag'], // Sharpshooter: Long Range, High-Velocity Rounds
+    'upgrade_spellbreaker': ['upgrade_debuff_reducer'], // Spellbreaker: Debuff Reducer
+    'upgrade_spellslinger_headshots': ['upgrade_tech_defense_shredders'], // Spirit Rend: Spirit Shredder
+    'upgrade_spirit_bubble': ['upgrade_grit'], // Spirit Shielding: Grit
+    'upgrade_spirit_snatch': ['upgrade_acolytes_glove'], // Spirit Snatch: Spirit Strike
+    'upgrade_tech_overflow': ['upgrade_health_stealing_magic'], // Spiritual Overflow: Spirit Lifesteal
+    'upgrade_superior_stamina': ['upgrade_improved_stamina'], // Stamina Mastery: Extra Stamina
+    'upgrade_cooldown_reduction': ['upgrade_magic_tempo'], // Superior Cooldown: Compress Cooldown
+    'upgrade_imbued_duration_extender': ['upgrade_arcane_extension'], // Superior Duration: Duration Extender
+    'upgrade_magic_storm': ['upgrade_improved_spirit'], // Surge of Power: Extra Spirit
+    'upgrade_blitz_bullets': ['upgrade_rapid_rounds'], // Swift Striker: Rapid Rounds
+    'upgrade_magic_shock': ['upgrade_magic_burst'], // Tankbuster: Mystic Burst
+    'upgrade_timeless_emblem': ['upgrade_transcendent_cooldown'], // Timeless Emblem: Transcendent Cooldown
+    'upgrade_titan_round': ['upgrade_clip_size'], // Titanic Magazine: Extended Magazine
+    'upgrade_transcendent_cooldown': ['upgrade_cooldown_reduction'], // Transcendent Cooldown: Superior Cooldown
+    'upgrade_trophy_collector': ['upgrade_sprint_booster'], // Trophy Collector: Sprint Boots
+    'upgrade_unstoppable': ['upgrade_debuff_reducer'], // Unstoppable: Debuff Reducer
+    'upgrade_surging_power': ['upgrade_vampire'], // Vampiric Burst: Bullet Lifesteal
+    'upgrade_aoe_root': ['upgrade_containment'], // Vortex Web: Slowing Hex
+    'upgrade_weapon_shielding': ['upgrade_grit'], // Weapon Shielding: Grit
+    'upgrade_weighted_shots': ['upgrade_slowing_bullets'], // Weighted Shots: Slowing Bullets
   };
 
   /** @type {Object<string, Array<string>>} */
@@ -79,7 +80,8 @@
   /** @param {string} name */
   function canon(name) {
     if (!name) return '';
-    return name.toString().toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    // Keep every letter: names are Cyrillic, Chinese or Thai too. German ones carry soft hyphens.
+    return name.toString().toLowerCase().replace(/\u00ad/g, '').replace(/\s+/g, ' ').trim();
   }
 
   /** @param {string} txt */
@@ -125,7 +127,7 @@
   function initRecipes() {
     for (const k in RECIPES_RAW) {
       if (!RECIPES_RAW.hasOwnProperty(k)) continue;
-      RECIPES[canon(k)] = RECIPES_RAW[k].map(canon);
+      RECIPES[canon($.Localize('#' + k))] = RECIPES_RAW[k].map((token) => canon($.Localize('#' + token)));
     }
   }
 
@@ -274,6 +276,8 @@
         for (let j = 0; j < list.length; j++) {
           const ref = list[j];
           if (ref.used || ref.idx >= i) continue;
+          // In Indonesian, Spirit Rend and its component share one name: never take off more than the item costs.
+          if (ref.cost > items[i].eff) continue;
           items[i].eff -= ref.cost;
           ref.used = true;
           break;

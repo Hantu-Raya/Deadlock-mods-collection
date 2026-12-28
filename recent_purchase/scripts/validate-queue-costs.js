@@ -65,7 +65,45 @@ function entry(name, cost) {
   ]);
 }
 
-function run({ gold, queue, sell = [] }) {
+// Item names from citadel_gc_mod_names_<language>.txt, client 6965. The game returns an unknown token unchanged.
+const NAMES = {
+  english: {
+    upgrade_sprint_booster: "Sprint Boots",
+    upgrade_health: "Extra Health",
+    upgrade_cloaking_device_active: "Shadow Weave",
+    upgrade_healing_booster: "Healing Booster",
+    upgrade_titan_round: "Titanic Magazine",
+    upgrade_clip_size: "Extended Magazine",
+    upgrade_rapid_rounds: "Rapid Rounds",
+    upgrade_blitz_bullets: "Swift Striker",
+    upgrade_burst_fire: "Burst Fire",
+  },
+  german: {
+    upgrade_titan_round: "Riesiges Magazin",
+    upgrade_clip_size: "Erweitertes Magazin",
+    upgrade_crushing_fists: "Zermalmende Fäuste",
+    upgrade_melee_charge: "Nahkampf\u00adansturm",
+  },
+  russian: {
+    upgrade_titan_round: "Титанический магазин",
+    upgrade_clip_size: "Увеличенный магазин",
+    upgrade_crushing_fists: "Сокрушительные кулаки",
+    upgrade_melee_charge: "Удар с зарядом",
+  },
+  schinese: {
+    upgrade_titan_round: "巨型弹匣",
+    upgrade_clip_size: "扩容弹匣",
+    upgrade_crushing_fists: "粉碎重拳",
+    upgrade_melee_charge: "近战蓄力",
+  },
+  indonesian: {
+    upgrade_spellslinger_headshots: "Pencabik Spirit",
+    upgrade_tech_defense_shredders: "Pencabik Spirit",
+  },
+};
+const localize = (language) => (token) => NAMES[language][token.slice(1)] || token;
+
+function run({ gold, queue, sell = [], language = "english" }) {
   const total = panel("RecentPurchaseTotalCostLabel", { text: "0" });
   const queuePanel = panel("QuickbuyQueue", {}, queue.map(([n, c]) => entry(n, c)));
   const ctx = panel("HudQuickbuy", {}, [
@@ -81,6 +119,7 @@ function run({ gold, queue, sell = [] }) {
       Schedule(_delay, fn) { pending.push(fn); },
       GetContextPanel() { return ctx; },
       DispatchEvent() {},
+      Localize: localize(language),
     },
   };
   vm.runInNewContext(source, sandbox, { filename: scriptPath });
@@ -131,6 +170,19 @@ results.componentOnce = run({ gold: "0", queue: [["Rapid Rounds", "800"], ["Swif
 assert.strictEqual(results.componentOnce.total, "4800");
 assert.deepStrictEqual(results.componentOnce.rows.map((r) => r.remaining), ["-800", "-800", "-3,200"]);
 
+// Discounts follow the item, not its English name.
+for (const language of ["german", "russian", "schinese"]) {
+  const [upgrade, component, fists, charge] = Object.values(NAMES[language]);
+  const r = run({ gold: "0", language, queue: [[component, "800"], [upgrade, "1,600"], [charge, "1,600"], [fists, "6,400"]] });
+  assert.deepStrictEqual(r.rows.map((row) => row.remaining), ["-800", "-800", "-1,600", "-4,800"], language);
+  assert.strictEqual(r.total, "8000", language);
+}
+
+// Indonesian gives Spirit Rend and its component the same name; a component queued second must keep its price.
+const [twin] = Object.values(NAMES.indonesian);
+assert.strictEqual(run({ gold: "0", language: "indonesian", queue: [[twin, "1,600"], [twin, "3,200"]] }).total, "3200");
+assert.strictEqual(run({ gold: "0", language: "indonesian", queue: [[twin, "3,200"], [twin, "1,600"]] }).total, "4800");
+
 // Planned sells lower TOTAL only; their souls are not spendable yet.
 results.sell = run({ gold: "650", queue: [["Sprint Boots", "800"]], sell: [["Extra Health", "800"]] });
 assert.strictEqual(results.sell.total, "400");
@@ -176,7 +228,7 @@ function liveHud({ words = ENGLISH, label: labelText = words.all, localized = wo
     $: {
       Schedule(_delay, fn) { pending.push(fn); },
       GetContextPanel() { return ctx; },
-      Localize(token) { return token === "#citadel_chat_placeholder" ? localized : token; },
+      Localize(token) { return token === "#citadel_chat_placeholder" ? localized : localize("english")(token); },
       DispatchEvent(event, arg) {
         if (event === "CitadelConCommand") { commands.push(arg); rounds = switchAfter; }
         if (event === "CitadelChatInputSubmitted") sent.push({ to: label.text, text: arg.text });
