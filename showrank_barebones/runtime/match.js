@@ -53,7 +53,7 @@ function installMatch(root) {
     let summary = null;
     let players = [];
     let rosters = [];
-    let ranks = {};
+    let ranks = Object.create(null);
     let proofs = [];
     let published = "[]";
     /** @type {number | null} */
@@ -187,7 +187,7 @@ function installMatch(root) {
         dropSummary();
         players = [];
         rosters = [];
-        ranks = {};
+        ranks = Object.create(null);
         proofs = [];
         numbers.forget();
         show(seats(), false);

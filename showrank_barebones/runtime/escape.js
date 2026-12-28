@@ -21,7 +21,7 @@ function installEscape(root) {
     /** @type {{tried: Record<string, boolean>, probe: {heroId: number, name: string} | null, stopped: boolean, tabbed: boolean} | null} */
     let session = null;
     let subscribed = null;
-    const unanswered = {};
+    const unanswered = Object.create(null);
     const wake = observe(findChild(root, "PlayersList"), look);
 
     const hudMatch = () => windowRoot(root).ShowRankBarebonesMatch;
@@ -29,7 +29,7 @@ function installEscape(root) {
     // Hover cards are tooltips; only an activated row or player name opens a player menu.
     const profileCards = () => findByClass(windowRoot(root), "ShowRankBarebonesProfileCard").filter(inPlayerMenu);
     function endProbe() {
-        session.probe = null;
+        if (session) session.probe = null;
         dismissPlayerMenu();
     }
     function stop() {
@@ -59,14 +59,16 @@ function installEscape(root) {
     const mayAnswerFor = (row, players) => players.some((other) => other.heroId === unanswered[row.player.name] &&
         other.heroId !== row.heroId && other.name === row.player.name && !other.account);
     function probeNext(rows, players) {
+        const current = session;
+        if (!current) return;
         const open = rows.filter((row) => row.player && !row.player.account && row.player.name &&
-            !session.tried[`${row.heroId} ${row.player.name}`] && !mayAnswerFor(row, players));
+            !current.tried[`${row.heroId} ${row.player.name}`] && !mayAnswerFor(row, players));
         // Bot rows never answer; they must not keep the others waiting at the next opening.
         const next = open.find((row) => unanswered[row.player.name] !== row.heroId) || open[0];
         if (!next) return;
         const probe = {heroId: next.heroId, name: next.player.name};
-        session.probe = probe;
-        session.tried[`${probe.heroId} ${probe.name}`] = true;
+        current.probe = probe;
+        current.tried[`${probe.heroId} ${probe.name}`] = true;
         unanswered[probe.name] = probe.heroId;
         dismissPlayerMenu();
         profileCards().forEach((card) => { card.__showrankBefore = cardAccount(card); });
@@ -96,7 +98,7 @@ function installEscape(root) {
     function sync() {
         if (!menuOpen()) return stop();
         if (!session) {
-            session = {tried: {}, probe: null, stopped: false, tabbed: false};
+            session = {tried: Object.create(null), probe: null, stopped: false, tabbed: false};
             retryFailedParty();
         }
         look();

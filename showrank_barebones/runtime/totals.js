@@ -79,7 +79,7 @@ function createTotals(root, look) {
     const note = findChild(root, "ShowRankBarebonesTotalsNote");
     let account = "";
     let state = "";
-    /** @type {ReturnType<typeof parseHeroTotals>} */
+    /** @type {Record<string, number[]> | null} */
     let heroes = null;
     let healing = Object.create(null);
     let asking = "";
@@ -101,7 +101,7 @@ function createTotals(root, look) {
     function showTotals(hero) {
         TOTALS_STATS.forEach((stat) => {
             const panel = stat.id ? findChild(left, stat.id) : firstByClass(right, stat.block);
-            const value = !hero ? null : stat.column < 0 ? healing[hero] : heroes[hero][stat.column];
+            const value = !hero || !heroes ? null : stat.column < 0 ? healing[hero] : heroes[hero][stat.column];
             const text = typeof value === "number" ? formatTotal(value) : value === null ? "-" : "...";
             if (hero) setText(findChild(panel, "ShowRankBarebonesTotal"), text);
             setClass(panel, "ShowRankBarebonesTotalFilled", !!hero);
@@ -117,7 +117,7 @@ function createTotals(root, look) {
         else unsortHeroRows(list);
         const hero = chosenHero(title, rows);
         showTotals(hero);
-        if (!hero || healing[hero] !== undefined || asking === hero) return;
+        if (!bridge || !hero || healing[hero] !== undefined || asking === hero) return;
         asking = hero;
         bridge.open(`&account_id=${account}&hero=${hero}`);
     }
@@ -129,11 +129,11 @@ function createTotals(root, look) {
             heroes = null;
             healing = Object.create(null);
             asking = "";
-            bridge.close();
+            bridge?.close();
         }
         if (account && !state && empty && page.historyState !== "loading") {
-            state = "loading";
-            bridge.open("&account_id=" + account);
+            state = bridge ? "loading" : "none";
+            bridge?.open("&account_id=" + account);
         }
         const shown = empty ? heroes : null;
         if (shown || painted) paint(shown);

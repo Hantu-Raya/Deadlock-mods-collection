@@ -13,11 +13,11 @@ function createRankNumbers(root, answered) {
     function receive(payload) {
         if (payload && payload["kind"] === "progress") return;
         const rows = payload && Array.isArray(payload["ranks"]) ? payload["ranks"].filter(isRankRow) : [];
-        const found = {};
+        const found = Object.create(null);
         rows.filter(([account]) => asked.includes(String(account))).forEach(([account, rank, subRank]) => { found[account] = {rank, subRank}; });
         settled = [...settled, ...asked];
         asked = [];
-        bridge.close();
+        bridge?.close();
         answered(found);
     }
     function createRanksBridge() {

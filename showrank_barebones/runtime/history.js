@@ -42,7 +42,7 @@ function createMatchBlock(root, index) {
         date: findChild(panel, "ShowRankBarebonesMatchDate"),
         souls: findChild(panel, "ShowRankBarebonesMatchSouls")
     };
-    panel.SetPanelEvent("onactivate", () => block.matchId && dispatch("CitadelShowMatchDetails", block.matchId));
+    if (panel) panel.SetPanelEvent("onactivate", () => block.matchId && dispatch("CitadelShowMatchDetails", block.matchId));
     return block;
 }
 // A bridge row: match id, hero id, start time, seconds, souls, result, mode.
@@ -54,7 +54,7 @@ function drawMatchBlock(block, row, pending) {
     setClass(block.panel, "ShowRankBarebonesMatchPending", pending);
     setClass(block.panel, "ShowRankBarebonesMatchLocked", locked);
     HISTORY_RESULTS.forEach((result, index) => setClass(block.panel, result.name, !!row && row[5] === index));
-    if (!row) return;
+    if (!row || !block.hero) return;
     const [, hero, start, seconds, souls, result, mode] = row;
     const started = new Date(start * 1000);
     const day = `${twoDigits(started.getDate())}/${twoDigits(started.getMonth() + 1)}/${started.getFullYear()}`;

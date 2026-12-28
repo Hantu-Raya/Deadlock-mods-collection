@@ -21,19 +21,21 @@ function createProfileChart(root, id, page, prefix, label, answered) {
         setClass(host, "ShowRankBarebonesChartLoaded", loaded);
         setText(status, text);
     }
-    const bridge = createBridge(panel, prefix, page, PROFILE_CHART_LIMITS, (payload) => {
+    function answer(payload) {
         if (!payload) present(false, label + " UNAVAILABLE");
         else if (payload["kind"] !== "progress") present(true, "");
         if (answered) answered(payload);
-    });
+    }
+    const bridge = createBridge(panel, prefix, page, PROFILE_CHART_LIMITS, answer);
     return {
         panel,
         show: (query) => {
             if (query === shown) return false;
             shown = query;
             present(false, query ? "LOADING " + label : "");
-            if (query) bridge.open(query);
-            else bridge.close();
+            if (!query) bridge?.close();
+            else if (bridge) bridge.open(query);
+            else answer(null);
             return !!query;
         },
         forget: () => { shown = ""; },
@@ -56,25 +58,27 @@ function createProfileSwitch(root) {
         setClass(off, PROFILE_SELECTED_CLASS, choice === "off");
         setText(label, failure + "Top bar rank icons");
     }
-    const bridge = createBridge(findChild(root, "ShowRankBarebonesSettingsPage"), "DLSET1:", "settings.html", PROFILE_SWITCH_LIMITS, (payload) => {
+    function answer(payload) {
         const choice = readTopbarChoice(payload);
         saved = choice || saved;
         if (choice || saving) show(saved, choice ? "" : "Could not save. ");
         saving = false;
-    });
+    }
+    const bridge = createBridge(findChild(root, "ShowRankBarebonesSettingsPage"), "DLSET1:", "settings.html", PROFILE_SWITCH_LIMITS, answer);
     show(saved, "");
     root.ShowRankBarebonesTopbarRanks = (enabled) => {
         const choice = enabled ? "on" : "off";
         saving = true;
         show(choice, "");
-        bridge.open("&topbar=" + choice);
+        if (bridge) bridge.open("&topbar=" + choice);
+        else answer(null);
     };
     return (visible) => {
         if (visible === open) return;
         open = visible;
-        if (open) return bridge.open("");
+        if (open) return bridge?.open("");
         saving = false;
-        bridge.close();
+        bridge?.close();
     };
 }
 function installTopbarSwitch(topbar) {
@@ -84,16 +88,16 @@ function installTopbarSwitch(topbar) {
     const bridge = createBridge(findChild(topbar, "ShowRankBarebonesSettingsPage"), "DLSET1:", "settings.html", PROFILE_SWITCH_LIMITS, (payload) => {
         const choice = readTopbarChoice(payload);
         if (choice) apply(shared.ShowRankBarebonesTopbarChoice = choice);
-        if (!listening) bridge.close();
+        if (!listening) bridge?.close();
         else if (!payload) listening = false;
     });
     function listen() {
-        if (listening || !isValid(topbar)) return;
+        if (!bridge || listening || !isValid(topbar)) return;
         listening = true;
         bridge.open("");
     }
     apply(shared.ShowRankBarebonesTopbarChoice);
-    bridge.open("");
+    bridge?.open("");
     PROFILE_OPEN_SIGNALS.forEach((name) => $.RegisterForUnhandledEvent(name, listen));
 }
 function createProfileVisit(root, wake) {
@@ -217,7 +221,7 @@ function createRankHistory(root, look, wake) {
         setClass(root, "ShowRankBarebonesMatchesOn", listed);
         setClass(root, "ShowRankBarebonesRankHistoryOn", query && !listed);
         // The chart draws its own hover card, so it takes the mouse only while it is on screen.
-        chart.panel.hittest = !!query && !listed;
+        if (isValid(chart.panel)) chart.panel.hittest = !!query && !listed;
         PROFILE_GROUPS.forEach((size) => setClass(findChild(root, "ShowRankBarebonesRankHistoryGroup" + size), PROFILE_SELECTED_CLASS, size === group));
         return matches;
     };

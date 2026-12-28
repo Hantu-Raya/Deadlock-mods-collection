@@ -3,7 +3,7 @@ const PARTY_COLORS = 6;
 /** @type {ReturnType<typeof createBridge>} */
 let partyBridge = null;
 let partyKey = "";
-let partySides = {};
+let partySides = Object.create(null);
 let partyGroups = [];
 /** @type {{root: Panel, players: {account: string, side: string}[], key: string} | null} */
 let partyView = null;
@@ -11,7 +11,7 @@ let partyFailed = false;
 
 const compareAccountNumbers = (left, right) => Number(left) - Number(right);
 function readPartyGroups(value) {
-    const used = {};
+    const used = Object.create(null);
     const valid = Array.isArray(value) && value.length <= PARTY_TEAM_SIZE && value.every((group) =>
         Array.isArray(group) && group.length >= 2 && group.length <= PARTY_TEAM_SIZE && group.every((account) => {
             const side = partySides[account];
@@ -27,7 +27,7 @@ function showPartyStack(stack, size, color) {
     for (let index = 0; index < PARTY_COLORS; index += 1) setClass(stack, "ShowRankBarebonesPartyColor" + index, size > 0 && index === color);
 }
 function renderParty(rows) {
-    const groups = partyView.key === partyKey ? partyGroups : [];
+    const groups = partyView?.key === partyKey ? partyGroups : [];
     rows.forEach(({panel, player}) => {
         const index = groups.findIndex((group) => group.includes(player ? player.account : ""));
         showPartyStack(findChild(panel, "ShowRankBarebonesPartyStack"), index < 0 ? 0 : groups[index].length, index % PARTY_COLORS);
@@ -37,8 +37,8 @@ function answerParty(payload) {
     const groups = payload && payload["kind"] === "ok" ? readPartyGroups(payload["groups"]) : null;
     partyFailed = !groups;
     partyGroups = groups || [];
-    partyBridge.close();
-    renderParty(escapeRows(partyView.root, partyView.players));
+    partyBridge?.close();
+    if (partyView) renderParty(escapeRows(partyView.root, partyView.players));
 }
 const partyTeam = (players, side) => players.filter((player) => player.account && player.side === side)
     .map((player) => player.account).sort(compareAccountNumbers);
@@ -55,7 +55,7 @@ function updateParty(root, players, rows) {
         partyKey = key;
         partyFailed = false;
         partyGroups = [];
-        partySides = {};
+        partySides = Object.create(null);
         friendly.forEach((account) => { partySides[account] = "friendly"; });
         enemy.forEach((account) => { partySides[account] = "enemy"; });
         partyBridge ||= createBridge(findChild(root, "ShowRankBarebonesPartyBridge"), "DLPARTY1:",

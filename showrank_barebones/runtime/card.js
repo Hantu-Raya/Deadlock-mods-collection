@@ -44,7 +44,7 @@ function installCard(root) {
             if (payload && payload["kind"] !== "error") rememberStats(payload);
             else cardMemory(windowRoot(root)).pausedUntil = Date.now() + CARD_ERROR_PAUSE_MS;
             asked = "";
-            bridge.close();
+            bridge?.close();
             updateStats();
         });
     }
@@ -75,7 +75,9 @@ function installCard(root) {
         if (!player) return askStats(memory);
         if (!player.matches) return;
         const row = findChild(root, "ShowRankBarebonesCardStats");
-        findChild(row, "ShowRankBarebonesCardHero").SetHeroID(player.favorite);
+        const hero = findChild(row, "ShowRankBarebonesCardHero");
+        if (!row || !hero) return;
+        hero.SetHeroID(player.favorite);
         row.SetDialogVariableInt("showrank_hero_id", player.favorite);
         setText(findChild(row, "ShowRankBarebonesCardMatches"), formatTotal(player.matches));
         setText(findChild(row, "ShowRankBarebonesCardKills"), formatTotal(player.kills));

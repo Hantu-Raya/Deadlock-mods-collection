@@ -25,7 +25,7 @@ function installMissing(topbar) {
         if (!open || visible || out) entry.hero = 0;
         if (hideout || left) entry.seen = false;
         else if (visible) entry.seen = true;
-        if (left && open) entry.hero = findChild(entry.card, "HeroBadge").heroid;
+        if (left && open) entry.hero = findChild(entry.card, "HeroBadge")?.heroid;
         return left && open;
     }
     function look() {
@@ -73,7 +73,8 @@ function installMissing(topbar) {
             toast = null;
             return;
         }
-        const row = toast.GetChild(1);
+        const row = toast?.GetChild(1);
+        if (!row) return;
         row.Children().forEach((icon) => icon.DeleteAsync(0));
         listed.forEach((hero) => attempt(() => addIcon(row, hero)));
         setClass(toast, MISSING_TOAST_EXPIRED, false);

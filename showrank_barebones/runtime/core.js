@@ -6,7 +6,7 @@ const isValid = (panel) => !!panel?.IsValid?.();
 /** @param {unknown} panel @param {string} id @returns {Panel | null} */
 function findChild(panel, id) {
     if (!isValid(panel)) return null;
-    const found = panel.__showrankIds ??= {};
+    const found = panel.__showrankIds ??= Object.create(null);
     return isValid(found[id]) ? found[id] : found[id] = panel.FindChildTraverse(id);
 }
 /** @type {(panel: unknown, className: string) => Panel[]} */
@@ -14,7 +14,7 @@ const findByClass = (panel, className) => isValid(panel) ? panel.FindChildrenWit
 /** @returns {Panel | null | undefined} */
 function firstByClass(panel, className) {
     if (!isValid(panel)) return null;
-    const found = panel.__showrankClasses ??= {};
+    const found = panel.__showrankClasses ??= Object.create(null);
     return hasClass(found[className], className) ? found[className] : found[className] = findByClass(panel, className)[0];
 }
 /** @type {(panel: unknown, className: string) => boolean} */
@@ -23,7 +23,7 @@ function setClass(panel, className, on) {
     if (isValid(panel) && panel.BHasClass(className) !== !!on) panel.SetHasClass(className, !!on);
 }
 function setStyle(panel, name, value) {
-    const written = panel.__showrankStyles ??= {};
+    const written = panel.__showrankStyles ??= Object.create(null);
     if (written[name] !== value) panel.style[name] = written[name] = value;
 }
 const readText = (label) => isValid(label) && typeof label.text === "string" ? label.text.trim() : "";

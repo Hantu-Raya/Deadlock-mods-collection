@@ -6,6 +6,6 @@
     "test": "node --test tests/*.property.test.js tests/profile-stats-community-runtime.test.js && node ../scripts/showrank-barebones-editions.js --check",
     "typecheck": "npx --yes -p typescript@7.1.2 tsc -p .",
     "eslint": "npx --yes eslint@10.17.0 runtime",
-    "validate": "npm test && node --check panorama/scripts/showrank_barebones.js && node tests/stock-layouts.js && node tests/lint.js"
+    "validate": "npm test && node --check panorama/scripts/showrank_barebones.js && node tests/stock-layouts.js && node tests/lint.js && npm run typecheck"
   }
 }
