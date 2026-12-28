@@ -71,7 +71,7 @@ panorama/{layout,scripts,styles,images} -> sr2compiler -> <staging>_compiled -> 
 - Scripts are strict IIFEs with no module graph. Match the nearest file's style: two-space indent, `UPPER_SNAKE_CASE` constants, `camelCase` functions.
 - XML IDs are the runtime interface. Keep IDs, script lookups, CSS classes and validators in step, and keep stock IDs and classes that the engine fills in.
 - Panels and engine calls race the load order. Cache panel references, check `panel?.IsValid?.()` before use, and stop old `$.Schedule` loops (seconds, not milliseconds) with a generation check.
-- Write text, classes and styles only when they change. Avoid full-tree scans in loops.
+- Write text, classes and styles only when they change. Exception: a value the engine also writes; never skip that write because it equals your own last one. Avoid full-tree scans in loops.
 - Treat session IDs, revisions and nonces as authority. Reject stale state instead of guessing.
 - Transition only `opacity`. Hide with `visibility: collapse`. No `box-shadow` glow and no `clip-path` (use `style.clip`). Never read `Image.src`. Reference compiled assets with `s2r://`, and textures as `.vtex`.
 - For lossless textures with transparency, read `docs/SOURCE2_LOSSLESS_TEXTURES.md`. The API reference is `docs/apis.md`.
@@ -81,7 +81,7 @@ panorama/{layout,scripts,styles,images} -> sr2compiler -> <staging>_compiled -> 
 - Run the mod's validators, then its build, then check the packed file list. Report source, tests, build, install and live game as separate results; a passing build is not an in-game check.
 - New tests: prefer end-to-end checks that leave a repeatable artifact. Do not write unit tests after the code. If you must test one part alone, list how it can fail first, then write the code. Keep the existing suites passing.
 - Test behavior, not source text.
-- Live check: launch with `-dev -tools`, use the Panorama debugger (F7) or VConsole (F8), run `panorama_reload_layout`, and look for script errors. Restart the game after replacing a VPK.
+- Live check: `-tools` does not start on the retail game. Launch with `-dev -condebug -vconsole -insecure`, then look for script errors in `console.log`, after checking that the log is from this session and names your pak. Restart the game after replacing a VPK. Helpers and traps: skill `deadlock-lessons`, `live-testing.md`.
 - Performance claims need a fresh measurement.
 
 ## Tools

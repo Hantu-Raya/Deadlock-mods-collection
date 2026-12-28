@@ -8,6 +8,9 @@ export default [{
         "no-restricted-syntax": ["error", {
             selector: "ObjectExpression[properties.length=0]",
             message: "An empty {} used as a map inherits keys such as \"constructor\": use Object.create(null) or a Map."
+        }, {
+            selector: "CallExpression[callee.name='setStyle'][arguments.1.value='position']",
+            message: "Deadlock moves panels back by itself, and setStyle skips a value it wrote before: write style.position directly."
         }]
     }
 }];

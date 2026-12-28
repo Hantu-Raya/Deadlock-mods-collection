@@ -9,8 +9,8 @@ Rules that a change must keep. Terms: [GLOSSARY.md](../GLOSSARY.md). Layout chan
 | Module | Owns | Interface |
 | --- | --- | --- |
 | `core` | Panel helpers, remembered searches, the two waiting mechanisms | `findChild`, `firstByClass`, `observe`, `sense`, `attempt`, `setClass`, `setText`, `setStyle`, `setShown` |
-| `rank` | Badge or rank image, load spinner, team average | `readBadge`, `showRank`, `clearRank`, `showTeamAverage` |
-| `bridge` | One HTML panel's requests and answers | `createBridge(panel, prefix, page, limits, answer)` → `open`, `close`, `busy` |
+| `rank` | Badge or rank image, load spinner, team average | `readBadge`, `showRank`, `showTeamAverage` |
+| `bridge` | One HTML panel's requests and answers | `createBridge(panel, prefix, page, limits, answer)` → `open`, `close`, or `null` without a panel |
 | `ranks` | Rank numbers from the service, for players Deadlock gives no rank | `createRankNumbers(root, answered)` → `ask`, `retry`, `waitsFor`, `forget` |
 | `matching` | Which account is on which card | `matchPlayers(cards, players)` → an account or `""` per card |
 | `match` | Player cards, match summary, ranks of one match | `ShowRankBarebonesCardAdded`; on the window root, `ShowRankBarebonesMatch`: `rankOf`, `seats`, `prove`, `retryRanks`, `changed` |
@@ -101,4 +101,4 @@ A request is `<page>?protocol=1&request=<nonce>&...`. The answer is a title, or 
 
 **Retry rule** for ranks, parties and hover card stats: after an error or a silent page, the next opening of the view asks again, but not within 60 s (`BRIDGE_RETRY_MS`). Nothing retries by itself. The top bar never closes, so opening Escape counts for its ranks; the service pictures stay up while they are asked again. A new match asks at once.
 
-Stock profile numbers are never replaced. They follow the chosen hero, so only the first ones of a visit say whether a player has any. Move hero rows with `style.position` only: Deadlock rewrites them by child position, and a transform or margin breaks clicks.
+Stock profile numbers are never replaced. They follow the chosen hero, so only the first ones of a visit say whether a player has any. Move hero rows with `style.position` only: Deadlock rewrites them by child position, and a transform or margin breaks clicks. Write it on every pass and never through `setStyle`: Deadlock puts the rows back when a profile is opened again, and `setStyle` skips a value it wrote before (in 1.2.1 the heroes fell back to alphabetical order).

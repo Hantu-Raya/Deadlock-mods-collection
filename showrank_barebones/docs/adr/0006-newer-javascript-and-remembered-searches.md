@@ -35,4 +35,5 @@ In a match these parts ran 14 times in 25 seconds, so the match itself gains no 
 
 - The build keeps the name of a game property only where the source writes it with a dot. `const {heroid} = badge` works in the tests and breaks in the pak; write `badge.heroid`.
 - A remembered child is found again when it is deleted, not when it moves to another parent. Do not use `findChild` for a panel that moves.
+- `setStyle` knows only our own last write. For a value Deadlock also writes (the hero rows' `position`) it skips a write that is needed. The comparison above missed this in 1.2.1: the fake panels never moved the rows, so both logs were identical. Identical logs prove only what the fakes do.
 - VS Community and the identity policy, shared with `profile_stats_community/`, followed on the same day: 858 lines became 466, with the same 184,019 actions and the same answer for 400,000 random IDs. A change there needs both mods' tests and builds.
