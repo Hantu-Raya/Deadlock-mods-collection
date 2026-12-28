@@ -18,6 +18,7 @@ function dismissPlayerMenu() {
 const cardAccount = (card) => canonicalAccount(readText(findChild(card, "ShowRankBarebonesAccount")));
 const inPlayerMenu = (card) => closest(card, (panel) => panel.paneltype === "CitadelContextMenuPlayer");
 function installEscape(root) {
+    /** @type {{tried: Record<string, boolean>, probe: {heroId: number, name: string} | null, stopped: boolean, tabbed: boolean} | null} */
     let session = null;
     let subscribed = null;
     const unanswered = {};

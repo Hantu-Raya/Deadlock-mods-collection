@@ -7,6 +7,7 @@ const MISSING_TOAST_EXPIRED = "ShowRankBarebonesToastExpired";
 function installMissing(topbar) {
     let cards = [];
     let listed = [];
+    /** @type {Panel | null} */
     let toast = null;
     let announcement = 0;
     let waitingForEnd = false;

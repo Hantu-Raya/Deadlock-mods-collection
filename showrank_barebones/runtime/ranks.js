@@ -5,6 +5,7 @@ const isRankRow = (row) => Array.isArray(row) && row.length === 3 && row.every((
     row[1] <= 11 && row[2] <= 6;
 // Deadlock gives no ranks in a private lobby; with the service's numbers its own badge can be drawn there too.
 function createRankNumbers(root, answered) {
+    /** @type {ReturnType<typeof createBridge>} */
     let bridge = null;
     let asked = [];
     let settled = [];

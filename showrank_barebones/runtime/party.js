@@ -1,9 +1,11 @@
 const PARTY_TEAM_SIZE = 6;
 const PARTY_COLORS = 6;
+/** @type {ReturnType<typeof createBridge>} */
 let partyBridge = null;
 let partyKey = "";
 let partySides = {};
 let partyGroups = [];
+/** @type {{root: Panel, players: {account: string, side: string}[], key: string} | null} */
 let partyView = null;
 let partyFailed = false;
 

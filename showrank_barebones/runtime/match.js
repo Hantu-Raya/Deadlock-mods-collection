@@ -47,13 +47,16 @@ function installMatch(root) {
     const lane = missing ? missing(root) : null;
     let hideout = inHideout(root);
     let cards = [];
+    /** @type {(() => void) | null} */
     let listener = null;
+    /** @type {Panel | null} */
     let summary = null;
     let players = [];
     let rosters = [];
     let ranks = {};
     let proofs = [];
     let published = "[]";
+    /** @type {number | null} */
     let timer = null;
     let elapsed = 0;
     let backoff = MATCH_RENEW_FIRST;

@@ -79,6 +79,7 @@ function createTotals(root, look) {
     const note = findChild(root, "ShowRankBarebonesTotalsNote");
     let account = "";
     let state = "";
+    /** @type {ReturnType<typeof parseHeroTotals>} */
     let heroes = null;
     let healing = Object.create(null);
     let asking = "";

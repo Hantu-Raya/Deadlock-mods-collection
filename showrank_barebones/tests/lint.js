@@ -12,6 +12,8 @@ const OXLINT = 'oxlint@1.79.0';
 const knownComplexity = {};
 
 const project = path.join(__dirname, '..');
+// A one-line type comment: only tags with their types and names, no prose. It does not count as a comment or as a line.
+const typeComment = /^\s*\/\*\*(?: @(?:type|returns) \{[^@]*\}| @(?:param|typedef) \{[^@]*\} \w+)+ \*\/\s*$/;
 const unused = ['warn', { caughtErrors: 'none' }];
 const config = {
     categories: { correctness: 'off' },
@@ -58,6 +60,7 @@ let lines = 0, comments = 0;
 for (const file of runtime) {
     let run = 0;
     fs.readFileSync(path.join(project, file), 'utf8').split('\n').forEach((line, index) => {
+        if (typeComment.test(line)) return;
         if (line.trim()) lines++;
         run = /^\s*\/\//.test(line) ? run + 1 : 0;
         if (run) comments++;

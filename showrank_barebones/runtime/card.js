@@ -25,6 +25,7 @@ function installCard(root) {
     let visit = 0;
     let rested = false;
     let asked = "";
+    /** @type {ReturnType<typeof createBridge>} */
     let bridge = null;
 
     function rememberStats(payload) {

@@ -35,7 +35,7 @@ Each with its test: `tests/<name>.property.test.js`.
 
 Also: missing-lane code goes in cut regions. Never edit staging or packed output. VS Community's source is `../profile_stats_community/panorama/`, shared with other mods. Bridge deploys reach released versions at once. `-Install` needs the user's go. Only claim a live smoke you ran.
 
-**Comments:** only for behaviour forced by Panorama, Deadlock, Closure or a web page we cannot change, or a bridge protocol fact; one or two lines, where it matters. At most 2.5% of the non-blank `runtime/*.js` lines, comments included; longer reasons go in `docs/`.
+**Comments:** only for behaviour forced by Panorama, Deadlock, Closure or a web page we cannot change, or a bridge protocol fact; one or two lines, where it matters. At most 2.5% of the non-blank `runtime/*.js` lines, comments included; longer reasons go in `docs/`. One-line type comments (`/** @type|@param|@returns|@typedef */`, no prose) are free: `npm run typecheck` reads them.
 
 **Modules:** one job per `runtime/` file, as in the [ARCHITECTURE](docs/ARCHITECTURE.md) table. Split by what a module owns, never by length.
 

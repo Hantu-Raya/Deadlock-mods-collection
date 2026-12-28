@@ -1,18 +1,23 @@
 const SETTLE_DELAY = 0.05;
 
+/** @param {any} panel @returns {panel is Panel} */
 const isValid = (panel) => !!panel?.IsValid?.();
 // FindChildTraverse and FindChildrenWithClassTraverse walk every panel below, so a panel keeps what was found in it.
+/** @param {unknown} panel @param {string} id @returns {Panel | null} */
 function findChild(panel, id) {
     if (!isValid(panel)) return null;
     const found = panel.__showrankIds ??= {};
     return isValid(found[id]) ? found[id] : found[id] = panel.FindChildTraverse(id);
 }
+/** @type {(panel: unknown, className: string) => Panel[]} */
 const findByClass = (panel, className) => isValid(panel) ? panel.FindChildrenWithClassTraverse(className) || [] : [];
+/** @returns {Panel | null | undefined} */
 function firstByClass(panel, className) {
     if (!isValid(panel)) return null;
     const found = panel.__showrankClasses ??= {};
     return hasClass(found[className], className) ? found[className] : found[className] = findByClass(panel, className)[0];
 }
+/** @type {(panel: unknown, className: string) => boolean} */
 const hasClass = (panel, className) => isValid(panel) && panel.BHasClass(className);
 function setClass(panel, className, on) {
     if (isValid(panel) && panel.BHasClass(className) !== !!on) panel.SetHasClass(className, !!on);
@@ -33,6 +38,7 @@ function windowRoot(panel) {
     for (let up = panel; isValid(up); up = up.GetParent()) panel = up;
     return panel;
 }
+/** @param {Panel | null} panel @param {(panel: Panel) => boolean} test @returns {Panel | null} */
 function closest(panel, test) {
     while (isValid(panel) && !test(panel)) panel = panel.GetParent();
     return isValid(panel) ? panel : null;
@@ -46,6 +52,7 @@ function attempt(run) {
         return undefined;
     }
 }
+/** @type {(event: string, ...args: unknown[]) => unknown} */
 const dispatch = (...args) => attempt(() => $.DispatchEvent(...args));
 function openPlayerProfile(account) {
     if (account) dispatch("CitadelShowProfilePageForAccount", Number(account));
