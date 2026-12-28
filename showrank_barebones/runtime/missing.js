@@ -18,7 +18,7 @@ function installMissing(topbar) {
         if (!time) return null;
         return time[1] ? 0 : Number(time[2]) * 60 + Number(time[3]);
     }
-    function wentMissing(entry, hideout, open, expired) {
+    function updateCard(entry, hideout, open, expired) {
         const visible = hasClass(entry.card, "HealthVisible");
         const out = hasClass(entry.card, "Dead") || hasClass(entry.card, "Disconnected");
         setClass(entry.card, MISSING_EXPIRED, expired);
@@ -34,7 +34,11 @@ function installMissing(topbar) {
         const seconds = hideout ? null : matchSeconds();
         const open = seconds !== null && seconds < MISSING_END_SECONDS;
         cards = cards.filter((entry) => isValid(entry.card));
-        list(cards.filter((entry) => wentMissing(entry, hideout, open, seconds !== null && !open)).length > 0);
+        let joined = false;
+        cards.forEach((entry) => {
+            if (updateCard(entry, hideout, open, seconds !== null && !open)) joined = true;
+        });
+        list(joined);
         if (!open || waitingForEnd) return;
         waitingForEnd = true;
         after(MISSING_END_SECONDS - seconds, () => {
