@@ -2,58 +2,58 @@
   "use strict";
   // ESC menu: rows are generated statically; this binds them to the settings, publishes, and keeps fold, search and
   // page state local.
-  var activeRoot = null;
-  var pending = null;
+  /** @type {Panel | null} */ var activeRoot = null;
+  /** @type {number | null} */ var pending = null;
   var generation = 0;
   var retryCount = 0;
-  var config = null;
-  var contractRef = null;
+  /** @type {Loose} */ var config = null;
+  /** @type {Loose} */ var contractRef = null;
   // heroKeys: upper-case hero name or name token -> hero key (matched against the HUD name label); heroByKey: hero key -> contract hero record.
   var heroKeys = Object.create(null), heroByKey = Object.create(null);
   var rowCells = new Map();
-  var effectiveSettings = null, lastPublishedRevision = -1;
+  var /** @type {Loose} */ effectiveSettings = null, lastPublishedRevision = -1;
   var ABILITY_SLOTS = 4, MAX_TIER = 3, SIDES = ["enemy", "ally"], UNDO_LIMIT = 40, THRESHOLD_GAP = 1;
   // A new world bar draws the stock look until its request is answered, so answers wait at most 100 ms.
   var GESTURE_PUBLISH_MS = 50, ANSWER_THROTTLE_MS = 100;
   // One value per ability slot: ABILITY_SLOTS and MAX_TIER must equal codec RECORD slotRange[1] and tierRange[1].
   function slotArray(value) { var slots = []; for (var i = 0; i < ABILITY_SLOTS; i++) slots.push(value); return slots; }
   var tiers = slotArray(-1), requiredSlots = slotArray(false), ruleRows = {};
-  var signature = null, abilityOwner = null, abilityPanels = slotArray(null);
+  var /** @type {Panel | null} */ signature = null, /** @type {Panel | null} */ abilityOwner = null, /** @type {Array<Panel | null>} */ abilityPanels = slotArray(null);
   // HPV3_DEBUG var matchedRules = "";
   var panels = Object.create(null);
   var hueThumbs = Object.create(null);
   var bound = Object.create(null);
   var ready = false;
   // HPV3_DEBUG var lastMissing = "";
-  var handlerId = null;
+  /** @type {Loose} */ var handlerId = null;
   var pageIndex = -1;
   var syncing = false;
-  var storeRoot = null;
+  /** @type {Panel | null} */ var storeRoot = null;
   var codeStatusWrites = 0;
   var codeStatusText = "";
   var saveResetAvailable = false;
-  var searchWords = null;
+  /** @type {Loose} */ var searchWords = null;
   var publisherEpoch = "";
-  var answerJob = null;
-  var publishJob = null;
-  var loadFallback = null;
+  /** @type {number | null} */ var answerJob = null;
+  /** @type {number | null} */ var publishJob = null;
+  /** @type {number | null} */ var loadFallback = null;
   var publicationResolved = false;
   var lastPublishedAt = -Infinity;
   var retired = false;
   var supporterOpenCount = 0;
-  var inherited = null;
+  /** @type {Loose} */ var inherited = null;
   // Strings are immutable snapshots: later edits cannot alias an Undo record.
-  var conditionDraft = null;
+  /** @type {Loose} */ var conditionDraft = null;
   var conditionImages = [];
   var history = [];
-  var gesture = null;
-  var picker = null;
+  /** @type {Loose} */ var gesture = null;
+  /** @type {Loose} */ var picker = null;
   var pickerSeeding = false;
-  var nativeHex = null;
-  var nativeBound = null;
-  var resetPage = null;
+  /** @type {Panel | null} */ var nativeHex = null;
+  /** @type {Panel | null} */ var nativeBound = null;
+  /** @type {string | null} */ var resetPage = null;
   var deletePreset = "";
-  var bundleReplacement = null;
+  /** @type {Loose} */ var bundleReplacement = null;
   // Record limits and the reserved baked id: the codec owns them; read when used.
   function limits() { return $.HPColorsV3Codec.RECORD; }
   // Literal copy of codec RECORD.reservedPresetId: tests boot the menu without the codec.
@@ -66,8 +66,8 @@
   var revealPresetId = "";
   var routedKey = "";
   var routePending = false;
-  var identity = { generation: 0, epoch: 0, job: null, phase: "", hero: "", candidate: "", samples: 0,
-    root: null, hud: null, topBar: null, clock: null, card: null, label: null, discoverAt: 0 };
+  var identity = { generation: 0, epoch: 0, job: /** @type {number | null} */ (null), phase: "", hero: "", candidate: "", samples: 0,
+    root: /** @type {Panel | null} */ (null), hud: /** @type {Panel | null} */ (null), topBar: /** @type {Panel | null} */ (null), clock: /** @type {Panel | null} */ (null), card: /** @type {Panel | null} */ (null), label: /** @type {Panel | null} */ (null), discoverAt: 0 };
   // SHOW BOUNDS: session view state sent beside the settings, never saved, coded or undone; kept on the top panel, so
   // a reloaded menu keeps it until the game restarts.
   var BOUNDS_ATTR = "hpv3_show_bounds";
@@ -117,7 +117,7 @@
     },
   };
 
-  function valid(panel) {
+  /** @type {PanelGuard} */ function valid(panel) {
     try { return !!panel && panel.IsValid(); } catch (error) { return false; }
   }
   function clone(value) {
@@ -369,7 +369,7 @@
     var next = slotArray(-1);
     if (identity.phase === "active" && !identityClasses()("spec_mode")) {
       if (!valid(signature)) {
-        signature = (validOnce(identity.hud) ? identity.hud : identity.root).FindChildTraverse("hud_signature");
+        signature = (validOnce(identity.hud) ? identity.hud : /** @type {Panel} */ (identity.root)).FindChildTraverse("hud_signature");
         abilityOwner = null; abilityPanels = slotArray(null);
       }
       if (!valid(abilityOwner) || !valid(signature) || abilityOwner.GetParent() !== signature) {
@@ -402,7 +402,7 @@
 
   // SHOW BOUNDS: a view toggle, not a setting (no Undo, no store commit); walks at most 32 parents to the top panel.
   function topPanel() {
-    var top = null;
+    /** @type {Panel | null} */ var top = null;
     for (var node = activeRoot, depth = 0; valid(node) && depth < 32; depth++) { top = node; node = node.GetParent(); }
     return top;
   }
@@ -510,7 +510,7 @@
   }
   // Within one identity poll (synchronous) a panel proven valid is not asked again; the memo empties when it ends.
   var inPoll = false, vSeen = [];
-  function validOnce(candidate) {
+  /** @type {PanelGuard} */ function validOnce(candidate) {
     if (!inPoll) return valid(candidate);
     if (!candidate) return false;
     for (var i = 0; i < vSeen.length; i++) if (vSeen[i] === candidate) return true;
@@ -572,7 +572,7 @@
     var text = validOnce(identity.label) ? String(identity.label.text || "").trim().replace(/\s+/g, " ").toUpperCase() : "";
     return heroKeys[text] || "";
   }
-  var shownIdentity = null, shownIdentityPanels = null;
+  var /** @type {string | null} */ shownIdentity = null, /** @type {Object | null} */ shownIdentityPanels = null;
   function renderIdentity() {
     var text = identity.phase === "hideout" ? "IN HIDEOUT" : identity.hero ? identity.hero : identity.candidate ? "DETECTING HERO" : "NO HERO DETECTED";
     if (identity.hero && identity.phase !== "hideout") {
@@ -705,7 +705,7 @@
     return /^#[0-9a-f]{6}$/i.test(text) ? text.toUpperCase() : null;
   }
   // Stock colour-slider ramp with black/white end caps; hex/picker values are never quantized.
-  var HUE_STOPS = [[0, [0, 0, 0]], [0.08, [255, 0, 0]], [0.22, [255, 255, 0]],
+  /** @type {Array<Loose>} */ var HUE_STOPS = [[0, [0, 0, 0]], [0.08, [255, 0, 0]], [0.22, [255, 255, 0]],
     [0.36, [0, 255, 0]], [0.5, [0, 255, 255]], [0.64, [0, 0, 255]],
     [0.78, [255, 0, 255]], [0.92, [255, 0, 0]], [1, [255, 255, 255]]];
   function hueToHex(t) {
@@ -1017,7 +1017,7 @@
   function controlType(row) { return CONTROL_TYPES[row.type]; }
   function sync(row, hueEdit) {
     if (!config) return;
-    var value = valuesFor(config.settings, row)[row.key], target;
+    var value = valuesFor(config.settings, row)[row.key];
     syncing = true;
     try {
       controlType(row).sync(row, value, hueEdit);
@@ -1037,7 +1037,7 @@
   // The rows with a condition and, parallel to them, the ids of the panels each greys.
   var requirementList = [], requirementIds = [];
   // Only the window edition can stand a bar upright; the renderer this menu loads is its own edition's.
-  var WINDOW_ONLY = "Window edition only", uprightDrawn = null;
+  var WINDOW_ONLY = "Window edition only", /** @type {boolean | null} */ uprightDrawn = null;
   function drawsVertical() {
     if (uprightDrawn === null) {
       var renderer = $.HPColorsV3Renderer;
@@ -1070,7 +1070,7 @@
   function missing(row) {
     if (row.key === "hpType" && !drawsVertical()) return [WINDOW_ONLY];
     if (!row.requires || !config) return [];
-    var best = null;
+    /** @type {Loose} */ var best = null;
     (row.side === "shared" ? SIDES : [row.side]).forEach(function (side) {
       var list = [];
       row.requires.forEach(function (condition) {
@@ -1169,7 +1169,7 @@
       bundle.settings = state.settings;
       if (Object.keys(state.rules || {}).length) bundle.rules = state.rules; else delete bundle.rules;
       try { if (!target.replaceBundle(bundle)) return false; }
-      catch (error) { presetStatus(String(error.message || error), true); return false; }
+      catch (/** @type {Loose} */ error) { presetStatus(String(error.message || error), true); return false; }
     }
     return applySettings(state.settings, state.rules || {});
   }
@@ -1286,7 +1286,7 @@
   function finishEdits() { closeFor(["picker", "gesture"]); }
   // The store calls this after it took the preset; `was` is what was applied before.
   function applyPresetSettings(settings, rules, automatic, was) {
-    var before = null, now = applied();
+    var /** @type {string | null} */ before = null, now = applied();
     if (!automatic) before = historySnapshot(was);
     if (JSON.stringify(settings) === JSON.stringify(config.settings) && JSON.stringify(rules || {}) === JSON.stringify(config.rules) &&
         was.id === now.id && was.mapped === now.mapped) return;
@@ -1514,7 +1514,7 @@
 
   // ---- NEW tab: no setting, Undo or code. Dismissed ids live in the bundle's newsDismissed; items also leave after ----
   // NEWS_DAYS. Without a loaded store a dismissal lasts this session.
-  var NEWS_DAYS = 30, NEWS_FLASH_SEC = 1.2, newsSession = Object.create(null), newsFlash = [], newsFlashJob = null, newsNav = 0;
+  var NEWS_DAYS = 30, NEWS_FLASH_SEC = 1.2, newsSession = Object.create(null), newsFlash = [], /** @type {number | null} */ newsFlashJob = null, newsNav = 0;
   // Session-only dismissals (no store, or a refused save) survive script reinclusion.
   if (inherited && Array.isArray(inherited.newsSession)) inherited.newsSession.slice(0, 64).forEach(function (id) { if (typeof id === "string") newsSession[id] = true; });
   // The saved list is read from the bundle refreshPresets already loads (storage refreshes after every write/load).
@@ -1658,9 +1658,9 @@
     var target = panel(entry.panel);
     return !!target && target.BHasClass("Open");
   }
-  function closeDialog(id, escape) {
+  function closeDialog(id, viaEscape) {
     var entry = dialog(id);
-    if (escape && entry.escape) return entry.escape();
+    if (viaEscape && entry.escape) return entry.escape();
     if (entry.close) return entry.close();
     var wasOpen = dialogOpen(entry);
     if (!wasOpen && !entry.isOpen) return;
@@ -1680,7 +1680,7 @@
   // ---- Update notice: advisory. A newer release warns once per game session, after the fade-in and only while no ----
   // dialog, picker or drag is active.
   var UPDATE_DELAY_SEC = 0.5, UPDATE_PENDING_RETRY_SEC = 2, UPDATE_PENDING_RETRIES = 5, UPDATE_IDLE_RETRY_SEC = 1;
-  var updateOpen = 0, updateJob = null, updateUrl = null;
+  var updateOpen = 0, /** @type {number | null} */ updateJob = null, /** @type {string | null} */ updateUrl = null;
   function releaseParts(text) {
     var match = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(String(text));
     return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
@@ -1754,7 +1754,7 @@
   // A focused field holds typing that is not committed yet: a dialog taking focus would blur and commit it.
   function textEntryFocused() {
     return valid(activeRoot) && TEXT_ENTRY_CLASSES.some(function (name) {
-      return activeRoot.FindChildrenWithClassTraverse(name).some(function (entry) {
+      return (/** @type {Panel} */ (activeRoot)).FindChildrenWithClassTraverse(name).some(function (entry) {
         return typeof entry.BHasKeyFocus === "function" && entry.BHasKeyFocus();
       });
     });
@@ -1996,7 +1996,7 @@
       if (withHistory) record(before);
       presetStatus("Preset library updated.", false);
       return true;
-    } catch (error) { presetStatus(String(error.message || error), true); return false; }
+    } catch (/** @type {Loose} */ error) { presetStatus(String(error.message || error), true); return false; }
   }
 
   function renderHeroPicker(searchChanged) {
@@ -2034,7 +2034,7 @@
       // Released heroes can stay development-flagged upstream, so only disabled or testing-flagged heroes are hidden.
       return !hero.disabled && !hero.needsTesting && !hero.limitedTesting;
     }).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
-    [null].concat(heroes).forEach(function (hero, index) {
+    [/** @type {Loose} */ (null)].concat(heroes).forEach(function (hero, index) {
       var prefix = hero ? "HPColorsHeroItem" + (index - 1) : "HPColorsHeroDefault";
       var tile = $.CreatePanel("Button", list, prefix + "Toggle"); tile.AddClass("HPC3HeroTile");
       tile.SetAttributeString("hpv3_hero_key", hero ? hero.key : "");
@@ -2078,7 +2078,7 @@
     try {
       if (target && typeof target.applyPreset === "function") target.applyPreset(preset);
       else editSettings(preset.settings);
-    } catch (error) { presetStatus(String(error.message || error), true); }
+    } catch (/** @type {Loose} */ error) { presetStatus(String(error.message || error), true); }
   }
   function defaultName(bundle) {
     var name = bundle.bakedPresetNameOverrides && bundle.bakedPresetNameOverrides[DEFAULT_PRESET_ID];
@@ -2113,7 +2113,7 @@
       if (copyText(result.code, entry, null)) presetStatus("Preset code copied.", false);
       else if (entry) presetStatus("The preset code is in the Bundle code box; copy it manually.", false);
       else throw new Error("Preset code could not be copied.");
-    } catch (error) { presetStatus(String(error.message || error), true); }
+    } catch (/** @type {Loose} */ error) { presetStatus(String(error.message || error), true); }
   }
   function libraryAction(id, action, value) {
     if (action === "apply" || action === "copy") {
@@ -2166,7 +2166,7 @@
       setLabel("HPColorsBundleReplaceMessage", "Restore this bundle's active settings and metadata? This overwrites ALL " + presetBundle().presets.length + " saved presets, including any that another window added, with this bundle's " + next.presets.length + " presets. This cannot be undone for the library.");
       panel("HPColorsBundleReplaceDialog").AddClass("Open");
       panel("HPColorsBundleReplaceCancelButton").SetFocus();
-    } catch (error) { trigger(entry, "HPC3NegativeShake"); setCodeStatus(String(error.message || error), "error"); }
+    } catch (/** @type {Loose} */ error) { trigger(entry, "HPC3NegativeShake"); setCodeStatus(String(error.message || error), "error"); }
   }
   function confirmBundleReplacement() {
     if (!bundleReplacement) return;
@@ -2190,7 +2190,7 @@
       if (JSON.stringify([previous.settings, previous.rules]) !== JSON.stringify([config.settings, config.rules]))
         record(JSON.stringify({ settings: previous.settings, rules: previous.rules, metadata: null, sourcePresetId: "", sourceWasMapped: false }));
       setCodeStatus("Bundle replaced.", "ok");
-    } catch (error) { setCodeStatus(String(error.message || error), "error"); }
+    } catch (/** @type {Loose} */ error) { setCodeStatus(String(error.message || error), "error"); }
   }
   function selectedPreset(bundle) {
     return selectedPresetId === DEFAULT_PRESET_ID ? { id: DEFAULT_PRESET_ID, name: defaultName(bundle), settings: contractRef.defaults } :
@@ -2452,7 +2452,7 @@
       }
       // Keep a warning the store wrote during import (for example a newer-version code).
       if (codeStatusWrites === writes || !codeStatusText) setCodeStatus(kind === "Bundle" ? "Presets imported." : noun + " imported.", "ok");
-    } catch (error) {
+    } catch (/** @type {Loose} */ error) {
       // HPV3_DEBUG $.Msg("[HPV3] code " + kind + " " + action + " failed: " + error + " stack=" + String(error && error.stack || "").split("\n").slice(0, 4).join(" | "));
       setCodeStatus(error && error.message ? String(error.message) : "That code could not be read.", "error");
       if (action !== "copy") trigger(entry, "HPC3NegativeShake");
@@ -2461,7 +2461,7 @@
 
   // CLOSE button, ESC button and backdrop of an informational dialog all just close it.
   function bindChrome() {
-    activeRoot.FindChildrenWithClassTraverse("HPC3GlyphButton").forEach(function (target) {
+    (/** @type {Panel} */ (activeRoot)).FindChildrenWithClassTraverse("HPC3GlyphButton").forEach(function (target) {
       tooltip(target, function () { return target.GetAttributeString("tooltip", ""); });
     });
     on("HPColorsUndoButton", "onactivate", undo);

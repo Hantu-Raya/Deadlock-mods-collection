@@ -34,14 +34,14 @@
   function create(options) {
     var opts = options || {};
     var panel = opts.panel;
-    var events = null;
+    /** @type {Loose} */ var events = null;
     function schedule(seconds, callback) { return $.Schedule(seconds, callback); }
     function cancelScheduled(handle) {
       try {
         $.CancelScheduled(handle);
       } catch {}
     }
-    function log(message) {
+    function log(message) { // oxlint-disable-line no-unused-vars -- the debug build's log line reads it
       // HPV3_DEBUG $.Msg("[HPV3] store " + message);
     }
     var started = false;
@@ -50,15 +50,15 @@
     var latestSupported = false;
     var unavailable = false;
     var helloId = "";
-    var readyTimer = null;
-    var exchangeTimer = null;
-    var renavigateTimer = null;
+    /** @type {number | null} */ var readyTimer = null;
+    /** @type {number | null} */ var exchangeTimer = null;
+    /** @type {number | null} */ var renavigateTimer = null;
     var urlSeen = false;
     var lateLogged = false;
     var urlEventsLogged = 0;
     var serial = 0;
     var prefix = "v3-" + INSTANCE + "." + String(++bridgeGeneration) + "-";
-    var active = null;
+    /** @type {Loose} */ var active = null;
     var queue = [];
     // Checksum of the current record this bridge validated or wrote; only that one may rotate into the backup.
     var trustedSum = "";
@@ -222,7 +222,7 @@
 
     function downloadLinks(value) {
       if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-      var links = null;
+      /** @type {Loose} */ var links = null;
       ["normal", "qollock", "showrank"].forEach(function (build) {
         var url = Object.prototype.hasOwnProperty.call(value, build) ? value[build] : null;
         if (isDownloadUrl(url)) (links = links || {})[build] = url;
@@ -314,7 +314,7 @@
       var title = arguments.length > 1 ? eventTitle : panelOrTitle;
       if (typeof title !== "string" || !title) return;
       if (title.indexOf(TITLE_PREFIX) !== 0) return;
-      var message = null;
+      /** @type {Loose} */ var message = null;
       if (title.length <= TITLE_MAX_CHARS) {
         try {
           message = JSON.parse(title.slice(TITLE_PREFIX.length));
@@ -510,7 +510,7 @@
     var hydrated = session.hydrated === true;
     // Ability-condition cells edited before the first load (cell -> edit token); a settings import then supplies all.
     var preloadRules = Object.assign({}, session.preloadRules || {}), preloadAllRules = session.preloadAllRules || 0;
-    var timer = null, inFlight = false, serial = session.serial || 0, retries = 0, retryAt = 0;
+    var /** @type {number | null} */ timer = null, inFlight = false, serial = session.serial || 0, retries = 0, retryAt = 0;
     var migrationNotice = session.migrationNotice || "", restoredNotice = "";
     // blocked: the draft could not be merged and is not being saved. replacing: a REPLACE ALL the player confirmed
     // while blocked ({ token, match: checksum of the record it may replace, "" until that record is read }).
@@ -864,7 +864,7 @@
 
   // Menu facade. hp_colors_v3_menu.js's api carries every member called here; menuApi is null before attach and
   // after retire, and the callers that can run then check it.
-  var menuApi = null, menuRoot = null, controller = null, menuBundle = null;
+  var /** @type {Loose} */ menuApi = null, /** @type {Panel | null} */ menuRoot = null, /** @type {Loose} */ controller = null, /** @type {Loose} */ menuBundle = null;
   var importMode = "";
   // A session handed over by a retired store incarnation, kept until a menu attaches.
   var inheritedSession = null, retiredStore = false;
@@ -944,7 +944,7 @@
   }
   // Reinclusion on the same context: the previous incarnation stops writing and answering and hands over everything
   // a reload must not lose.
-  var priorStore = $.HPColorsV3Store, handoff = null;
+  var priorStore = $.HPColorsV3Store, /** @type {Loose} */ handoff = null;
   if (priorStore && isCallable(priorStore.retire)) {
     try { handoff = priorStore.retire(); } catch (error) { handoff = null; }
   }

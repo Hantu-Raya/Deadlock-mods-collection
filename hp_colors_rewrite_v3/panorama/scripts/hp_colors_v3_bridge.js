@@ -15,13 +15,13 @@
     BOUNTY_SNAPSHOT: "HPV3_BOUNTY_SNAPSHOT"
   };
   var context = $.GetContextPanel();
-  var relay = null;
+  /** @type {Panel | null} */ var relay = null;
   var sequence = 0;
   var lastRelayed = "";
   var instance = Date.now() + ":" + Math.random().toString(16).slice(2);
   // Copy-on-write: a subscriber that unsubscribes during emit changes the next emit only.
   var hooks = [];
-  function valid(panel) {
+  /** @type {PanelGuard} */ function valid(panel) {
     try { return !!panel && panel.IsValid(); } catch (error) { return false; }
   }
   // Runs in the relay layout's context. The hidden `seq` makes each message text unique, so the repeated-text check

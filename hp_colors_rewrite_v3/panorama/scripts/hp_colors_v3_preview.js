@@ -83,9 +83,9 @@
   // canvas y HERO_HAT_TOP (menu.css framing) while the layout's head is at 105 + body.ht, so the model moves down to it.
   var PREVIEW_HERO = "hero_inferno", HERO_HAT_TOP = 130.6;
   var UPRIGHT_ICONS = 6, ICON_PITCH = 34.6; // the sample's most status icons; one icon and its gap at 100%
-  var cameraZoom = "", cameraLeft = "", cameraTop = "", heroModel = null, modelZoom = HERO_ZOOM;
+  var cameraZoom = "", cameraLeft = "", cameraTop = "", /** @type {Panel | null} */ heroModel = null, modelZoom = HERO_ZOOM;
 
-  var pane = null, parts = null, ui = null, painter = null, settings = null;
+  var /** @type {Panel | null} */ pane = null, /** @type {Loose} */ parts = null, /** @type {Loose} */ ui = null, /** @type {Loose} */ painter = null, /** @type {Loose} */ settings = null;
   var touch = []; // parts a paint proves valid: { key, label }, built at attach from the renderer's part table
   // SHOW BOUNDS: session view state from the menu, painted by the same plan as world bars.
   var view = { showBounds: false };
@@ -100,11 +100,11 @@
   // mix the old layout with the new class, placing parts a frame padding (800px) off, so paints wait for the settle.
   var reframing = false;
   // Play, layout-settle and edit-shake each own one scheduled job. A slot's generation token makes a stale callback a no-op.
-  function slot() { return { generation: 0, job: null }; }
+  function slot() { return { generation: 0, job: /** @type {number | null} */ (null) }; }
   var playSlot = slot(), settleSlot = slot(), shakeSlot = slot();
-  var last = null, statusText = "", tickMaxHp = 0, tickRoot = null;
+  var /** @type {Loose} */ last = null, statusText = "", tickMaxHp = 0, /** @type {Panel | null} */ tickRoot = null;
   var readoutLayoutKey = "";
-  var sampleLabel = "", sampleFx = "", paintedFx = "";
+  var sampleLabel = "", sampleFx = "", /** @type {string | null} */ paintedFx = "";
 
   // Reinclusion: the previous instance stops scheduling before this one binds the same panels.
   var previous = $.HPColorsV3Preview;
@@ -112,7 +112,7 @@
     try { previous.retire(); } catch (error) { /* Old context already gone. */ }
   }
 
-  function valid(panel) {
+  /** @type {PanelGuard} */ function valid(panel) {
     try { return !!panel && panel.IsValid(); } catch (error) { return false; }
   }
   function setText(panel, text) { if (valid(panel) && panel.text !== text) panel.text = text; }
@@ -211,7 +211,7 @@
   }
   // The type whose settings differ between two settings objects, as [kind, type], or null.
   function editedUnit(before, after) {
-    var types = $.HPColorsV3Renderer.unitTypes, found = null;
+    var types = $.HPColorsV3Renderer.unitTypes, /** @type {Array<Loose> | null} */ found = null;
     Object.keys(types || {}).forEach(function (name) {
       types[name].forEach(function (entry) {
         UNIT_SETTINGS.forEach(function (suffix) {
@@ -286,7 +286,7 @@
   // is the canvas. A framed window-edition canvas is padded, so its margins give the padding back.
   var STILL = { x: 0, y: 0, padX: 0, padY: 0, canvasMoves: false, shown: function (box) { return box; } }; // no renderer yet
   // Where the hero sample can be, from the settings of its side; kept until those change (paints also come from Play).
-  var boxOf = null, boxSide = "", box = null;
+  var /** @type {Loose} */ boxOf = null, boxSide = "", /** @type {Loose} */ box = null;
   function sampleBox(renderer) {
     if (boxOf !== settings || boxSide !== side) { box = renderer.contentBox(settings, side, true); boxOf = settings; boxSide = side; }
     return box;

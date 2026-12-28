@@ -3,7 +3,7 @@
   // The player's own bottom-HUD health bar: its colour, and the old Separate shield bar.
   // Loads before hp_colors_v3_menu.js, which creates one painter per menu instance. env.root() is the menu root (the
   // HUD is found from it); env.hero() is the local hero key, "" while unknown.
-  function valid(panel) {
+  /** @type {PanelGuard} */ function valid(panel) {
     try { return !!panel && panel.IsValid(); } catch (error) { return false; }
   }
   function passive(type, parent, id, className, text) {
@@ -14,11 +14,11 @@
   }
   function create(env) {
     // The shared settings last shown, null while loading or retired.
-    var shared = null, shownKey = "";
+    var /** @type {Loose} */ shared = null, shownKey = "";
     var HUD_TEXTURE = 'url("s2r://panorama/images/hud/healthbar/healthbar_fill_texture_png.vtex")';
     var HUD_WHITE = "#FFFFFF", HUD_TEAM = { team1: "#E7B659", team2: "#5B79E6" };
     var HUD_PROPS = ["backgroundImage", "backgroundColor", "washColor"];
-    var hud = { root: null, chain: null, container: null, owner: null, stale: [], job: null };
+    var hud = { root: /** @type {Panel | null} */ (null), chain: /** @type {Loose} */ (null), container: /** @type {Panel | null} */ (null), owner: /** @type {Loose} */ (null), stale: /** @type {Array<Loose>} */ ([]), job: /** @type {number | null} */ (null) };
     // The settings the HUD work reads (paintHud, legacyWanted); a publish that changes none of them leaves the HUD alone.
     var HUD_KEYS = ["enabled", "hudHealthColorMode", "hudHealthColor", "hudShieldStyle"];
     // ==== HudPainter: own bottom-HUD bar; only this menu writes its wash. A refused release is retried every second. ====
@@ -38,7 +38,7 @@
     }
     function hudRoot() {
       // Not topPanel: that would need an extra valid() call on the result, which the audit counts.
-      var top = null;
+      /** @type {Panel | null} */ var top = null;
       for (var node = env.root(), depth = 0; valid(node) && depth < 32; depth++) {
         if (node.id === "Hud") return node;
         top = node; node = node.GetParent();
@@ -84,7 +84,7 @@
       if (!valid(left) || left.GetParent() !== bar) return false;
       // The parent chain up to the HUD root's link: any replacement, move or detach re-resolves on the next check.
       var links = [];
-      for (var node = left; valid(node) && node !== hud.root && links.length < 32; node = node.GetParent()) links.push({ panel: node, parent: node.GetParent() });
+      for (var /** @type {Panel | null} */ node = left; valid(node) && node !== hud.root && links.length < 32; node = node.GetParent()) links.push({ panel: node, parent: node.GetParent() });
       if (!links.length || links[links.length - 1].parent !== hud.root) return false;
       links.push({ panel: hud.root, parent: hud.root.GetParent() });
       // A bar this menu already owned (moved, or refused a release) keeps its write cache.
@@ -97,12 +97,12 @@
       if (hud.job) { $.CancelScheduled(hud.job); hud.job = null; }
       var live = !!shared && shared.enabled === true;
       retryStale();
-      var found = resolveHud(), color = null;
+      var found = resolveHud(), /** @type {string | null} */ color = null;
       if (found && live) {
         var mode = shared.hudHealthColorMode;
         if (mode === "custom") color = shared.hudHealthColor;
         else if (mode === "team") {
-          var team1 = hud.container.BHasClass("team1"), team2 = hud.container.BHasClass("team2");
+          var team1 = (/** @type {Panel} */ (hud.container)).BHasClass("team1"), team2 = (/** @type {Panel} */ (hud.container)).BHasClass("team2");
           if (team1 !== team2) color = HUD_TEAM[team1 ? "team1" : "team2"];
         } else color = HUD_WHITE;
       }
@@ -136,7 +136,7 @@
     var LEGACY_BARRIER_STYLE = { backgroundColor: "rgba(0, 0, 0, 0.6)", border: "2px solid #10130D", borderRadius: "3px",
       ignoreParentFlow: "true", horizontalAlign: "right", transform: "rotateZ(12deg)", marginTop: "30px" };
     // The recent heal/damage counters sit at 6711+ offsets, past the old 115px box's edge, so they get the 6710 ones.
-    var LEGACY_LAYOUT = [["regen", { width: "115px", horizontalAlign: "right", marginTop: "5px", marginRight: "10px" }],
+    var /** @type {Array<Loose>} */ LEGACY_LAYOUT = [["regen", { width: "115px", horizontalAlign: "right", marginTop: "5px", marginRight: "10px" }],
       ["healCounters", { marginLeft: "35px", marginTop: "30px" }], ["damageCounters", { marginLeft: "35px", marginTop: "160px" }],
       ["box", { marginRight: "10px" }], ["numbers", { marginRight: "23px", visibility: "visible" }],
       ["shieldLeft", { backgroundColor: "#4BDC68" }]];
@@ -155,9 +155,9 @@
     // Full class/text samples: every 50 ms while a shield max, barrier or corrected scale can change unseen, else 100 ms.
     var LEGACY_SAMPLE_FAST_MS = 50, LEGACY_SAMPLE_SLOW_MS = 100, LEGACY_IDLE_S = 0.1;
     var LEGACY_SCALED = ["health", "damage", "heal"]; // bars drawn on the D scale whose max is corrected
-    var legacy = { job: null, container: null, p: null, styles: {}, scale: 1, scaled: {}, read: null, fullAt: NaN, qolFor: null, qol: false, themed: false,
-      label: null, zero: null, lines: null, linesMax: NaN, text: "", colorKey: "", colorTicks: 0,
-      barrierBar: null, barrierParts: false, barrierNumber: null, barrierPeak: 0, barrierFill: NaN, barrierText: "", revalidate: false };
+    var legacy = { job: /** @type {number | null} */ (null), container: /** @type {Panel | null} */ (null), p: /** @type {Loose} */ (null), styles: {}, scale: 1, scaled: {}, read: /** @type {Loose} */ (null), fullAt: NaN, qolFor: /** @type {Panel | null} */ (null), qol: false, themed: false,
+      label: /** @type {Panel | null} */ (null), zero: /** @type {Panel | null} */ (null), lines: /** @type {Panel | null} */ (null), linesMax: NaN, text: "", colorKey: "", colorTicks: 0,
+      barrierBar: /** @type {Panel | null} */ (null), barrierParts: false, barrierNumber: /** @type {Panel | null} */ (null), barrierPeak: 0, barrierFill: NaN, barrierText: "", revalidate: false };
     function legacyWanted() {
       return !!shared && shared.enabled === true && shared.hudShieldStyle === "separate";
     }
@@ -204,7 +204,7 @@
     }
     // The game's #healthLines (own = false) or the owned copy beside it (own = true).
     function legacySibling(lines, own) {
-      var list = valid(lines) && valid(lines.GetParent()) ? lines.GetParent().Children() : [];
+      var list = valid(lines) && valid(lines.GetParent()) ? (/** @type {Panel} */ (lines.GetParent())).Children() : [];
       for (var i = 0; i < list.length; i++) if (list[i].id === "healthLines" && list[i].BHasClass(LEGACY_OWN.lines) === own) return list[i];
       return null;
     }
@@ -230,7 +230,7 @@
     }
     // Hands everything back, an earlier context's too (container mark "1"; "2" under a QOLLOCK theme, never written). A
     // released, unmarked container is cached so the 1 s watch skips it.
-    var legacyIdleFor = null;
+    /** @type {Panel | null} */ var legacyIdleFor = null;
     function releaseLegacy(container) {
       if (legacy.job) { $.CancelScheduled(legacy.job); legacy.job = null; }
       if (container !== null && legacyIdleFor === container && !legacy.p) return;
@@ -439,7 +439,7 @@
       }
       if (shown) {
         var text = String(points);
-        if (legacy.barrierText !== text) { legacy.barrierNumber.text = text; legacy.barrierText = text; }
+        if (legacy.barrierText !== text) { (/** @type {Panel} */ (legacy.barrierNumber)).text = text; legacy.barrierText = text; }
         legacyStyle(legacy.barrierNumber, LEGACY_OWN.barrierNumber + ".color", "color", LEGACY_RAT_KING);
       }
       showLegacy(LEGACY_OWN.barrierNumber, legacy.barrierNumber, shown);
@@ -465,7 +465,7 @@
     function legacyBarrierParts() {
       var parts = { ProgressBarLeft: LEGACY_RAT_KING, ProgressBarMiddle: "rgba(0, 0, 0, 0)", ProgressBarRight: "rgba(0, 0, 0, 0)" }, found = 0;
       for (var name in parts) {
-        var part = legacy.barrierBar.FindChildrenWithClassTraverse(name)[0];
+        var part = (/** @type {Panel} */ (legacy.barrierBar)).FindChildrenWithClassTraverse(name)[0];
         if (valid(part)) { part.style.backgroundColor = parts[name]; found++; }
       }
       legacy.barrierParts = found === 3;
@@ -476,7 +476,7 @@
       var label = legacy.label;
       if (number) {
         var text = String(health), colorId = LEGACY_OWN.label + ".color", colorKey = text + "/" + max;
-        if (legacy.text !== text) { label.text = text; legacy.text = text; }
+        if (legacy.text !== text) { (/** @type {Panel} */ (label)).text = text; legacy.text = text; }
         // The game's mid/low classes follow health / max HP: re-read the colour when either changes or the label reappears,
         // for two ticks (the class can land a frame later).
         if (legacy.colorKey !== colorKey || legacy.styles[LEGACY_OWN.label + ".visibility"] !== "visible") { legacy.colorKey = colorKey; legacy.colorTicks = 2; }

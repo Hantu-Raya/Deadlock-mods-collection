@@ -9,11 +9,11 @@
   // The three topbar snapshots share one cap, above the hud's largest: 12 players whose two names have 256 characters.
   var PICKUP_MAGIC = bridgeMagics.PICKUP_SNAPSHOT, MESSAGE_CAP = 16384;
   // The renderer's view of this bar (name, ultimate-ready icon, pickup icons): read where used, never cached here.
-  var config = null, active = false, present = false, barRead = renderer.barFacts({ parts: null }), stopped = false, offMessage = null, offState = null;
+  var /** @type {Loose} */ config = null, active = false, present = false, barRead = renderer.barFacts({ parts: null }), stopped = false, /** @type {Loose} */ offMessage = null, /** @type {Loose} */ offState = null;
   // Sampler state: the last pickup samples and their pass time (reset together), publisher key, last message.
   // Endpoint state: gate, ult, bounty and their arrival times.
-  var jobs = {}, samples = [], lastAt = -Infinity, source = "", lastSent = null;
-  var gate = { scan: true, localName: "", localHero: "", at: -Infinity, since: 0 }, ult = null, ultimateAt = -Infinity, bounty = null, bountyAt = -Infinity;
+  var jobs = {}, samples = [], lastAt = -Infinity, source = "", /** @type {Loose} */ lastSent = null;
+  var gate = { scan: true, localName: "", localHero: "", at: -Infinity, since: 0 }, /** @type {Loose} */ ult = null, ultimateAt = -Infinity, /** @type {Loose} */ bounty = null, bountyAt = -Infinity;
   // CADENCE: this context's passes and the windows it accepts topbar snapshots for; each window is longer than the
   // hud's producer period (a test pins it).
   var WORLD_PASS_S = 3, ULTIMATE_FACTS_S = 1;
@@ -55,7 +55,7 @@
   }
   function worldFacts(now, player) {
     if (player === undefined && (ult || bounty || fresh(gate.at, GATE_WINDOW_MS, now) && (gate.localName || gate.localHero))) player = barRead.barName;
-    var angle = null, souls = null;
+    var /** @type {number | null} */ angle = null, /** @type {number | null} */ souls = null;
     if (ult && active && enabled("ultimateTimerEnabled") && fresh(ultimateAt, ULTIMATE_WINDOW_MS, now) &&
         player === ult.name && !local(ult.name) && barRead.ultReadyVisible === false)
       angle = Math.min(ULT_CEILING_DEG, ult.angle + ult.rate * (now - ultimateAt) / 1000);
@@ -64,7 +64,7 @@
     if (bounty && active && enabled("killBountyEnabled") && fresh(bountyAt, BOUNTY_WINDOW_MS, now) && player === bounty.name && !local(bounty.name)) souls = bounty.value;
     else bounty = null;
     renderer.setTimerFacts({ pickupAllowed: worldAllowed(now, player), ultimateAngle: angle, bounty: souls });
-    if (ult && ult.rate > 0 && angle < ULT_CEILING_DEG) schedule("ultimate", ULTIMATE_FACTS_S, function () {
+    if (ult && ult.rate > 0 && (/** @type {number} */ (angle)) < ULT_CEILING_DEG) schedule("ultimate", ULTIMATE_FACTS_S, function () {
       try { worldFacts(Date.now()); } catch (error) { worldRace(); }
     });
     else cancel("ultimate");
@@ -89,12 +89,12 @@
     if (!active || !present || !enabled("pickupTimersEnabled")) { resetSamples(); publish(null); return; }
     if (player === undefined) player = barRead.barName;
     if (!worldAllowed(now, player)) { resetSamples(); publish(null); return; }
-    var mask = 0, progress = [null, null, null, null], next = [];
+    var mask = 0, progress = /** @type {Array<Loose>} */ ([null, null, null, null]), next = [];
     if (lastAt === now) return;
     if (!player || player.length > 256) { resetSamples(); publish(null); return; }
     renderer.refreshPickups();
     var pickups = barRead.pickups;
-    pickups.icons.forEach(function (panel, i) {
+    pickups.icons.forEach(function samplePickupIcon(panel, i) {
       var bit = pickups.kinds[i];
       if (mask & (1 << bit) || !valid(panel) || panel.visible === false) return;
       mask |= 1 << bit;
@@ -168,7 +168,7 @@
       } else if (m.magic === ULTIMATE_MAGIC && active && Number.isFinite(gate.at) && enabled("ultimateTimerEnabled") && m.since === gate.since && fresh(m.at, ULTIMATE_WINDOW_MS, now) && follows(m.at, ultimateAt, now) && m.at >= m.since && Array.isArray(m.players) && m.players.length <= 12) {
         var seen = Object.create(null);
         // [player, angle, rate, hero?]: either name may be "" (not unique on the topbar), never both; no name twice.
-        if (!m.players.every(function (p) {
+        if (!m.players.every(function validUltimateEntry(p) {
           if (!Array.isArray(p) || p.length !== ULT_RATE + 1 && p.length !== ULT_HERO + 1 || !key(p[ULT_PLAYER]) || p.length === ULT_HERO + 1 && !key(p[ULT_HERO])) return false;
           var hero = p.length === ULT_HERO + 1 ? p[ULT_HERO] : "";
           if (!p[0] && !hero || p[0] && seen[p[0]] || hero && seen[hero] || typeof p[ULT_ANGLE] !== "number" || !Number.isFinite(p[ULT_ANGLE]) || p[ULT_ANGLE] < 0 || p[ULT_ANGLE] > 360 || typeof p[ULT_RATE] !== "number" || !Number.isFinite(p[ULT_RATE]) || p[ULT_RATE] < 0 || p[ULT_RATE] > 360 || p[ULT_ANGLE] === 360 && p[ULT_RATE] !== 0) return false;
@@ -179,7 +179,7 @@
       } else if (m.magic === BOUNTY_MAGIC && active && Number.isFinite(gate.at) && enabled("killBountyEnabled") && m.since === gate.since && fresh(m.at, BOUNTY_WINDOW_MS, now) && follows(m.at, bountyAt, now) && m.at >= m.since && Array.isArray(m.players) && m.players.length <= 12) {
         // [player, souls, hero?] under the same name rules as the ultimate snapshot.
         var named = Object.create(null);
-        if (!m.players.every(function (p) {
+        if (!m.players.every(function validBountyEntry(p) {
           if (!Array.isArray(p) || p.length !== BOUNTY_SOULS + 1 && p.length !== BOUNTY_HERO + 1 || !key(p[BOUNTY_PLAYER]) || p.length === BOUNTY_HERO + 1 && !key(p[BOUNTY_HERO])) return false;
           var hero = p.length === BOUNTY_HERO + 1 ? p[BOUNTY_HERO] : "";
           if (!p[0] && !hero || p[0] && named[p[0]] || hero && named[hero] || !Number.isSafeInteger(p[BOUNTY_SOULS]) || p[BOUNTY_SOULS] < 0 || p[BOUNTY_SOULS] > 100000) return false;

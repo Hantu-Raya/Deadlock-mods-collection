@@ -36,6 +36,7 @@ interface PanoramaRoot {
   CancelScheduled(handle: number): void; // unverified
   RegisterEventHandler(event: string, panel: Panel | null, handler: (...args: any[]) => unknown): unknown; // unverified
   RegisterForUnhandledEvent(event: string, handler: (...args: any[]) => unknown): unknown; // unverified: the return value
+  UnregisterForUnhandledEvent(event: string, handle: unknown): void; // unverified
   DispatchEvent(event: string, ...args: unknown[]): unknown; // unverified
   Localize(token: string, parent?: Panel): string; // unverified
   Msg(...args: unknown[]): void; // unverified

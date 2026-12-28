@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   // key, side, type, low, high, step, options, default; stride 8 (see tools/lib/settings-scripts.js).
-  var rows = [
+  /** @type {Array<Loose>} */ var rows = [
     "hpType",1,2,0,0,0,"horizontal|vertical","horizontal",
     "hpType",2,2,0,0,0,"horizontal|vertical","horizontal",
     "enabled",0,0,0,0,0,"",true,
@@ -318,7 +318,7 @@
     "shrineLineOpacity",2,3,0,100,1,"",100,
   ];
   var LAYOUT = "5965d83a";
-  var defaults = null, held = [];
+  /** @type {Loose} */ var defaults = null, held = [];
   function check(row, value) {
     var type = rows[row + 2];
     if (type === 0) return typeof value === "boolean";
@@ -337,7 +337,7 @@
     return { sent: sent, values: values };
   }
   function accept(message) {
-    var changed = message.changed, sent = [[], [], []], row, i;
+    var changed = message.changed, /** @type {Array<Array<Loose>>} */ sent = [[], [], []], row, i;
     if (message.layout !== LAYOUT || !Array.isArray(changed) || changed.length % 2) return null;
     if (!defaults) {
       defaults = [{}, {}, {}];

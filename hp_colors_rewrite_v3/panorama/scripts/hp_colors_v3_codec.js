@@ -51,7 +51,7 @@
   }
   function contract() { return $.HPColorsV3Settings; }
   // Slot and control lookups, built once per contract table; first match wins.
-  var lookups = null;
+  /** @type {Loose} */ var lookups = null;
   function tables() {
     var c = contract();
     if (lookups && lookups.slotList === c.slots && lookups.controlList === c.controls) return lookups;
@@ -303,7 +303,7 @@
     if (!bundle || !Array.isArray(bundle.presets)) throw new Error("Invalid preset bundle");
     if (bundle.presets.length > RECORD.maxPresets) throw new Error("A bundle can contain at most " + RECORD.maxPresets + " presets");
     validateHeroRoutes(bundle);
-    var record = { v: version(), k: "bundle", d: sparse(bundle.settings), p: [] };
+    var record = { v: version(), k: "bundle", d: sparse(bundle.settings), p: /** @type {Array<Loose>} */ ([]) };
     writeRules(record, bundle.rules);
     var ids = Object.create(null);
     bundle.presets.forEach(function (preset) {

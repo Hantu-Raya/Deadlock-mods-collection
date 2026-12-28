@@ -3,10 +3,10 @@
   // Reinclusion step 1: stop the previous instance (its teardown() runs before anything below is evaluated).
   if ($.HPColorsV3Renderer) $.HPColorsV3Renderer.stop();
   var MAGIC = "HP_COLORS_V3_CONFIG";
-  var headerRe = null; // built on the first message: world bars that never receive one never compile it
+  var /** @type {RegExp | null} */ headerRe = null; // built on the first message: world bars that never receive one never compile it
   // One shared empty plan; callers only read it.
   var EMPTY_PLAN = Object.freeze({ styles: Object.freeze({}), classes: Object.freeze({}), parents: Object.freeze({}) });
-  function emptyPickups() { return { pickupIcons: [], pickupInners: [], pickupBorders: [], pickupTracks: [], pickupGlyphs: [], pickupKinds: [] }; }
+  function emptyPickups() { return { pickupIcons: /** @type {Array<Loose>} */ ([]), pickupInners: /** @type {Array<Loose>} */ ([]), pickupBorders: /** @type {Array<Loose>} */ ([]), pickupTracks: /** @type {Array<Loose>} */ ([]), pickupGlyphs: /** @type {Array<Loose>} */ ([]), pickupKinds: /** @type {Array<Loose>} */ ([]) }; }
   // A neutral camp uses the enemy side's config.
   function sideConfig(config, carrier) { return config.side[carrier.side === "neutral" ? "enemy" : carrier.side]; }
   // TUNING: plain locals (this file is evaluated once per health bar). The game has no change event for panel classes
@@ -252,7 +252,7 @@
   // measured width, a live class or a live count, so the window only changes when the settings or the side do.
   // `sample`: the menu preview's name and HP are short.
   function partBoxes(config, sideName, sample) {
-    var shared = config.shared, side = heldBar(REACH, config.side[sideName], shared), boxes = [], box = null;
+    var shared = config.shared, side = heldBar(REACH, config.side[sideName], shared), boxes = [], /** @type {Loose} */ box = null;
     function begin(part) { boxes.push(box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, parts: [part] }); }
     function add(x0, y0, x1, y1, tilt) { include(REACH, box, x0, y0, x1, y1, tilt); }
     function addText(text, width, height, turns) {
@@ -354,7 +354,7 @@
     "magician:26:90 vampirebat:16:84 drifter:29:96 priest:22:92 frank:30:102 bookworm:17:74 doorman:20:96 " +
     "punkgoat:21:96 necro:22:82 fencer:18:92 deadpack:25:104 familiar:19:64 werewolf:17:86 unicorn:24:80 " +
     "ratking:47:116 chessmaster:24:88 artist:18:86 nurse:15:96 baba:30:94";
-  var heroTable = null; // parsed on first use: this file runs once per health bar
+  var /** @type {Loose} */ heroTable = null; // parsed on first use: this file runs once per health bar
   function heroes() {
     if (heroTable) return heroTable;
     heroTable = {};
@@ -492,7 +492,7 @@
   }
   // The window's boxes: the widest each part can be, a box a part, each with its region mode.
   function verticalBoxes(config, sideName, hero, sample) {
-    var shared = config.shared, side = config.side[sideName], boxes = [], box = null;
+    var shared = config.shared, side = config.side[sideName], boxes = [], /** @type {Loose} */ box = null;
     var column = side.barSide === "right" ? MODE_RIGHT : MODE_LEFT, old = shared.barStyle === "old";
     function begin(part, mode) { boxes.push(box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, parts: [part], mode: mode }); }
     function add(x0, y0, x1, y1, tilt) { include(REACH, box, x0, y0, x1, y1, tilt); }
@@ -604,7 +604,7 @@
       var order = sizes.map(function (_, index) { return index; }), key = keys[k], placed = [], at = [];
       order.sort(function (a, b) { return key(sizes[b]) - key(sizes[a]) || a - b; });
       for (var o = 0; o < order.length; o++) {
-        var w = sizes[order[o]][0], h = sizes[order[o]][1], xs = [0], ys = [0], found = null;
+        var w = sizes[order[o]][0], h = sizes[order[o]][1], xs = [0], ys = [0], /** @type {Loose} */ found = null;
         placed.forEach(function (r) { xs.push(r[2]); ys.push(r[3]); });
         for (var a = 0; a < xs.length; a++) for (var b = 0; b < ys.length; b++) {
           var x = xs[a], y = ys[b];
@@ -648,7 +648,7 @@
         total += region.w > across || region.h > down || stretch >= STRETCH_STEPS ? Infinity : region.w * region.h;
         return region;
       });
-      var at = total <= across * down ? packed(regions.map(function (region) { return [region.w, region.h]; }), across, down) : null;
+      /** @type {Loose} */ var at = total <= across * down ? packed(regions.map(function (region) { return [region.w, region.h]; }), across, down) : null;
       if (!at) return null;
       var still = true;
       regions.forEach(function (region, i) {
@@ -742,7 +742,7 @@
       var upright = verticalWindow(config, name, hero, move);
       if (upright) return upright;
     }
-    var boxes = side ? partBoxes(config, name) : null, box, turn = 0, reach = side ? REACH : UNIT_REACH;
+    /** @type {Loose} */ var boxes = side ? partBoxes(config, name) : null, box, turn = 0, reach = side ? REACH : UNIT_REACH;
     if (side) {
       box = boxes.reduce(joined);
       turn = shakeTurn(config.shared);
@@ -891,19 +891,19 @@
   var LEASE_PARENT = "@parent", LEASE_CLASS = "@class:", LEASE_CORE_CLASS = LEASE_CLASS + "HPColorsV3Core";
   // PAINTER-VISIBLE STATE is shared with the menu preview: keyed by panel (WeakMap) or reset per painter, never by
   // the world carrier. classReads resets only in checkCarriers.
-  var root = null, stage = null, carriers = [], ancestry = [], cache = null, cachedFacts = null, memo = null;
+  var /** @type {Panel | null} */ root = null, /** @type {Panel | null} */ stage = null, carriers = [], ancestry = [], /** @type {Loose} */ cache = null, /** @type {Loose} */ cachedFacts = null, /** @type {Loose} */ memo = null;
   var stateVersion = 0, appliedPlan = null, appliedVersion = -1;   // apply() skip key (see apply)
-  var settings = null, revision = -1, epoch = "", lastRaw = "", ledger = [], carrierSignature = "", kind = null;
+  var /** @type {Loose} */ settings = null, revision = -1, epoch = "", lastRaw = "", ledger = [], carrierSignature = "", /** @type {Loose} */ kind = null;
   // SHOW BOUNDS: session-only view state that travels beside the settings, never inside them.
   var showBounds = false;
-  var job = null, jobTicket = 0, requestJob = null, handlerId = null, generation = 0, running = false;
+  var /** @type {number | null} */ job = null, jobTicket = 0, /** @type {number | null} */ requestJob = null, /** @type {Loose} */ handlerId = null, generation = 0, running = false;
   // Outlives this IIFE: $.HPColorsV3RendererAuthority (epoch floor, retired epochs), root.HPColorsV3StockLedger,
   // grid.HPColorsV3PipState and the previous instance. Never evict retired epochs: that reopens replay.
   var authority = $.HPColorsV3RendererAuthority || { epoch: "", revision: -1, retired: [] };
   $.HPColorsV3RendererAuthority = authority;
   var retiredEpochs = authority.retired;
   var requestAttempt = 0, requestFailures = 0, lastProbe = "", lastFull = -Infinity, lastCarrierCheck = -Infinity;
-  var geometry = null, lastGeometry = -Infinity, settleGeometry = false, dormantChecks = 0, rediscover = false, effectIdleTicks = 0;
+  var /** @type {Loose} */ geometry = null, lastGeometry = -Infinity, settleGeometry = false, dormantChecks = 0, rediscover = false, effectIdleTicks = 0;
   var classReads = new WeakMap(), classSources = {}, staminaIdleTicks = 0;
   // HPV3_DEBUG var loggedCarrierDepth = new WeakMap();
   var lastConfigKey = "";
@@ -940,7 +940,7 @@
   var pickupEntries = new WeakMap(), lastPickups = -Infinity, textWrites = new WeakMap();
   var stateHooks = [], timerFacts = { pickupAllowed: true, ultimateAngle: null, bounty: null };
   // Compared field by field on every tick; no key string is built.
-  var notified = { active: null, source: null, epoch: null, revision: null, signature: null, parts: null };
+  var notified = { active: /** @type {Loose} */ (null), source: /** @type {Loose} */ (null), epoch: /** @type {Loose} */ (null), revision: /** @type {Loose} */ (null), signature: /** @type {Loose} */ (null), parts: /** @type {Loose} */ (null) };
   // ====== DRIVER STATE: timer hooks, tick scheduling, config authority ======
   function timerSource() {
     for (var i = 0; i < carriers.length; i++) {
@@ -964,7 +964,7 @@
     stateHooks.slice().forEach(function (fn) { fn(state); });
   }
   // The world timers' view of one bar: getters read only what the sampler asks for; one shared object.
-  var barParts = null, barPickups = { icons: null, kinds: null, borders: null };
+  var /** @type {Loose} */ barParts = null, barPickups = { icons: null, kinds: null, borders: null };
   var barView = {
     // The bar title (the player or hero name), upper-cased; "" while unreadable or still a {localization} token.
     get barName() {
@@ -1039,7 +1039,7 @@
   }
   // The one place a config envelope is accepted (shape, epoch/revision, settings). Returns the shared `accepted`
   // record or null; consume it at once.
-  var accepted = { settings: null, epoch: "", revision: -1, showBounds: false };
+  var accepted = { settings: /** @type {Loose} */ (null), epoch: "", revision: -1, showBounds: false };
   function acceptConfig(raw) {
     var data = JSON.parse(raw);
     if (!data || data.magic !== MAGIC || typeof data.epoch !== "string" || !data.epoch || data.epoch.length > MAX_EPOCH ||
@@ -1084,7 +1084,7 @@
     return parts;
   }
 
-  function valid(panel) {
+  /** @type {PanelGuard} */ function valid(panel) {
     try { return !!panel && panel.IsValid(); } catch (error) { return false; }
   }
   function has(panel, name) {
@@ -1122,7 +1122,7 @@
   // PART_DATA: ROW_COLUMNS values per row, grouped by discovery step; row number = position. Columns: key, id, parents x2,
   // find (FIND_NAMES), flags (1 guarded, 2 owned, 4 no preview, 8 held, 16 orNull, 32 local), parentClass, cls, reparent.
   var ROW_COLUMNS = 9, CHAIN_END = 10, STOCK_END = 27, GRID_END = 36, ULT_END = 38;
-  var PART_DATA = [
+  /** @type {Array<Loose>} */ var PART_DATA = [
     "motion", "HPColorsV3MotionFrame", "root", "", 0, 3, "", "", "",
     "readout", "HPColorsV3Readout", "motion", "", 0, 39, "", "", "",
     "anchor", "HPColorsV3ReadoutAnchor", "readout", "", 0, 3, "", "", "",
@@ -1176,7 +1176,7 @@
   var pickupClasses = ["gunpower_pickup", "movement_pickup", "casting_pickup", "survival_pickup"];
   var pickupColors = ["pickupGunColor", "pickupMovementColor", "pickupSpiritColor", "pickupSurvivalColor"];
   // ---- Menu-preview vocabulary, published on $.HPColorsV3Renderer behind getters: built on first read, so world bars never build it. ----
-  var publishedParts = null, publishedScales = null, publishedPickups = null;
+  var /** @type {Loose} */ publishedParts = null, /** @type {Loose} */ publishedScales = null, /** @type {Loose} */ publishedPickups = null;
   function publishedPartTable() {
     if (publishedParts) return publishedParts;
     var rows = [], i, o, k, FIND_NAMES = ["child", "traverse", "class", "runtime", "native", "derived"];
@@ -1362,9 +1362,9 @@
     return true;
   }
   // The direct children of the stock root live in the owned stage, which the window and the whole-HP position move.
-  function stageOf() { return stage || root; }
+  function stageOf() { return /** @type {Panel} */ (stage || root); }
   function discover() {
-    stage = root.FindChild(ID_STAGE) || root;
+    stage = (/** @type {Panel} */ (root)).FindChild(ID_STAGE) || root;
     var found = { motion: null, readout: null, anchor: null, row: null, status: null, info: null, stack: null, primary: null, inner: null, fill: null }, i;
     for (i = 0; i < CHAIN_END; i++) found[PART_DATA[i * ROW_COLUMNS]] = findPart(i, found);
     for (i = 0; i < DISCOVER_READY.length; i++) if (!valid(found[PART_DATA[DISCOVER_READY[i] * ROW_COLUMNS]])) return false;
@@ -1479,7 +1479,7 @@
     if (!cache || !settings || !settings.shared.enabled || !kind || !kind.eligible || kind.kind !== "player") return;
     var entries = [["killStreak", ID_KILLSTREAK, cache.ult], ["rejuv", ID_REJUV, cache.rejuvAnchor]];
     // A label at its stock place is left alone, unless it is drawn from a region.
-    var labelChildren = null, moving = !!(EDITION.framing && settings.side[kind.side] && drawnFor(settings, kind.side).to);
+    var /** @type {Array<Panel> | null} */ labelChildren = null, moving = !!(EDITION.framing && settings.side[kind.side] && drawnFor(settings, kind.side).to);
     for (var labelIndex = 0; labelIndex < 3; labelIndex++) {
       var key = STATUS_LABELS[labelIndex];
       if (!cache[key] && !moving && labelAtDefault(settings.shared, key)) continue;
@@ -1595,7 +1595,7 @@
   // container, then the window root; once one shows it, only that one.
   function staminaShowing(container) {
     if (cache && cache.staminaGate) return (cache.staminaGate === "root" ? root : container).BHasClass("StaminaRecentlyUsed");
-    var found = container.BHasClass("StaminaRecentlyUsed") ? "container" : root.BHasClass("StaminaRecentlyUsed") ? "root" : "";
+    var found = container.BHasClass("StaminaRecentlyUsed") ? "container" : (/** @type {Panel} */ (root)).BHasClass("StaminaRecentlyUsed") ? "root" : "";
     if (found && cache) cache.staminaGate = found;
     return !!found;
   }
@@ -1773,7 +1773,7 @@
   }
   // A world bar's probe re-reads the HP row's height and the bar's inner width only when something observable changed:
   // the row's or fill's width, the panel, the settings, or a new geometry sample (at most 1.5 s apart).
-  var rowHeld = null, innerHeld = null;
+  var /** @type {Loose} */ rowHeld = null, /** @type {Loose} */ innerHeld = null;
   function probeStamp() { return epoch + "|" + revision + "|" + lastGeometry; }
   function rowSize(panel) {
     var sample = measurement(panel), width = css(panel, "actuallayoutwidth", "x", sample), stamp = probeStamp();
@@ -1968,7 +1968,7 @@
     var pipCount = total > 0 ? Math.max(0, Math.ceil(total / PIP_HP - 0.05)) : 0;
     if (pipCount > MAX_PIPS || !(g.primary.width > 0)) pipCount = 0;
     var pipRows = pipCount ? Math.min(Math.ceil(pipCount / PIPS_PER_ROW), PIP_TALL_ROWS) : 0;
-    var V = null; // the vertical layout; the places below come from it instead of the horizontal settings
+    var /** @type {Loose} */ V = null; // the vertical layout; the places below come from it instead of the horizontal settings
     // An unlaid inner under OLD boxes (opacity 0) still has the fill's percent clip.
     var healthKnown = input.laid || !!(pipCount && input.old.clipped);
     // Unit bars pulse only the bar; player surfaces also pulse and resize HP text.
@@ -2078,7 +2078,7 @@
         g.inner.x, g.inner.x + g.inner.width - markerWidth);
       styles.killMarker = { width: pixels(markerWidth), marginLeft: pixels(markerX), backgroundColor: side.killMarkerColor };
     }
-    var oldPlan = null;
+    var /** @type {Loose} */ oldPlan = null;
     if (pipCount) {
       // Raw engine fractions times the line total, never the shield-corrected health; HP snaps to 0.1 so clip float dust
       // cannot light a box.
@@ -2099,7 +2099,7 @@
       // Move an owned full-canvas anchor, not the native animated tag; zero offsets leave the native panel untouched.
       STATUS_LABELS.forEach(function (key, index) {
         if (!config.shared[key + "IndicatorVisible"]) styles[key] = { visibility: "collapse" };
-        var move = labelMove(side, config.shared, key);
+        /** @type {Loose} */ var move = labelMove(side, config.shared, key);
         if (move || places) {
           parents[key] = key + "Anchor";
           move = upright ? V.labels[index] : move ? surface.label(reach, index, move[0], move[1]) : STILL;
@@ -2115,7 +2115,7 @@
         if (upright) parents.level = { parent: "row", before: side.hpTextVisible ? "value" : "hpPercent" };
         else if (g.level) Object.assign(styles.level, badgeAt("level", g.level));
       }
-      var ultPlaced = upright || !!places || ultMoved(side, config.shared, gridLift);
+      /** @type {boolean | undefined} */ var ultPlaced = upright || !!places || ultMoved(side, config.shared, gridLift);
       classes.root.HPColorsV3UltPlaced = ultPlaced;
       if (upright) styles.ult = { marginLeft: pixels(V.ult.x + to("ult")[0] - V.ult.size / 2), marginTop: pixels(V.ult.y + to("ult")[1] - V.ult.size / 2) };
       else if (ultPlaced && g.ult) styles.ult = badgeAt("ult", g.ult);
@@ -2228,7 +2228,7 @@
       }
     }
     if (player && side.barOutlineEnabled && !old) {
-      var thickness = side.barOutlineThickness;
+      /** @type {number} */ var thickness = side.barOutlineThickness;
       styles.outline.backgroundColor = side.barOutlineCustomColor ? side.barOutlineColor : outlineColor(input);
       styles.outline.opacity = String(side.barOutlineOpacity / 100);
       styles.outline.width = pixels(g.inner.width + 2 * thickness);
@@ -2410,7 +2410,7 @@
         panel.style[base] = null;
         STYLE_ALIASES[base].forEach(function (sibling, i) { if (keep[i] !== "") panel.style[sibling] = keep[i]; });
       } else panel.style[key] = value === "" ? null : value;
-    } catch (error) {
+    } catch (/** @type {Loose} */ error) {
       throw new Error(String(error && error.message || error) + " (" + key + "=" + JSON.stringify(value) + ")");
     }
   }
@@ -2463,7 +2463,7 @@
       var entry = state.layers[name];
       if (!entry) { if (!wanted) return null; entry = state.layers[name] = { rows: [], shown: -1 }; }
       while (entry.rows.length < rows) {
-        var row = { panel: create(parts["pip" + name], "HPColorsV3PipRow"), applied: {}, boxes: [] };
+        var row = { panel: create(parts["pip" + name], "HPColorsV3PipRow"), applied: {}, boxes: /** @type {Array<Loose>} */ ([]) };
         for (var c = 0; c < PIPS_PER_ROW; c++) {
           var item = { panel: create(row.panel, rim ? "HPColorsV3PipOutlineBox" : "HPColorsV3Pip"), applied: {} };
           if (!rim) put(item.panel, item.applied, "position", (c * 100 / PIPS_PER_ROW).toFixed(3) + "% 0px 0px");
@@ -2583,8 +2583,8 @@
   }
   // applyTo keeps scratch state at module level (no per-paint allocation; it never re-enters). The ledger index lasts
   // until the ledger changes; owners are stamped per call from a random base so an older script's never match.
-  var applyStamp = 0, applyIndexes = null, applyClean = true, wantCount = 0, wantPanel = null, wantKey = null, wantPart = null, wantValue = null, wantBefore = null;
-  var applyWatch = [], appliedWatch = null, applyIndex = null, applyDead = null, classKeys = null, NONE = [];
+  var applyStamp = 0, /** @type {Loose} */ applyIndexes = null, applyClean = true, wantCount = 0, /** @type {Loose} */ wantPanel = null, /** @type {Loose} */ wantKey = null, /** @type {Loose} */ wantPart = null, /** @type {Loose} */ wantValue = null, /** @type {Loose} */ wantBefore = null;
+  var applyWatch = [], /** @type {Loose} */ appliedWatch = null, /** @type {Loose} */ applyIndex = null, /** @type {Loose} */ applyDead = null, /** @type {Loose} */ classKeys = null, NONE = [];
   function ledgerIndex(list) {
     if (!applyIndexes) {
       applyIndexes = new WeakMap(); classKeys = Object.create(null); applyStamp = Math.floor(Math.random() * 1e9) * 1e3;
@@ -2628,7 +2628,7 @@
   function panelName(panel) {
     try { return panel.id || "(anonymous)"; } catch (error) { return "(unreadable)"; }
   }
-  function deleted(target, panel, part, key, error) {
+  function deleted(target, panel, part, key, error) { // oxlint-disable-line no-unused-vars -- the debug build's log line reads all of them
     if (valid(panel)) return false;
     if (!applyDead) applyDead = new Set();
     if (!applyDead.has(panel)) {
@@ -2692,7 +2692,7 @@
     return written;
   }
   function applyTo(target, next) {
-    var writes = 0, releaseError = null, parts = target.parts, ledger = target.ledger, part, name, list, i;
+    var writes = 0, /** @type {Loose} */ releaseError = null, parts = target.parts, ledger = target.ledger, part, name, list, i;
     if (next.settle) target.settle = true;
     var entry = ledgerIndex(ledger), stamp = ++applyStamp;
     applyIndex = entry.map; applyDead = null; applyClean = true; wantCount = 0; applyWatch.length = 0;
@@ -2762,7 +2762,7 @@
   // Not leased: every value written is explicit, so a released or recycled bar gets stock ones back. What is on the
   // panels is kept on the root (it outlives a script reinclusion); only a change writes.
   // `windowHeld` is what is on the panels; a copy on the root outlives a script reinclusion (start reads it back).
-  var windowWanted = null, hiding = false, holdGeometry = 0, windowHeld = null;
+  var windowWanted = null, hiding = false, holdGeometry = 0, /** @type {Loose} */ windowHeld = null;
   // The layout has one region's blocks; the rest are made when a window first needs them.
   function makeBlocks(block, marker) {
     var made = 0, count = MARKER_HEAD + MARKER_REGION * marker.regions.length;
@@ -2774,7 +2774,7 @@
   }
   function writeWindow() {
     if (!valid(root)) return 0;
-    var next = hiding ? HIDDEN_WINDOW : windowWanted || IDENTITY_WINDOW, marker = next.marker;
+    var next = hiding ? HIDDEN_WINDOW : windowWanted || IDENTITY_WINDOW, /** @type {Loose} */ marker = next.marker;
     var key = !marker && !next.left && !next.top && next.s === 1 ? ""
       : [next.s, next.left, next.top, marker ? marker.code + "," + marker.regions.join(";") + "," + marker.ht + "," + marker.w + "," + marker.d + "," + marker.h + "," + marker.rise : ""].join("|");
     var held = windowHeld || { key: "", s: 1, framed: false, marked: false, shifted: false }, shifted = !!(next.left || next.top);
@@ -2818,7 +2818,7 @@
   // ====== ARRIVAL: an overlay whose classes are not there yet (fresh, or recycled between units) ======
   // `gaveUp`: the grace passed without the classes (a dummy, a pickup, a spectated bar); it is not granted again until
   // the overlay has been classified.
-  var arrivalUntil = 0, gaveUp = false, unitTags = null, moves = null;
+  var arrivalUntil = 0, gaveUp = false, /** @type {Array<string> | null} */ unitTags = null, /** @type {Loose} */ moves = null;
   // Is any bar drawn somewhere else than stock (a hero side, or a unit kind that is switched on)? Cached until the
   // settings change.
   function anySideMoved() {
@@ -2850,7 +2850,7 @@
   }
   // A moved hero bar may be handed to another side or kind (neutrals keep enemy/friend): two class reads a tick notice it
   // before the 1 s carrier check, each on the panel that carried the class last.
-  var relationAt = null, heroAt = null, heroClass = "player";
+  var /** @type {Panel | null} */ relationAt = null, /** @type {Panel | null} */ heroAt = null, heroClass = "player";
   function carried(name, previous) {
     if (previous && valid(previous) && previous.BHasClass(name)) return previous;
     for (var i = 0; i < carriers.length; i++) if (carriers[i] !== previous && valid(carriers[i]) && carriers[i].BHasClass(name)) return carriers[i];
@@ -2862,11 +2862,11 @@
   }
   // Its side still holds: the tag is there and the other one is not (both at once is a bar changing hands).
   function sideHeld() {
-    return !!sideTag() && !relationAt.BHasClass(kind.side === "ally" ? "enemy" : "friend");
+    return !!sideTag() && !(/** @type {Panel} */ (relationAt)).BHasClass(kind.side === "ally" ? "enemy" : "friend");
   }
   // A unit bar may be handed to a hero, another kind or another side: the tag it was classified by, and for an
   // objective its side.
-  var tagAt = null, tagClass = "";
+  var /** @type {Panel | null} */ tagAt = null, tagClass = "";
   function unitHeld() {
     var tags = kind.side === "neutral" ? neutralClasses : objectiveClasses;
     var tagged = tags.indexOf(tagClass) >= 0 && !!(tagAt = carried(tagClass, tagAt));
@@ -2890,7 +2890,7 @@
     // Before any part moves: parts packed into regions mean nothing without their marker. A failure here gives the game's bar.
     // A window already written with enough blocks needs no look: checkMarker notices lost ones.
     var marker = next.window && next.window.marker, block = marker && marker.regions.length > 1 &&
-      !(windowHeld && windowHeld.blocks >= MARKER_HEAD + MARKER_REGION * marker.regions.length) ? root.FindChild(ID_MARKER) : null;
+      !(windowHeld && windowHeld.blocks >= MARKER_HEAD + MARKER_REGION * marker.regions.length) ? (/** @type {Panel} */ (root)).FindChild(ID_MARKER) : null;
     if (valid(block)) makeBlocks(block, marker);
     var target = { root: root, parts: cache, ledger: ledger, settle: false, rediscover: false };
     try {
@@ -3119,7 +3119,7 @@
   // parts: keys the caller supplies; sample: { idPrefix, ultimateAngle, bounty, mirror }. paint() returns { facts,
   // plan, writes, settle, painted, reason: off | unlaid | painted | unstyled }.
   function createPainter(canvas, parts, sample) {
-    var target = { root: canvas, parts: parts, ledger: [], settle: false, rediscover: false };
+    var target = { root: canvas, parts: parts, ledger: /** @type {Array<Loose>} */ ([]), settle: false, rediscover: false };
     sample = sample || { idPrefix: "", ultimateAngle: null, bounty: null, mirror: "" };
     return {
       paint: function (classes, config, view) {
@@ -3149,7 +3149,7 @@
         refreshLayerVisibility(input, parts);
         signProbe(input);
         var current = factsFrom(carrier, input, carrier.signature + "|" + input.signature);
-        var next = plan(current, config, Object.assign({ flat: true }, view));   // places as they look on the screen
+        /** @type {Loose} */ var next = plan(current, config, Object.assign({ flat: true }, view));   // places as they look on the screen
         // Preview-only visual replica: clip remains the signal; the same ledger owns color/pulse and alias release.
         if (sample.mirror && parts[sample.mirror]) {
           if (next.styles.fill) next.styles[sample.mirror] = next.styles.fill;

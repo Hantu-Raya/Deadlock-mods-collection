@@ -2,7 +2,7 @@
   "use strict";
   // Topbar authority, pickup artwork and ultimate snapshots; no world-bar sampler.
   if ($.HPColorsV3Timers) $.HPColorsV3Timers.stop();
-  var context = $.GetContextPanel(), config = null, stopped = false, listener = null;
+  var context = $.GetContextPanel(), /** @type {Loose} */ config = null, stopped = false, /** @type {Loose} */ listener = null;
   // Opt-in (QOLLOCK's composed topbar root carries the class): cards also answer to their hero name.
   var heroNames = context.BHasClass("HPColorsV3TimersHeroNames");
   // Shared state: jobs, config, since (match epoch), rows, others, records, paused. Each section alone writes its own
@@ -14,10 +14,10 @@
   var authority = $.HPColorsV3TimersAuthority || { epoch: "", revision: -1, retired: [], since: Date.now(), lastClock: null };
   $.HPColorsV3TimersAuthority = authority;
   var since = authority.since;
-  var retiredEpochs = authority.retired, follower = { attempt: 0 }, ultimate = { last: null, lastAt: -Infinity };
-  var pausePanel = null, paused = false, pauses = [];
+  var retiredEpochs = authority.retired, follower = { attempt: 0 }, ultimate = { last: /** @type {Loose} */ (null), lastAt: -Infinity };
+  var /** @type {Panel | null} */ pausePanel = null, paused = false, pauses = [];
   var bounty = { key: "", at: -Infinity, enemyDied: false, deathSince: -1 };
-  var clockLabel = null, cardParts = new WeakMap(), scoreLabels = null;
+  var /** @type {Panel | null} */ clockLabel = null, cardParts = new WeakMap(), /** @type {Loose} */ scoreLabels = null;
   // CADENCE (s for $.Schedule, ms for Date.now): the world (timers_world.js) accepts each snapshot for longer than
   // its period here.
   var BOUNTY_SAMPLE_S = 1, BOUNTY_REPUBLISH_MS = 5000;     // world BOUNTY_WINDOW_MS 12000
@@ -36,7 +36,7 @@
   var ULT_PLAYER = 0, ULT_ANGLE = 1, ULT_RATE = 2, ULT_HERO = 3;
   var colors = ["pickupGunColor", "pickupMovementColor", "pickupSpiritColor", "pickupSurvivalColor"];
   var images = ["gun", "movement", "spirit", "survival"];
-  function valid(panel) { try { return !!panel && panel.IsValid(); } catch (error) { return false; } }
+  /** @type {PanelGuard} */ function valid(panel) { try { return !!panel && panel.IsValid(); } catch (error) { return false; } }
   function name(panel) {
     var text = valid(panel) ? panel.text : "";
     return typeof text === "string" && text.charAt(0) !== "{" ? text.trim().toUpperCase() : "";
@@ -120,7 +120,7 @@
   function clockSeconds() {
     var clockOk = valid(clockLabel);
     if (!clockOk) { clockLabel = context.FindChildTraverse("GameTime"); clockOk = valid(clockLabel); }
-    var text = clockOk ? String(clockLabel.text || "").replace(/<[^>]+>/g, "").trim() : "";
+    var text = clockOk ? String((/** @type {Panel} */ (clockLabel)).text || "").replace(/<[^>]+>/g, "").trim() : "";
     var match = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(text);
     return match && Number(match[3]) < 60 && (!match[1] || Number(match[2]) < 60) ? Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]) : null;
   }
@@ -148,11 +148,11 @@
     var seconds = clockSeconds();
     if (seconds === null || !bountyMatch()) return [];
     // Exact seconds: the popup shows exact souls, and the base moves about 2 souls a second.
-    var sides = [], self = null, cards = rows.map(function (row) { return { row: row, owner: row.owner }; })
+    var sides = [], /** @type {number | null} */ self = null, cards = rows.map(function (row) { return /** @type {Loose} */ ({ row: row, owner: row.owner }); })
       .concat(localLabels.map(function (entry) { return { owner: entry.owner, local: true }; }))
       .concat(others.map(function (owner) { return { owner: owner }; }));
     for (var i = 0; i < cards.length; i++) {
-      var card = valid(cards[i].owner) ? cardOf(cards[i].owner) : null;
+      /** @type {Loose} */ var card = valid(cards[i].owner) ? cardOf(cards[i].owner) : null;
       if (!card || card.souls === null) return []; // Unknown souls never count as zero.
       var side = sides.filter(function (s) { return s.team === card.team; })[0];
       if (!side) { if (sides.length === 2) return []; side = { team: card.team, total: 0, count: 0, friendly: false }; sides.push(side); }
@@ -175,7 +175,7 @@
       if (!player && !hero) return;
       var killers = sides[0] === card.side ? sides[1] : sides[0], mine = known && !card.side.friendly;
       // The clock label trails server time by about a second: a kill at label 3:40 pays the 3:41 bounty.
-      var value = soloBounty(seconds + 1, { victim: card.souls, victimTeam: card.side.nw, victims: card.side.count,
+      var value = soloBounty(/** @type {number} */ (seconds) + 1, { victim: card.souls, victimTeam: card.side.nw, victims: card.side.count,
         killerTeam: killers.nw, killers: killers.count, self: mine ? self : null, firstKill: mine && firstKill });
       players.push(heroNames ? [player, value, hero] : [player, value]);
     });
@@ -400,7 +400,7 @@
     try {
       updatePause(Date.now());
       var now = Date.now(), scan = counts(), players = [], states = [], correction = false;
-      rows.forEach(function (r) {
+      rows.forEach(function sampleUltimate(r) {
         var player = r.observedName, hero = r.observedHero; player = scan.unique(player) ? player : ""; hero = scan.unique(hero) && hero !== player ? hero : "";
         var n = player + "\u0001" + hero; if (!player && !hero || r.owner.BHasClass("Dead") || r.owner.BHasClass("Disconnected")) { r.sample = null; return; }
         var unlocked = r.owner.BHasClass("UltimateUnlocked"), ready = unlocked && r.owner.BHasClass("UltimateCooldownReady");
@@ -409,7 +409,7 @@
         var p = r.sample, charging = !paused && unlocked && angle !== null && angle < 360 && p && p.name === n && p.since === since && p.unlocked && p.angle !== null && p.angle < 360 && angle >= p.angle && now >= p.at, rate = 0;
         if (charging && now - p.at < ULTIMATE_RATE_MIN_MS) rate = p.rate; // Too short to measure: p stays the baseline.
         else {
-          if (charging) rate = Math.round(Math.min(360, (angle - p.angle) * 1000 / (now - p.at)) * 100) / 100;
+          if (charging) rate = Math.round(Math.min(360, (/** @type {number} */ (angle) - p.angle) * 1000 / (now - p.at)) * 100) / 100;
           r.sample = { name: n, angle: angle, at: now, unlocked: unlocked, since: since, rate: rate };
         }
         if (angle === null) return;
@@ -429,7 +429,7 @@
   }
   // ==== ConfigFollower: request ladder, config acceptance and pickup snapshots (state: follower, authority) ====
   function validProgress(progress, mask, at) {
-    return Array.isArray(progress) && progress.length === 4 && progress.every(function (p, bit) {
+    return Array.isArray(progress) && progress.length === 4 && progress.every(function validProgressEntry(p, bit) {
       return p === null || p && mask & (1 << bit) && typeof p.angle === "number" && Number.isFinite(p.angle) && p.angle >= -360 && p.angle <= 0 &&
         typeof p.rate === "number" && Number.isFinite(p.rate) && p.rate >= 0 && p.rate <= 360 && typeof p.at === "number" && Number.isFinite(p.at) && p.at >= 0 && p.at <= at && at - p.at <= PROGRESS_AGE_MS;
     });
