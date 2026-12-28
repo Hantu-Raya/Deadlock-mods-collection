@@ -272,6 +272,8 @@ step('claim boxes move and scale like the other widgets and show a sample claim 
   assert.equal(boxL.classes.has('bt-claim-sample'), true, 'an idle claim box shows the sample while editing');
   assert.equal(game.ids.ClaimTimerLeft.text, '2:40', 'the sample shows a fresh claim timer');
   assert.equal(game.ids.ClaimRingLeft.style.opacity, '1', 'the sample ring is fully visible');
+  assert.match(String(game.ids.ClaimIconLeft.style.backgroundImage), /powerup_weapon/, 'the sample shows a buff icon');
+  assert.match(String(game.ids.ClaimRingLeft.style.borderColor), /^rgba\(100,255,200,/, 'the sample uses the ally colour');
   assert.equal(boxR.classes.has('bt-claim-sample'), false, 'a live claim keeps its real look');
   assert.equal(boxR.classes.has('enemy-claim'), true);
   for (const side of ['L', 'R', 'T', 'B']) assert.equal(game.ids[`BTSlotClaimLSide${side}`], undefined, 'claim boxes have no side arrows');

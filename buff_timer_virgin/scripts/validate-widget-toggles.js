@@ -232,6 +232,28 @@ check('disabled Rejuv and Rift leave the hot 100/250 ms loop; retained Rejuv pha
   assert.notEqual(game.ids.RejuvTime.text, 'Spawn', 'phase state survives the disabled interval');
 });
 
+// Failure modes: a claim keeping the previous wait, the third one (the last entry) falling back to the second's, a fourth
+// running past the table.
+check('each Rejuvenator claim starts its own wait: 6:50, 5:50, then 4:50 for every later one', () => {
+  const game = ready(createProfile(), { clock: '10:00' });
+  const charges = makePanel('RejuvenatorCharges', 'Panel', game.rootPanel.FindChildTraverse('TopBar'));
+  const friendly = makePanel('RejuvenatorFriendly', 'Panel', charges);
+  makePanel('RejuvenatorEnemy', 'Panel', charges);
+  game.advance(5100);
+  let second = 610;
+  for (const wait of ['06:50', '05:50', '04:50', '04:50']) {
+    assert.equal(game.ids.RejuvTime.text, 'Spawn', `ready before the ${wait} wait`);
+    tick(game, second, 1);
+    friendly.AddClass('RejuvCount_1');
+    game.advance(1000);
+    assert.equal(game.ids.RejuvTime.text, wait);
+    friendly.RemoveClass('RejuvCount_1');
+    second += 420;
+    tick(game, second, 1);
+    game.advance(1000);
+  }
+});
+
 check('Rift alone causes a hot 250 ms loop and stopping Rift restores idle cadence', () => {
   const game = ready(createProfile(), { clock: '12:00' });
   game.click('BTWidgetRejuv');
