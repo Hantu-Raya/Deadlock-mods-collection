@@ -16,7 +16,7 @@ Rules that a change must keep. Terms: [GLOSSARY.md](../GLOSSARY.md). Layout chan
 | `match` | Player cards, match summary, ranks of one match | `ShowRankBarebonesCardAdded`; on the window root, `ShowRankBarebonesMatch`: `rankOf`, `seats`, `prove`, `retryRanks`, `changed` |
 | `missing` | ENEMY MISSING state and alert | `installMissing(topbar)` → `cardAdded`, `reset` |
 | `escape` | Escape rows, opening player cards | `installEscape`, `$.ShowRankBarebonesEscapeOpen` |
-| `party` | Party stacks | `updateParty(root, seats, rows)` |
+| `party` | Party stacks | `updateParty(root, seats, rows, readRows)`; `readRows` gives a late answer the rows of that moment. `escape` calls `party`, never the reverse |
 | `profile` | Profile page, Rank History choice, top bar switch | `installProfile`, `installTopbarSwitch` |
 | `history` | The nine match blocks | `createHistory(root)` → `update(page, matches)` |
 | `totals` | Hero bars and All Time Stats | `createTotals(root, look)` → `update(page)` |

@@ -86,7 +86,7 @@ function installEscape(root) {
         const rows = escapeRows(root, seats);
         rows.forEach(({panel, seat}) => showRank(findChild(panel, "ShowRankBarebonesPlayerListRankImage"),
             seat ? seat.account : "", seat ? seat.rank : null, null));
-        updateParty(root, seats, rows);
+        updateParty(root, seats, rows, () => escapeRows(root, seats));
         if (inHideout(root)) return;
         if (!session.tabbed) {
             session.tabbed = true;

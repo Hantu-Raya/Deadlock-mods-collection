@@ -247,3 +247,24 @@ property('party: a new match asks at once, also within a minute of a failure', 5
   test.open();
   assert.equal(test.requests().length, 2);
 }));
+
+property('party: works without the escape module, and an answer marks the rows of that moment', 1, () => {
+  const game = createGame({ modules: ['core', 'bridge', 'party'] });
+  const root = game.window();
+  const page = root.add(new Panel('CitadelHTMLPanel', { id: 'ShowRankBarebonesPartyBridge' }));
+  const { updateParty } = game.scope(root);
+  const seats = Array.from({ length: 12 }, (_, index) => ({ account: String(index + 1), side: index < 6 ? 'friendly' : 'enemy' }));
+  const row = (seat) => {
+    const stack = new Panel('Panel', { id: 'ShowRankBarebonesPartyStack' });
+    return { stack, seat, panel: root.add(new Panel('Panel', { children: [stack] })) };
+  };
+  const old = seats.map(row);
+  let rows = old;
+  updateParty(root, seats, rows, () => rows);
+  rows = [...seats].reverse().map(row);
+  const request = /request=([^&]+)/.exec(page.urls.at(-1))[1];
+  page.title(`DLPARTY1:${JSON.stringify({ v: 1, request, kind: 'ok', groups: [[1, 2]] })}`);
+  const marked = (list) => list.filter(({ stack }) => stack.BHasClass('ShowRankBarebonesPartyActive')).map(({ seat }) => seat.account).sort();
+  assert.deepEqual(marked(rows), ['1', '2']);
+  assert.deepEqual(marked(old), []);
+});
