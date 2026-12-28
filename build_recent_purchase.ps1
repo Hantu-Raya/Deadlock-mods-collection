@@ -78,6 +78,10 @@ function Remove-RepoChild {
 if (-not (Test-Path -LiteralPath $modSrc)) { throw "Source mod not found: $modSrc" }
 if (-not (Test-Path -LiteralPath $compiler)) { throw "Compiler not found: $compiler" }
 
+# Type and lint gates (recent_purchase/gates.json). Before the clean, so a failure leaves the last pak in place.
+& node (Join-Path $root 'tools\gates\run.js') recent_purchase
+if ($LASTEXITCODE -ne 0) { throw "Type and lint gates failed with exit code $LASTEXITCODE" }
+
 # Clean rebuild: remove stale minified, compiled output, and previous pack artifacts.
 Remove-TreeUnderRoot -Path $modCompiled -RootPath $root -ExpectedLeaf 'recent_purchase_compiled'
 Remove-TreeUnderRoot -Path $stagingSrc -RootPath $root -ExpectedLeaf 'recent_purchase_terser'
@@ -88,6 +92,8 @@ if (Test-Path -LiteralPath $vpkOut) { Remove-Item -LiteralPath $vpkOut -Force }
 Write-Host "`n[1/4] Preparing Closure ADVANCED recent_purchase source..." -ForegroundColor Cyan
 Copy-Item -LiteralPath $modSrc -Destination $stagingSrc -Recurse -Force
 Remove-TreeUnderRoot -Path (Join-Path $stagingSrc 'scripts') -RootPath $stagingSrc -ExpectedLeaf 'scripts'
+# Gate settings are not mod assets; the compiler would only report them.
+'gates.json', 'tsconfig.json', 'globals.d.ts' | ForEach-Object { Remove-Item -LiteralPath (Join-Path $stagingSrc $_) -Force }
 
 $sourceScript = Join-Path $modSrc $scriptRelative
 $compressedScript = Join-Path $stagingSrc $scriptRelative
