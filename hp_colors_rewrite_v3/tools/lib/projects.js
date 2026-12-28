@@ -95,7 +95,8 @@ function repoPaths(root = REPO) {
       gameData: path.join(v3, 'tools', 'game-data.js'),
       generate: path.join(v3, 'tools', 'generate.js'),
       stageScripts: path.join(v3, 'tools', 'stage-scripts.js'),
-      suiteCache: path.join(v3, 'tools', 'suite-cache.js')
+      suiteCache: path.join(v3, 'tools', 'suite-cache.js'),
+      gates: path.join(root, 'tools', 'gates', 'run.js')
     },
     record: path.join(v3, 'settings', 'record.json'),
     news: path.join(v3, 'settings', 'news.json'),

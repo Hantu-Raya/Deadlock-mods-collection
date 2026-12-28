@@ -71,7 +71,7 @@ The v3 suite takes about two minutes. A staged build runs it and records a pass 
 
 ## Build
 
-`tools/build.js` checks the pin and generators, stages the scripts, runs the suites, compiles, packs and checks the exact asset set. Every lane is build-only and refuses to run without `--skip-deploy`. Output is `<lane>/.build/{release,debug}/pak02_dir.vpk`. Debug builds keep readable scripts and log `[HPV3]` lines; release builds are compiled by Closure, so reproduce a release stack trace with a debug build. Only one Source 2 compile runs at a time on the PC; a second one waits.
+`tools/build.js` checks the pin, the generators and the type and lint gates (`node tools/gates/run.js hp_colors_rewrite_v3`, settings in `gates.json`), stages the scripts, runs the suites, compiles, packs and checks the exact asset set. Every lane is build-only and refuses to run without `--skip-deploy`. Output is `<lane>/.build/{release,debug}/pak02_dir.vpk`. Debug builds keep readable scripts and log `[HPV3]` lines; release builds are compiled by Closure, so reproduce a release stack trace with a debug build. Only one Source 2 compile runs at a time on the PC; a second one waits.
 
 Record each pak with `vpk-check.js hash`, and prove a feature reached it with `vpk-check.js has`.
 

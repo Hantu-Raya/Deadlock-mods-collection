@@ -290,6 +290,7 @@ async function buildProjectSteps(name, opts, deps, root, config, mark, state) {
   // Both lanes must be current: v3's generated outputs, then the lane's composed layouts.
   mark('generators');
   for (const gen of config.generators) if (runNode(deps, gen.script, gen.args).status !== 0) throw new Error(gen.error);
+  if (runNode(deps, paths.tools.gates, [path.basename(paths.v3)]).status !== 0) throw new Error('Type and lint gates failed; see tools/gates/README.md and hp_colors_rewrite_v3/gates.json.');
 
   if (hooks.verifyDependency) hooks.verifyDependency({ deps, config, install, viewer, paths });
 

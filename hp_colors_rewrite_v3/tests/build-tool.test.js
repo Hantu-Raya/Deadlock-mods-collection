@@ -110,6 +110,7 @@ test('build steps run in the wrapper order (v3, stubbed tools)', async t => {
     'game-data.js --check-installed',
     'game-data.js --check-upstream',
     'generate.js --check',
+    'run.js <stage>',
     'stage-scripts.js <stage> --minify',
     'suite-cache.js --key <stage> release',
     'test:--test-reporter=spec,--test-reporter-destination=stdout,--test-reporter=tap,--test-reporter-destination=<stage>/suite.tap,A.test.js,b.test.js',
