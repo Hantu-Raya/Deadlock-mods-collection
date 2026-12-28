@@ -156,7 +156,6 @@
 			<Panel id="HPColorsV3Marker18" class="HPColorsV3MarkerBlock" hittest="false" />
 			<Panel id="HPColorsV3Marker19" class="HPColorsV3MarkerBlock" hittest="false" />
 			<Panel id="HPColorsV3Marker20" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker21" class="HPColorsV3MarkerBlock" hittest="false" />
 		</Panel>
 	</Panel>
 </root>

@@ -13,7 +13,7 @@
 //   marker        colour blocks the shader reads: left edge of the first, their centre line, their size, the blocks
 //                 before the first region and those of one region
 //   body          the hero's body in the marker: head distance in units, from -heightBias up, and in steps of bodyStep the
-//                 way from there to the ground and how far over the head the header hangs. The rest is the shader's own: headRadius, the world units the head
+//                 way from there to the ground. The rest is the shader's own: headRadius, the world units the head
 //                 reaches towards a camera that looks down or up; the header and the side column (bar, ultimate, effects)
 //                 scale as one with the hero, between leastScale and mostScale; the column leans with the body, by
 //                 leanMost degrees at most:

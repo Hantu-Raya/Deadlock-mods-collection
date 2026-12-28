@@ -8,7 +8,7 @@
 // All places are css px of the canvas. Marker (settings/window.json): MARK_SIZE x MARK_SIZE css blocks in one line,
 // four levels a channel (0, 85, 170, 255), 6 bits a block, red low. Blocks: 0 white, 1 grey 170, 2 grey 85 (the levels
 // as they are measured on this surface: any fade, tint or colour space), 3-4 head = regions - 1 | scale code << 3
-// | version << 9, 5-6 check, 7-11 the body = HT + HEIGHT_BIAS, W, D, H / BODY_STEP, RISE / BODY_STEP, then REGION blocks:
+// | version << 9, 5-6 check, 7-10 the body = HT + HEIGHT_BIAS, W, D, H / BODY_STEP, then REGION blocks:
 // X + ORIGIN | (Y + ORIGIN) << 11 | stretch << 22, x/2 | y/2 << 7 | w/2 << 14 | h/2 << 21, and the mode, where (X, Y)
 // is the place on the screen and (x, y, w, h) the source. Scale s = 1 + code / SCALE_STEPS; code HIDDEN_CODE draws
 // nothing. Region width on screen: w * s * (1 + stretch / STRETCH_STEPS).
@@ -23,8 +23,8 @@
 // limited to LEAN_MOST. It fades to 0 as the camera's elevation goes from LEAN_FULL to LEAN_NONE (steeply above or below
 // him the column stands upright), but not where he is far enough aside for a to run across the screen (KEEP_FROM,
 // KEEP_FULL); and always where a is short or points up the screen, where its angle would flip.
-// HEADER stays upright and grows with the column: size q size. It hangs RISE units over the head, beside the bar's top on a
-// short hero: place = that point - (0, lift) + q (place - that point at sd 1).
+// HEADER stays upright and grows with the column: size q size. It hangs on the head: place = head - (0, lift) + q (place -
+// head at sd 1).
 // LEFT and RIGHT, the column beside the hero, are one rigid block turned by lean. It grows with the hero's body: zoom =
 // eye / (sd w), w the depth of the body's middle (half way from the head to the ground, H) and eye the panel's, q =
 // zoom held in LEAST_SCALE..MOST_SCALE: size q size, place q (place - head at sd 1) in the axis' frame.
@@ -52,8 +52,8 @@ Texture2D<float4> canvas;
 #define HANG 0.46               // where the column hangs on the hero, in H from the head down: 50 units on Abrams
 #define RAISE 0.11              // of H: how far that point moves up to the chest when the camera looks down or up
 #define WIDEST 1.35             // times the hero's half width: no further out, also where his outline reaches further
-#define GROWN_GAP 12.0          // css further out per step of q over 1, and per step times the lean's sideways part: the header
-#define GROWN_LEAN 46.0         // grows too, and hangs on the head while the column turns about the bar's middle
+#define GROWN_GAP 9.0           // css further out per step of q over 1, and per step times the lean's sideways part: the header
+#define GROWN_LEAN 20.0         // grows too, and hangs on the head while the column turns about the bar's middle
 
 static float3 step1, step2, step3;
 static float2 texels;           // canvas texels a css px
@@ -133,7 +133,6 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
             float wide = checked(8);
             float clear = checked(9);
             float tall = checked(10) * BODY_STEP;
-            float rise = checked(11) * BODY_STEP;
             float sd = abs(pos.y) / (0.5 * CANVAS_H);          // pos is still the quad's own corner
             float q = 1.0, lift = 0.0;                         // the column's scale, the head's depth on screen
             float2 out_by = 0.0;                                // the columns' shift away from the hero
@@ -180,10 +179,7 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                         float nearest = eye.w / K_MAX;
                         if (clip.w < nearest && abs(col2.w) > 1e-6)
                             clip += col2 * ((nearest - clip.w) / col2.w);
-                        float4 over = eye - col2 * ((ht - rise) * length(ex));
-                        if (over.w < nearest && abs(col2.w) > 1e-6)
-                            over += col2 * ((nearest - over.w) / col2.w);
-                        head_at = on_canvas(over, eye, ax, ay, sd);
+                        head_at = on_canvas(clip, eye, ax, ay, sd);
                         // the sine of the camera's elevation: how far the quad's up is from the world's
                         float sine = length(ey.xy) / max(length(ey), 1e-6);
                         lift = HEAD_RADIUS * sine / sd;
@@ -222,6 +218,8 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                             low_ += col2 * (max(nearest - low_.w, 0.0) / col2.w);
                         }
                         float2 centre = floor(on_canvas(mid, eye, ax, ay, sd) * 64.0 + 0.5) / 64.0;
+                        // nearer than q follows, the bar's top stays by the head and its lower end rises
+                        centre -= down * (max(body_zoom - MOST_SCALE, 0.0) * hang);
                         pivot = centre - down * (q * hang);
                         float2 one = on_canvas(high_, eye, ax, ay, sd) - centre, two = on_canvas(low_, eye, ax, ay, sd) - centre;
                         float2 thick = wide * eye.w / (sd * float2(high_.w, low_.w)), across = float2(down.y, -down.x);
@@ -238,7 +236,7 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                     }
                     if (mode == MODE_HEADER)
                     {
-                        to = head_at + q * (to - head0 + float2(0.0, rise));
+                        to = head_at + q * (to - head0);
                         size *= q;
                     }
                     else

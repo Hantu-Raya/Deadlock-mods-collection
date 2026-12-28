@@ -55,10 +55,9 @@
   var HIDDEN_CODE = 63, WIDEST_CODE = 32;                 // HIDDEN_CODE draws nothing; the largest scale a layout may use
   // The marker (settings/window.json): block 0's left edge, the centre line, a block's size, the blocks before the first
   // region and those of one region, all in canvas px.
-  var MARKER_LEFT = 16, MARKER_LINE = 209, MARKER_SIZE = 2, MARKER_HEAD = 12, MARKER_REGION = 10, MARKER_VERSION = 1;
+  var MARKER_LEFT = 16, MARKER_LINE = 209, MARKER_SIZE = 2, MARKER_HEAD = 11, MARKER_REGION = 10, MARKER_VERSION = 1;
   var REGIONS_MOST = 8, REGION_GRID = 2, REGION_ORIGIN = 1024, STRETCH_STEPS = 16;
-  // The marker's body (settings/window.json): block 7 = HT + HEIGHT_BIAS, then W, D, H / BODY_STEP and
-  // the header's rise / BODY_STEP.
+  // The marker's body (settings/window.json): block 7 = HT + HEIGHT_BIAS, then W, D and H / BODY_STEP.
   var HEIGHT_BIAS = 32, BODY_STEP = 2, VERTICAL_REGIONS_MOST = 7;
   // A region's mode: how the shader moves it with the panel's shrink (0 stays).
   var MODE_PLAIN = 0, MODE_HEADER = 1, MODE_LEFT = 2, MODE_RIGHT = 3;
@@ -316,7 +315,7 @@
   // the panel up close but not the body: the shader scales the header and the column (bar, ultimate, status effects)
   // with the body from the head line and moves the header with the bar's top.
   var BODY_PANEL_Y = 105, V_BAR_END = 55;                 // the panel's middle on the canvas; from there down to the bar's lower end
-  var V_HEAD = 12, V_HEADER = 4;                          // units from the panel's middle down to the head line and to the header's line
+  var V_HEAD = 12;                                        // units from the panel's middle down to the head line, where the header ends
   // name:W:H per hero, only sizes, in world units of build 6965: W the body's half width, H from the head line to the
   // ground (even). No hero has a place of its own. A hero who is not listed gets UNKNOWN_BODY.
   var DUMMY_BODY = Object.freeze({ ht: V_HEAD, w: 22, h: 82 }), UNKNOWN_BODY = Object.freeze({ ht: V_HEAD, w: 22, h: 90 });
@@ -339,7 +338,7 @@
   // "" is a unit without a hero class (a target dummy).
   function heroBody(hero) { return hero ? heroes()[hero] || UNKNOWN_BODY : DUMMY_BODY; }
   var V_BADGE = 16, V_BADGE_GAP = 3;                      // level and ultimate badges; badge to number
-  var V_ULT_RISE = 17.5, V_SCALE_BODY = 110;              // bar top to the ultimate's middle; the H whose bar keeps its set length (Abrams)
+  var V_ULT_RISE = 24.5, V_SCALE_BODY = 110;              // bar top to the ultimate's middle; the H whose bar keeps its set length (Abrams)
   var V_CLEAR = 3, V_ICON_GAP = 4;                        // column to header; bar to status icons
   var V_ICON_COLUMNS = 3, V_ICON_WIDEST = 150;            // status columns reserved, and their most canvas px
   var V_ICON_PX = 30, V_ICON_MARGIN = 4.6;                // a stock status icon in the column, and its margin
@@ -411,9 +410,9 @@
     var push = Math.max(0, cap / 2 + V_CLEAR - (body.w + gap));
     if (usual.width) push = Math.max(push, usual.width / 2 + V_CLEAR - ultInner);
     var rowHeight = Math.max(usual.height, ult), nameHeight = Math.ceil(side.verticalNameSize * 1.5) + 2;
-    // The header (name, level, number, stamina, tags) ends at the bar's top, with the ultimate beside it. The bar's lower end
+    // The header (name, level, number, stamina, tags) ends at the head, with the ultimate beside its middle. The bar's lower end
     // stays: a longer one takes the header up with it. The bar's own offset does not count.
-    var rise = BODY_STEP * clamp(Math.round((V_HEAD - V_HEADER + Math.max(0, tall - V_BAR_END)) / BODY_STEP), 0, 63), header = BODY_PANEL_Y + V_HEAD - rise;
+    var header = BODY_PANEL_Y + V_HEAD - Math.max(0, tall - V_BAR_END);
     var line = header - 10 - rowHeight / 2 + side.verticalHpTextOffsetY, nameAt = header - 10 - rowHeight - nameHeight + side.verticalNameOffsetY;
     push = Math.min(63, Math.ceil(push));                  // the marker's D block holds no more
     var middleX = 100 + away * (body.w + gap + push + thick / 2);
@@ -442,19 +441,22 @@
     var boxWidth = columns === 1 ? size * big[0] : pair + (columns - 2) * size * stock, boxHeight = Math.max(side.verticalBarLength, size * big[0]);
     while (live.icons && size > 0.2 && iconRoom(size, big, boxWidth, boxHeight) < live.icons) size = Math.round((size - 0.05) * 100) / 100;
     var effectsX = right ? middleX + outer + V_ICON_GAP : middleX - outer - V_ICON_GAP - boxWidth;
-    return { right: right, body: body, push: push, rise: rise,
+    return { right: right, body: body, push: push,
       // x, y: the turned panel's middle.
       bar: { x: middleX, y: panelTop + length / 2, length: length, thickness: thick, top: top,
         x0: middleX - (right ? inner : outer), x1: middleX + (right ? outer : inner), y0: top, y1: top + tall },
       ult: { x: middleX + drawn, y: top - V_ULT_RISE, size: ult, half: ultHalf },
       row: { x: 100 + side.verticalHpTextOffsetX, y: line, width: row.width, height: row.height, room: row.room, top: line - row.height / 2 },
-      name: { x: 100, top: nameAt, height: nameHeight },
+      // free: how far a name may reach towards the ultimate from the hero's middle; a longer one grows away from it.
+      name: { x: 100, top: nameAt, height: nameHeight, free: Math.abs(middleX + drawn - 100) - ultHalf - V_CLEAR },
       // width, height: one charge. cap: all of them; more charges are drawn smaller.
       stamina: { x: 100, top: header - 8, width: charge.width, height: charge.height, cap: cap },
       effects: { x: effectsX, y: top, width: boxWidth, height: boxHeight, scale: size },
       bounty: { x: shared.killBountyOffsetX, top: above - 24 * scale + shared.killBountyOffsetY }, labels: labels,
       rejuv: { x: 100 + (bounty ? 40 * scale + 4 + rejuvHalf : 0) + shared.rejuvOffsetX, y: above - rejuvHalf + shared.rejuvOffsetY } };
   }
+  // How far a name `width` wide moves away from the ultimate, so that it ends where it may.
+  function nameShift(layout, width) { return (layout.right ? -1 : 1) * Math.max(0, width / 2 - layout.name.free); }
   // The window's boxes: the widest each part can be, a box a part, each with its region mode.
   function verticalBoxes(config, sideName, hero, sample) {
     var shared = config.shared, side = config.side[sideName], boxes = [], /** @type {Loose} */ box = null;
@@ -477,7 +479,10 @@
       begin("name", MODE_HEADER);
       var room = Math.max(2, Math.ceil(side.nameOutline));
       var half = (sample ? Math.min(STOCK_NAME_MAX_WIDTH, 6 * side.verticalNameSize) : STOCK_NAME_MAX_WIDTH) / 2 + room - 2;
-      add(100 - half, at.name.top, 100 + half, at.name.top + at.name.height);
+      layouts.forEach(function (l) {
+        var near = Math.min(half, l.name.free), far = 2 * half - near;
+        add(100 - (l.right ? far : near), l.name.top, 100 + (l.right ? near : far), l.name.top + l.name.height);
+      });
     }
     var chars = verticalChars(side, sample);
     var sizes = [["value", side.verticalHpTextSize]];
@@ -699,7 +704,7 @@
     var split = regionsFor(boxes, shakeTurn(config.shared), HIDDEN_CODE, VERTICAL_REGIONS_MOST);
     if (!split) return null;
     var layout = verticalLayout(config, name, hero);
-    return regionWindow(split, boxes, move, { ht: layout.body.ht, w: layout.body.w, d: layout.push, h: layout.body.h, rise: layout.rise });
+    return regionWindow(split, boxes, move, { ht: layout.body.ht, w: layout.body.w, d: layout.push, h: layout.body.h });
   }
   function shaderWindow(config, name, hero) {
     var side = config.side[name], move = positionOf(config, name);
@@ -827,13 +832,13 @@
   }
   // The marker's block colours (settings/window.json): four levels a channel, 6 bits a block, low
   // bits red. White and two greys (what the levels look like on this surface), the head (regions - 1, scale code,
-  // version), a check over all that follows, the body (HT, W, D, H, rise; zeros unless vertical), then ten blocks a region: the
+  // version), a check over all that follows, the body (HT, W, D, H; zeros unless vertical), then ten blocks a region: the
   // screen corner, the stretch, the canvas corner and size, the mode. The shader and the tests decode the same layout.
   function markerColors(marker) {
     var bits = [], check = 0;
     function put(value, count) { for (var i = 0; i < count; i++) bits.push(value >> i & 1); }
     put(marker.regions.length - 1, 3); put(marker.code, 6); put(MARKER_VERSION, 3);
-    put((marker.ht || 0) + HEIGHT_BIAS, 6); put(marker.w || 0, 6); put(marker.d || 0, 6); put((marker.h || 0) / BODY_STEP, 6); put((marker.rise || 0) / BODY_STEP, 6);
+    put((marker.ht || 0) + HEIGHT_BIAS, 6); put(marker.w || 0, 6); put(marker.d || 0, 6); put((marker.h || 0) / BODY_STEP, 6);
     marker.regions.forEach(function (r) {
       put(r[0] + REGION_ORIGIN, 11); put(r[1] + REGION_ORIGIN, 11); put(r[6], 4);
       for (var i = 2; i < 6; i++) put(r[i] / REGION_GRID, 7);
@@ -2312,7 +2317,7 @@
         styles.name.fontSize = pixels(nameSize); styles.name.maxHeight = pixels(Math.ceil(nameSize * 1.5));
       }
       // Upright, the name is level and centred at the stock margin-top's 45.
-      if (upright) styles.name.transform = translation(to("name")[0], V.name.top - 45 + to("name")[1]);
+      if (upright) styles.name.transform = translation(to("name")[0] + nameShift(V, g.name.width), V.name.top - 45 + to("name")[1]);
       // A name never laid has no extent to clamp; its translate waits for the first laid sample.
       else if ((places || nameAlign !== "center" || side.nameOffsetX || nameOffsetY) && g.name.width > 0 && g.name.height > 0)
         styles.name.transform = translation(nameX - weight * w, nameY) + (nameRotation ? " " + nameRotation : "");
@@ -2734,7 +2739,7 @@
     if (!valid(root)) return 0;
     var next = hiding ? HIDDEN_WINDOW : windowWanted || IDENTITY_WINDOW, /** @type {Loose} */ marker = next.marker;
     var key = !marker && !next.left && !next.top && next.s === 1 ? ""
-      : [next.s, next.left, next.top, marker ? marker.code + "," + marker.regions.join(";") + "," + marker.ht + "," + marker.w + "," + marker.d + "," + marker.h + "," + marker.rise : ""].join("|");
+      : [next.s, next.left, next.top, marker ? marker.code + "," + marker.regions.join(";") + "," + marker.ht + "," + marker.w + "," + marker.d + "," + marker.h : ""].join("|");
     var held = windowHeld || { key: "", s: 1, framed: false, marked: false, shifted: false }, shifted = !!(next.left || next.top);
     if (held.key === key) return 0;
     var writes = 0, stage = root.FindChild(ID_STAGE), block = root.FindChild(ID_MARKER);

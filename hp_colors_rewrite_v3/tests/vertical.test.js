@@ -65,11 +65,10 @@ test('the bar, the header and the status column stand where the body says, on bo
     near(away * (layout.bar.x - 100), w + side.verticalGap + layout.push + side.verticalThickness / 2, note + ' x');
     near(layout.bar.top, Math.round(BAR_END - tall + side.verticalOffsetY), note + ' top');
     // The header stands at the bar's top; only a bar longer than the default takes it further up.
-    assert.ok(layout.rise % 2 === 0 && Math.abs(layout.rise - 8 - Math.max(0, tall - 55)) <= 1, note + ' rise');
-    near(layout.stamina.top, head - layout.rise - 8, note + ' stamina');
+    near(layout.stamina.top, head - Math.max(0, tall - 55) - 8, note + ' stamina');
     assert.ok(layout.row.y - side.verticalHpTextOffsetY < layout.stamina.top, note + ' the number is above the stamina bar');
     if (!side.verticalNameOffsetY) assert.ok(layout.name.top + layout.name.height <= layout.stamina.top, note + ' the name is above it');
-    near(layout.ult.y, layout.bar.top - 17.5, note + ' the ultimate goes with the bar');
+    near(layout.ult.y, layout.bar.top - 24.5, note + ' the ultimate goes with the bar');
     const outside = away > 0 ? layout.effects.x - layout.bar.x : layout.bar.x - (layout.effects.x + layout.effects.width);
     assert.ok(outside > 0 || Math.abs(layout.effects.x) >= 180, note + ' icons outside the bar');
     near(layout.effects.y, layout.bar.top, note + ' icons start at the bar top');
@@ -90,15 +89,16 @@ test('the bar is as long as set on every hero, or grows with him, and the icons 
   }
 });
 
-test('nothing overlaps at full size, whatever the body, the side and the style', () => {
-  for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const barStyle of ['none', 'original', 'old']) {
+test('nothing overlaps at full size, whatever the body, the side, the style and the length of the name', () => {
+  for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const barStyle of ['none', 'original', 'old']) for (const wide of [40, 90, 174]) {
     const settings = config({ barSide, hpTextFormat: barStyle === 'none' ? 'number' : 'both' }, { barStyle, killBountyEnabled: true });
     const rows = barStyle === 'old' ? 4 : 0, at = api.verticalLayout(settings, 'enemy', hero, { rows }), charge = at.stamina;
+    const nameAt = 100 + (at.right ? -1 : 1) * Math.max(0, wide / 2 - at.name.free);
     const boxes = {
       bar: [at.bar.x0, at.bar.y0, at.bar.x1, at.bar.y1],
       ult: [at.ult.x - 8, at.ult.y - 8, at.ult.x + 8, at.ult.y + 8],
       row: [at.row.x - at.row.width / 2, at.row.y - at.row.height / 2, at.row.x + at.row.width / 2, at.row.y + at.row.height / 2],
-      name: [15, at.name.top, 185, at.name.top + at.name.height],
+      name: [nameAt - wide / 2, at.name.top, nameAt + wide / 2, at.name.top + at.name.height],
       stamina: [100 - charge.cap / 2, charge.top, 100 + charge.cap / 2, charge.top + charge.height],
       icons: [at.effects.x, at.effects.y, at.effects.x + at.effects.width, at.effects.y + at.effects.height],
       bounty: [100 + at.bounty.x - 40, at.bounty.top, 100 + at.bounty.x + 40, at.bounty.top + 24],
@@ -121,7 +121,7 @@ test('every vertical window is at most seven regions, each in its part’s mode,
       const marker = decode(api.markerColors(drawn.marker));
       assert.deepEqual([marker.version, marker.ht, marker.w, marker.h], [1, ...BODIES[hero].slice(0, 3)], note);
       const at = api.verticalLayout(settings, 'enemy', hero);
-      assert.deepEqual([marker.d, marker.rise], [Math.min(63, at.push), at.rise], note);
+      assert.equal(marker.d, Math.min(63, at.push), note);
       assert.ok(marker.regions.length <= 7, note);
       const column = barSide === 'right' ? 3 : 2;
       for (const region of marker.regions) {
@@ -143,7 +143,7 @@ test('every vertical window is at most seven regions, each in its part’s mode,
 test('a horizontal marker carries an empty body and ignores the hero', () => {
   const settings = config({ hpType: 'horizontal', barOffsetX: -300 });
   const drawn = api.windowFor(settings, 'enemy', true, 'hero_inferno'), marker = decode(api.markerColors(drawn.marker));
-  assert.deepEqual([marker.version, marker.ht, marker.w, marker.d, marker.h, marker.rise, marker.regions[0].mode], [1, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual([marker.version, marker.ht, marker.w, marker.d, marker.h, marker.regions[0].mode], [1, 0, 0, 0, 0, 0]);
   assert.equal(drawn.vertical, undefined);
   assert.deepEqual(api.windowFor(settings, 'enemy', true), drawn);
   assert.equal(api.windowFor(config(), 'enemy', false, 'hero_inferno').marker, null, 'the standard edition has no Vertical');
@@ -215,7 +215,7 @@ test('upright, the percent stands as close to the number as it does in the horiz
 });
 
 // Screen y of a point of a part, as the shader draws it at shrink sd, seen level: header and side column scale with the
-// hero about the head line, which stands HT / sd below the middle; the header hangs `rise` over it.
+// hero about the head line, which stands HT / sd below the middle.
 const { mostScale: MOST_SCALE } = require('../settings/window.json').body, scaleAt = sd => Math.min(1 / sd, MOST_SCALE);
 function onScreen(drawn, marker, box, y, sd) {
   const part = box.parts[0], to = drawn.to[part], s = drawn.s;
@@ -224,7 +224,7 @@ function onScreen(drawn, marker, box, y, sd) {
   assert.ok(region, part + ' has its region');
   const Y = region.Y + (y + to[1]) - region.y * s;
   if (!region.mode) return Y;
-  const hung = region.mode === 1 ? marker.ht - marker.rise : marker.ht, q = scaleAt(sd);
+  const hung = marker.ht, q = scaleAt(sd);
   return 105 + hung / sd + q * (Y - 105 - hung);
 }
 
@@ -324,7 +324,8 @@ test('the shake turns about the bar’s top: the bar never rises and stays in it
       const settings = config({ barSide }, { barStyle, damageShakeStrength, damageShakeEnabled: true }), note = [hero, barSide, barStyle, damageShakeStrength].join(' ');
       const drawn = api.windowFor(settings, 'enemy', true, hero), marker = decode(api.markerColors(drawn.marker)), s = drawn.s;
       const box = api.verticalBoxes(settings, 'enemy', hero).find(entry => entry.parts[0] === 'bar');
-      const region = marker.regions.find(entry => entry.mode === box.mode), [px, py] = drawn.pivot, to = drawn.to.bar;
+      const [px, py] = drawn.pivot, to = drawn.to.bar, midX = (box.x0 + box.x1) / 2 + to[0], midY = (box.y0 + box.y1) / 2 + to[1];
+      const region = marker.regions.find(r => r.mode === box.mode && midX >= r.x * s && midX <= (r.x + r.w) * s && midY >= r.y * s && midY <= (r.y + r.h) * s);
       near(px, box.x1 + to[0], note + ' pivot x'); near(py, box.y0 + to[1], note + ' pivot y');
       const angle = damageShakeStrength * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
       for (const x of [box.x0 + to[0] - px, box.x1 + to[0] - px]) for (const y of [box.y0 + to[1] - py, box.y1 + to[1] - py]) {

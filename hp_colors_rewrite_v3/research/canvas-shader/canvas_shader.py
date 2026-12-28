@@ -61,7 +61,7 @@ HEAD_RADIUS = float(WINDOW["body"]["headRadius"])   # world units the head reach
 MODES = WINDOW["modes"]                              # name -> the value of a region's mode block
 # What the block layout fixes: 3 bits of region count and eight interpolator slots, 11 bits a place, 4 a stretch, the
 # head's version, check and body blocks, the 54 bits and the mode block of a region, and every block on the canvas.
-assert REGIONS["most"] == 8 and ORIGIN == 1024 and STRETCH_STEPS == 16 and MARK["head"] == 12 and MARK["region"] == 10
+assert REGIONS["most"] == 8 and ORIGIN == 1024 and STRETCH_STEPS == 16 and MARK["head"] == 11 and MARK["region"] == 10
 assert MARK_X0 + MARK_SIZE * (MARK["head"] + MARK["region"] * REGIONS["most"]) <= CANVAS[0]
 assert 0 < VERSION < 8 and 0 <= HIDDEN_CODE < 64 and 0 < LEAST_SCALE <= 1 <= MOST_SCALE and 0 < LEAN_MOST < 90
 assert 0 <= LEAN_FULL < LEAN_NONE <= 90
@@ -74,14 +74,14 @@ STOCK_VPK = {FEATURES: "citadel/shaders_pc_dir.vpk", STAGES["vs"]: "citadel/shad
              STAGES["ps"]: "citadel/shaders_pc_dir.vpk", MATERIAL: "citadel/pak01_dir.vpk"}
 
 
-def marker(regions, code=0, version=VERSION, body=(0, 0, 0, 0, 0)):
+def marker(regions, code=0, version=VERSION, body=(0, 0, 0, 0)):
     """[(r, g, b) levels 0..3] of every block of a marker, left to right. regions = 1..8 of (X, Y, x, y, w, h, stretch
     [, mode]): place on the screen, source in the canvas (even css), stretch code, a value of MODES (none: plain).
-    body = (HT, W, D, H, RISE) as canvas_window.hlsl names them; H and RISE multiples of BODY_STEP."""
+    body = (HT, W, D, H) as canvas_window.hlsl names them; H a multiple of BODY_STEP."""
     assert 1 <= len(regions) <= REGIONS["most"] and 0 <= code < 64 and 0 <= version < 8
-    HT, W, D, H, RISE = body
-    fixed = [HT + HEIGHT_BIAS, W, D, H // BODY_STEP, RISE // BODY_STEP]
-    assert not H % BODY_STEP and not RISE % BODY_STEP and all(0 <= v < 64 for v in fixed), body
+    HT, W, D, H = body
+    fixed = [HT + HEIGHT_BIAS, W, D, H // BODY_STEP]
+    assert not H % BODY_STEP and all(0 <= v < 64 for v in fixed), body
     blocks = []
     for X, Y, x, y, w, h, stretch, *rest in regions:
         mode, = rest or [MODES["plain"]]

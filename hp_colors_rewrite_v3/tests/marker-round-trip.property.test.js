@@ -34,7 +34,7 @@ test('PROP marker: the shader reads every region and body value back, and no reg
       if (!marker) continue;
       read++;
       const seen = decode(base.api.markerColors(marker));
-      for (const key of ['ht', 'w', 'd', 'h', 'rise']) assert.equal(seen[key], marker[key] || 0, `${note} ${key}`);
+      for (const key of ['ht', 'w', 'd', 'h']) assert.equal(seen[key], marker[key] || 0, `${note} ${key}`);
       marker.regions.forEach((region, index) => {
         const [X, Y, x, y, w, h, , mode] = region, got = seen.regions[index];
         assert.deepEqual([got.X, got.Y, got.x, got.y, got.w, got.h, got.mode], [X, Y, x, y, w, h, mode || 0], `${note} region ${index}`);
