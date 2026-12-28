@@ -80,6 +80,7 @@
     urnCard: "UrnTimerCard", urnTime: "UrnTimerTime", urnSubTime: "UrnTimerSub",
     rejuvPing: "RejuvPingButton", buffPing: "BuffPingButton"
   };
+  /** @type {!Array<Panel | null>} */
   const TIMER_HOSTS = [null, null, null, null];
   // TimerOverlayFrame (the movable widget layer, including the claim boxes) sits in .clamp_width; BTTimerDock is an
   // empty 440x440 box at the bottom of #minimap_persp, kept only as the anchor for the default widget spots.
@@ -160,11 +161,11 @@
     model: Object.create(null), editing: false, sig: "", modelSig: "", measuredMs: 0, retries: 0,
     parts: Object.create(null), mapWritten: "?", mapMoved: false, mapWroteMs: 0, mapTouchedMs: -1e9,
     locWritten: "?", locClass: false, locSeekMs: 0, locSeeks: 0,
-    /** @type {?} */ persp: null,
-    /** @type {?} */ mapBox: null,
-    /** @type {?} */ loc: null,
-    /** @type {?} */ retryHnd: null,
-    /** @type {?} */ api: null
+    /** @type {Loose} */ persp: null,
+    /** @type {Loose} */ mapBox: null,
+    /** @type {Loose} */ loc: null,
+    /** @type {Loose} */ retryHnd: null,
+    /** @type {Loose} */ api: null
   };
   function bindUiPanels(root) {
     const overlay = TIMER_HOSTS[0];
@@ -236,6 +237,7 @@
     { key: "card", start: NEUTRAL_LARGE_START_SEC, end: NEUTRAL_LARGE_END_SEC, badge: NEUTRAL_LARGE_BADGE_SRC, image: NEUTRAL_VAULT_BADGE_SRC }
   ];
   const NEUTRAL_ACTIVE = { "bot": false, "medium": false, "card": false };
+  /** @type {!Array<{name: string, glow: (Panel | null), claim: (Panel | null), icon: (Panel | null), ring: (Panel | null), timer: (Panel | null), bg: (Panel | null), activeGlow: (string | null), claimTimeout: (number | null), animHandle: (number | null), enemyGlowHandle: (number | null), claimStart: number, lastTimer: string, lastScale: number, lastOpacity: number, sample: boolean, glowEnemy: boolean, claimEnemy: boolean}>} */
   const SIDES = [
     { name: "LEFT", glow: null, claim: null, icon: null, ring: null, timer: null, bg: null, activeGlow: null, claimTimeout: null, animHandle: null, enemyGlowHandle: null, claimStart: 0, lastTimer: "", lastScale: -1, lastOpacity: -1, sample: false, glowEnemy: false, claimEnemy: false },
     { name: "RIGHT", glow: null, claim: null, icon: null, ring: null, timer: null, bg: null, activeGlow: null, claimTimeout: null, animHandle: null, enemyGlowHandle: null, claimStart: 0, lastTimer: "", lastScale: -1, lastOpacity: -1, sample: false, glowEnemy: false, claimEnemy: false }
@@ -247,13 +249,13 @@
   };
   const _nearestTargets = [];
   const _minimapSnapshot = {
-    players: [],
-    powerupSpawns: [],
+    /** @type {!Array<Loose>} */ players: [],
+    /** @type {!Array<Loose>} */ powerupSpawns: [],
     riftMarkerSeen: false,
     riftWarningActive: false
   };
   const _minimapReferenceSize = { width: 1512, height: 862 };
-  let hnd = null;
+  /** @type {number | null} */ let hnd = null;
   let running = false;
   let spawnWait = false;
   let idx = 0;
@@ -278,22 +280,22 @@
     left: { minAlly: Infinity, minEnemy: Infinity },
     right: { minAlly: Infinity, minEnemy: Infinity }
   };
-  let knownSpawnPos = null;
-  let _gameTimePanel = null;
+  /** @type {?{left: Loose, right: Loose}} */ let knownSpawnPos = null;
+  /** @type {Panel | null} */ let _gameTimePanel = null;
   let _tCache = -1;
   let _tCacheTs = -Infinity;
   let _snapshotTs = 0;
-  let _mapButtonCache = null;
+  /** @type {Loose} */ let _mapButtonCache = null;
   let _mapButtonCacheTs = 0;
   let _playerState = Object.create(null);
   let _stablePlayerKeySeq = 0;
-  let _neutralModeHnd = null;
-  let _imgRotateHnd = null;
+  /** @type {number | null} */ let _neutralModeHnd = null;
+  /** @type {number | null} */ let _imgRotateHnd = null;
   let _lingerState = Object.create(null);
   let _lingerCount = 0;
   let _lingerOff = false;
-  let _settingsMinimap = null;
-  let _settingsGlowClip = null;
+  /** @type {Panel | null} */ let _settingsMinimap = null;
+  /** @type {Panel | null} */ let _settingsGlowClip = null;
   let _settingsGlowOff = false;
   // Switched-off widget bits (read at most every WIDGETS_READ_MS), the mask last written on the slot classes (-1: write
   // again) and the last read.
@@ -305,19 +307,19 @@
   let _lowTimeCacheCleared = false;
   let _generation = 0;
   let _nextLoopDueMs = 0;
-  let _watchdogHnd = null;
+  /** @type {number | null} */ let _watchdogHnd = null;
   let _rejuvResolveTs = -Infinity;
   let _rejuvReboundPending = false;
   let _lastTimerChatMs = 0;
   let _chatIntentToken = 0;
-  let _chatIntentInFlight = null;
+  /** @type {?{token: number, generation: number, expiresAt: number, timeoutHandle: (number | null), input: (Panel | null), message: string}} */ let _chatIntentInFlight = null;
   let _riftObservedSpawn = 0;
   let _riftWarningActive = false;
   let _riftHot = false;
   let _instanceGen = 0;
-  let _hudRoot = null;
+  /** @type {Panel | null} */ let _hudRoot = null;
   let _retired = false;
-  let _bootHnd = null;
+  /** @type {number | null} */ let _bootHnd = null;
   let _layoutFailures = 0;
   const _chatHandles = new Set();
   function dbgPing(...args) {
@@ -647,6 +649,7 @@
       fontSize: fontSize
     };
   }
+  /** @type {PanelGuard} */
   function panelValid(panel) {
     try { return !!(panel && panel.IsValid && panel.IsValid()); } catch {}
     return false;
@@ -727,7 +730,7 @@
   function ensureTimerHosts() {
     if (!timerAlive()) { retire(); return false; }
     const context = $.GetContextPanel();
-    let persp = context;
+    /** @type {Panel | null} */ let persp = context;
     try {
       while (panelValid(persp) && persp["id"] !== "minimap_persp") persp = persp.GetParent();
       const container = panelValid(context.GetParent())
@@ -1199,7 +1202,7 @@
   function layoutSlotParts(layer, spec) {
     const cached = Layout.parts[spec.key];
     if (cached && panelValid(cached.slot)) return cached;
-    let parts = null;
+    /** @type {Loose} */ let parts = null;
     try {
       const slot = layer.FindChildTraverse(spec.id);
       if (!panelValid(slot)) return null;
@@ -1300,7 +1303,7 @@
     // The location label (edit mode only): centre, size of its dashed box, turn, offset (dx/dy minimap px, f layer px
     // per minimap px), its stock centre, the knob's centre and the #minimap_persp box it must stay inside.
     const lb = metrics.loc;
-    let loc = null;
+    /** @type {?Object} */ let loc = null;
     if (lb && box) {
       const reach = lb.ch / 2 + LAYOUT_LOC_KNOB;
       const turn = lb.deg * Math.PI / 180;
@@ -1479,7 +1482,7 @@
     if (!forceFresh && now - _mapButtonCacheTs < BUTTON_CACHE_TTL && hasUsableMapButtonCache(_mapButtonCache)) {
       return _mapButtonCache;
     }
-    let buttons = null;
+    /** @type {Loose} */ let buttons = null;
     try {
       buttons = mm.FindChildrenWithClassTraverse("map_button");
     } catch {
@@ -1725,8 +1728,8 @@
     let charges;
     try { charges = topBar.FindChildTraverse("RejuvenatorCharges"); } catch { return bound; }
     if (!panelValid(charges)) return bound;
-    let friendly = null;
-    let enemy = null;
+    /** @type {Panel | null} */ let friendly = null;
+    /** @type {Panel | null} */ let enemy = null;
     try { friendly = charges.FindChildTraverse("RejuvenatorFriendly"); } catch {}
     try { enemy = charges.FindChildTraverse("RejuvenatorEnemy"); } catch {}
     let rebound = false;
@@ -2317,8 +2320,8 @@
       }
       powerups.sort((a, b) => a.x - b.x);
       const inverted = mm.BHasClass?.("invert_map");
-      let leftGlowType = null;
-      let rightGlowType = null;
+      /** @type {?string} */ let leftGlowType = null;
+      /** @type {?string} */ let rightGlowType = null;
       for (let i = 0, len = powerups.length; i < len; i++) {
         const base = powerups[i].x < 50 ? 0 : 1;
         const side = inverted ? 1 - base : base;
@@ -2403,7 +2406,7 @@
     if (_lingerState[enemyId]) return;
     if (!btn || !btn.IsValid?.()) return;
     let armed = false;
-    let qLabel = null;
+    /** @type {Panel | null} */ let qLabel = null;
     let createdLabel = false;
     try {
       const container = UI.minimapContainer;
@@ -2425,7 +2428,7 @@
       qLabel.style.height = lingerPosition.h + "%";
       qLabel.style.fontSize = lingerPosition.fontSize + "px";
 
-      let previous = null;
+      /** @type {Loose} */ let previous = null;
       try {
         const saved = btn.GetAttributeString("bt_linger_prev", "");
         if (saved) previous = JSON.parse(saved);
@@ -2441,7 +2444,7 @@
         try { btn.SetAttributeString("bt_linger_prev", JSON.stringify(previous)); } catch {}
       }
       const state = {
-        hideHandle: null,
+        /** @type {number | null} */ hideHandle: null,
         btn: btn,
         qLabel: qLabel,
         previousHitTest: previous["previousHitTest"],
@@ -3099,7 +3102,7 @@
     if (_retired) return;
     if (_instanceGen && !timerAlive()) { retire(); return; }
     const context = $.GetContextPanel();
-    let root = null;
+    /** @type {Panel | null} */ let root = null;
     try { root = findRoot(context); } catch {}
     if (!panelValid(root) || !panelValid(context)) {
       if (_instanceGen) retire();

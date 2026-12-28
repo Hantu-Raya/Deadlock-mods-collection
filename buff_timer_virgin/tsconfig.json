@@ -1,0 +1,5 @@
+{
+  "extends": "../tools/gates/tsconfig.base.json",
+  "files": ["../tools/gates/panorama.d.ts", "globals.d.ts"],
+  "include": ["panorama/scripts/*.js"]
+}

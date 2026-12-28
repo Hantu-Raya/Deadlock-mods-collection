@@ -15,12 +15,12 @@
     btLayoutDone: "BTLayoutDone", btLayoutCancel: "BTLayoutCancel", btLayoutReset: "BTLayoutReset",
     btLayoutGrip: "BTLayoutBarGrip"
   };
-  const UI = { minimap: $.GetContextPanel(), host: null, /** @type {!Object} */ colorRows: {}, /** @type {!Array} */ widgetRows: [] };
-  let _parent = null;
+  const UI = { minimap: $.GetContextPanel(), host: /** @type {Panel | null} */ (null), colorRows: /** @type {Loose} */ ({}), widgetRows: /** @type {!Array<Loose>} */ ([]) };
+  /** @type {Panel | null} */ let _parent = null;
   let _gen = 0;
   let _stopped = false;
-  let _bootHnd = null;
-  let _loopHnd = null;
+  /** @type {number | null} */ let _bootHnd = null;
+  /** @type {number | null} */ let _loopHnd = null;
   let _tick = 0;
   let _layoutAttempts = 0;
   let _enemyMarkers = [];
@@ -94,7 +94,7 @@
   };
   // The stock minimap's look (ring frame + blur backdrop, whole-minimap opacity): its panels, found once, and the look
   // last written on them ("?" = nothing yet, so the first apply writes even the stock look a predecessor may have changed).
-  const BtMapLook = { written: "?", /** @type {?} */ container: null, /** @type {?} */ frame: null, /** @type {?} */ blur: null };
+  const BtMapLook = { written: "?", container: /** @type {Loose} */ (null), frame: /** @type {Loose} */ (null), blur: /** @type {Loose} */ (null) };
   // Live 2026-10-09: clearing an inline visibility: collapse with null left the ring hidden for good, so a ring this
   // script hid (or finds hidden inline) is shown with an explicit "visible". Stock CSS sets no visibility on either.
   function btRingShown(panel) {
@@ -102,7 +102,7 @@
     try { return panel.style["visibility"] === "collapse" ? "visible" : null; } catch { return "visible"; }
   }
   // Last look handed to the timer (per timer instance), so unchanged looks are not re-sent every tick.
-  const BtLook = { /** @type {?} */ api: null, sent: "" };
+  const BtLook = { api: /** @type {Loose} */ (null), sent: "" };
   function btDefaultColors() {
     const colors = {};
     for (const target of BT_COLORS) colors[target.key] = target.def;
@@ -110,11 +110,11 @@
   }
   // phase: idle -> hello -> read -> ready | blocked (unreadable save, RESET overwrites) | unavailable (session only)
   const BtStore = {
-    /** @type {?} */ panel: null,
-    seq: 0, phase: "idle", helloId: "", helloHnd: null, startMs: 0,
-    pendingId: "", pendingOp: "", timeoutHnd: null, readRetried: false,
-    savedRecord: "", sentRecord: "", saveHnd: null, retry: 0,
-    status: "LOADING", resetArmed: false, resetHnd: null
+    /** @type {Loose} */ panel: null,
+    seq: 0, phase: "idle", helloId: "", helloHnd: /** @type {number | null} */ (null), startMs: 0,
+    pendingId: "", pendingOp: "", timeoutHnd: /** @type {number | null} */ (null), readRetried: false,
+    savedRecord: "", sentRecord: "", saveHnd: /** @type {number | null} */ (null), retry: 0,
+    status: "LOADING", resetArmed: false, resetHnd: /** @type {number | null} */ (null)
   };
   // Inline colour editor shared by every colour row. seed is the spectrum position the script last wrote; the engine
   // echoes it through onvaluechanged (possibly a frame later), and that echo must not replace a colour that is off the
@@ -122,9 +122,9 @@
   // black and back keeps the hue.
   const BtEditor = {
     target: "", seed: -1, base: "",
-    /** @type {?} */ slider: null,
-    /** @type {?} */ bright: null,
-    /** @type {!Array<?>} */ presets: []
+    /** @type {Loose} */ slider: null,
+    /** @type {Loose} */ bright: null,
+    /** @type {!Array<Loose>} */ presets: []
   };
   // Enemy map_button -> its #LocalSpecularImage and the wash written there.
   const _btArrowPaint = new WeakMap();
@@ -137,6 +137,7 @@
   // [model key, slot id, has side arrows]. The claim boxes (cl/cr) only move and scale. The model's "m"/"mp" (minimap
   // size and spot) come from the minimap's border, "lc" from the map location label's (BTSlotMap*/BTSlotLoc*, in the
   // timer's edit layer).
+  /** @type {!Array<!Array<Loose>>} */
   const BT_LAYOUT_SLOTS = [
     ["b", "BTSlotBuff", true], ["r", "BTSlotRejuv", true], ["f", "BTSlotRift", true], ["u", "BTSlotUrn", true],
     ["cl", "BTSlotClaimL", false], ["cr", "BTSlotClaimR", false]
@@ -165,15 +166,15 @@
     editing: false,
     /** @type {?Object} */ draft: null,
     // The timer instance whose slots carry our handlers; a timer reboot publishes a new object.
-    /** @type {?} */ api: null,
-    /** @type {?} */ boundApi: null,
-    /** @type {?} */ drag: null,
-    /** @type {?} */ dragHnd: null,
+    /** @type {Loose} */ api: null,
+    /** @type {Loose} */ boundApi: null,
+    /** @type {Loose} */ drag: null,
+    /** @type {Loose} */ dragHnd: null,
     bound: new WeakSet(),
     // Edit bar spot in settings-host layout px: barPos is where the player dragged it (kept for the session),
     // barXY the last spot written, barWritten its style string.
-    /** @type {?} */ barPos: null,
-    /** @type {?} */ barXY: null,
+    /** @type {Loose} */ barPos: null,
+    /** @type {Loose} */ barXY: null,
     barWritten: ""
   };
 
@@ -184,6 +185,7 @@
     }
     return null;
   }
+  /** @type {PanelGuard} */
   function panelValid(panel) {
     try { return !!(panel && panel.IsValid && panel.IsValid()); } catch {}
     return false;
@@ -261,7 +263,7 @@
       "l": BtSettings.linger ? 1 : 0, "g": BtSettings.glow ? 1 : 0
     };
     // Only moved widgets have entries, in slot order so equal layouts encode equally; then the minimap size.
-    let layout = null;
+    /** @type {Loose} */ let layout = null;
     for (const slot of BT_LAYOUT_SLOTS) {
       const entry = BtSettings.layout[slot[0]];
       if (!entry) continue;
@@ -276,7 +278,7 @@
     }
     if (layout) data["t"] = layout;
     // Only changed claim/glow colours, in table order; strength only when not 100.
-    let custom = null;
+    /** @type {Loose} */ let custom = null;
     for (const target of BT_COLORS) {
       if (target.top || colors[target.key] === target.def) continue;
       if (!custom) custom = {};
@@ -673,7 +675,7 @@
     BtEditor.presets = [];
     if (panelValid(UI.btPresetRow)) {
       for (let i = 0; i < BT_PRESETS.length; i++) {
-        let chip = null;
+        /** @type {Panel | null} */ let chip = null;
         try { chip = $.CreatePanel("Button", UI.btPresetRow, "BTPreset" + i); } catch {}
         if (!panelValid(chip)) continue;
         setPanelClass(chip, "bt-preset", true);
@@ -1047,7 +1049,7 @@
   }
 
   function btLayoutApi() {
-    let api = null;
+    /** @type {Loose} */ let api = null;
     try { api = $["BTTimerLayout"]; } catch {}
     if (!api || typeof api !== "object") return null;
     return typeof api["apply"] === "function" && typeof api["metrics"] === "function" &&
@@ -1075,7 +1077,7 @@
     if (!api) return;
     try { api["apply"](BtLayout.editing ? BtLayout.draft : BtSettings.layout, BtLayout.editing); } catch {}
   }
-  /** @return {?} */
+  /** @return {Loose} */
   function btLayoutMetrics(api) {
     let metrics = null;
     try { metrics = api["metrics"](); } catch {}
@@ -1274,7 +1276,7 @@
   // Hands the engine an invisible proxy to move with the cursor. home is where the proxy sits without an engine-set
   // position (the settings host's origin): such readings are not the cursor.
   function btLayoutGrab(callbacks) {
-    let proxy = null;
+    /** @type {Panel | null} */ let proxy = null;
     try {
       proxy = $.CreatePanel("Panel", UI.host, "BTLayoutDragProxy");
       proxy["hittest"] = false;
@@ -1289,14 +1291,14 @@
       return null;
     }
     let home = null;
-    const host = /** @type {?} */ (UI.host);
+    const host = /** @type {Loose} */ (UI.host);
     try { home = host["GetPositionWithinWindow"](); } catch {}
     return { proxy: proxy, homeX: home ? Number(home["x"]) : NaN, homeY: home ? Number(home["y"]) : NaN };
   }
   // The settings host covers the HUD; the bar is positioned in its layout px.
-  /** @return {?} */
+  /** @return {Loose} */
   function btBarFrame() {
-    const host = /** @type {?} */ (UI.host);
+    const host = /** @type {Loose} */ (UI.host);
     if (!panelValid(host)) return null;
     try {
       const scale = Number(host["actualuiscale_x"]);
@@ -1566,8 +1568,8 @@
     loop();
   }
   function findHostParent() {
-    let cursor = UI.minimap;
-    let fallback = null;
+    /** @type {Panel | null} */ let cursor = UI.minimap;
+    /** @type {Panel | null} */ let fallback = null;
     try {
       while (panelValid(cursor = cursor.GetParent())) {
         if (cursor.BHasClass("HudCore")) return cursor;
@@ -1634,7 +1636,7 @@
     }
     if (!alive()) return;
     _layoutAttempts++;
-    let host = null;
+    /** @type {Panel | null} */ let host = null;
     try {
       let children = [];
       try { children = _parent.Children(); } catch {}

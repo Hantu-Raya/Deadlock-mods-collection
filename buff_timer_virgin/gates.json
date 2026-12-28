@@ -1,0 +1,44 @@
+{
+  "scripts": [
+    "panorama/scripts/*.js"
+  ],
+  "globals": [
+    "GameUI",
+    "SteamOverlayAPI",
+    "module"
+  ],
+  "knownComplexity": {
+    "bt_minimap_settings.js boot": 17,
+    "bt_minimap_settings.js btDecode": 48,
+    "bt_minimap_settings.js btDecodeLayout": 40,
+    "bt_minimap_settings.js btEncode": 20,
+    "bt_minimap_settings.js btLayoutBind": 21,
+    "bt_minimap_settings.js btLayoutDragStep": 28,
+    "rejuvnbufftimer.js anonymous": 17,
+    "rejuvnbufftimer.js boot": 24,
+    "rejuvnbufftimer.js checkEnemyLinger": 26,
+    "rejuvnbufftimer.js collectMinimapSnapshot": 26,
+    "rejuvnbufftimer.js computeLingerLabelPosition": 49,
+    "rejuvnbufftimer.js computeNearestForTargets": 36,
+    "rejuvnbufftimer.js doPretrack": 18,
+    "rejuvnbufftimer.js doScan": 22,
+    "rejuvnbufftimer.js ensureTimerHosts": 26,
+    "rejuvnbufftimer.js gTime": 18,
+    "rejuvnbufftimer.js layoutMetrics": 34,
+    "rejuvnbufftimer.js layoutSanitize": 38,
+    "rejuvnbufftimer.js loop": 17,
+    "rejuvnbufftimer.js monitorPowerups": 22,
+    "rejuvnbufftimer.js placeSlots": 22,
+    "rejuvnbufftimer.js readSettingsContract": 18,
+    "rejuvnbufftimer.js removeLinger": 18,
+    "rejuvnbufftimer.js resolveChatPanels": 37,
+    "rejuvnbufftimer.js resolveRejuvChargePanels": 22,
+    "rejuvnbufftimer.js retire": 26,
+    "rejuvnbufftimer.js runMaintenanceLane": 27,
+    "rejuvnbufftimer.js runTimerLane": 48,
+    "rejuvnbufftimer.js scanPowerups": 24,
+    "rejuvnbufftimer.js showLinger": 24,
+    "rejuvnbufftimer.js updateClaims": 17,
+    "rejuvnbufftimer.js writeSideGlow": 16
+  }
+}

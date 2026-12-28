@@ -23,10 +23,13 @@ function New-BuffTimerClosureExterns {
 
     $externs = @'
 /** @externs */
+/** @typedef {?} */ var Panel;
+/** @typedef {?} */ var Loose;
+/** @typedef {?} */ var PanelGuard;
 var $ = {};
 /** @param {...*} var_args */
 $.Msg = function(var_args) {};
-/** @param {number} delay @param {function()} callback @return {*} */
+/** @param {number} delay @param {function()} callback @return {number} */
 $.Schedule = function(delay, callback) {};
 /** @param {*} handle */
 $.CancelScheduled = function(handle) {};
@@ -114,12 +117,15 @@ function New-BuffSettingsClosureExterns {
 
     $externs = @'
 /** @externs */
+/** @typedef {?} */ var Panel;
+/** @typedef {?} */ var Loose;
+/** @typedef {?} */ var PanelGuard;
 var $ = {};
 /** @return {*} */
 $.GetContextPanel = function() {};
 /** @param {string} type @param {*} parent @param {string} id @param {*=} props @return {*} */
 $.CreatePanel = function(type, parent, id, props) {};
-/** @param {number} delay @param {function()} callback @return {*} */
+/** @param {number} delay @param {function()} callback @return {number} */
 $.Schedule = function(delay, callback) {};
 /** @param {*} handle */
 $.CancelScheduled = function(handle) {};
