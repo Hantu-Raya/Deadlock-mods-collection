@@ -1037,14 +1037,8 @@
   // The rows with a condition and, parallel to them, the ids of the panels each greys.
   var requirementList = [], requirementIds = [];
   // Only the window edition can stand a bar upright; the renderer this menu loads is its own edition's.
-  var WINDOW_ONLY = "Window edition only", /** @type {boolean | null} */ uprightDrawn = null;
-  function drawsVertical() {
-    if (uprightDrawn === null) {
-      var renderer = $.HPColorsV3Renderer;
-      uprightDrawn = !!(renderer && renderer.pictureOf && renderer.pictureOf(null).canvasMoves);
-    }
-    return uprightDrawn;
-  }
+  var WINDOW_ONLY = "Window edition only";
+  function drawsVertical() { return !!($.HPColorsV3Renderer && $.HPColorsV3Renderer.drawsVertical); }
   // The words of every unmet condition for one side; a met switch passes on its own row's missing words.
   function conditionMissing(condition, side) {
     if (condition.any) {

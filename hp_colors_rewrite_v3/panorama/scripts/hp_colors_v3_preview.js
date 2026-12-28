@@ -82,7 +82,7 @@
   // A vertical bar hangs on the hero's body: the scene's hero, full size. Its hat tops out at
   // canvas y HERO_HAT_TOP (menu.css framing) while the layout's head is at 105 + body.ht, so the model moves down to it.
   var PREVIEW_HERO = "hero_inferno", HERO_HAT_TOP = 130.6;
-  var UPRIGHT_ICONS = 6, ICON_PITCH = 34.6; // the sample's most status icons; one icon and its gap at 100%
+  var UPRIGHT_ICONS = 6; // the sample's most status icons
   var cameraZoom = "", cameraLeft = "", cameraTop = "", /** @type {Panel | null} */ heroModel = null, modelZoom = HERO_ZOOM;
 
   var /** @type {Panel | null} */ pane = null, /** @type {Loose} */ parts = null, /** @type {Loose} */ ui = null, /** @type {Loose} */ painter = null, /** @type {Loose} */ settings = null;
@@ -286,36 +286,11 @@
   // is the canvas. A framed window-edition canvas is padded, so its margins give the padding back.
   var STILL = { x: 0, y: 0, padX: 0, padY: 0, canvasMoves: false, shown: function (box) { return box; } }; // no renderer yet
   // Where the hero sample can be, from the settings of its side; kept until those change (paints also come from Play).
-  var /** @type {Loose} */ boxOf = null, boxSide = "", /** @type {Loose} */ box = null;
-  function sampleBox(renderer) {
-    if (boxOf !== settings || boxSide !== side) { box = renderer.contentBox(settings, side, true); boxOf = settings; boxSide = side; }
+  var /** @type {Loose} */ boxOf = null, boxFor = "", /** @type {Loose} */ box = null;
+  function sampleBox(renderer, upright) {
+    var what = side + upright;
+    if (boxOf !== settings || boxFor !== what) { box = renderer.sampleBox(settings, side, upright ? PREVIEW_HERO : "", UPRIGHT_ICONS); boxOf = settings; boxFor = what; }
     return box;
-  }
-  // The canvas box of every upright side's bar, header and status column, so switching sides does not move the camera.
-  function uprightBox(renderer) {
-    var shared = settings.shared, out = { x0: 100, y0: 105, x1: 100, y1: 105, head: 0 };
-    var hold = function (x0, y0, x1, y1) {
-      out.x0 = Math.min(out.x0, x0); out.y0 = Math.min(out.y0, y0); out.x1 = Math.max(out.x1, x1); out.y1 = Math.max(out.y1, y1);
-    };
-    ["enemy", "ally"].forEach(function (name) {
-      var own = settings.side[name];
-      if (own.hpType !== "vertical") return;
-      var at = renderer.verticalLayout(settings, name, PREVIEW_HERO, { rows: shared.barStyle === "old" ? 1 : 0, icons: UPRIGHT_ICONS });
-      out.head = 105 + at.body.ht;
-      hold(at.bar.x0, at.bar.y0, at.bar.x1, at.bar.y1);
-      hold(at.ult.x - at.ult.size / 2, at.ult.y - at.ult.size / 2, at.ult.x + at.ult.size / 2, at.ult.y + at.ult.size / 2);
-      hold(at.row.x - at.row.width / 2, at.row.top, at.row.x + at.row.width / 2, at.row.top + at.row.height);
-      var nameHalf = own.verticalNameSize * 2.6;
-      if (own.nameVisible) hold(at.name.x - nameHalf, at.name.top, at.name.x + nameHalf, at.name.top + at.name.height);
-      var charges = 2 * (at.stamina.width + 2);
-      hold(at.stamina.x - charges, at.stamina.top, at.stamina.x + charges, at.stamina.top + at.stamina.height);
-      // Only the columns the sample's icons fill, counted from the bar's side.
-      var fx = at.effects, pitch = fx.scale * ICON_PITCH, down = Math.max(1, Math.floor(fx.height / pitch));
-      var wide = Math.min(fx.width, Math.ceil(UPRIGHT_ICONS / down) * pitch), left = at.right ? fx.x : fx.x + fx.width - wide;
-      hold(left, fx.y, left + wide, fx.y + Math.min(down, UPRIGHT_ICONS) * pitch);
-      if (name === "enemy" && shared.killBountyEnabled) hold(100, at.bounty.top, 100, at.bounty.top);
-    });
-    return out;
   }
   function camera() {
     var zoomText = HERO_ZOOM, leftText = "0px", topText = "0px";
@@ -323,12 +298,11 @@
     if (kind === "hero") {
       var heroSide = settings && settings.shared && settings.shared.enabled && last && last.facts.eligible ? settings.side[side] : null;
       var upright = !!heroSide && !!(last.plan.classes.root || {}).HPColorsV3Vertical;
-      var tall = upright ? uprightBox(renderer) : null;
       var f = heroSide && !upright ? Math.min(1, HERO_ZOOM_WIDTH / heroSide.barWidth) : 1;
       if (heroSide && !picture.canvasMoves && moved) f = 1;
       if (heroSide && picture.canvasMoves) {
         // At 1:1 the stage shows the canvas: 100 each side of its middle, 105 above and below.
-        var at = picture.shown(tall || sampleBox(renderer));
+        var at = picture.shown(sampleBox(renderer, upright));
         f = Math.min(f, 100 / Math.max(1, 100 - at.x0, at.x1 - 100), 105 / Math.max(1, 105 - at.y0, at.y1 - 105));
       }
       if (f < 1) {
@@ -337,7 +311,7 @@
         leftText = Math.round((HERO_ANCHOR_X / k - 100) * 10) / 10 + "px";
         topText = Math.round((HERO_ANCHOR_Y / k - 105) * 10) / 10 + "px";
       }
-      heroCamera(zoomText, tall ? tall.head - HERO_HAT_TOP : 0);
+      heroCamera(zoomText, upright ? renderer.headLine - HERO_HAT_TOP : 0);
     } else {
       var unit = moved ? UNIT_CAMERA.holding(picture.shown(UNIT_CAMERA.box)) : UNIT_CAMERA;
       zoomText = unit.zoom; leftText = unit.left; topText = unit.top;

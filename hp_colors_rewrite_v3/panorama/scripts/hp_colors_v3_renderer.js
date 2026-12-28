@@ -304,9 +304,13 @@
   function joined(a, b) {
     return { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1), parts: a.parts.concat(b.parts), mode: a.mode };
   }
-  // All of it, with the bar's stock middle.
-  function contentBox(config, sideName, sample) {
-    return partBoxes(config, sideName, sample).reduce(joined, { x0: ADOPTED_BAR_X, y0: ADOPTED_BAR_Y, x1: ADOPTED_BAR_X, y1: ADOPTED_BAR_Y, parts: [] });
+  // For the menu preview: the box of all its sample shows, with the bar's stock middle. Upright (a `hero` and his most
+  // status `icons`) every upright side counts, so switching sides does not move the camera.
+  function sampleBox(config, sideName, hero, icons) {
+    var boxes = !hero ? partBoxes(config, sideName, true) : ["enemy", "ally"].reduce(function (all, name) {
+      return config.side[name].hpType === "vertical" ? all.concat(verticalBoxes(config, name, hero, icons)) : all;
+    }, /** @type {Loose[]} */ ([]));
+    return boxes.reduce(joined, { x0: ADOPTED_BAR_X, y0: ADOPTED_BAR_Y, x1: ADOPTED_BAR_X, y1: ADOPTED_BAR_Y, parts: [] });
   }
   // ====== VERTICAL: an upright bar beside the hero's body (window edition) ======
   // Laid out for a panel at full size, in canvas css px; x = 100 is the hero's middle and BODY_PANEL_Y the panel's. The
@@ -457,14 +461,36 @@
   }
   // How far a name `width` wide moves away from the ultimate, so that it ends where it may.
   function nameShift(layout, width) { return (layout.right ? -1 : 1) * Math.max(0, width / 2 - layout.name.free); }
-  // The window's boxes: the widest each part can be, a box a part, each with its region mode.
+  // One OLD box row puts the ultimate nearest the hero, four furthest out; the menu's sample has one.
+  function rowCounts(shared, sample) {
+    if (shared.barStyle !== "old") return [0];
+    return sample ? [1] : [1, PIP_TALL_ROWS];
+  }
+  // The part of the status box that `icons` stock icons fill, from the bar's side.
+  function filledBy(layout, icons) {
+    var fx = layout.effects, icon = fx.scale * (V_ICON_PX + V_ICON_MARGIN), down = Math.max(1, Math.floor(fx.height / icon));
+    var width = Math.min(fx.width, Math.ceil(icons / down) * icon);
+    return { x: layout.right ? fx.x : fx.x + fx.width - width, y: fx.y, width: width, height: Math.min(down, icons) * icon };
+  }
+  // The window's boxes: the widest each part can be, a box a part, each with its region mode. With `sample`, the most
+  // status icons of the menu's sample: what that shows, without the tags.
   function verticalBoxes(config, sideName, hero, sample) {
     var shared = config.shared, side = config.side[sideName], boxes = [], /** @type {Loose} */ box = null;
-    var column = side.barSide === "right" ? MODE_RIGHT : MODE_LEFT, old = shared.barStyle === "old";
+    var column = side.barSide === "right" ? MODE_RIGHT : MODE_LEFT;
     function begin(part, mode) { boxes.push(box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, parts: [part], mode: mode }); }
     function add(x0, y0, x1, y1, tilt) { include(REACH, box, x0, y0, x1, y1, tilt); }
-    // One OLD box row puts the ultimate nearest the hero, four furthest out.
-    var layouts = (old ? [1, PIP_TALL_ROWS] : [0]).map(function (rows) { return verticalLayout(config, sideName, hero, { rows: rows }); });
+    function tags() {
+      STATUS_LABELS.forEach(function (key, index) {
+        if (!shared[key + "IndicatorVisible"]) return;
+        begin(key, MODE_HEADER);
+        var spot = LABEL_BOXES[index], move = at.labels[index];
+        add(spot[0] + move[0], spot[1] + move[1], spot[2] + move[0], spot[3] + move[1]);
+      });
+      begin("rejuv", MODE_HEADER);
+      var rejuv = shared.rejuvSize / 2;
+      add(at.rejuv.x - rejuv, at.rejuv.y - rejuv, at.rejuv.x + rejuv, at.rejuv.y + rejuv, shared.rejuvTilt);
+    }
+    var layouts = rowCounts(shared, sample).map(function (rows) { return verticalLayout(config, sideName, hero, { rows: rows, icons: sample }); });
     var at = layouts[0];
     if (side.barVisible || !side.barColorEnabled) {
       begin("bar", column);
@@ -474,7 +500,7 @@
     var ext = badgeExtent(shared, "ult"), k = V_BADGE / 20;
     layouts.forEach(function (l) { add(l.ult.x - ext[0] * k, l.ult.y - ext[1] * k, l.ult.x + ext[2] * k, l.ult.y + ext[3] * k); });
     begin("effects", column);
-    layouts.forEach(function (l) { add(l.effects.x, l.effects.y, l.effects.x + l.effects.width, l.effects.y + l.effects.height); });
+    layouts.forEach(function (l) { var fx = sample ? filledBy(l, sample) : l.effects; add(fx.x, fx.y, fx.x + fx.width, fx.y + fx.height); });
     if (side.nameVisible) {
       begin("name", MODE_HEADER);
       var room = Math.max(2, Math.ceil(side.nameOutline));
@@ -501,15 +527,7 @@
     }
     begin("stamina", MODE_HEADER);
     add(100 - at.stamina.cap / 2, at.stamina.top - 1, 100 + at.stamina.cap / 2, at.stamina.top + at.stamina.height + 2);
-    STATUS_LABELS.forEach(function (key, index) {
-      if (!shared[key + "IndicatorVisible"]) return;
-      begin(key, MODE_HEADER);
-      var spot = LABEL_BOXES[index], move = at.labels[index];
-      add(spot[0] + move[0], spot[1] + move[1], spot[2] + move[0], spot[3] + move[1]);
-    });
-    begin("rejuv", MODE_HEADER);
-    var rejuv = shared.rejuvSize / 2;
-    add(at.rejuv.x - rejuv, at.rejuv.y - rejuv, at.rejuv.x + rejuv, at.rejuv.y + rejuv, shared.rejuvTilt);
+    if (!sample) tags();
     if (shared.killBountyEnabled && sideName === "enemy") {
       begin("bounty", MODE_HEADER);
       var scale = shared.killBountySize / 17;
@@ -3135,7 +3153,7 @@
       fn(timerState());
       return function () { var i = stateHooks.indexOf(fn); if (i >= 0) stateHooks.splice(i, 1); };
     },
-    refreshPickups: reconcilePickups, barFacts: barFacts, pictureOf: pictureOf, markerColors: markerColors, contentBox: contentBox,
+    refreshPickups: reconcilePickups, barFacts: barFacts, pictureOf: pictureOf, markerColors: markerColors, sampleBox: sampleBox, headLine: BODY_PANEL_Y + V_HEAD, drawsVertical: EDITION.framing,
     verticalLayout: verticalLayout, verticalBoxes: verticalBoxes,
     windowFor: function (config, name, shader, hero) { return windowFor(config, name, shader ? WINDOW : STAGE, hero); },
     setTimerFacts: setTimerFacts,
