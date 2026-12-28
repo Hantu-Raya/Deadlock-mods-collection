@@ -1913,11 +1913,12 @@
     return { HPColorsV3Pulse: !overlay, HPColorsV3ColorPulse: !!overlay,
       HPColorsV3PulseSubtle: intensity === 0, HPColorsV3PulseIntense: intensity === 2 };
   }
-  function plan(input, config, view) {
-    if (!config || !config.shared.enabled || !input.eligible || !input.geometry) return EMPTY_PLAN;
+  // ==== What a paint draws, one function a bar part. Each reads the frame `c` and adds its own styles, classes, parents
+  // and texts to it; what a part hands on to a later one it sets on `c` at its end. ====
+  // The drawn window, the places in it and the measured bar.
+  function planFrame(input, config, view) {
     var player = input.kind === "player", neutral = input.side === "neutral";
     var side = sideConfig(config, input), g = input.geometry, row = input.row;
-    if (!side) return EMPTY_PLAN;
     var known = input.side === "enemy" || input.side === "ally", surface = player && !known ? STAGE : EDITION;
     // The drawn window first: how far the parts may go hangs on it.
     var unitHp = player ? "" : neutral ? "neutral" : "objective";
@@ -1941,13 +1942,20 @@
     // ui-scale lays the bar out larger from its top centre; the shift keeps its own centre in place.
     var tx = side.barOffsetX, ty = side.barOffsetY + barHeight / 2 * (1 - sy);
     var framed = !!drawn && drawn.framed;
+    return { shared: config.shared, player, neutral, side, g, row, surface, unitHp, hero, drawn, upright, reach, places, to, colorsEnabled, w, h, sx, sy, measured,
+      barHeight, cx, cy, tx, ty, framed, input, config, view, styles: { outline: {} }, texts: {},
+      parents: player ? { status: "motion", name: "motion" } : {} };
+  }
+  // The bar's health colour, the OLD boxes' count, the vertical layout and the low HP pulse.
+  function planHealth(c) {
+    var { side, config, input, player, neutral, g, colorsEnabled, upright, hero, barHeight, surface, reach, cy, to, shared } = c;
     var highColor = side.barColorTeamHigh && teamColor(config, input.team) || side.barColorHigh;
     var own = player ? null : ownUnit(input, config, side);
     var color = neutral ? neutralFill(input, config, own) : own ? healthBand(input, config, side.barColorMode === "fixed", own.low, own.mid, own.high)
       : bands(input, config, side, "barColor", highColor);
     // BAR STYLE V2 (value "original") restores the stock masks through one root class; OLD draws 100-HP boxes once the
     // line total is known (128 boxes cover the 50-line maximum).
-    var style = player ? config.shared.barStyle : "none", old = style === "old", total = old && input.old ? input.old.total : 0;
+    var style = player ? shared.barStyle : "none", old = style === "old", total = old && input.old ? input.old.total : 0;
     var pipCount = total > 0 ? Math.max(0, Math.ceil(total / PIP_HP - 0.05)) : 0;
     if (pipCount > MAX_PIPS || !(g.primary.width > 0)) pipCount = 0;
     var pipRows = pipCount ? Math.min(Math.ceil(pipCount / PIPS_PER_ROW), PIP_TALL_ROWS) : 0;
@@ -1965,26 +1973,38 @@
     var pulseHidden = !!(barPulse && side.pulseHideBar); // the ally side has no such row
     var duration = (60 / side.pulseBpm).toFixed(3) + "s";
     if (barPulse && side.pulseColorEnabled && side.pulseColorMode === "fixed") color = side.pulseColor;
-    var styles = { outline: {} }, texts = {};
+    // Anchored level/ultimate badges follow the grid's vertical centre, not the hidden bar's.
+    var gridLift = badgeLift(side, shared, Math.ceil(pipCount / PIPS_PER_ROW), barHeight);
+    var badgeAt = function (prefix, bounds) {
+      var at = surface.badge(reach, shared, prefix, badgeCentre(prefix, side, shared, bounds, g.primary.width, cy, gridLift));
+      return { marginLeft: pixels(at[0] + to(prefix)[0] - bounds.width / 2), marginTop: pixels(at[1] + to(prefix)[1] - bounds.height / 2) };
+    };
+    Object.assign(c, { own, color, style, old, total, pipCount, pipRows, V, healthKnown, bandColor, barPulse, textPulse, pulseModifiers, pulseHidden,
+      duration, gridLift, badgeAt });
+  }
+  // The bar: size and place, and the point the whole frame shakes about.
+  function planBar({ upright, styles, sx, places, drawn, sy, tx, to, ty, V, cx, cy, barHeight, framed, h, w }) {
     // Unit bars are never reparented into the motion frame (stock layout, ui-scale and motion stay); only colors are set.
-    if (player) {
-      // ui-scale, not pre-transform-scale2d: that draws the bar at its stock size first and stretches the picture, which
-      // blurs the health lines and the ends of a wide bar.
-      if (!upright) styles.primary = { uiScaleX: percent(sx / (places ? drawn.stretch : 1)), uiScaleY: percent(sy), transform: translation(tx + to("bar")[0], ty + to("bar")[1]) };
-      else {
-        var thickness = V.bar.thickness / STOCK_BAR_HEIGHT;
-        var dx = V.bar.x + to("bar")[0] - cx, dy = V.bar.y + to("bar")[1] - cy + barHeight / 2 * (1 - thickness);
-        // Turned about its middle, the fill runs bottom to top. The turn also turns the translation: write it turned back.
-        styles.primary = { uiScaleX: percent(V.bar.length / STOCK_BAR_WIDTH), uiScaleY: percent(thickness), transform: translation(-dy, dx) + " rotateZ(-90deg)" };
-      }
-        var pivot = framed ? (STOCK_MOTION_ORIGIN + 100 * FRAME_PAD_Y) / (h + 2 * FRAME_PAD_Y) : STOCK_MOTION_ORIGIN / h, turnX = 50;
-        // A vertical window turns about its bar's top (swingPivot), in percent of the motion frame.
-        if (framed && drawn.pivot) {
-          turnX = Math.round((drawn.pivot[0] + FRAME_PAD_X) / (w + 2 * FRAME_PAD_X) * 100 * 1000000) / 1000000;
-          pivot = (drawn.pivot[1] + FRAME_PAD_Y) * 100 / (h + 2 * FRAME_PAD_Y);
-        }
-        styles.motion = { transformOrigin: turnX + "% " + String(Math.round(pivot * 1000000) / 1000000) + "%" };
+    // ui-scale, not pre-transform-scale2d: that draws the bar at its stock size first and stretches the picture, which
+    // blurs the health lines and the ends of a wide bar.
+    if (!upright) styles.primary = { uiScaleX: percent(sx / (places ? drawn.stretch : 1)), uiScaleY: percent(sy), transform: translation(tx + to("bar")[0], ty + to("bar")[1]) };
+    else {
+      var thickness = V.bar.thickness / STOCK_BAR_HEIGHT;
+      var dx = V.bar.x + to("bar")[0] - cx, dy = V.bar.y + to("bar")[1] - cy + barHeight / 2 * (1 - thickness);
+      // Turned about its middle, the fill runs bottom to top. The turn also turns the translation: write it turned back.
+      styles.primary = { uiScaleX: percent(V.bar.length / STOCK_BAR_WIDTH), uiScaleY: percent(thickness), transform: translation(-dy, dx) + " rotateZ(-90deg)" };
     }
+    var pivot = framed ? (STOCK_MOTION_ORIGIN + 100 * FRAME_PAD_Y) / (h + 2 * FRAME_PAD_Y) : STOCK_MOTION_ORIGIN / h, turnX = 50;
+    // A vertical window turns about its bar's top (swingPivot), in percent of the motion frame.
+    if (framed && drawn.pivot) {
+      turnX = Math.round((drawn.pivot[0] + FRAME_PAD_X) / (w + 2 * FRAME_PAD_X) * 100 * 1000000) / 1000000;
+      pivot = (drawn.pivot[1] + FRAME_PAD_Y) * 100 / (h + 2 * FRAME_PAD_Y);
+    }
+    styles.motion = { transformOrigin: turnX + "% " + String(Math.round(pivot * 1000000) / 1000000) + "%" };
+  }
+  // The root classes the stylesheet reads.
+  function planClasses(c) {
+    var { player, colorsEnabled, side, pulseHidden, old, input, framed, upright, V, style, view, pipCount, shared } = c;
     var classes = { root: { HPColorsV3Core: true, HPColorsV3Layout: player, HPColorsV3BarColored: player && colorsEnabled,
       HPColorsV3BarHidden: player && colorsEnabled && (!side.barVisible || pulseHidden), HPColorsV3Outline: player && side.barOutlineEnabled && !old,
       HPColorsV3HPText: player && side.hpTextVisible, HPColorsV3HPHidden: player && !side.hpTextVisible && input.side === "enemy",
@@ -2002,30 +2022,31 @@
     if (pipCount) { classes.root.HPColorsV3BarPips = true; classes.pipGrid = { HPColorsV3PipGridActive: true }; }
     // Damage shake: one root class swaps the motion frame's keyframes; strength 3 is the native wiggle (no class).
     // Unit bars keep the native motion.
-    if (player && !config.shared.damageShakeEnabled) classes.root.HPColorsV3ShakeOff = true;
-    else if (player && config.shared.damageShakeStrength !== DEFAULT_SHAKE_STRENGTH) classes.root["HPColorsV3Shake" + config.shared.damageShakeStrength] = true;
+    if (player && !shared.damageShakeEnabled) classes.root.HPColorsV3ShakeOff = true;
+    else if (player && shared.damageShakeStrength !== DEFAULT_SHAKE_STRENGTH) classes.root["HPColorsV3Shake" + shared.damageShakeStrength] = true;
+    c.classes = classes;
+  }
+  // Status icons larger than stock.
+  function planStatusSizes({ classes, shared }) {
     // hp_colors_v3_status.css (via citadel_status_effect.xml) scales the game's icon by class; the script only sets these
     // root classes and never reads or writes a native icon.
-    if (player) {
-      if (statusScaleSource !== config.shared) {
-        statusScaleSource = config.shared; statusScaleClasses = [];
-        for (var fx = 0; fx < STATUS_SCALE_KEYS.length; fx++) {
-          var fxScale = Math.round(config.shared[STATUS_SCALE_KEYS[fx]] / 10) * 10;
-          if (fxScale > 100 && fxScale <= 250) statusScaleClasses.push("HPColorsV3Fx" + "ABCDEFGH".charAt(fx) + fxScale);
-        }
+    if (statusScaleSource !== shared) {
+      statusScaleSource = shared; statusScaleClasses = [];
+      for (var fx = 0; fx < STATUS_SCALE_KEYS.length; fx++) {
+        var fxScale = Math.round(shared[STATUS_SCALE_KEYS[fx]] / 10) * 10;
+        if (fxScale > 100 && fxScale <= 250) statusScaleClasses.push("HPColorsV3Fx" + "ABCDEFGH".charAt(fx) + fxScale);
       }
-      for (var fxClass = 0; fxClass < statusScaleClasses.length; fxClass++) classes.root[statusScaleClasses[fxClass]] = true;
-      if (statusScaleClasses.length > 0) classes.root.HPColorsV3FxOn = true;
     }
-    // Anchored level/ultimate badges follow the grid's vertical centre, not the hidden bar's.
-    var gridLift = badgeLift(side, config.shared, Math.ceil(pipCount / PIPS_PER_ROW), barHeight);
-    var badgeAt = function (prefix, bounds) {
-      var at = surface.badge(reach, config.shared, prefix, badgeCentre(prefix, side, config.shared, bounds, g.primary.width, cy, gridLift));
-      return { marginLeft: pixels(at[0] + to(prefix)[0] - bounds.width / 2), marginTop: pixels(at[1] + to(prefix)[1] - bounds.height / 2) };
-    };
-    var parents = player ? { status: "motion", name: "motion" } : {};
-    // Upright, the number and the level badge share the readout row; the number goes in first, the badge before it.
-    if (upright && side.hpTextVisible) parents.value = { parent: "row", before: "hpPercent" };
+    for (var fxClass = 0; fxClass < statusScaleClasses.length; fxClass++) classes.root[statusScaleClasses[fxClass]] = true;
+    if (statusScaleClasses.length > 0) classes.root.HPColorsV3FxOn = true;
+  }
+  function pulse({ side, styles, classes, duration }, part) {
+    classes[part] = pulseClasses(side.pulseIntensity, false);
+    Object.assign(styles[part], { animationDuration: duration, animationName: "" });
+  }
+  // Colors of the fill and its layers, and the low HP pulse of the bar.
+  function planColors(c) {
+    var { colorsEnabled, styles, color, side, neutral, barPulse, duration, classes, input } = c;
     if (colorsEnabled) {
       styles.fill = { washColor: color };
       // Neutral bars show only the bar and damage delta (it follows the enemy side); healing and shields stay stock.
@@ -2038,20 +2059,25 @@
       }
     }
     if (barPulse) {
-      Object.assign(styles.fill, { animationDuration: duration, animationName: "" });
-      classes.fill = pulseClasses(side.pulseIntensity, false);
+      pulse(c, "fill");
       if (side.pulseColorEnabled && side.pulseColorMode === "gradient") {
         classes.pulseOverlay = pulseClasses(side.pulseIntensity, true);
         styles.pulseOverlay = { washColor: side.pulseColor, animationDuration: duration,
           clip: "rect(0%, " + Math.max(0, input.fillCoverage * 100) + "%, 100%, 0%)" };
       }
     }
+  }
+  function planLines({ player, side, input, old, styles, own }) {
     // OLD releases line color/opacity: the fallback gaps and the boxes have their own look.
     if (player && side.linesVisible && !input.spectating && !old) {
       if (side.lineOpacity !== DEFAULT_LINE_OPACITY) styles.lines = { opacity: String(side.lineOpacity / 100) };
       if (side.lineColorEnabled) styles.lineWash = { washColor: side.lineColor };
     }
     if (own && own.lines !== DEFAULT_LINE_OPACITY && !input.spectating) styles.lines = { opacity: String(own.lines / 100) };
+  }
+  // The kill marker on the bar; OLD draws its own.
+  function planKillMarker(c) {
+    var { player, side, pulseHidden, pipCount, g, classes, styles } = c;
     var markerGate = player && side.barColorEnabled && side.barVisible && !pulseHidden && side.killMarkerEnabled;
     var markerWanted = markerGate && !pipCount && g.inner.width > 0;
     classes.root.HPColorsV3KillMarker = !!markerWanted;
@@ -2061,6 +2087,11 @@
         g.inner.x, g.inner.x + g.inner.width - markerWidth);
       styles.killMarker = { width: pixels(markerWidth), marginLeft: pixels(markerX), backgroundColor: side.killMarkerColor };
     }
+    c.markerGate = markerGate;
+  }
+  // BAR STYLE OLD: the 100-HP boxes.
+  function planOldBoxes(c) {
+    var { pipCount, total, styles, input, upright, V, side, markerGate } = c;
     var /** @type {Loose} */ oldPlan = null;
     if (pipCount) {
       // Raw engine fractions times the line total, never the shield-corrected health; HP snaps to 0.1 so clip float dust
@@ -2078,136 +2109,163 @@
         color: side.barOutlineCustomColor ? side.barOutlineColor : outlineColor(input) };
       if (markerGate) oldPlan.marker = { hp: total * side.killMarkerThreshold / 100, width: Math.max(1, side.killMarkerWidth), color: side.killMarkerColor };
     }
-    if (player) {
-      // Move an owned full-canvas anchor, not the native animated tag; zero offsets leave the native panel untouched.
-      STATUS_LABELS.forEach(function (key, index) {
-        if (!config.shared[key + "IndicatorVisible"]) styles[key] = { visibility: "collapse" };
-        /** @type {Loose} */ var move = labelMove(side, config.shared, key);
-        if (move || places) {
-          parents[key] = key + "Anchor";
-          move = upright ? V.labels[index] : move || STILL;
-          styles[key + "Anchor"] = { transform: translation(move[0] + to(key)[0], move[1] + to(key)[1]) };
-        }
-      });
-      var levelShown = side.levelsVisible && input.level > 0;
-      classes.root.HPColorsV3Level = !!levelShown;
-      if (levelShown) {
-        var tierColor = input.level >= 35 ? "#8b0000" : input.level >= 27 ? "#e53935" : input.level >= 19 ? "#ff8c00" : input.level >= 11 ? "#f0d000"
-          : input.team === "team2" ? "#5B79E6" : "#E7B659";
-        styles.level = { border: "2px solid " + tierColor };
-        if (upright) parents.level = { parent: "row", before: side.hpTextVisible ? "value" : "hpPercent" };
-        else if (g.level) Object.assign(styles.level, badgeAt("level", g.level));
+    c.oldPlan = oldPlan;
+  }
+  // CRITICAL, ASSASSINATE and UNKILLABLE.
+  function planTags({ styles, side, places, parents, upright, V, to, shared }) {
+    // Move an owned full-canvas anchor, not the native animated tag; zero offsets leave the native panel untouched.
+    STATUS_LABELS.forEach(function (key, index) {
+      if (!shared[key + "IndicatorVisible"]) styles[key] = { visibility: "collapse" };
+      /** @type {Loose} */ var move = labelMove(side, shared, key);
+      if (move || places) {
+        parents[key] = key + "Anchor";
+        move = upright ? V.labels[index] : move || STILL;
+        styles[key + "Anchor"] = { transform: translation(move[0] + to(key)[0], move[1] + to(key)[1]) };
       }
-      /** @type {boolean | undefined} */ var ultPlaced = upright || !!places || ultMoved(side, config.shared, gridLift);
-      classes.root.HPColorsV3UltPlaced = ultPlaced;
-      if (upright) styles.ult = { marginLeft: pixels(V.ult.x + to("ult")[0] - V.ult.size / 2), marginTop: pixels(V.ult.y + to("ult")[1] - V.ult.size / 2) };
-      else if (ultPlaced && g.ult) styles.ult = badgeAt("ult", g.ult);
-      if (config.shared.ultimateTimerEnabled) styles.ultBackground = { preTransformScale2d: String(config.shared.ultSize / 20) };
-      if (side.barColorEnabled) {
-        styles.ultBackground = styles.ultBackground || {};
-        styles.ultBackground.opacity = !side.barVisible || pulseHidden ? "0.01" : "1";
-      }
-      if (config.shared.ultMode === "custom" || side.barColorEnabled)
-        styles.ultReady = { washColor: config.shared.ultMode === "custom" ? config.shared.ultCustom : color };
-      parents.killStreak = { parent: "ult", before: "ultBackground" };
-      classes.ult = { HPColorsV3KillStreakOwner: true };
-      classes.killStreak = { HPColorsV3KillStreakAdopted: true };
-      // The flame is drawn for a 20 px badge and the upright one is smaller. (The ring is a share of its badge already.)
-      var streak = (config.shared.ultimateTimerEnabled ? config.shared.ultSize / 20 : 1) * (upright ? V.ult.size / 20 : 1);
-      if (config.shared.ultimateTimerEnabled || upright) styles.killStreak = { preTransformScale2d: String(streak) };
-      var angle = input.ultimateAngle;
-      classes.root.HPColorsV3UltimateProgress = config.shared.ultimateTimerEnabled && angle !== null && angle !== undefined;
-      if (classes.root.HPColorsV3UltimateProgress) {
-        var mode = config.shared.ultimateTimerColorMode;
-        var progressColor = mode === "follow" ? "#FFFFFF" : mode === "fixed" ?
-          config.shared.ultimateTimerUnavailableColor : mix(config.shared.ultimateTimerUnavailableColor, config.shared.ultimateTimerAvailableColor, angle / 360);
-        styles.ultimateOverlay = { visibility: "visible", washColor: mode === "follow" ? config.shared.ultMode === "custom" ? config.shared.ultCustom :
-          side.barColorEnabled ? color : "#FFFFFF" : "#FFFFFF" };
-        styles.ultimateFill = { washColor: progressColor, clip: "radial(50% 50%, 0deg, " + angle + "deg)" };
-        styles.ultimateDark = { washColor: progressColor, brightness: String(Math.max(0, 1 - config.shared.ultimateTimerDarkness / 100)) };
-      }
-      // The whole native status-effect row moves with the bar (a single icon moved below its row is clipped). A panel above
-      // its parent's top edge is never shown, so without window frames it never moves up past its native place.
-      // A line wider than six icons of the largest set size is scaled about its centre into that width (window edition).
-      if (upright) {
-        // A column (hp_colors_v3_status.css, by these classes). Width and height are in the panel's own ui-scale.
-        classes.effects = { HPColorsV3FxColumn: true, HPColorsV3FxColumnRight: V.right };
-        var column = V.effects;
-        styles.effects = { uiScaleX: percent(column.scale), uiScaleY: percent(column.scale), width: pixels(column.width / column.scale),
-          height: pixels(column.height / column.scale), transform: translation(column.x + to("effects")[0], column.y + to("effects")[1]) };
-      } else {
-        var effectsMove = rowMove(side, config.shared), effectsX = effectsMove[0], effectsY = effectsMove[1];
-        var rowAt = surface.row(effectsX, effectsY, w);
-        rowAt = [rowAt[0] + to("effects")[0], rowAt[1] + to("effects")[1]];
-        var lineRoom = input.effects ? surface.rowRoom(config.shared) : 0, crowded = lineRoom > 0 && input.effects > lineRoom;
-        if (rowAt[0] || rowAt[1]) styles.effects = { transform: translation(rowAt[0], rowAt[1]) };
-        if (crowded) (styles.effects || (styles.effects = {})).preTransformScale2d = String(Math.round(lineRoom / input.effects * 1000000) / 1000000);
-      }
-      parents.rejuv = "rejuvAnchor";
-      var rejuvAt = upright ? [V.rejuv.x - 147, V.rejuv.y - 68] : [config.shared.rejuvOffsetX, config.shared.rejuvOffsetY];
-      styles.rejuvAnchor = { transform: translation(rejuvAt[0] + to("rejuv")[0], rejuvAt[1] + to("rejuv")[1]) };
-      styles.rejuv = { transform: "rotateZ(" + config.shared.rejuvTilt + "deg)",
-        preTransformScale2d: String(Math.round(config.shared.rejuvSize / 24 * 1000000) / 1000000) };
-      // The kill bounty pill stays inside the bar canvas (a panel outside its parent's rect is never shown).
-      if (config.shared.killBountyEnabled && input.enemy && Number.isSafeInteger(input.bounty) && input.bounty >= 0) {
-        classes.root.HPColorsV3KillBounty = true;
-        // Size scales the pill by ui-scale (stays sharp), growing down from its top centre; tilt is about its centre.
-        var bountyScale = config.shared.killBountySize / 17;
-        var bountyMoved = bountyMove(side, config.shared, cy, barHeight), bountyLeft = bountyMoved[0], bountyTop = bountyMoved[1];
-        var bountyAt = upright ? [V.bounty.x, V.bounty.top] : surface.bounty(config.shared, bountyLeft, bountyTop, w, h);
-        styles.bountyAnchor = { transform: translation(bountyAt[0] + to("bounty")[0], bountyAt[1] + to("bounty")[1]) };
-        styles.bountyPill = {};
-        if (bountyScale !== 1) styles.bountyPill.uiScale = Math.round(bountyScale * 1000) / 10 + "%";
-        if (config.shared.killBountyTilt) styles.bountyPill.transform = "rotateZ(" + config.shared.killBountyTilt + "deg)";
-        texts.bountyValue = String(input.bounty).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-      }
-      if (config.shared.pickupTimersEnabled) {
-        // Pickups keep the game's status-effect size and gaps; pickupSize and pickupSpacing size only the top-bar icons.
-        styles.pickupBorders = { washColor: "#FFEFD7" };
-        styles.pickupInners = (input.pickups || []).map(function (bit) { return { washColor: config.shared[pickupColors[bit]] }; });
-        // Stock CooldownOverlay is blank for pickups: give it the border art as a full track under the engine-clipped ring.
-        styles.pickupTracks = (input.pickups || []).map(function (bit) {
-          return { washColor: mix("#000000", config.shared[pickupColors[bit]], 1 - config.shared.pickupBackgroundDarkness / 100).toUpperCase(),
-            backgroundImage: 'url("s2r://panorama/images/hud/world_space/status_border.vsvg")',
-            backgroundTextureSize: "48px", backgroundSize: "100%", zIndex: "-3", clip: "none" };
-        });
-        styles.pickupGlyphs = { washColor: config.shared.pickupGlyphColor };
-      }
-      if (staminaWanted(input, config)) {
-        var shaped = side.staminaShape !== "arrow", widthOwned = side.staminaWidth !== DEFAULT_STAMINA_WIDTH, heightOwned = side.staminaHeight !== DEFAULT_STAMINA_HEIGHT;
-        var colored = side.staminaColorEnabled, charges = input.stamina || [];
-        var fillColor = colored && side.staminaColorMode === "team" && teamColor(config, input.team) || side.staminaColor;
-        var filled = charges.filter(function (empty) { return !empty; }).length;
-        var lowStamina = colored && side.staminaLowThreshold > 0 && charges.length > 0 && filled <= side.staminaLowThreshold;
-        var chargeColor = lowStamina ? side.staminaLowColor : fillColor;
-        classes.stamina = { HPColorsV3StaminaCircle: side.staminaShape === "circle", HPColorsV3StaminaBox: side.staminaShape === "box" };
-        styles.stamina = {};
-        if (upright) styles.stamina.transform = translation(to("stamina")[0], V.stamina.top - STAMINA_STOCK_TOP + to("stamina")[1]);
-        else if (places || side.staminaOffsetX || side.staminaOffsetY)
-          styles.stamina.transform = translation(side.staminaOffsetX + to("stamina")[0], side.staminaOffsetY + to("stamina")[1]);
-        if (colored) styles.stamina.washColor = shaped ? chargeColor : "#FFFFFF";
-        styles.staminaIcons = charges.map(function (empty) {
-          var icon = {};
-          if (widthOwned || !shaped && heightOwned) icon.width = pixels(shaped ? side.staminaWidth : 8 * side.staminaWidth / DEFAULT_STAMINA_WIDTH);
-          if (heightOwned || !shaped && widthOwned) icon.height = pixels(shaped ? side.staminaHeight : 12 * side.staminaHeight / DEFAULT_STAMINA_HEIGHT);
-          if (!shaped && (widthOwned || heightOwned)) icon.backgroundSize = "100% 100%";
-          if (shaped) {
-            // "" clears captured native inline colors while CSS owns state.
-            icon.backgroundColor = "";
-            icon.borderColor = "#FFFFFF";
-            icon.washColor = "#FFFFFF";
-          // Inline styles cannot use stylesheet macros ("offBlack" throws): #10130D is offBlack.
-          } else if (colored) icon.washColor = empty ? "#10130D" : chargeColor;
-          return icon;
-        });
-        // Upright, the charges (2 px margins between) never pass the number row's width.
-        var fit = upright && charges.length ? Math.max(0.1, (V.stamina.cap / charges.length - 2) / V.stamina.width) : 1;
-        if (fit < 1) styles.staminaIcons.forEach(function (icon) {
-          icon.width = pixels(V.stamina.width * fit); icon.height = pixels(V.stamina.height * fit);
-          if (!shaped) icon.backgroundSize = "100% 100%";
-        });
-      }
+    });
+  }
+  function planLevel(c) {
+    var { side, input, classes, styles, upright, parents, g, badgeAt } = c;
+    var levelShown = side.levelsVisible && input.level > 0;
+    classes.root.HPColorsV3Level = !!levelShown;
+    if (levelShown) {
+      var tierColor = input.level >= 35 ? "#8b0000" : input.level >= 27 ? "#e53935" : input.level >= 19 ? "#ff8c00" : input.level >= 11 ? "#f0d000"
+        : input.team === "team2" ? "#5B79E6" : "#E7B659";
+      styles.level = { border: "2px solid " + tierColor };
+      if (upright) parents.level = { parent: "row", before: side.hpTextVisible ? "value" : "hpPercent" };
+      else if (g.level) Object.assign(styles.level, badgeAt("level", g.level));
     }
+    c.levelShown = levelShown;
+  }
+  // The ultimate badge and the kill streak flame on it.
+  function planUlt(c) {
+    var { upright, places, side, gridLift, classes, styles, V, to, g, badgeAt, pulseHidden, color, parents, shared } = c;
+    /** @type {boolean | undefined} */ var ultPlaced = upright || !!places || ultMoved(side, shared, gridLift);
+    classes.root.HPColorsV3UltPlaced = ultPlaced;
+    if (upright) styles.ult = { marginLeft: pixels(V.ult.x + to("ult")[0] - V.ult.size / 2), marginTop: pixels(V.ult.y + to("ult")[1] - V.ult.size / 2) };
+    else if (ultPlaced && g.ult) styles.ult = badgeAt("ult", g.ult);
+    if (shared.ultimateTimerEnabled) styles.ultBackground = { preTransformScale2d: String(shared.ultSize / 20) };
+    if (side.barColorEnabled) {
+      styles.ultBackground = styles.ultBackground || {};
+      styles.ultBackground.opacity = !side.barVisible || pulseHidden ? "0.01" : "1";
+    }
+    if (shared.ultMode === "custom" || side.barColorEnabled)
+      styles.ultReady = { washColor: shared.ultMode === "custom" ? shared.ultCustom : color };
+    parents.killStreak = { parent: "ult", before: "ultBackground" };
+    classes.ult = { HPColorsV3KillStreakOwner: true };
+    classes.killStreak = { HPColorsV3KillStreakAdopted: true };
+    // The flame is drawn for a 20 px badge and the upright one is smaller. (The ring is a share of its badge already.)
+    var streak = (shared.ultimateTimerEnabled ? shared.ultSize / 20 : 1) * (upright ? V.ult.size / 20 : 1);
+    if (shared.ultimateTimerEnabled || upright) styles.killStreak = { preTransformScale2d: String(streak) };
+    c.ultPlaced = ultPlaced;
+  }
+  // The progress ring of an ultimate on cooldown.
+  function planUltRing({ input, classes, styles, side, color, shared }) {
+    var angle = input.ultimateAngle;
+    classes.root.HPColorsV3UltimateProgress = shared.ultimateTimerEnabled && angle !== null && angle !== undefined;
+    if (classes.root.HPColorsV3UltimateProgress) {
+      var mode = shared.ultimateTimerColorMode;
+      var progressColor = mode === "follow" ? "#FFFFFF" : mode === "fixed" ?
+        shared.ultimateTimerUnavailableColor : mix(shared.ultimateTimerUnavailableColor, shared.ultimateTimerAvailableColor, angle / 360);
+      styles.ultimateOverlay = { visibility: "visible", washColor: mode === "follow" ? shared.ultMode === "custom" ? shared.ultCustom :
+        side.barColorEnabled ? color : "#FFFFFF" : "#FFFFFF" };
+      styles.ultimateFill = { washColor: progressColor, clip: "radial(50% 50%, 0deg, " + angle + "deg)" };
+      styles.ultimateDark = { washColor: progressColor, brightness: String(Math.max(0, 1 - shared.ultimateTimerDarkness / 100)) };
+    }
+  }
+  function planEffects({ upright, classes, V, styles, to, side, surface, w, input, shared }) {
+    // The whole native status-effect row moves with the bar (a single icon moved below its row is clipped). A panel above
+    // its parent's top edge is never shown, so without window frames it never moves up past its native place.
+    // A line wider than six icons of the largest set size is scaled about its centre into that width (window edition).
+    if (upright) {
+      // A column (hp_colors_v3_status.css, by these classes). Width and height are in the panel's own ui-scale.
+      classes.effects = { HPColorsV3FxColumn: true, HPColorsV3FxColumnRight: V.right };
+      var column = V.effects;
+      styles.effects = { uiScaleX: percent(column.scale), uiScaleY: percent(column.scale), width: pixels(column.width / column.scale),
+        height: pixels(column.height / column.scale), transform: translation(column.x + to("effects")[0], column.y + to("effects")[1]) };
+    } else {
+      var effectsMove = rowMove(side, shared), effectsX = effectsMove[0], effectsY = effectsMove[1];
+      var rowAt = surface.row(effectsX, effectsY, w);
+      rowAt = [rowAt[0] + to("effects")[0], rowAt[1] + to("effects")[1]];
+      var lineRoom = input.effects ? surface.rowRoom(shared) : 0, crowded = lineRoom > 0 && input.effects > lineRoom;
+      if (rowAt[0] || rowAt[1]) styles.effects = { transform: translation(rowAt[0], rowAt[1]) };
+      if (crowded) (styles.effects || (styles.effects = {})).preTransformScale2d = String(Math.round(lineRoom / input.effects * 1000000) / 1000000);
+    }
+  }
+  function planRejuv({ parents, upright, V, styles, to, shared }) {
+    parents.rejuv = "rejuvAnchor";
+    var rejuvAt = upright ? [V.rejuv.x - 147, V.rejuv.y - 68] : [shared.rejuvOffsetX, shared.rejuvOffsetY];
+    styles.rejuvAnchor = { transform: translation(rejuvAt[0] + to("rejuv")[0], rejuvAt[1] + to("rejuv")[1]) };
+    styles.rejuv = { transform: "rotateZ(" + shared.rejuvTilt + "deg)",
+      preTransformScale2d: String(Math.round(shared.rejuvSize / 24 * 1000000) / 1000000) };
+  }
+  function planBounty({ input, classes, side, cy, barHeight, upright, V, surface, w, h, styles, to, texts, shared }) {
+    // The kill bounty pill stays inside the bar canvas (a panel outside its parent's rect is never shown).
+    if (shared.killBountyEnabled && input.enemy && Number.isSafeInteger(input.bounty) && input.bounty >= 0) {
+      classes.root.HPColorsV3KillBounty = true;
+      // Size scales the pill by ui-scale (stays sharp), growing down from its top centre; tilt is about its centre.
+      var bountyScale = shared.killBountySize / 17;
+      var bountyMoved = bountyMove(side, shared, cy, barHeight), bountyLeft = bountyMoved[0], bountyTop = bountyMoved[1];
+      var bountyAt = upright ? [V.bounty.x, V.bounty.top] : surface.bounty(shared, bountyLeft, bountyTop, w, h);
+      styles.bountyAnchor = { transform: translation(bountyAt[0] + to("bounty")[0], bountyAt[1] + to("bounty")[1]) };
+      styles.bountyPill = {};
+      if (bountyScale !== 1) styles.bountyPill.uiScale = Math.round(bountyScale * 1000) / 10 + "%";
+      if (shared.killBountyTilt) styles.bountyPill.transform = "rotateZ(" + shared.killBountyTilt + "deg)";
+      texts.bountyValue = String(input.bounty).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    }
+  }
+  // The pickup timers among the status effects.
+  function planPickups({ styles, input, shared }) {
+    if (shared.pickupTimersEnabled) {
+      // Pickups keep the game's status-effect size and gaps; pickupSize and pickupSpacing size only the top-bar icons.
+      styles.pickupBorders = { washColor: "#FFEFD7" };
+      styles.pickupInners = (input.pickups || []).map(function (bit) { return { washColor: shared[pickupColors[bit]] }; });
+      // Stock CooldownOverlay is blank for pickups: give it the border art as a full track under the engine-clipped ring.
+      styles.pickupTracks = (input.pickups || []).map(function (bit) {
+        return { washColor: mix("#000000", shared[pickupColors[bit]], 1 - shared.pickupBackgroundDarkness / 100).toUpperCase(),
+          backgroundImage: 'url("s2r://panorama/images/hud/world_space/status_border.vsvg")',
+          backgroundTextureSize: "48px", backgroundSize: "100%", zIndex: "-3", clip: "none" };
+      });
+      styles.pickupGlyphs = { washColor: shared.pickupGlyphColor };
+    }
+  }
+  function planStamina({ input, config, side, classes, styles, upright, to, V, places }) {
+    if (staminaWanted(input, config)) {
+      var shaped = side.staminaShape !== "arrow", widthOwned = side.staminaWidth !== DEFAULT_STAMINA_WIDTH, heightOwned = side.staminaHeight !== DEFAULT_STAMINA_HEIGHT;
+      var colored = side.staminaColorEnabled, charges = input.stamina || [];
+      var fillColor = colored && side.staminaColorMode === "team" && teamColor(config, input.team) || side.staminaColor;
+      var filled = charges.filter(function (empty) { return !empty; }).length;
+      var lowStamina = colored && side.staminaLowThreshold > 0 && charges.length > 0 && filled <= side.staminaLowThreshold;
+      var chargeColor = lowStamina ? side.staminaLowColor : fillColor;
+      classes.stamina = { HPColorsV3StaminaCircle: side.staminaShape === "circle", HPColorsV3StaminaBox: side.staminaShape === "box" };
+      styles.stamina = {};
+      if (upright) styles.stamina.transform = translation(to("stamina")[0], V.stamina.top - STAMINA_STOCK_TOP + to("stamina")[1]);
+      else if (places || side.staminaOffsetX || side.staminaOffsetY)
+        styles.stamina.transform = translation(side.staminaOffsetX + to("stamina")[0], side.staminaOffsetY + to("stamina")[1]);
+      if (colored) styles.stamina.washColor = shaped ? chargeColor : "#FFFFFF";
+      styles.staminaIcons = charges.map(function (empty) {
+        var icon = {};
+        if (widthOwned || !shaped && heightOwned) icon.width = pixels(shaped ? side.staminaWidth : 8 * side.staminaWidth / DEFAULT_STAMINA_WIDTH);
+        if (heightOwned || !shaped && widthOwned) icon.height = pixels(shaped ? side.staminaHeight : 12 * side.staminaHeight / DEFAULT_STAMINA_HEIGHT);
+        if (!shaped && (widthOwned || heightOwned)) icon.backgroundSize = "100% 100%";
+        if (shaped) {
+          // "" clears captured native inline colors while CSS owns state.
+          icon.backgroundColor = "";
+          icon.borderColor = "#FFFFFF";
+          icon.washColor = "#FFFFFF";
+        // Inline styles cannot use stylesheet macros ("offBlack" throws): #10130D is offBlack.
+        } else if (colored) icon.washColor = empty ? "#10130D" : chargeColor;
+        return icon;
+      });
+      // Upright, the charges (2 px margins between) never pass the number row's width.
+      var fit = upright && charges.length ? Math.max(0.1, (V.stamina.cap / charges.length - 2) / V.stamina.width) : 1;
+      if (fit < 1) styles.staminaIcons.forEach(function (icon) {
+        icon.width = pixels(V.stamina.width * fit); icon.height = pixels(V.stamina.height * fit);
+        if (!shaped) icon.backgroundSize = "100% 100%";
+      });
+    }
+  }
+  function planOutline({ player, side, old, styles, input, g }) {
     if (player && side.barOutlineEnabled && !old) {
       var rim = side.barOutlineThickness;
       styles.outline.backgroundColor = side.barOutlineCustomColor ? side.barOutlineColor : outlineColor(input);
@@ -2216,114 +2274,115 @@
       styles.outline.height = pixels(g.inner.height + 2 * rim);
       styles.outline.transform = translation(g.inner.x - rim, g.inner.y - rim);
     }
-    if (player && side.hpTextVisible) {
-      // The percent is the bar's health fraction, in an owned label after the number; until it is known the number shows.
-      var hpPercent = healthKnown && (side.hpTextFormat === "both" || side.hpTextFormat === "percent");
-      if (!upright) parents.value = hpPercent ? { parent: "row", before: "hpPercent" } : "row";
-      // An unknown team falls back to the bar colors.
-      var hpTeam = side.hpTextColorMode === "team" && teamColor(config, input.team);
-      var hpColor = hpTeam || (side.hpTextColorMode === "custom"
-        ? bands(input, config, side, "hpText", side.hpTextTeamHigh && teamColor(config, input.team)) : bandColor);
-      var room = Math.ceil(side.hpTextOutline), align = upright ? "center" : side.hpTextAlign;
-      var readout = readoutText(side, pulseModifiers ? "pulseReadout" : "hpText", cx, cy, w), q = readout.weight;
-      var place = pulseModifiers ? "pulse" : "value", spot = writtenSpot(surface.textArea(drawn, w, h, place), readout, row.width, row.height,
-        !!side.hpTextTilt && (side.hpTextFormat === "both" || side.hpTextFormat === "percent"), to(place), !hpPercent);
-      var x = spot[0], y = spot[1];
-      if (upright) { x = V.row.x + to(place)[0]; y = V.row.top + to(place)[1]; q = 0.5; }
-      styles.anchor = { width: pixels(framed ? w + 2 * FRAME_PAD_X : w), height: pixels(framed ? h + 2 * FRAME_PAD_Y : h) };
-      styles.row = { horizontalAlign: align === "left" ? "right" : align === "center" ? "center" : "left" };
-      // A row never laid has no extent to clamp; placement waits for its first laid sample.
-      if (upright || row.width > 0 && row.height > 0) styles.row.transform = translation(x - q * w, y);
-      var hpSize = !upright ? readout.size : pulseModifiers ? side.pulseReadoutSize : side.verticalHpTextSize;
-      styles.value = { washColor: hpColor, fontFamily: fonts[side.hpTextFont], fontSize: pixels(hpSize),
-        padding: "0px " + pixels(room), marginLeft: pixels(-room), marginRight: pixels(-room) };
-      if (upright) {
-        // The outline is drawn inside the label: room on every side, none taken back.
-        styles.value.padding = pixels(room);
-        delete styles.value.marginLeft; delete styles.value.marginRight;
-      }
-      if (side.hpTextOutline !== DEFAULT_HP_TEXT_OUTLINE) styles.value.textShadow = "0px 0px 0px " + side.hpTextOutline + " #10130D";
-      // Tilt rotates the adopted label only; the row keeps the geometry translate. 0 stays level (CSS).
-      var hpTilt = upright ? 0 : side.hpTextTilt;
-      if (hpTilt) styles.value.transform = "rotateZ(" + hpTilt + "deg)";
-      if (textPulse) {
-        classes.value = pulseClasses(side.pulseIntensity, false);
-        styles.value.animationDuration = duration; styles.value.animationName = "";
-      }
-      if (hpPercent) {
-        var percentOnly = side.hpTextFormat === "percent", percentValue = Math.round(input.fraction * 100);
-        percentValue = Math.max(input.fraction > 0 ? 1 : 0, Math.min(100, percentValue));
-        classes.root.HPColorsV3HPPercent = true;
-        classes.root.HPColorsV3HPPercentOnly = percentOnly;
-        texts.hpPercent = (percentOnly ? "" : "/ ") + percentValue + "%";
-        // Same look as the number; the gap after it scales with the font. Tilt turns the whole row so both read as one line.
-        styles.hpPercent = { washColor: hpColor, fontFamily: styles.value.fontFamily, fontSize: styles.value.fontSize,
-          padding: styles.value.padding, marginLeft: pixels((percentOnly ? 0 : Math.round(0.3 * hpSize)) - room), marginRight: pixels(-room) };
-        // Upright the labels keep their room on all sides and only take it back between each other.
-      if (upright) { styles.hpPercent.marginLeft = pixels(percentOnly ? 0 : Math.round(0.3 * hpSize) - 2 * room); delete styles.hpPercent.marginRight; }
-        if (styles.value.textShadow) styles.hpPercent.textShadow = styles.value.textShadow;
-        if (hpTilt) {
-          delete styles.value.transform;
-          if (styles.row.transform) styles.row.transform += " rotateZ(" + hpTilt + "deg)";
-        }
-        if (textPulse) {
-          classes.hpPercent = pulseClasses(side.pulseIntensity, false);
-          styles.hpPercent.animationDuration = duration; styles.hpPercent.animationName = "";
-        }
-      }
-    } else if (player) {
-      // The original label stays in InfoHealthContainer (native show/fade); compensate the compact frame's 65px top and
-      // centred width.
-      styles.value = !upright ? { marginTop: pixels(66 + to("value")[1]), marginRight: pixels((input.friend ? 20 : 10) + (w - 100) / 2 - to("value")[0]) }
-        // Under the badge's row, where the vertical number would be.
-        : { marginTop: pixels(V.row.top + to("native")[1]), marginRight: pixels(30 + (w - 100) / 2 - to("native")[0]) };
-    } else if (unitHp && config.shared[unitHp + "HpPositionEnabled"]) {
-      // Unit HP number: Always show is a root class (world.css keeps unkillable hidden); a custom spot replaces stock
-      // rotateZ(-3deg), so offsets 0 and tilt -3 match stock.
-      var offX = config.shared[unitHp + "HpOffsetX"], offY = config.shared[unitHp + "HpOffsetY"];
-      var tilt = config.shared[unitHp + "HpTilt"], unit = g.unit;
-      if (unit) {
-        // The 40 css UnitStatus box would not draw a number wholly outside it: the readout row rebuilds that box at the
-        // unit's ui-scale and reaches past it, so offset 0 is the stock place and the bar is not touched. The frames
-        // above the row stay the whole stage (window edition: the quad), so the number overlaps every ancestor.
-        // No slider end may lose it: inside the reach (window edition), else the canvas and the stage.
-        var k = unit.k, j = unit.j || k, boss = k > 1.5;
-        // The label's size (its own scale), or an estimate while it is collapsed; never more than twice that.
-        var vw = Math.min(unit.vw || UNIT_NUMBER_WIDTH * j, 2 * UNIT_NUMBER_WIDTH * j);
-        var vh = Math.min(unit.vh || UNIT_NUMBER_HEIGHT * j, 2 * UNIT_NUMBER_HEIGHT * j);
-        var half = turned(vw / 2, vh / 2, tilt);
-        var area = surface.numberArea(drawn);
-        var centreX = unit.x + unit.w - (boss ? 15 : input.friend ? 20 : 10) * k - vw / 2;
-        var centreY = unit.y + (boss ? 5 : 1) * k + vh / 2;
-        var by = spin(offX * k, offY * k, tilt);
-        var keptX = clamp(by[0], area.x0 + half[0] - centreX, area.x1 - half[0] - centreX);
-        var keptY = clamp(by[1], area.y0 + half[1] - centreY, area.y1 - half[1] - centreY);
-        if (keptX !== by[0] || keptY !== by[1]) {
-          var back = spin(keptX / k, keptY / k, -tilt);
-          offX = Math.round(back[0] * 1000) / 1000; offY = Math.round(back[1] * 1000) / 1000;
-        }
-        parents.value = "row";
-        classes.root.HPColorsV3UnitNumber = true; // the motion frame is drawn above the bar
-        // Flow and vertical alignment are the class's (world.css): aliases cannot be cleared from a lease. The sideways
-        // alignment is leased, because a hero's released 'right' stays inline and would beat the class.
-        styles.row = { horizontalAlign: "left", uiScale: Math.round(unit.k * 1000) / 10 + "%", padding: pixels(UNIT_ROW_PAD), width: pixels(unit.w / unit.k + 2 * UNIT_ROW_PAD),
-          height: pixels(unit.h / unit.k + 2 * UNIT_ROW_PAD), marginLeft: pixels(unit.x - UNIT_ROW_PAD * unit.k),
-          marginTop: pixels(unit.y - UNIT_ROW_PAD * unit.k) };
-      }
-      styles.value = { transform: translation(offX, offY) + " rotateZ(" + tilt + "deg)" };
+  }
+  function planNumber(c) {
+    var { healthKnown, side, upright, parents, config, input, bandColor, pulseModifiers, cx, cy, w, surface, drawn, h, row, to, V, styles, framed, textPulse } = c;
+    // The percent is the bar's health fraction, in an owned label after the number; until it is known the number shows.
+    var hpPercent = healthKnown && (side.hpTextFormat === "both" || side.hpTextFormat === "percent");
+    if (!upright) parents.value = hpPercent ? { parent: "row", before: "hpPercent" } : "row";
+    // An unknown team falls back to the bar colors.
+    var hpTeam = side.hpTextColorMode === "team" && teamColor(config, input.team);
+    var hpColor = hpTeam || (side.hpTextColorMode === "custom"
+      ? bands(input, config, side, "hpText", side.hpTextTeamHigh && teamColor(config, input.team)) : bandColor);
+    var room = Math.ceil(side.hpTextOutline), align = upright ? "center" : side.hpTextAlign;
+    var readout = readoutText(side, pulseModifiers ? "pulseReadout" : "hpText", cx, cy, w), q = readout.weight;
+    var place = pulseModifiers ? "pulse" : "value", spot = writtenSpot(surface.textArea(drawn, w, h, place), readout, row.width, row.height,
+      !!side.hpTextTilt && (side.hpTextFormat === "both" || side.hpTextFormat === "percent"), to(place), !hpPercent);
+    var x = spot[0], y = spot[1];
+    if (upright) { x = V.row.x + to(place)[0]; y = V.row.top + to(place)[1]; q = 0.5; }
+    styles.anchor = { width: pixels(framed ? w + 2 * FRAME_PAD_X : w), height: pixels(framed ? h + 2 * FRAME_PAD_Y : h) };
+    styles.row = { horizontalAlign: align === "left" ? "right" : align === "center" ? "center" : "left" };
+    // A row never laid has no extent to clamp; placement waits for its first laid sample.
+    if (upright || row.width > 0 && row.height > 0) styles.row.transform = translation(x - q * w, y);
+    var hpSize = !upright ? readout.size : pulseModifiers ? side.pulseReadoutSize : side.verticalHpTextSize;
+    styles.value = { washColor: hpColor, fontFamily: fonts[side.hpTextFont], fontSize: pixels(hpSize),
+      padding: "0px " + pixels(room), marginLeft: pixels(-room), marginRight: pixels(-room) };
+    if (upright) {
+      // The outline is drawn inside the label: room on every side, none taken back.
+      styles.value.padding = pixels(room);
+      delete styles.value.marginLeft; delete styles.value.marginRight;
     }
-    // A badge without a number: the row is placed all the same.
-    if (upright && !side.hpTextVisible && classes.root.HPColorsV3Level) {
-      styles.anchor = { width: pixels(w + 2 * FRAME_PAD_X), height: pixels(h + 2 * FRAME_PAD_Y) };
-      styles.row = { horizontalAlign: "center", transform: translation(V.row.x + to("value")[0] - w / 2, V.row.top + to("value")[1]) };
+    if (side.hpTextOutline !== DEFAULT_HP_TEXT_OUTLINE) styles.value.textShadow = "0px 0px 0px " + side.hpTextOutline + " #10130D";
+    // Tilt rotates the adopted label only; the row keeps the geometry translate. 0 stays level (CSS).
+    var hpTilt = upright ? 0 : side.hpTextTilt;
+    if (hpTilt) styles.value.transform = "rotateZ(" + hpTilt + "deg)";
+    if (textPulse) pulse(c, "value");
+    if (hpPercent) planPercent(c, hpColor, hpSize, room, hpTilt);
+  }
+  // The percent after the number, or alone.
+  function planPercent(c, hpColor, hpSize, room, hpTilt) {
+    var { side, input, styles, classes, texts, upright, textPulse } = c;
+    var percentOnly = side.hpTextFormat === "percent", percentValue = Math.round(input.fraction * 100);
+    percentValue = Math.max(input.fraction > 0 ? 1 : 0, Math.min(100, percentValue));
+    classes.root.HPColorsV3HPPercent = true;
+    classes.root.HPColorsV3HPPercentOnly = percentOnly;
+    texts.hpPercent = (percentOnly ? "" : "/ ") + percentValue + "%";
+    // Same look as the number; the gap after it scales with the font. Tilt turns the whole row so both read as one line.
+    styles.hpPercent = { washColor: hpColor, fontFamily: styles.value.fontFamily, fontSize: styles.value.fontSize,
+      padding: styles.value.padding, marginLeft: pixels((percentOnly ? 0 : Math.round(0.3 * hpSize)) - room), marginRight: pixels(-room) };
+    // Upright the labels keep their room on all sides and only take it back between each other.
+    if (upright) { styles.hpPercent.marginLeft = pixels(percentOnly ? 0 : Math.round(0.3 * hpSize) - 2 * room); delete styles.hpPercent.marginRight; }
+    if (styles.value.textShadow) styles.hpPercent.textShadow = styles.value.textShadow;
+    if (hpTilt) {
+      delete styles.value.transform;
+      if (styles.row.transform) styles.row.transform += " rotateZ(" + hpTilt + "deg)";
     }
-    classes.root.HPColorsV3UnitHPAlways = !!unitHp && config.shared[unitHp + "HpTextMode"] === "always";
-    var rise = player ? nameRise(config.shared, pipRows, sy) : 0, nameOffsetY = side.nameOffsetY - rise;
-    var name = nameText(side, config.shared, w, rise), nameRoom = name.room, weight = name.weight, nameAlign = side.nameAlign;
+    if (textPulse) pulse(c, "hpPercent");
+  }
+  // The game's own number of a hero whose HP number is off.
+  function planNativeNumber({ styles, classes, upright, to, input, w, h, V }) {
+    // The original label stays in InfoHealthContainer (native show/fade); compensate the compact frame's 65px top and
+    // centred width.
+    if (!upright) { styles.value = { marginTop: pixels(66 + to("value")[1]), marginRight: pixels((input.friend ? 20 : 10) + (w - 100) / 2 - to("value")[0]) }; return; }
+    // Under the badge's row, where the vertical number would be. The row is placed for the badge alone, too.
+    styles.value = { marginTop: pixels(V.row.top + to("native")[1]), marginRight: pixels(30 + (w - 100) / 2 - to("native")[0]) };
+    if (!classes.root.HPColorsV3Level) return;
+    styles.anchor = { width: pixels(w + 2 * FRAME_PAD_X), height: pixels(h + 2 * FRAME_PAD_Y) };
+    styles.row = { horizontalAlign: "center", transform: translation(V.row.x + to("value")[0] - w / 2, V.row.top + to("value")[1]) };
+  }
+  // The HP number of a camp or an objective at its own spot.
+  function planUnitNumber({ unitHp, g, surface, drawn, input, parents, classes, styles, shared }) {
+    // Unit HP number: Always show is a root class (world.css keeps unkillable hidden); a custom spot replaces stock
+    // rotateZ(-3deg), so offsets 0 and tilt -3 match stock.
+    var offX = shared[unitHp + "HpOffsetX"], offY = shared[unitHp + "HpOffsetY"];
+    var tilt = shared[unitHp + "HpTilt"], unit = g.unit;
+    if (unit) {
+      // The 40 css UnitStatus box would not draw a number wholly outside it: the readout row rebuilds that box at the
+      // unit's ui-scale and reaches past it, so offset 0 is the stock place and the bar is not touched. The frames
+      // above the row stay the whole stage (window edition: the quad), so the number overlaps every ancestor.
+      // No slider end may lose it: inside the reach (window edition), else the canvas and the stage.
+      var k = unit.k, j = unit.j || k, boss = k > 1.5;
+      // The label's size (its own scale), or an estimate while it is collapsed; never more than twice that.
+      var vw = Math.min(unit.vw || UNIT_NUMBER_WIDTH * j, 2 * UNIT_NUMBER_WIDTH * j);
+      var vh = Math.min(unit.vh || UNIT_NUMBER_HEIGHT * j, 2 * UNIT_NUMBER_HEIGHT * j);
+      var half = turned(vw / 2, vh / 2, tilt);
+      var area = surface.numberArea(drawn);
+      var centreX = unit.x + unit.w - (boss ? 15 : input.friend ? 20 : 10) * k - vw / 2;
+      var centreY = unit.y + (boss ? 5 : 1) * k + vh / 2;
+      var by = spin(offX * k, offY * k, tilt);
+      var keptX = clamp(by[0], area.x0 + half[0] - centreX, area.x1 - half[0] - centreX);
+      var keptY = clamp(by[1], area.y0 + half[1] - centreY, area.y1 - half[1] - centreY);
+      if (keptX !== by[0] || keptY !== by[1]) {
+        var back = spin(keptX / k, keptY / k, -tilt);
+        offX = Math.round(back[0] * 1000) / 1000; offY = Math.round(back[1] * 1000) / 1000;
+      }
+      parents.value = "row";
+      classes.root.HPColorsV3UnitNumber = true; // the motion frame is drawn above the bar
+      // Flow and vertical alignment are the class's (world.css): aliases cannot be cleared from a lease. The sideways
+      // alignment is leased, because a hero's released 'right' stays inline and would beat the class.
+      styles.row = { horizontalAlign: "left", uiScale: Math.round(unit.k * 1000) / 10 + "%", padding: pixels(UNIT_ROW_PAD), width: pixels(unit.w / unit.k + 2 * UNIT_ROW_PAD),
+        height: pixels(unit.h / unit.k + 2 * UNIT_ROW_PAD), marginLeft: pixels(unit.x - UNIT_ROW_PAD * unit.k),
+        marginTop: pixels(unit.y - UNIT_ROW_PAD * unit.k) };
+    }
+    styles.value = { transform: translation(offX, offY) + " rotateZ(" + tilt + "deg)" };
+  }
+  function planName({ player, config, pipRows, sy, side, w, surface, drawn, h, g, to, upright, places, styles, V, input, shared }) {
+    var rise = player ? nameRise(shared, pipRows, sy) : 0, nameOffsetY = side.nameOffsetY - rise;
+    var name = nameText(side, shared, w, rise), nameRoom = name.room, weight = name.weight, nameAlign = side.nameAlign;
     var nameAt = writtenSpot(surface.textArea(drawn, w, h, "name"), name, g.name.width, g.name.height, !!(name.tilt && g.name.width > 0 && g.name.height > 0), to("name"));
     var nameX = nameAt[0], nameY = nameAt[1] - 45;
     // Customized names are level by CSS (`.WindowRoot #name`); NAME TILT rotates after the offset.
-    var nameTilt = config.shared.nameTilt, nameRotation = nameTilt ? "rotateZ(" + nameTilt + "deg)" : "";
+    var nameTilt = shared.nameTilt, nameRotation = nameTilt ? "rotateZ(" + nameTilt + "deg)" : "";
     if (player && side.nameVisible && (upright || places || side.nameAlign !== "center" || side.nameOffsetX || nameOffsetY || nameTilt ||
         side.nameColorEnabled || side.nameSize !== DEFAULT_NAME_SIZE || side.nameOutline !== DEFAULT_NAME_OUTLINE)) {
       // The label box and its text grow the same way (stock #name centres both).
@@ -2343,8 +2402,25 @@
       if (side.nameColorEnabled) styles.name.color = (side.nameColorMode === "team" && teamColor(config, input.team) || side.nameColor) + (input.spectating ? "80" : "");
       if (side.nameOutline !== DEFAULT_NAME_OUTLINE) styles.name.textShadow = "0px 0px 0px " + side.nameOutline + " #10130Dee";
     }
-    return { styles: styles, classes: classes, parents: parents, texts: texts, old: oldPlan, window: drawn,
-      settle: !!(!measured || !upright && (levelShown && !g.level || ultPlaced && !g.ult)) };
+  }
+  function plan(input, config, view) {
+    if (!config || !config.shared.enabled || !input.eligible || !input.geometry || !sideConfig(config, input)) return EMPTY_PLAN;
+    var /** @type {Loose} */ c = planFrame(input, config, view), numberShown = c.side.hpTextVisible, g = c.g;
+    planHealth(c);
+    if (c.player) planBar(c);
+    planClasses(c);
+    if (c.player) planStatusSizes(c);
+    // Upright, the number and the level badge share the readout row; the number goes in first, the badge before it.
+    if (c.upright && numberShown) c.parents.value = { parent: "row", before: "hpPercent" };
+    planColors(c); planLines(c); planKillMarker(c); planOldBoxes(c);
+    if (c.player) { planTags(c); planLevel(c); planUlt(c); planUltRing(c); planEffects(c); planRejuv(c); planBounty(c); planPickups(c); planStamina(c); }
+    planOutline(c);
+    if (c.player) (numberShown ? planNumber : planNativeNumber)(c);
+    else if (config.shared[c.unitHp + "HpPositionEnabled"]) planUnitNumber(c);
+    c.classes.root.HPColorsV3UnitHPAlways = !!c.unitHp && config.shared[c.unitHp + "HpTextMode"] === "always";
+    planName(c);
+    return { styles: c.styles, classes: c.classes, parents: c.parents, texts: c.texts, old: c.oldPlan, window: c.drawn,
+      settle: !!(!c.measured || !c.upright && (c.levelShown && !g.level || c.ultPlaced && !g.ult)) };
   }
   // The memo key both paint paths (tick's memoisedPlan and the timer-fact fast path in setTimerFacts) use; timer facts are not in it.
   function memoKey(input) { return input.signature + "|" + epoch + "|" + revision + "|" + showBounds; }
