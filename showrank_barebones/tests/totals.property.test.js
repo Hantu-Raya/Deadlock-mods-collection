@@ -197,3 +197,20 @@ property('hostile hero lists never throw and never show a number', 600, (random)
   t.choose('atlas');
   checkScreen(t, null);
 });
+
+property('a hero listed twice rejects the list, because its total would count both rows', 1, () => {
+  const t = setup();
+  const { parseHeroTotals } = t.game.scope(t.root);
+  assert.equal(parseHeroTotals('atlas.1.2.3.4.5.6.7.8.9,bebop.1.1.1.1.1.1.1.1.1,atlas.1.2.3.4.5.6.7.8.9'), null);
+});
+
+property('without its page the totals report none at once, and stay silent', 1, () => {
+  const game = createGame({ modules: MODULES });
+  const root = game.window();
+  const totals = game.scope(root).createTotals(root, () => {});
+  for (const account of ['5', '6', '']) {
+    const state = totals.update({ account, statsState: 'empty', historyState: 'ready' });
+    assert.equal(state, account ? 'none' : 'waiting');
+  }
+  assert.equal(game.pending(), 0);
+});

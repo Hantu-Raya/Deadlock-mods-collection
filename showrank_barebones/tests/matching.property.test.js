@@ -125,3 +125,26 @@ property('I07: upper and lower case may differ once all twelve names are there, 
   });
 });
 console.log('ok I07 upper and lower case');
+
+property('I07: a renamed player whose new spelling is a namesake in capitals stays blank, or gets the right account', 500, (random) => {
+  const people = Array.from({ length: 12 }, (_, index) => ({ account: String(index + 1), old: `name${index}`, now: `name${index}` }));
+  people[0].old = 'Ann';
+  people[0].now = 'ann';
+  people[1].old = people[1].now = 'ANN';
+  const players = random.shuffle(people).map((person) => ({ account: person.account, name: person.now }));
+  const bars = random.shuffle(people).map((person) => ({ owner: person.account, name: person.old, proven: '' }));
+  matchPlayers(bars, players).forEach((account, index) => {
+    assert.equal(account, bars[index].owner === '1' ? '' : bars[index].owner);
+  });
+});
+
+property('I07: a name that differs in case stays blank while one of the twelve is absent or unnamed', 500, (random) => {
+  const people = Array.from({ length: 12 }, (_, index) => ({ account: String(index + 1), name: `name${index}` }));
+  const players = people.map((person) => ({ ...person }));
+  const bars = people.map((person) => ({ name: person.name, proven: '' }));
+  bars[0].name = 'NAME0';
+  const list = random.pick([players, bars]);
+  if (random.bool()) list.pop();
+  else list[11].name = '';
+  assert.equal(matchPlayers(bars, players)[0], '');
+});

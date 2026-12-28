@@ -841,3 +841,15 @@ property('a card whose hero image is missing or refuses the handler loses only t
 });
 
 console.log('ok match properties');
+
+property('I28: a team list that is absent, too long or agrees with nobody known counts for nothing', 1, () => {
+  const game = createGame({ modules: MODULES });
+  const { teamAccounts } = game.scope(game.window());
+  const people = Array.from({ length: 12 }, (_, index) => ({ account: String(100 + index), side: index < 6 ? 'friendly' : 'enemy' }));
+  const lists = ['friendly', 'enemy'].map((side) => people.filter((person) => person.side === side).map((person) => person.account));
+  const seats = (known) => people.map((person, index) => ({ side: person.side, account: index < known ? person.account : '' }));
+  for (const [known, rosters] of [[1, []], [1, [[...lists[0], '999'], lists[1]]], [0, lists], [0, [[], []]]]) {
+    assert.deepEqual([...teamAccounts(seats(known), 'friendly', rosters)], [], `${known} known, lists of ${rosters.map((list) => list.length)}`);
+  }
+  assert.deepEqual([...teamAccounts(seats(6), 'friendly', [])], lists[0], 'six known seats need no list');
+});

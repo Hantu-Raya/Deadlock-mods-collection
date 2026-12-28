@@ -330,3 +330,16 @@ check('a scoreboard name opens the profile of the account its row has now; bots 
     assert.deepEqual(game.dispatched.map(({ args }) => args[0]), name.accountid ? [name.accountid] : []);
   }
 });
+
+check('a card without its stats row or hero image shows no stats and no spinner', 50, (random, game) => {
+  const view = setup(game);
+  random.pick([view.row, view.row.GetChild(0)]).remove();
+  view.visible(true);
+  view.name('5');
+  view.wait(2);
+  assert.equal(view.requests().length, 1);
+  view.answer(view.requests()[0]);
+  view.wait(1);
+  assert.equal(view.waiting(), false);
+  assert.equal(view.card.BHasClass('ShowRankBarebonesCardStatsOn'), false);
+});

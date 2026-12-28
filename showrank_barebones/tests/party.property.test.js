@@ -208,3 +208,14 @@ property('party: an unanswered request leaves no marker and nothing pending', 10
   assert.equal(test.game.pending(), 0);
   assert.equal(test.requests().length, 1);
 });
+
+property('party: malformed groups are refused, no groups is a valid answer', 1, () => {
+  const game = createGame({ modules: ['core', 'rank', 'bridge', 'escape', 'party'] });
+  const scope = game.scope(game.window());
+  scope.partySides = { 1: 'friendly', 2: 'friendly', 3: 'enemy', 4: 'enemy' };
+  for (const bad of [null, undefined, 5, {}, 'none', [null], [[]], [5], [[1, null]], [[1, [2]]], [[NaN, 1]], [[1, 2], null], Array(7).fill([1, 2])]) {
+    assert.equal(scope.readPartyGroups(bad), null, JSON.stringify(bad));
+  }
+  assert.equal(JSON.stringify(scope.readPartyGroups([])), '[]');
+  assert.equal(JSON.stringify(scope.readPartyGroups([[4, 3], [2, 1]])), '[["1","2"],["3","4"]]');
+});

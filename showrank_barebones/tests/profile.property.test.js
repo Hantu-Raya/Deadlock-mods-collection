@@ -6,7 +6,7 @@ const { Panel, createGame, property } = require('./harness');
 const ACCOUNTS = ['111', '222', '333'];
 const SELECTED = 'ShowRankBarebonesRankHistorySelected';
 
-function setup() {
+function setup(absent = []) {
   const game = createGame({ modules: ['core', 'rank', 'bridge', 'history', 'profile', 'card'] });
   const root = game.window();
   const add = (parent, type, id, options = {}) => parent.add(new Panel(type, { id, ...options }));
@@ -51,6 +51,7 @@ function setup() {
     view.opened.push(view.label.text);
     return true;
   };
+  absent.forEach((id) => root.FindChildTraverse(id).remove());
   scope.installProfile(root);
   view.look = () => game.advance(0.06);
   view.look();
@@ -576,4 +577,27 @@ property('a deleted page leaves nothing running', 200, (random) => {
   view.root.remove();
   view.game.advance(100);
   assert.equal(view.game.pending(), 0);
+});
+
+property('without their pages the charts report a failure, the choice is not saved, and the top bar keeps its ranks', 1, () => {
+  const view = setup(['ShowRankBarebonesPlaystyleChart', 'ShowRankBarebonesRankHistoryChart', 'ShowRankBarebonesSettingsPage']);
+  setState(view.history, 'failure');
+  setState(view.stats, 'success');
+  open(view, '111');
+  view.game.advance(30);
+  assert.equal(view.Playstyle.status.text, 'PLAYSTYLE UNAVAILABLE');
+  assert.equal(view.RankHistory.status.text, 'RANK HISTORY UNAVAILABLE');
+  assert.equal(view.matches.state, 'failed');
+  view.root.ShowRankBarebonesTopbarRanks(false);
+  assert.ok(view.settingsLabel.text.startsWith('Could not save'));
+  assert.equal(view.on.BHasClass(SELECTED), true);
+  view.root.RemoveClass('PageVisible');
+  view.game.advance(30);
+  assert.equal(view.game.pending(), 0);
+
+  const game = createGame({ modules: ['core', 'bridge', 'profile'] });
+  const topbar = game.window().add(new Panel('CitadelHudTopBar'));
+  game.scope(topbar).installTopbarSwitch(topbar);
+  game.fire('CitadelShowProfilePage');
+  assert.equal(topbar.BHasClass('ShowRankBarebonesTopbarRanksOff'), false);
 });

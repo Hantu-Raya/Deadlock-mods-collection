@@ -351,3 +351,20 @@ property('B04: a party page that cannot load costs no rank', 100, (random) => {
   for (const row of test.state.rows) assert.equal(shown(row.image), test.state.bars.find((bar) => bar.heroId === row.badge.heroid).truth);
   assert.equal(test.game.dispatched.filter((event) => event.name === 'Activated').length, 1, 'the Players tab was not shown');
 });
+
+property('a silent row named like an object key waits its turn like any other at the next opening', 100, (random) => {
+  const test = world(random, { delay: () => 0.05, bots: false, size: 2, sharedCard: true });
+  const [silent, other] = test.state.rows.map((row) => test.state.bars.find((bar) => bar.heroId === row.badge.heroid));
+  Object.assign(silent, { name: random.pick(['__proto__', 'constructor', 'toString']), truth: '', account: '' });
+  Object.assign(other, { name: 'anna', account: '' });
+  test.state.rows[0].label.text = silent.name;
+  test.state.summary = { [other.truth]: 'anna' };
+  for (let opening = 0; opening < 2; opening += 1) {
+    test.open();
+    test.game.advance(5);
+    test.close();
+    test.game.advance(1);
+  }
+  assert.equal(other.account, other.truth);
+  test.check();
+});

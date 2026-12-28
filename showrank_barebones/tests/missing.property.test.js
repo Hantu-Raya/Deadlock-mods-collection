@@ -417,3 +417,13 @@ property('B08: a hero icon that fails costs neither the other icons nor the aler
   assert.deepEqual(world.shown().filter(Boolean), heroes.filter((hero) => hero !== bad));
   assert.ok(world.toast().BHasClass('ShowRankBarebonesToastVisible'));
 });
+
+property('a card without its hero badge is announced for nobody and breaks no other card', 1, () => {
+  const world = setup();
+  world.clock.text = '5:00';
+  const cards = [world.card(1, ['HealthVisible']), world.card(2, ['HealthVisible'])];
+  cards[0].FindChildTraverse('HeroBadge').remove();
+  cards.forEach((card) => card.RemoveClass('HealthVisible'));
+  world.game.advance(1);
+  assert.deepEqual(world.shown(), [2]);
+});

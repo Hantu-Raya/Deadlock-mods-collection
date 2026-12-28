@@ -123,3 +123,13 @@ property('I03: a stock badge is read only when rank and subrank are in range', 3
 });
 
 console.log('rank property tests passed');
+
+property('I03: one unranked player anywhere in the team leaves no average badge', 200, (random) => {
+  const { averageRank } = setup().api;
+  const accounts = Array.from({ length: 6 }, () => random.account());
+  const ranks = {};
+  accounts.forEach((account) => { ranks[account] = randomRank(random); });
+  assert.ok(averageRank(accounts, ranks));
+  delete ranks[random.pick(accounts)];
+  assert.equal(averageRank(accounts, ranks), null);
+});

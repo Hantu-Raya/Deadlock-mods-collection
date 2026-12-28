@@ -148,3 +148,23 @@ property('match details open with the row mode, date and a click only outside pr
     `${two(started.getDate())}/${two(started.getMonth() + 1)}/${started.getFullYear()} ${two(started.getHours())}:${two(started.getMinutes())}`);
   checkBlocks(h, [row]);
 });
+
+property('the lowest valid match row is accepted, and one step below it is not', 1, () => {
+  const h = setup();
+  const { validMatchRow } = h.game.scope(h.blocks[0].GetParent());
+  const lowest = [1, 1, 0, 0, 0, 0, 0];
+  assert.equal(validMatchRow(lowest), true);
+  assert.equal(validMatchRow([1, 1, 0, 0, 0, 2, 0]), true);
+  lowest.forEach((value, field) => assert.equal(validMatchRow(lowest.with(field, value - 1)), false, `field ${field}`));
+});
+
+property('a match block without its panel or hero image leaves the other blocks working', 50, (random) => {
+  const h = setup();
+  const rows = [matchRow(random, '5'), matchRow(random, '5'), matchRow(random, '5')];
+  const root = h.blocks[0].GetParent();
+  h.blocks[1].remove();
+  h.part(h.blocks[2], 'Hero').remove();
+  h.game.scope(root).createHistory(root).update({ account: '5' }, { state: 'ready', rows });
+  assert.equal(h.blocks[0].visible, true);
+  assert.notEqual(h.part(h.blocks[0], 'Date').text, '');
+});
