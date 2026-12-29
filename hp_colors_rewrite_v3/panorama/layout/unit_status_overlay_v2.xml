@@ -54,6 +54,7 @@
 		<CitadelStatusEffect id="StatusEffects" />
 		<Panel id="TargetableIndicator" />
 		<Panel id="HPColorsV3MotionFrame" hittest="false" hittestchildren="false">
+			<Panel id="HPColorsV3NameFrame" class="HPColorsV3StatusLabelAnchor" hittest="false" hittestchildren="false" />
 			<Panel id="HPColorsV3Readout" hittest="false" hittestchildren="false">
 				<Panel id="HPColorsV3ReadoutAnchor" hittest="false" hittestchildren="false">
 					<Panel id="HPColorsV3ReadoutRow" hittest="false" hittestchildren="false">

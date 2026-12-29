@@ -14,7 +14,7 @@ test('v2 core defaults convert native 79×18 percentages and raw offsets into ex
   assert.equal(settings.barWidth,116.92); assert.equal(settings.barHeight,14.4); assert.equal(settings.barOffsetY,-3.8);
   assert.deepEqual([fx.primary.style.uiScaleX,fx.primary.style.uiScaleY],['148%','80%']);
   assert.deepEqual(position(fx.primary.style.transform),[0,-2],'the bar grows from its top centre: only its height moves it');
-  assert.ok(fx.status.GetParent()===fx.motion); assert.ok(fx.name.GetParent()===fx.motion);
+  assert.ok(fx.status.GetParent()===fx.motion); assert.ok(fx.name.GetParent()===fx.nameFrame&&fx.nameFrame.GetParent()===fx.motion);
   assert.equal(computed(fx.status,'width'),'100%'); assert.equal(computed(fx.status,'height'),'100%'); assert.equal(computed(fx.status,'marginTop'),'0px');
   assert.equal(computed(fx.primary,'marginTop'),'65px'); assert.equal(computed(fx.primary,'opacityMask'),undefined);
   assert.equal(computed(fx.primary,'backgroundColor'),'#00000000'); assert.equal(computed(fx.inner,'opacityMask'),undefined); assert.equal(computed(fx.lines,'opacityMask'),undefined);
@@ -216,7 +216,7 @@ test('missing/invalid/stale config and invalid context remain safe', () => {
 test('cached idle facts pure/memoized and dead fill recovered at one-second lineage cadence', () => {
   const fx = fixture(); fx.advance(600); fx.advance(1000); const plans=fx.api.status.plansComputed; fx.advance(3000); assert.equal(fx.api.status.plansComputed,plans);
   const facts=fx.api.facts(), counts={...fx.h.operationCounts}, planned=fx.api.plan(facts,latestPublishedConfig(fx.menu.harness).settings);
-  assert.equal(planned.styles.fill.washColor,'#fe681b'); assert.deepEqual(JSON.parse(JSON.stringify(planned.parents)),{status:'motion',name:'motion',value:'row',killStreak:{parent:'ult',before:'ultBackground'},rejuv:'rejuvAnchor'});
+  assert.equal(planned.styles.fill.washColor,'#fe681b'); assert.deepEqual(JSON.parse(JSON.stringify(planned.parents)),{status:'motion',name:'nameFrame',value:'row',killStreak:{parent:'ult',before:'ultBackground'},rejuv:'rejuvAnchor'});
   assert.deepEqual(fx.h.operationCounts,counts);
   fx.fill.DeleteAsync(0); const replacement = new MockPanel('Panel',fx.inner,'unit_healthbar_lagging'); replacement.style.clip='rect(0%, 100%, 100%, 0%)';
   fx.advance(1100); assert.equal(replacement.style.washColor,'#00ff00');
@@ -772,7 +772,7 @@ test('the per-bar cache is created with every key it will ever hold, and the pub
   // Rank columns the world loops rely on (discover ready order, lineage order, reconcile order), by key.
   const rank=(field)=>published.filter(def=>def[field]).sort((a,b)=>a[field]-b[field]).map(def=>def.key).join();
   assert.equal(rank('ready'),'status,info,stack,primary,inner,fill,motion,anchor,row');
-  assert.equal(rank('lin'),'status,info,stack,primary,inner,fill,value,name,shield,armor,motion,anchor,row,outline');
+  assert.equal(rank('lin'),'status,info,stack,primary,inner,fill,value,name,shield,armor,motion,anchor,row,outline,nameFrame');
   assert.equal(rank('accessory'),'level,levelLabel,ult,ultBackground,ultReady,ultimateOverlay,rejuvAnchor');
   assert.equal(published.find(def=>def.key==='ultimateOverlay').suffix,'UltimateOverlay');
   assert.deepEqual(published.filter(def=>def.lineage).map(def=>def.lineage+':'+def.key).filter(entry=>/^(chain|optional)/.test(entry)).join(),'chain:status,chain:info,chain:stack,chain:primary,chain:inner,chain:fill,optional:value,optional:name');

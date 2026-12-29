@@ -43,7 +43,7 @@ test('PROP geometry: unlaid samples keep the last placement and laid ones place 
       laid.row = seen.row; if (!unlaid.inner) laid.name = seen.name;
       const note = `step ${step}: ${JSON.stringify({ size, unlaid, align: [s.nameAlign, s.hpTextAlign], x: s.nameOffsetX })}`;
       assert.notEqual(fx.api.status.state, 'dormant', 'ownership is kept ' + note);
-      assert.ok(fx.value.GetParent() === fx.row && fx.name.GetParent() === fx.motion, 'stays adopted ' + note);
+      assert.ok(fx.value.GetParent() === fx.row && fx.name.GetParent() === fx.nameFrame, 'stays adopted ' + note);
       for (const panel of [fx.name, fx.row, fx.outline, fx.stack]) assert.doesNotMatch(JSON.stringify(panel.style), /NaN|Infinity|undefined/, note);
       assert.equal(fx.outline.style.width, '71px', 'the outline keeps the last laid bar width ' + note);
       // Name: the box is left/centre/right aligned by the stylesheet in the direction the text grows, then translated.

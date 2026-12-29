@@ -54,6 +54,12 @@
 	overflow: noclip;
 }
 
+/* The name is drawn over the bar and the ultimate, under the HP number. */
+.WindowRoot #HPColorsV3NameFrame
+{
+	z-index: 20;
+}
+
 .WindowRoot #HPColorsV3MotionFrame
 {
 	ignore-parent-flow: true;
@@ -61,7 +67,9 @@
 }
 
 .active_damage .WindowRoot.HPColorsV3Core #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core #HPColorsV3MotionFrame
+.active_damage .WindowRoot.HPColorsV3Core #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core #HPColorsV3MotionFrame,
+.active_damage.WindowRoot.HPColorsV3Core #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
 {
 	animation-name: active_damage_wiggle;
 	animation-duration: 0.2s;
@@ -72,61 +80,89 @@
 /* SHAKE STRENGTH / DAMAGE SHAKE: one root class swaps the motion frame's keyframes (3 = native). Kept before the
    objective rules (equal specificity, later wins) so building and boss classes stop it. */
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3MotionFrame
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3MotionFrame,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake1;
 }
 
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake2 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake2 #HPColorsV3MotionFrame
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake2 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake2 #HPColorsV3MotionFrame,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake2 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake2;
 }
 
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake4 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake4 #HPColorsV3MotionFrame
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake4 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake4 #HPColorsV3MotionFrame,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake4 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake4;
 }
 
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake5 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake5 #HPColorsV3MotionFrame
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake5 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake5 #HPColorsV3MotionFrame,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake5 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake5;
 }
 
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake6 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake6 #HPColorsV3MotionFrame
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake6 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake6 #HPColorsV3MotionFrame,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake6 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake6;
 }
 
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake7 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake7 #HPColorsV3MotionFrame
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake7 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake7 #HPColorsV3MotionFrame,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake7 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake7;
 }
 
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake8 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake8 #HPColorsV3MotionFrame
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake8 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake8 #HPColorsV3MotionFrame,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake8 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake8;
 }
 
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake9 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake9 #HPColorsV3MotionFrame
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake9 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake9 #HPColorsV3MotionFrame,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake9 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake9;
 }
 
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake10 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake10 #HPColorsV3MotionFrame
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake10 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake10 #HPColorsV3MotionFrame,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake10 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake10;
 }
 
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsV3MotionFrame
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsV3MotionFrame,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
+{
+	animation-name: none;
+}
+
+/* Vertical bar: its parts lie packed, away from their place on the screen, so the frame around them stands still and
+   each turns by itself (planSwing). */
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Vertical #HPColorsV3Stage #HPColorsV3MotionFrame,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Vertical #HPColorsV3Stage #HPColorsV3MotionFrame
 {
 	animation-name: none;
 }
@@ -442,13 +478,13 @@
 .WindowRoot #HPColorsV3MotionFrame #UnitStatus,
 .WindowRoot #HPColorsV3MotionFrame #UnitHealthbarsContainer,
 .WindowRoot #HPColorsV3MotionFrame #UnitHealthbar,
-.WindowRoot #HPColorsV3MotionFrame > #name,
+.WindowRoot #HPColorsV3NameFrame > #name,
 .WindowRoot #HPColorsV3ReadoutRow #UnitHealthbarValue
 {
 	overflow: noclip;
 }
 
-.WindowRoot #HPColorsV3MotionFrame > #name
+.WindowRoot #HPColorsV3NameFrame > #name
 {
 	height: fit-children;
 }

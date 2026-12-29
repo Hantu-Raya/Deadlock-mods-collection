@@ -125,6 +125,7 @@ function patchOverlay(stock) {
     '\t\t\t\t\t<Label id="unit_level_label" text="{i:player_level}" hittest="false" />\n\t\t\t\t</Panel>');
   overlay = patchStock(overlay, '<Panel id="UnitStatus" hittest="false">',
     '<Panel id="HPColorsV3MotionFrame" hittest="false" hittestchildren="false">\n' +
+    '\t\t\t<Panel id="HPColorsV3NameFrame" class="HPColorsV3StatusLabelAnchor" hittest="false" hittestchildren="false" />\n' +
     worldMarkup(3, OVERLAY_PARTS.readout, false) + '\t\t</Panel>\n\t\t<Panel id="UnitStatus" hittest="false">');
   // OLD grid order (OVERLAY_PARTS.pipLayers). Boxes are created on first OLD use.
   const pipLayers = OVERLAY_PARTS.pipLayers

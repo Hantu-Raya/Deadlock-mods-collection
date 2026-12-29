@@ -180,7 +180,7 @@ function expectModel(fx, facts, settings, note) {
   is(rejuv.style.transform, `rotateZ(${shared.rejuvTilt}deg)`, 'rejuvenator tilt');
   is(rejuv.style.preTransformScale2d, String(Math.round(shared.rejuvSize / 24 * 1e6) / 1e6), 'rejuvenator size');
   is(rejuv.GetParent().style.transform, `translate3d(${px(shared.rejuvOffsetX)}, ${px(shared.rejuvOffsetY)}, 0px)`, 'rejuvenator spot');
-  assert.ok(fx.status.GetParent() === fx.motion && fx.name.GetParent() === fx.motion, `hero frame (${note})`);
+  assert.ok(fx.status.GetParent() === fx.motion && fx.name.GetParent() === fx.nameFrame, `hero frame (${note})`);
   if (s.hpTextVisible) {
     assert.ok(fx.value.GetParent() === fx.row, `HP text adopted (${note})`);
     const own = s.hpTextColorMode === 'custom' ? band(percent, shared, s, 'hpText', s.hpTextTeamHigh && team) : bandColor;

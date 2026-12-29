@@ -4,10 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { fixture, engineLines } = require('./renderer-fixture');
+const { fixture, editMenu, engineLines } = require('./renderer-fixture');
 const { latestPublishedConfig } = require('./boot-layout');
 const { enableCanvasWindow } = require('../tools/stage-scripts');
 const { decode } = require('./marker-fixture');
+const { computed } = require('./style-cascade');
 
 const RENDERER = 'panorama/scripts/hp_colors_v3_renderer.js';
 const VERTICAL = { hpType: 'vertical', barSide: 'left', verticalBarLength: 55, verticalLengthByHero: false, verticalThickness: 14.4, verticalGap: 6, verticalOffsetY: 0,
@@ -318,25 +319,55 @@ test('in Vertical the critical growth of the turned bar is off', () => {
   assert.equal(scale, '1');
 });
 
-test('the shake turns about the bar’s top: the bar never rises and stays in its region', () => {
+// Each part of a vertical bar turns in its own frame. FRAME: the panel that turns and the box its origin is a percentage of.
+const FRAME = { bar: 'stack', name: 'nameFrame', value: 'anchor', pulse: 'anchor', ult: 'ult' };
+function originOf(plan, part, layout) {
+  const [x, y] = plan.styles[FRAME[part]].transformOrigin.split(' ').map(parseFloat);
+  if (part !== 'ult') return [x * 18 - 800, y * 18.1 - 800];
+  return [parseFloat(plan.styles.ult.marginLeft) + x / 100 * layout.ult.size, parseFloat(plan.styles.ult.marginTop) + y / 100 * layout.ult.size];
+}
+test('the damage shake moves every part as one piece, about the bar\u2019s top, and cuts nothing', () => {
+  let packed = 0;
   for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const barStyle of ['none', 'old'])
-    for (const damageShakeStrength of [3, 10]) {
-      const settings = config({ barSide }, { barStyle, damageShakeStrength, damageShakeEnabled: true }), note = [hero, barSide, barStyle, damageShakeStrength].join(' ');
-      const drawn = api.windowFor(settings, 'enemy', true, hero), marker = decode(api.markerColors(drawn.marker)), s = drawn.s;
-      const box = api.verticalBoxes(settings, 'enemy', hero).find(entry => entry.parts[0] === 'bar');
-      const [px, py] = drawn.pivot, to = drawn.to.bar, midX = (box.x0 + box.x1) / 2 + to[0], midY = (box.y0 + box.y1) / 2 + to[1];
-      const region = marker.regions.find(r => r.mode === box.mode && midX >= r.x * s && midX <= (r.x + r.w) * s && midY >= r.y * s && midY <= (r.y + r.h) * s);
-      near(px, box.x1 + to[0], note + ' pivot x'); near(py, box.y0 + to[1], note + ' pivot y');
+    for (const [damageShakeStrength, sliders] of [[3, {}], [10, {}], [3, { verticalHpTextOffsetX: 98, verticalNameOffsetX: -60, verticalNameOffsetY: -90 }]]) {
+      const settings = config({ barSide, ...sliders }, { barStyle, damageShakeStrength, damageShakeEnabled: true }), note = [hero, barSide, barStyle, damageShakeStrength].join(' ');
+      const drawn = api.windowFor(settings, 'enemy', true, hero), marker = decode(api.markerColors(drawn.marker)), boxes = api.verticalBoxes(settings, 'enemy', hero);
+      const plan = api.plan({ ...api.facts(), hero }, settings), layout = api.verticalLayout(settings, 'enemy', hero), s = drawn.s;
       const angle = damageShakeStrength * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
-      for (const x of [box.x0 + to[0] - px, box.x1 + to[0] - px]) for (const y of [box.y0 + to[1] - py, box.y1 + to[1] - py]) {
-        const turnedX = px + x * cos + y * sin, turnedY = py - x * sin + y * cos;
-        assert.ok(turnedY >= py - 1e-6, note + ' rises');
-        assert.ok(turnedX <= (region.x + region.w) * s + 0.01 && turnedX >= region.x * s - 0.01 && turnedY <= (region.y + region.h) * s + 0.01, note + ' cut');
+      const turned = (x, y, [px, py]) => [px + (x - px) * cos + (y - py) * sin, py - (x - px) * sin + (y - py) * cos];
+      const bar = boxes.find(box => box.parts[0] === 'bar'), top = [bar.x1, bar.y0];
+      for (const part of ['bar', 'name', 'value', 'ult']) {
+        const box = boxes.find(entry => entry.parts[0] === part), to = drawn.to[part], origin = originOf(plan, part, layout);
+        assert.equal(plan.classes[FRAME[part]].HPColorsV3Swing, true, `${note} ${part} shakes`);
+        if (Math.hypot(to[0] - drawn.to.bar[0], to[1] - drawn.to.bar[1]) > 1) packed++;
+        const midX = (box.x0 + box.x1) / 2 + to[0], midY = (box.y0 + box.y1) / 2 + to[1];
+        const region = marker.regions.find(r => r.mode === box.mode && midX >= r.x * s && midX <= (r.x + r.w) * s && midY >= r.y * s && midY <= (r.y + r.h) * s);
+        for (const x of [box.x0, box.x1]) for (const y of [box.y0, box.y1]) {
+          const inCanvas = turned(x + to[0], y + to[1], origin), onScreen = [inCanvas[0] - to[0], inCanvas[1] - to[1]], whole = turned(x, y, top);
+          near(onScreen[0], whole[0], `${note} ${part} sideways`); near(onScreen[1], whole[1], `${note} ${part} up and down`);
+          assert.ok(inCanvas[0] >= region.x * s - 0.01 && inCanvas[0] <= (region.x + region.w) * s + 0.01 &&
+            inCanvas[1] >= region.y * s - 0.01 && inCanvas[1] <= (region.y + region.h) * s + 0.01, `${note} ${part} is cut`);
+          if (part === 'bar') assert.ok(onScreen[1] >= top[1] - 0.01, note + ' the bar rises');
+        }
       }
     }
-  const settings = config(), drawn = api.windowFor(settings, 'enemy', true, 'hero_inferno'), fx = world();
-  const [x, y] = fx.stage.FindChild('HPColorsV3MotionFrame').style.transformOrigin.split(' ').map(parseFloat);
-  near(x, (drawn.pivot[0] + 800) / 1800 * 100, 'origin x'); near(y, (drawn.pivot[1] + 800) / 1810 * 100, 'origin y');
+  assert.ok(packed > 100, 'parts lie elsewhere in the canvas than on the screen: ' + packed);
+});
+
+test('a vertical bar\u2019s frame stands still while its parts shake, at the strength of the setting; without a bar the point stays', () => {
+  const fx = world(), wiggle = panel => computed(panel, 'animationName') || 'none', parts = ['stack', 'nameFrame', 'anchor'].map(key => fx[key]).concat(fx.ult);
+  fx.h.root.classes = ['player', 'enemy', 'hero_inferno', 'active_damage'];
+  fx.advance(1700);
+  assert.equal(wiggle(fx.motion), 'none');
+  for (const panel of parts) assert.equal(wiggle(panel), 'active_damage_wiggle', panel.id || 'ultimate');
+  for (const [key, value, expected] of [['damageShakeStrength', 10, 'HPColorsV3Shake10'], ['damageShakeEnabled', false, 'none']]) {
+    editMenu(fx.net.menu, key, value);
+    fx.advance(1700);
+    for (const panel of parts) assert.equal(wiggle(panel), expected, key + ' ' + (panel.id || 'ultimate'));
+    assert.equal(wiggle(fx.motion), 'none');
+  }
+  const hidden = config({ barVisible: false, barColorEnabled: true }), shown = config();
+  assert.deepEqual(api.windowFor(hidden, 'enemy', true, 'hero_inferno').pivot.map(Math.round), api.windowFor(shown, 'enemy', true, 'hero_inferno').pivot.map(Math.round));
 });
 
 test('a panel reused for another hero takes the new body on the next tick', () => {
@@ -371,8 +402,7 @@ test('the name goes sideways exactly as far as its slider says, and takes nothin
     for (const offset of [-200, -80, 35, 200]) {
       const moved = drawn(offset), note = `${barSide} ${width} ${offset}`;
       near(x(moved) - x(still), offset, note);
-      // The point the damage shake swings about follows the packing of the canvas.
-      const rest = plan => ({ ...plan.styles, motion: null, name: { ...plan.styles.name, transform: null } });
+      const rest = plan => ({ ...plan.styles, name: { ...plan.styles.name, transform: null } });
       assert.deepEqual(rest(moved), rest(still), note + ': nothing else');
       const areas = by => api.windowFor(config({ barSide, verticalNameOffsetX: by }), 'enemy', true, 'hero_inferno').areas;
       const from = areas(0), to = areas(offset);

@@ -38,7 +38,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - `groupings`: one group, two, ... one each; always joins the two that waste least canvas while keeping an order. `alone` joins nothing but counts for the order. Neighbours in the order can always be joined, so it only stops early with `alone`.
 - `packed`: lowest free corner first, tried in four orders.
 - The damage shake turns the motion frame about its stock pivot one way only (0 to -strength degrees), so where a part swings depends on where it was put: `placeGroups` finds the room by placing again.
-- A vertical window turns about the drawn bar's top right corner (`swingPivot`): no point of the bar rises above rest, so no extra room at the top. The vertical bar is always its own region.
+- A vertical bar and all its parts turn about the bar's top right corner on the screen (`drawn.pivot`, the reserved room in `placeGroups` too): no point of the bar rises above rest, so no extra room at the top. The vertical bar is always its own region.
 - Only a lone bar can be squeezed sideways (the shader stretches it back), so one wider than the canvas is also tried apart from the rest (`regionsFor`).
 - Parts in different modes never merge: no fewer groups than modes.
 - Status icons get room for their strongest pulse where the canvas has it, never at the cost of sharpness. Above the row every icon needs it; at the sides only the first and last of six; below, 20 px are free (.HideName).

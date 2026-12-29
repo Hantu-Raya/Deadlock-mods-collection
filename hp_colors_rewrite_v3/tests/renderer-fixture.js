@@ -70,7 +70,7 @@ function fixture(options = {}) {
   const primary = stack.FindChild('UnitHealthbar'), inner = primary.FindChild('UnitHealthbarInner');
   const fill = inner.FindChild('unit_healthbar_lagging'), shieldBar = stack.FindChild('UnitShieldbar');
   const motion = stage.FindChild('HPColorsV3MotionFrame'), row = motion.FindChild('HPColorsV3Readout').FindChild('HPColorsV3ReadoutAnchor').FindChild('HPColorsV3ReadoutRow');
-  const parts = {status:unit,info,stack,primary,inner,fill,motion,row,anchor:row.GetParent(),
+  const parts = {status:unit,info,stack,primary,inner,fill,motion,nameFrame:motion.FindChild('HPColorsV3NameFrame'),row,anchor:row.GetParent(),
     value:info.FindChild('UnitHealthbarValue'),name:stage.FindChild('name'),lines:primary.FindChild('UnitHealthbarLines'),
     outline:primary.FindChild('HPColorsV3BarOutline'),healing:inner.FindChild('unit_healthbar_healing'),delta:inner.FindChild('unit_healthbar_delta'),
     shield:inner.FindChild('unit_healthbar_bullet_shield'),armor:inner.FindChild('unit_healthbar_ratking_armor'),

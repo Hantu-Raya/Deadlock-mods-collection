@@ -320,7 +320,7 @@
       height: arrow ? 12 * side.staminaHeight / DEFAULT_STAMINA_HEIGHT : side.staminaHeight };
   }
   function columnPush(needed, w) { return Math.min(63, Math.ceil(Math.max(0, needed - w))); }
-  // Its spot is the edge of its text, not of the outline's room around it.
+  // The text's edge, without the outline's room.
   function rowEdge(side, sideName, weight, room) {
     if (weight === 1) return room;
     return weight || sideName === "enemy" && side.levelsVisible ? 0 : -room;
@@ -347,7 +347,7 @@
     var usual = usualRow(side, sideName), charge = staminaSize(side), gap = side.verticalGap;
     var cap = usualRow(Object.assign({}, side, { hpTextVisible: true }), sideName).width;
     var nearest = old ? away * (PIP_ROW_PX / 2 - PIP_BOTTOM) * sy : INNER_MIDDLE * sy;
-    // How far out the text over the bar needs it, for a body of no width.
+    // For a body of no width.
     var needed = Math.max(cap / 2 + V_CLEAR - gap, usual.width ? usual.width / 2 + V_CLEAR - (gap + thick / 2 + away * nearest - ult / 2) : 0);
     var push = columnPush(needed, body.w), head = 100 + away * (body.w + push - V_USUAL_BODY - columnPush(needed, V_USUAL_BODY));
     var rowHeight = Math.max(usual.height, ult), nameHeight = Math.ceil(side.verticalNameSize * 1.5) + 2;
@@ -522,14 +522,6 @@
     return null;
   }
   function uprightBar(group) { return !!group.mode && group.parts[0] === "bar"; }
-  // A vertical bar turns about its top right corner: nothing rises above rest.
-  function swingPivot(regions, s) {
-    for (var i = 0; i < regions.length; i++) {
-      var region = regions[i], group = region.group;
-      if (uprightBar(group)) return [region.x * s + (group.x1 - region.X) / (1 + region.stretch / STRETCH_STEPS), region.y * s + group.y0 - region.Y];
-    }
-    return [PIVOT_X, PIVOT_Y];
-  }
   // One window for from..to: spare room goes to the icons' pulse.
   function pulseRoom(at, from, to, first, last, size) {
     at = Math.max(Math.min(at, Math.floor(first - ICON_PULSE)), Math.ceil(to - size));
@@ -540,7 +532,7 @@
     return icons ? [pulseRoom(x, x0, x1, icons.x0, icons.x1, wide), pulseRoom(y, y0, y1, icons.y0, icons.y1, high)] : [x, y];
   }
   function boxOf(boxes, name) { return boxes && boxes.filter(function (part) { return part.parts[0] === name; })[0]; }
-  function placeGroups(groups, s, turn, pulse) {
+  function placeGroups(groups, s, turn, pulse, about) {
     var across = STOCK_CANVAS_WIDTH / REGION_GRID, down = USABLE_HEIGHT / REGION_GRID, cos = Math.sqrt(1 - turn * turn);
     var room = groups.map(function (group) {
       var icons = group.parts.indexOf("effects") >= 0, side = icons && pulse === "around" ? ICON_PULSE : REGION_GAP;
@@ -561,12 +553,11 @@
       regions.forEach(function (region, i) {
         region.x = at[i][0] * REGION_GRID; region.y = at[i][1] * REGION_GRID; region.w *= REGION_GRID; region.h *= REGION_GRID;
       });
-      var pivot = swingPivot(regions, s);
       regions.forEach(function (region, i) {
         var group = region.group;
         if (!turn || !group.parts.some(function (part) { return SWINGING[part]; })) return;
-        var k = 1 + region.stretch / STRETCH_STEPS, x0 = region.x * s + (group.x0 - region.X) / k - pivot[0], x1 = x0 + (group.x1 - group.x0) / k;
-        var y0 = region.y * s + group.y0 - region.Y - pivot[1], y1 = y0 + group.y1 - group.y0;
+        var k = 1 + region.stretch / STRETCH_STEPS, x0 = about ? group.x0 - about[0] : region.x * s + (group.x0 - region.X) / k - PIVOT_X, x1 = x0 + (group.x1 - group.x0) / k;
+        var y0 = about ? group.y0 - about[1] : region.y * s + group.y0 - region.Y - PIVOT_Y, y1 = y0 + group.y1 - group.y0;
         var swept = [x0 - (x0 * cos + y0 * turn), y0 - (y0 * cos - x1 * turn), x1 * cos + y1 * turn - x1, y1 * cos - x0 * turn - y1];
         for (var edge = 0; edge < 4; edge++) {
           var need = REGION_GAP + swept[edge] * (edge % 2 ? 1 : k);
@@ -577,12 +568,12 @@
     }
     return null;
   }
-  function regionsFor(boxes, turn, most, fit) {
+  function regionsFor(boxes, turn, most, fit, about) {
     var bar = boxes.filter(function (box) { return box.parts[0] === "bar" && box.x1 - box.x0 + 2 * REGION_GAP > STOCK_CANVAS_WIDTH; });
     var boxOf = {};
     boxes.forEach(function (box) { boxOf[box.parts[0]] = box; });
     function placed(groups, s) {
-      return placeGroups(groups, s, turn, "around") || placeGroups(groups, s, turn, "above") || placeGroups(groups, s, turn, "");
+      return placeGroups(groups, s, turn, "around", about) || placeGroups(groups, s, turn, "above", about) || placeGroups(groups, s, turn, "", about);
     }
     var sets = groupings(boxes), apart = bar.length ? groupings(boxes, bar[0]) : [];
     for (var code = 0; code < most; code++) for (var count = 1; count <= Math.min(fit || REGIONS_MOST, boxes.length); count++) {
@@ -619,10 +610,10 @@
   function shakeTurn(shared) { return shared.damageShakeEnabled ? Math.sin(shared.damageShakeStrength * Math.PI / 180) : 0; }
   function verticalWindow(config, name, hero, move) {
     var boxes = verticalBoxes(config, name, hero);
-    var split = regionsFor(boxes, shakeTurn(config.shared), HIDDEN_CODE, VERTICAL_REGIONS_MOST);
-    if (!split) return null;
-    var layout = verticalLayout(config, name, hero);
-    return regionWindow(split, boxes, move, { ht: layout.body.ht, w: layout.body.w, d: layout.push, h: layout.body.h });
+    // The shake turns about the bar's top right corner: it never rises.
+    var layout = verticalLayout(config, name, hero), bar = boxOf(boxes, "bar") || layout.bar, about = [bar.x1, bar.y0];
+    var split = regionsFor(boxes, shakeTurn(config.shared), HIDDEN_CODE, VERTICAL_REGIONS_MOST, about);
+    return split && regionWindow(split, boxes, move, { ht: layout.body.ht, w: layout.body.w, d: layout.push, h: layout.body.h }, about);
   }
   function shaderWindow(config, name, hero) {
     var side = config.side[name], move = positionOf(config, name);
@@ -659,7 +650,7 @@
     return framed || moved ? { framed: framed, code: code, s: 1 + code / SCALE_STEPS, x: x, y: y, left: framed ? -x - FRAME_PAD_X : 0, top: framed ? -y - FRAME_PAD_Y : 0, move: move,
       marker: { code: code, regions: [[x + move[0], y + move[1], 0, 0, STOCK_CANVAS_WIDTH, USABLE_HEIGHT, 0]] }, reach: reach } : IDENTITY_WINDOW;
   }
-  function regionWindow(split, boxes, move, body) {
+  function regionWindow(split, boxes, move, body, about) {
     var s = 1 + split.code / SCALE_STEPS, to = {}, areas = {}, stretch = 1;
     var regions = split.regions;
     regions.forEach(function (region) {
@@ -676,7 +667,7 @@
         x1: Math.min(REACH.x1, box.x1 + 2), y1: Math.min(REACH.y1, box.y1 + 2) };
     });
     var base = { framed: true, x: 0, y: 0, left: -FRAME_PAD_X, top: -FRAME_PAD_Y, move: move, reach: REACH };
-    if (body) { base.vertical = true; base.pivot = swingPivot(split.regions, s); }
+    if (body) { base.vertical = true; base.pivot = about; }
     var marker = { code: split.code, regions: regions.map(function (region) {
       var out = [clamp(region.X + move[0], -REGION_ORIGIN, REGION_ORIGIN - 1), clamp(region.Y + move[1], -REGION_ORIGIN, REGION_ORIGIN - 1), region.x, region.y, region.w, region.h, region.stretch];
       if (body) out.push(region.group.mode);
@@ -948,7 +939,7 @@
   var SUFFIX_ULT_OVERLAY = "UltimateOverlay", SUFFIX_ULT_DARK = "UltimateDark", SUFFIX_ULT_FILL = "UltimateFill";
   // Columns: key, id, parent, parent, find, flags (1 guarded, 2 owned, 4 no preview, 8 held,
   // 16 orNull, 32 local), parentClass, cls, reparent.
-  var ROW_COLUMNS = 9, CHAIN_END = 10, STOCK_END = 27, GRID_END = 36, ULT_END = 38;
+  var ROW_COLUMNS = 9, CHAIN_END = 10, STOCK_END = 28, GRID_END = 37, ULT_END = 39;
   /** @type {Array<Loose>} */ var PART_DATA = [
     "motion", "HPColorsV3MotionFrame", "root", "", 0, 3, "", "", "",
     "readout", "HPColorsV3Readout", "motion", "", 0, 39, "", "", "",
@@ -969,7 +960,8 @@
     "outline", "HPColorsV3BarOutline", "primary", "", 0, 2, "", "", "",
     "value", "UnitHealthbarValue", "info", "row", 0, 0, "", "", "",
     "hpPercent", "HPColorsV3HPPercent", "row", "", 0, 6, "", "", "",
-    "name", "name", "root", "motion", 0, 0, "", "", "",
+    "nameFrame", "HPColorsV3NameFrame", "motion", "", 0, 7, "", "", "",
+    "name", "name", "root", "nameFrame", 0, 0, "", "", "",
     "killMarker", "HPColorsV3KillMarker", "primary", "", 0, 2, "", "", "",
     "level", "HPColorsV3Level", "info", "row", 0, 2, "", "", "",
     "levelLabel", "unit_level_label", "info", "row", 1, 0, "", "", "level",
@@ -991,8 +983,8 @@
     "ultimateOverlay", "HPColorsV3UltimateOverlay", "ultBackground", "", 3, 14, "", "", ""
   ];
   var DISCOVER_READY = [4, 5, 6, 7, 8, 9, 0, 2, 3];
-  var LINEAGE_CHAIN = [4, 5, 6, 7, 8, 9], LINEAGE_OPTIONAL = [17, 19], LINEAGE_VALID = [10, 11, 0, 2, 3, 16];
-  var ACCESSORIES = [21, 22, 23, 36, 37, 38, 25];
+  var LINEAGE_CHAIN = [4, 5, 6, 7, 8, 9], LINEAGE_OPTIONAL = [17, 20], LINEAGE_VALID = [10, 11, 0, 2, 3, 16, 19];
+  var ACCESSORIES = [22, 23, 24, 37, 38, 39, 26];
   // Paired by index with "ABCDEFGH" in status.css.
   var STATUS_SCALE_KEYS = ["statusScaleFixation", "statusScaleMalice", "statusScaleScrewjab", "statusScaleDjinnsMark", "statusScaleSerratedKnives",
     "statusScaleBarrage", "statusScalePulseGrenade", "statusScaleArcticBeam"];
@@ -1180,7 +1172,7 @@
     for (i = 0; i < DISCOVER_READY.length; i++) if (!valid(found[PART_DATA[DISCOVER_READY[i] * ROW_COLUMNS]])) return false;
     var next = { status: null, info: null, stack: null, primary: null, inner: null, fill: null, motion: null, anchor: null, row: null,
       shield: null, armor: null, deferred: null, healing: null, delta: null, lines: null, outline: null, value: null, hpPercent: null,
-      name: null, killMarker: null, lineChildren: [], level: null, levelLabel: null, levelNumber: 0, ult: null,
+      nameFrame: null, name: null, killMarker: null, lineChildren: [], level: null, levelLabel: null, levelNumber: 0, ult: null,
       stamina: null, staminaIcons: [], staminaEmpty: [], staminaPips: [], staminaShown: false, staminaGate: "", staminaLowOn: false, staminaChecked: -Infinity, staminaStale: false, pulseOverlay: null,
       killStreak: null, rejuv: null, rejuvAnchor: null, effects: null,
       pickupIcons: [], pickupInners: [], pickupBorders: [], pickupTracks: [], pickupGlyphs: [], pickupKinds: [],
@@ -1228,7 +1220,7 @@
     return heroName;
   }
   // ====== BAR FACTS ======
-  // When a bar wants a Fact and how it is read, for the world bar and for createPainter (readFacts).
+  // Also used by createPainter (readFacts).
   function heroBar(carrier, config) { return !!(config && carrier && carrier.eligible && carrier.kind === "player"); }
   function lineChildren(parts) {
     return childrenOfKind(parts.lines, ["line_small", "line_large"]);
@@ -1425,7 +1417,7 @@
   }
   function reconcileStamina() {
     if (!cache) return;
-    if (!staminaWanted(kind, settings)) { cache.staminaLowOn = false; return; } // charges read before are old by the next time
+    if (!staminaWanted(kind, settings)) { cache.staminaLowOn = false; return; }
     var low = staminaLow(kind, settings);
     if (low && cache.staminaLowOn && valid(cache.stamina) && !cache.staminaStale && Date.now() - cache.staminaChecked < STAMINA_STRUCTURE_MS) return;
     var container = stageOf().FindChild("StaminaContainer");
@@ -1676,7 +1668,7 @@
     if (!cache || !kind) return { eligible: false, signature: "missing" };
     input = input || probe();
     var signature = carrierSignature + "|" + input.signature;
-    // The signature leaves these two out, and new settings can change what their rules let through.
+    // Not in the signature; new settings change what their rules let through.
     if (!cachedFacts || cachedFacts.signature !== signature || cachedFacts.ultimateAngle !== input.ultimateAngle || cachedFacts.bounty !== input.bounty)
       cachedFacts = factsFrom(kind, input, signature);
     return cachedFacts;
@@ -1748,7 +1740,7 @@
     var framed = !!drawn && drawn.framed;
     return { shared: config.shared, player, neutral, side, g, row, surface, unitHp, hero, drawn, upright, reach, places, to, colorsEnabled, w, h, sx, sy, measured,
       barHeight, cx, cy, tx, ty, framed, input, config, view, styles: { outline: {} }, texts: {},
-      parents: player ? { status: "motion", name: "motion" } : {} };
+      parents: player ? { status: "motion", name: "nameFrame" } : {} };
   }
   function planHealth(c) {
     var { side, config, input, player, neutral, g, colorsEnabled, upright, hero, barHeight, surface, reach, cy, to, shared } = c;
@@ -1787,12 +1779,26 @@
       var dx = V.bar.x + to("bar")[0] - cx, dy = V.bar.y + to("bar")[1] - cy + barHeight / 2 * (1 - thickness);
       styles.primary = { uiScaleX: percent(V.bar.length / STOCK_BAR_WIDTH), uiScaleY: percent(thickness), transform: translation(-dy, dx) + " rotateZ(-90deg)" };
     }
-    var pivot = framed ? (STOCK_MOTION_ORIGIN + 100 * FRAME_PAD_Y) / (h + 2 * FRAME_PAD_Y) : STOCK_MOTION_ORIGIN / h, turnX = 50;
-    if (framed && drawn.pivot) {
-      turnX = Math.round((drawn.pivot[0] + FRAME_PAD_X) / (w + 2 * FRAME_PAD_X) * 100 * 1000000) / 1000000;
-      pivot = (drawn.pivot[1] + FRAME_PAD_Y) * 100 / (h + 2 * FRAME_PAD_Y);
+    var pivot = framed ? (STOCK_MOTION_ORIGIN + 100 * FRAME_PAD_Y) / (h + 2 * FRAME_PAD_Y) : STOCK_MOTION_ORIGIN / h;
+    styles.motion = { transformOrigin: upright && !places ? turnAt(drawn, w, h, STILL) : "50% " + String(Math.round(pivot * 1000000) / 1000000) + "%" };
+  }
+  function percents(x, y) { return Math.round(x * 100000000) / 1000000 + "% " + Math.round(y * 100000000) / 1000000 + "%"; }
+  function turnAt(drawn, w, h, move) {
+    return percents((drawn.pivot[0] + move[0] + FRAME_PAD_X) / (w + 2 * FRAME_PAD_X), (drawn.pivot[1] + move[1] + FRAME_PAD_Y) / (h + 2 * FRAME_PAD_Y));
+  }
+  // Each packed part turns by itself, about the bar's top as seen from there.
+  function planSwing({ upright, places, drawn, classes, styles, to, V, w, h, pulseModifiers }) {
+    if (!upright || !places) return;
+    function swing(part, origin) {
+      classes[part] = Object.assign({ HPColorsV3Swing: true }, classes[part]);
+      styles[part] = Object.assign({ transformOrigin: origin }, styles[part]);
     }
-    styles.motion = { transformOrigin: turnX + "% " + String(Math.round(pivot * 1000000) / 1000000) + "%" };
+    function within(x, y, wide, high) { return percents((drawn.pivot[0] - x) / wide + 0.5, (drawn.pivot[1] - y) / high + 0.5); }
+    swing("stack", turnAt(drawn, w, h, to("bar")));
+    swing("nameFrame", turnAt(drawn, w, h, to("name")));
+    swing("ult", within(V.ult.x, V.ult.y, V.ult.size, V.ult.size));
+    if (styles.anchor) swing("anchor", turnAt(drawn, w, h, to(pulseModifiers ? "pulse" : "value")));
+    if (places.native) swing("value", within(V.head + 20 - UNIT_NUMBER_WIDTH / 2, V.row.top + UNIT_NUMBER_HEIGHT / 2, UNIT_NUMBER_WIDTH, UNIT_NUMBER_HEIGHT));
   }
   function planClasses(c) {
     var { player, colorsEnabled, side, pulseHidden, old, input, framed, upright, V, style, view, pipCount, shared } = c;
@@ -2157,6 +2163,7 @@
     else if (config.shared[c.unitHp + "HpPositionEnabled"]) planUnitNumber(c);
     c.classes.root.HPColorsV3UnitHPAlways = !!c.unitHp && config.shared[c.unitHp + "HpTextMode"] === "always";
     planName(c);
+    planSwing(c);
     return { styles: c.styles, classes: c.classes, parents: c.parents, texts: c.texts, old: c.oldPlan, window: c.drawn,
       settle: !!(!c.measured || !c.upright && (c.levelShown && !g.level || c.ultPlaced && !g.ult)) };
   }
@@ -2751,7 +2758,6 @@
       // HPV3_DEBUG debugCostTicks++; debugCostMs += Date.now() - began;
       // HPV3_DEBUG if (Date.now() - debugCostAt >= 10000) { var debugSeconds = Math.max(1, Date.now() - debugCostAt) / 1000, debugRate = function (value) { return Math.round(value / debugSeconds * 10) / 10; }; if (cache && staminaWanted(kind, settings)) $.Msg("[HPV3] stamina cost " + (debugLastName || debugName()) + " " + kind.side + " reads/s=" + debugRate(debugFastReads) + " skipped/s=" + debugRate(debugFastSkipped) + " ticks/s=" + debugRate(debugCostTicks) + " paints=" + debugCostPaints + " ms=" + debugCostMs + (staminaLow(kind, settings) ? " gate=" + (cache.staminaGate || "none") + " pip0=" + debugClasses(cache.staminaPips[0]) + " icon0=" + debugClasses(cache.staminaIcons[0]) : " low=off")); debugCostAt = Date.now(); debugCostTicks = 0; debugFastTicks = 0; debugFastSkipped = 0; debugFastReads = 0; debugCostPaints = 0; debugCostMs = 0; };
       // HPV3_DEBUG if (Date.now() - timingAt >= 5000) { $.Msg("[HPV3] renderer timing ticks=" + timingTicks + " ms=" + timingMs + " paints=" + status.fullPaints + " state=" + status.state); timingAt = Date.now(); timingTicks = 0; timingMs = 0; };
-      // Same call as the paint: no frame shows them apart.
       try { writeWindow(); } catch (failed) { rediscover = true; }
       if (running && valid(root)) scheduleTick(arrivalUntil ? TICK_UNCLASSIFIED : status.state === "dormant" ? TICK_DORMANT : TICK_ACTIVE, token);
       notifyTimers();
