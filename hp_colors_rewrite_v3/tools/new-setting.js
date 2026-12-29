@@ -404,9 +404,9 @@ function checklist(result, root, lanes) {
       if (release >= 0) add(newsTest, release + 1, 'map ' + variable + ' ids to release ' + shipped);
     }
   }
-  const perf = named('audit-performance.test.js');
+  const perf = named('budget-limits.js');
   if (perf) read(perf).forEach((text, index) => {
-    for (const match of text.matchAll(/ops\('(syncAll|bootChrome)'\)\.boundaryValidityCalls\s*<=\s*(\d+)/g)) {
+    for (const match of text.matchAll(/scenario: '(syncAll|bootChrome)', metric: 'boundaryValidityCalls', op: '<=', limit: (\d+)/g)) {
       if (match[1] === 'syncAll') add(perf, index + 1, 'syncAll validity budget ' + match[2] + ': +' + controls + ' control' + (controls > 1 ? 's' : '') +
         ' (last measured about 5 calls per control); re-measure and update the comment above it');
       else add(perf, index + 1, 'bootChrome validity budget ' + match[2] + (result.newsItem ? ': the NEW item adds about 2 calls' : ': unchanged unless a NEW item is added') + '; re-measure');
