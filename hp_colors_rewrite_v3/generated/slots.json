@@ -2231,5 +2231,89 @@
     "setting": "verticalNameAlign",
     "side": "ally",
     "type": "enum"
+  },
+  {
+    "slot": 326,
+    "key": "verticalUltOffsetX",
+    "setting": "verticalUltOffsetX",
+    "side": "shared",
+    "type": "number"
+  },
+  {
+    "slot": 327,
+    "key": "verticalUltOffsetY",
+    "setting": "verticalUltOffsetY",
+    "side": "shared",
+    "type": "number"
+  },
+  {
+    "slot": 328,
+    "key": "enemyVerticalStaminaOffsetX",
+    "setting": "verticalStaminaOffsetX",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 329,
+    "key": "allyVerticalStaminaOffsetX",
+    "setting": "verticalStaminaOffsetX",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 330,
+    "key": "enemyVerticalStaminaOffsetY",
+    "setting": "verticalStaminaOffsetY",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 331,
+    "key": "allyVerticalStaminaOffsetY",
+    "setting": "verticalStaminaOffsetY",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 332,
+    "key": "labelSize",
+    "setting": "labelSize",
+    "side": "shared",
+    "type": "number"
+  },
+  {
+    "slot": 333,
+    "key": "labelTilt",
+    "setting": "labelTilt",
+    "side": "shared",
+    "type": "number"
+  },
+  {
+    "slot": 334,
+    "key": "enemyVerticalLevelOffsetX",
+    "setting": "verticalLevelOffsetX",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 335,
+    "key": "enemyVerticalLevelOffsetY",
+    "setting": "verticalLevelOffsetY",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 336,
+    "key": "enemyVerticalPulseReadoutOffsetX",
+    "setting": "verticalPulseReadoutOffsetX",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 337,
+    "key": "enemyVerticalPulseReadoutOffsetY",
+    "setting": "verticalPulseReadoutOffsetY",
+    "side": "enemy",
+    "type": "number"
   }
 ]

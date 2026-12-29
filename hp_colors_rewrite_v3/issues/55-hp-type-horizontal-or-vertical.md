@@ -80,7 +80,9 @@ Lab pack `.tmp/vs_probe/out/v55_dir.vpk`, md5 `1bdaa841` in the last run, game b
 - [x] Frame rate on one machine (RX 9070, 1280 x 720, four to five bars): on DX11 vertical costs 0.09 ms a frame more than horizontal (2.97 to 3.06 ms). Vulkan runs at 31 FPS there without any mod file; vertical adds 0.75 ms.
 - [x] Vulkan in the game: beta 10 on Rat King, Rem, Abrams and Infernus, level camera. Beta 11 on Rem and Rat King.
 - [ ] Vulkan in the game with the camera looking steeply down or up (offline checks pass).
-- [ ] The damage shake turns, and the menu mixes the rows of both types (yesdaddy, 2026-12-28). His other two, text that follows the bar's lean and scale and a sideways offset for the name, are in beta 14.
+- [x] The damage shake moved the parts of a vertical bar by different amounts (yesdaddy, 2026-12-28 and 29). Beta 16: one piece; measured in the game at 3 degrees and 4 m, 1280 x 720: ultimate 24 to 3 px, HP number 21 to 6 px, bar 4 px before and after.
+- [x] Settings a vertical bar ignored (yesdaddy, 2026-12-29), beta 16, record v30: name tilt, HP text tilt and ultimate size are shared by both types; own vertical offsets for ultimate (slots 326-327), dash charges (328-331), level (334-335) and pulse HP (336-337).
+- [ ] The menu mixes the rows of both types (yesdaddy, 2026-12-28). His other two, text that follows the bar's lean and scale and a sideways offset for the name, are in beta 14.
 - [ ] Players with their own `citadel_unit_status_offset_player_*` lines get a wrong height; whether the mod can detect them is not checked.
 - [ ] Status effect icons at their new size: they grow with the bar, up to 3 times up close.
 - [ ] A real match, NVIDIA and Intel cards.

@@ -170,10 +170,14 @@
     "staminaHeight",1,3,1.6,9,0.01,"",4.48,
     "staminaOffsetX",1,3,-200,200,0.1,"",0,
     "staminaOffsetY",1,3,-210,210,0.1,"",0,
+    "verticalStaminaOffsetX",1,3,-200,200,1,"",0,
+    "verticalStaminaOffsetY",1,3,-210,210,1,"",0,
     "staminaWidth",2,3,4,22,0.1,"",11,
     "staminaHeight",2,3,1.6,9,0.01,"",4.48,
     "staminaOffsetX",2,3,-200,200,0.1,"",0,
     "staminaOffsetY",2,3,-210,210,0.1,"",0,
+    "verticalStaminaOffsetX",2,3,-200,200,1,"",0,
+    "verticalStaminaOffsetY",2,3,-210,210,1,"",0,
     "pulseEnabled",1,0,0,0,0,"",true,
     "pulseThreshold",1,3,0,100,1,"",25,
     "pulseColorEnabled",1,0,0,0,0,"",false,
@@ -188,6 +192,8 @@
     "pulseReadoutSize",1,3,7.2,32,0.1,"",14.5,
     "pulseReadoutOffsetX",1,3,-334,334,1,"",0,
     "pulseReadoutOffsetY",1,3,-350,350,1,"",0,
+    "verticalPulseReadoutOffsetX",1,3,-200,200,1,"",0,
+    "verticalPulseReadoutOffsetY",1,3,-210,210,1,"",0,
     "pulseBpm",1,3,30,300,1,"",75,
     "pulseIntensity",1,3,0,2,1,"",1,
     "pulseColorMode",1,2,0,0,0,"fixed|gradient","gradient",
@@ -204,9 +210,13 @@
     "assassinateOffsetY",0,3,-210,210,1,"",0,
     "unkillableOffsetX",0,3,-200,200,1,"",0,
     "unkillableOffsetY",0,3,-210,210,1,"",0,
+    "labelSize",0,3,50,200,1,"",100,
+    "labelTilt",0,3,-360,360,1,"",0,
     "levelsVisible",1,0,0,0,0,"",true,
     "levelOffsetX",1,3,-333.4,333.4,0.1,"",7.4,
     "levelOffsetY",1,3,-350,350,0.1,"",-2.9,
+    "verticalLevelOffsetX",1,3,-200,200,1,"",0,
+    "verticalLevelOffsetY",1,3,-210,210,1,"",0,
     "accessoryAnchorEnabled",0,0,0,0,0,"",true,
     "ultimateTimerEnabled",0,0,0,0,0,"",true,
     "ultMode",0,2,0,0,0,"follow|custom","follow",
@@ -217,6 +227,8 @@
     "ultimateTimerDarkness",0,3,0,100,1,"",99,
     "ultOffsetX",0,3,-333.4,333.4,0.1,"",7.4,
     "ultOffsetY",0,3,-350,350,0.1,"",-2.9,
+    "verticalUltOffsetX",0,3,-200,200,1,"",0,
+    "verticalUltOffsetY",0,3,-210,210,1,"",0,
     "ultSize",0,3,5,40,1,"",20,
     "pickupTimersEnabled",0,0,0,0,0,"",true,
     "pickupGunColor",0,1,0,0,0,"","#EC9719",
@@ -323,7 +335,7 @@
     "shrineLow",2,1,0,0,0,"","#FFEFD7",
     "shrineLineOpacity",2,3,0,100,1,"",100,
   ];
-  var LAYOUT = "e95d8f40";
+  var LAYOUT = "b5518a50";
   /** @type {Loose} */ var defaults = null, held = [];
   function check(row, value) {
     var type = rows[row + 2];

@@ -765,9 +765,10 @@ test('HP type: each side keeps only its own sliders editable, also when an abili
   const off = (key, side) => m.find(row(key, side).rowId).BHasClass('HPC3RowDisabled');
   const pick = (key, side, value) => m.activate(row(key, side).options.find(option => option.value === value).id);
   const vertical = ['barSide', 'verticalBarLength', 'verticalLengthByHero', 'verticalThickness', 'verticalGap', 'verticalOffsetY', 'verticalStatusSize',
-    'verticalNameSize', 'verticalNameOffsetX', 'verticalNameOffsetY', 'verticalNameAlign', 'verticalHpTextSize', 'verticalHpTextOffsetX', 'verticalHpTextOffsetY', 'verticalHpTextAlign'];
+    'verticalNameSize', 'verticalNameOffsetX', 'verticalNameOffsetY', 'verticalNameAlign', 'verticalHpTextSize', 'verticalHpTextOffsetX', 'verticalHpTextOffsetY', 'verticalHpTextAlign',
+    'verticalStaminaOffsetX', 'verticalStaminaOffsetY'];
   const horizontal = ['barWidth', 'barHeight', 'barOffsetX', 'barOffsetY', 'nameSize', 'nameOffsetX', 'nameOffsetY', 'nameAlign',
-    'hpTextSize', 'hpTextOffsetX', 'hpTextOffsetY', 'hpTextAlign', 'hpTextTilt', 'staminaOffsetX', 'staminaOffsetY'];
+    'hpTextSize', 'hpTextOffsetX', 'hpTextOffsetY', 'hpTextAlign', 'staminaOffsetX', 'staminaOffsetY'];
   for (const side of ['enemy', 'ally']) if (!m.settings().side[side].hpTextVisible) m.activate(row('hpTextVisible', side).id);
   const shows = (side, type) => {
     for (const key of vertical) assert.equal(off(key, side), type !== 'vertical', side + ' ' + key);
@@ -781,11 +782,11 @@ test('HP type: each side keeps only its own sliders editable, also when an abili
   shows('enemy', 'vertical'); shows('ally', 'horizontal');
   // Level rows are enemy-only; ultimate and name tilt serve both sides, so one horizontal side keeps them.
   for (const key of ['levelOffsetX', 'levelOffsetY']) assert.equal(off(key, 'enemy'), true, key);
-  for (const key of ['ultOffsetX', 'ultOffsetY', 'nameTilt']) assert.equal(off(key, 'shared'), false, key);
+  for (const key of ['ultOffsetX', 'ultOffsetY']) assert.equal(off(key, 'shared'), false, key);
   pick('barStyle', 'shared', 'old');
   assert.equal(off('nameRiseWithPips', 'shared'), false);
   pick('hpType', 'ally', 'vertical');
-  for (const key of ['ultOffsetX', 'ultOffsetY', 'ultSize', 'nameTilt', 'nameRiseWithPips']) assert.equal(off(key, 'shared'), true, key);
+  for (const key of ['ultOffsetX', 'ultOffsetY', 'nameRiseWithPips']) assert.equal(off(key, 'shared'), true, key);
 
   // A row keeps its older condition: no vertical name sliders without the name.
   m.activate(row('nameVisible', 'enemy').id);

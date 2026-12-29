@@ -752,9 +752,10 @@ test('published vocabulary: labels, status scales with icon class and CSS letter
   assert.deepEqual(Array.from(api.statusScales, entry => entry.letter).join(''), 'ABCDEFGH');
   assert.deepEqual(Array.from(api.pickupKinds, entry => [entry.cls, entry.name, entry.icon]),
     [['gunpower_pickup', 'Gun', 'gun'], ['movement_pickup', 'Movement', 'movement'], ['casting_pickup', 'Spirit', 'spirit'], ['survival_pickup', 'Survival', 'survival']]);
-  const shared = { criticalIndicatorVisible: true, criticalOffsetX: 0, criticalOffsetY: 0 };
+  const shared = { criticalIndicatorVisible: true, criticalOffsetX: 0, criticalOffsetY: 0, labelSize: 100, labelTilt: 0 };
   assert.equal(!!api.labelAtDefault(shared, 'critical'), true);
   assert.equal(!!api.labelAtDefault({ ...shared, criticalOffsetY: 3 }, 'critical'), false, 'offset');
+  assert.equal(!!api.labelAtDefault({ ...shared, labelSize: 120 }, 'critical') || !!api.labelAtDefault({ ...shared, labelTilt: 5 }, 'critical'), false, 'size and tilt');
   assert.equal(!!api.labelAtDefault({ ...shared, criticalIndicatorVisible: false }, 'critical'), false, 'hidden');
 });
 test('the per-bar cache is created with every key it will ever hold, and the published part table pins the world row ranks',()=>{

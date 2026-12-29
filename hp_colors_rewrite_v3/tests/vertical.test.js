@@ -501,3 +501,54 @@ test('the number row moves by exactly its own offsets, and nothing else of the l
     assert.equal(moved.rest, still.rest, 'the other parts stay');
   }
 });
+
+// Where a panel's middle lies after its transform: rotateZ turns the translation too (measured in the game).
+function middle(style, x, y) {
+  const [, dx, dy] = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(style.transform).map(Number), tilt = Number((/rotateZ\(([-\d.]+)deg/.exec(style.transform) || [])[1] || 0) * Math.PI / 180;
+  return [x + dx * Math.cos(tilt) - dy * Math.sin(tilt), y + dx * Math.sin(tilt) + dy * Math.cos(tilt)];
+}
+test('each vertical offset moves its own part, exactly as far as it says, and nothing else', () => {
+  const facts = { ...api.facts(), level: 7 }, read = (side, shared, hp) => {
+    const settings = config({ levelsVisible: true, ...side }, shared), input = hp ? { ...facts, fraction: hp } : facts;
+    const plan = api.plan(input, settings), to = api.windowFor(settings, 'enemy', true, 'hero_inferno').to, { styles } = plan, row = middle(styles.row, 0, 0);
+    // A moved level widens the row by its padding on all sides, in a frame without its 800 px of padding.
+    assert.equal(styles.anchor.padding, styles.row.padding && '0px');
+    const pad = parseFloat(styles.row.padding || '0'), wide = pad ? 800 - pad : 0, level = styles.level.transform ? middle(styles.level, 0, 0) : [0, 0], pulse = hp ? to.pulse : to.value;
+    row[0] -= { left: wide, center: 0, right: -wide }[styles.row.horizontalAlign]; row[1] -= wide;
+    return { ult: [parseFloat(styles.ult.marginLeft) - to.ult[0], parseFloat(styles.ult.marginTop) - to.ult[1]], stamina: middle(styles.stamina, -to.stamina[0], -to.stamina[1]),
+      number: [row[0] - pulse[0], row[1] - pulse[1]], level: [row[0] - pulse[0] + level[0], row[1] - pulse[1] + level[1]], name: middle(styles.name, -to.name[0], -to.name[1]) };
+  };
+  const pulse = { pulseEnabled: true, pulseReadoutModifiers: true, pulseThreshold: 50, pulseReadout: true };
+  for (const [keys, moved, hp] of [['verticalUltOffset', ['ult']], ['verticalStaminaOffset', ['stamina']], ['verticalLevelOffset', ['level']], ['verticalPulseReadoutOffset', ['number', 'level'], 0.2]])
+    for (const verticalHpTextAlign of ['left', 'center', 'right']) for (const [x, y] of [[35, -20], [-200, 210]]) {
+      const own = { ...pulse, verticalHpTextAlign }, still = read(own, {}, hp), change = { [keys + 'X']: x, [keys + 'Y']: y }, after = read({ ...own, ...change }, change, hp);
+      for (const part of Object.keys(still)) for (const axis of [0, 1]) near(after[part][axis] - still[part][axis], moved.includes(part) ? [x, y][axis] : 0, `${keys} ${x} ${y}: ${part} ${axis}`);
+    }
+});
+test('a tilt turns name, HP number and labels in their place, and the canvas keeps room for them', () => {
+  const facts = api.facts();
+  for (const hero of ['hero_inferno', 'hero_krill']) for (const barSide of ['left', 'right']) for (const align of ['left', 'center', 'right']) for (const tilt of [-5, 25, 90]) {
+    const make = turn => config({ barSide, hpTextFormat: 'both', verticalNameAlign: align, verticalHpTextAlign: align, hpTextTilt: turn }, { nameTilt: turn, labelTilt: turn, labelSize: 150 });
+    const level = make(0), settings = make(tilt), note = [hero, barSide, align, tilt].join(' ');
+    const seen = at => api.windowFor(at, 'enemy', true, hero), drawn = seen(settings), marker = decode(api.markerColors(drawn.marker)), s = drawn.s;
+    assert.ok(drawn.vertical, note);
+    for (const width of [30, 174]) {
+      const input = { ...facts, hero, geometry: { ...facts.geometry, name: { ...facts.geometry.name, width, height: 18 } } };
+      const plan = at => api.plan(input, at).styles, x = { left: width / 2, center: 100, right: 200 - width / 2 }[plan(settings).name.horizontalAlign];
+      const now = middle(plan(settings).name, x, 45 + 9), before = middle(plan(level).name, x, 45 + 9), to = drawn.to.name, from = seen(level).to.name;
+      near(now[0] - to[0], before[0] - from[0], note + ' name x'); near(now[1] - to[1], before[1] - from[1], note + ' name y');
+      const a = tilt * Math.PI / 180, half = [(width * Math.abs(Math.cos(a)) + 18 * Math.abs(Math.sin(a))) / 2, (width * Math.abs(Math.sin(a)) + 18 * Math.abs(Math.cos(a))) / 2];
+      assert.ok(marker.regions.some(r => now[0] - half[0] >= r.x * s && now[0] + half[0] <= (r.x + r.w) * s && now[1] - half[1] >= r.y * s && now[1] + half[1] <= (r.y + r.h) * s), note + ' name is cut at ' + width);
+      const label = plan(settings).criticalAnchor;
+      assert.match(label.transform, new RegExp('rotateZ\\(' + tilt + 'deg'), note); assert.ok(label.transformOrigin, note);
+      near(middle(plan(settings).row, 0, 0)[0] - drawn.to.value[0], middle(plan(level).row, 0, 0)[0] - seen(level).to.value[0], note + ' row x');
+    }
+  }
+});
+test('the parts at the ends of all their sliders at once still get a vertical bar', () => {
+  for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const sign of [-1, 1]) for (const tilt of [0, 45]) {
+    const ends = Object.fromEntries(['verticalUltOffset', 'verticalStaminaOffset', 'verticalLevelOffset', 'verticalPulseReadoutOffset'].flatMap((key, i) => [[key + 'X', (i % 2 ? sign : -sign) * 200], [key + 'Y', sign * 210]]));
+    const settings = config({ ...(sign > 0 ? SLIDERS.most : SLIDERS.least), barSide, levelsVisible: true, pulseEnabled: true, pulseReadoutModifiers: true, hpTextTilt: tilt, ...ends }, { ...ends, nameTilt: tilt, labelTilt: tilt, labelSize: 200, ultSize: 40 });
+    assert.ok(api.windowFor(settings, 'enemy', true, hero).vertical, [hero, barSide, sign, tilt].join(' '));
+  }
+});

@@ -173,7 +173,8 @@ function expectModel(fx, facts, settings, note) {
   for (const [key, id] of [['critical', 'CriticalIndicator'], ['assassinate', 'AssassinateIndicator'], ['unkillable', 'UnkillableIndicator']]) {
     const label = fx.root.FindChildTraverse(id), x = shared[key + 'OffsetX'], y = shared[key + 'OffsetY'];
     is(label.style.visibility, shared[key + 'IndicatorVisible'] ? '' : 'collapse', key + ' label');
-    if (x || y) is(label.GetParent().style.transform, `translate3d(${px(s.barOffsetX + x)}, ${px(s.barOffsetY + y)}, 0px)`, key + ' label spot');
+    if (shared.labelSize !== 100 || shared.labelTilt) assert.ok(/Anchor$/.test(label.GetParent().id), `${key} label turns and grows in its anchor (${note})`);
+    else if (x || y) is(label.GetParent().style.transform, `translate3d(${px(s.barOffsetX + x)}, ${px(s.barOffsetY + y)}, 0px)`, key + ' label spot');
     else assert.ok(label.GetParent() === fx.stage, `${key} label stays native (${note})`);
   }
   const rejuv = fx.root.FindChildTraverse('RejuvenatorActive');
