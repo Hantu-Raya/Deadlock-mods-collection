@@ -1018,13 +1018,13 @@ class Camera:
         """Where the head is seen, from the projected world point alone."""
         point = s.O - HT * s.UP
         depth = (point - s.EYE) @ s.F
-        if depth < s.d / 2:                                                        # the shader's K_MAX
-            point = point + s.UP * (s.d / 2 - depth) / (s.UP @ s.F)
+        if depth < s.d / S.NEAR_SCALE:                                                        # as the shader does
+            point = point + s.UP * (s.d / S.NEAR_SCALE - depth) / (s.UP @ s.F)
         return snapped(s.css(s.screen(point)) - (0, S.HEAD_RADIUS * abs(np.sin(np.radians(s.pitch))) / s.sd))
 
     def zoom(s, HT, H):
         """eye / (sd w) of the body's middle, from the projected world point."""
-        depth = max((s.O - (HT + H / 2) * s.UP - s.EYE) @ s.F, s.d / 2)
+        depth = max((s.O - (HT + H / 2) * s.UP - s.EYE) @ s.F, s.d / S.NEAR_SCALE)
         return float(s.d / (depth * s.sd))
 
     def look(s, box):

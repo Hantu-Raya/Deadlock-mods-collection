@@ -34,7 +34,6 @@ Texture2D<float4> canvas;
 #define PART_OUT(n) SV_Target##n
 #endif
 
-#define K_MAX 2.0               // a point of the hero is magnified at most this much against the panel: nearer, it slides
 
 static float3 step1, step2, step3;
 static float2 texels;           // canvas texels a css px
@@ -147,7 +146,7 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                         float4 ax = col0 * ex.x + col1 * ex.y + col2 * ex.z, ay = col0 * ey.x + col1 * ey.y + col2 * ey.z;
                         // the head: col2 is clip's change a world unit up
                         float4 clip = eye - col2 * (ht * length(ex));
-                        float nearest = eye.w / K_MAX;
+                        float nearest = eye.w / NEAR_SCALE;    // a point of the hero is magnified at most this much against the panel: nearer, it slides
                         if (clip.w < nearest && abs(col2.w) > 1e-6)
                             clip += col2 * ((nearest - clip.w) / col2.w);
                         head_at = on_canvas(clip, eye, ax, ay, sd);

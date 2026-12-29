@@ -56,6 +56,7 @@ SCALE_STEPS, HIDDEN_CODE, VERSION = float(WINDOW["scaleSteps"]), int(WINDOW["hid
 ORIGIN, STRETCH_STEPS = int(REGIONS["origin"]), int(REGIONS["stretchSteps"])
 HEIGHT_BIAS, BODY_STEP = int(WINDOW["body"]["heightBias"]), int(WINDOW["body"]["bodyStep"])      # units
 LEAST_SCALE, MOST_SCALE = float(WINDOW["body"]["leastScale"]), float(WINDOW["body"]["mostScale"])  # of a hero's column
+NEAR_SCALE = float(WINDOW["body"]["nearScale"])     # a point nearer than the panel is magnified at most this much
 HEAD_RADIUS = float(WINDOW["body"]["headRadius"])   # world units the head reaches towards a camera that looks down
 MODES = WINDOW["modes"]                              # name -> the value of a region's mode block
 # What the block layout fixes: 3 bits of region count and eight interpolator slots, 11 bits a place, 4 a stretch, the
@@ -648,7 +649,7 @@ def defines(part):
             "GRID": num(REGIONS["grid"]), "STRETCH_STEPS": num(STRETCH_STEPS), "MAX_TEXELS": num(MAX_TEXELS),
             "HEIGHT_BIAS": num(HEIGHT_BIAS), "BODY_STEP": num(BODY_STEP),
             "LEAST_SCALE": num(LEAST_SCALE), "MOST_SCALE": num(MOST_SCALE),
-            "HEAD_RADIUS": num(HEAD_RADIUS), "PART_" + part: "1",
+            "HEAD_RADIUS": num(HEAD_RADIUS), "NEAR_SCALE": num(NEAR_SCALE), "PART_" + part: "1",
             **{"MODE_" + re.sub("(?=[A-Z])", "_", name).upper(): str(value) for name, value in MODES.items()}}
 
 

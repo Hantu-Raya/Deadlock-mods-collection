@@ -32,7 +32,8 @@
    "bodyStep": 2,
    "headRadius": 18,
    "leastScale": 0.5,
-   "mostScale": 2
+   "mostScale": 2,
+   "nearScale": 2
   },
   "modes": {
    "plain": 0,
@@ -44,11 +45,11 @@
  "sources": [
   {
    "path": "research/canvas-shader/canvas_window.hlsl",
-   "sha256": "dd7f4688d3b977b7f43728c41bc90e4f29d8ddd31cb56281f262a67089702490"
+   "sha256": "b1d117b72ba23e86fb9ec831d6a7dd29810000ab13051e1bd9a60688164bfdf7"
   },
   {
    "path": "research/canvas-shader/canvas_shader.py",
-   "sha256": "be69753a4ad2b8c8c8ca73fd8b0b10d959ceaf3474da212bf8a8085fc5cea28e"
+   "sha256": "58c272a842f3352da7f4ee0471a97e787ce6dd4336a63a84605ca1bc017239a4"
   },
   {
    "path": "research/canvas-shader/canvas_vulkan.py",
@@ -56,7 +57,7 @@
   },
   {
    "path": "research/canvas-shader/canvas_checks.py",
-   "sha256": "0ebf5760ad66003213002e8409a89aba92dffa44a486e13eec9c9f1ee3f78d21"
+   "sha256": "dc70d6f975eb8993957ab537837380b3d8088dcbbd5f7ebe539cd8a983b0bc75"
   },
   {
    "path": "research/canvas-shader/canvas_twins.py",
