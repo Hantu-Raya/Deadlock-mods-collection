@@ -1372,7 +1372,8 @@
     return !!found;
   }
   function reconcileStamina() {
-    if (!cache || !staminaWanted(kind, settings)) return;
+    if (!cache) return;
+    if (!staminaWanted(kind, settings)) { cache.staminaLowOn = false; return; } // charges read before are old by the next time
     var low = staminaLow(kind, settings);
     if (low && cache.staminaLowOn && valid(cache.stamina) && !cache.staminaStale && Date.now() - cache.staminaChecked < STAMINA_STRUCTURE_MS) return;
     var container = stageOf().FindChild("StaminaContainer");
