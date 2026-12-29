@@ -319,6 +319,17 @@
     return { width: arrow ? 8 * side.staminaWidth / DEFAULT_STAMINA_WIDTH : side.staminaWidth,
       height: arrow ? 12 * side.staminaHeight / DEFAULT_STAMINA_HEIGHT : side.staminaHeight };
   }
+  function columnPush(needed, w) { return Math.min(63, Math.ceil(Math.max(0, needed - w))); }
+  // Its spot is the edge of its text, not of the outline's room around it.
+  function rowEdge(side, sideName, weight, room) {
+    if (weight === 1) return room;
+    return weight || sideName === "enemy" && side.levelsVisible ? 0 : -room;
+  }
+  function nameBefore(layout, half, room) {
+    var weight = layout.name.weight, near = Math.min(half, layout.name.free);
+    if (weight !== 0.5) return weight * 2 * half - (2 * weight - 1) * room;
+    return layout.right ? 2 * half - near : near;
+  }
   function verticalLayout(config, sideName, hero, live) {
     var shared = config.shared, side = config.side[sideName], body = heroBody(hero);
     live = live || {};
@@ -336,12 +347,9 @@
     var usual = usualRow(side, sideName), charge = staminaSize(side), gap = side.verticalGap;
     var cap = usualRow(Object.assign({}, side, { hpTextVisible: true }), sideName).width;
     var nearest = old ? away * (PIP_ROW_PX / 2 - PIP_BOTTOM) * sy : INNER_MIDDLE * sy;
-    function pushed(w) {
-      var more = Math.max(0, cap / 2 + V_CLEAR - (w + gap));
-      if (usual.width) more = Math.max(more, usual.width / 2 + V_CLEAR - (w + gap + thick / 2 + away * nearest - ult / 2));
-      return Math.min(63, Math.ceil(more));
-    }
-    var push = pushed(body.w), head = 100 + away * (body.w + push - V_USUAL_BODY - pushed(V_USUAL_BODY));
+    // How far out the text over the bar needs it, for a body of no width.
+    var needed = Math.max(cap / 2 + V_CLEAR - gap, usual.width ? usual.width / 2 + V_CLEAR - (gap + thick / 2 + away * nearest - ult / 2) : 0);
+    var push = columnPush(needed, body.w), head = 100 + away * (body.w + push - V_USUAL_BODY - columnPush(needed, V_USUAL_BODY));
     var rowHeight = Math.max(usual.height, ult), nameHeight = Math.ceil(side.verticalNameSize * 1.5) + 2;
     // The bar's lower end stays; a longer bar lifts the header.
     var header = BODY_PANEL_Y + V_HEAD - Math.max(0, tall - V_BAR_END);
@@ -366,12 +374,12 @@
     var boxWidth = columns === 1 ? size * big[0] : pair + (columns - 2) * size * stock, boxHeight = Math.max(side.verticalBarLength, size * big[0]);
     while (live.icons && size > 0.2 && iconRoom(size, big, boxWidth, boxHeight) < live.icons) size = Math.round((size - 0.05) * 100) / 100;
     var effectsX = right ? middleX + outer + V_ICON_GAP : middleX - outer - V_ICON_GAP - boxWidth;
-    var rowGrows = alignWeight(side.verticalHpTextAlign), rowEdge = rowGrows === 1 ? row.room : rowGrows || sideName === "enemy" && side.levelsVisible ? 0 : -row.room;
+    var rowGrows = alignWeight(side.verticalHpTextAlign);
     return { right: right, body: body, push: push, head: head,
       bar: { x: middleX, y: panelTop + length / 2, length: length, thickness: thick, top: top,
         x0: middleX - (right ? inner : outer), x1: middleX + (right ? outer : inner), y0: top, y1: top + tall },
       ult: { x: middleX + drawn, y: top - V_ULT_RISE, size: ult, half: ultHalf },
-      row: { x: head + side.verticalHpTextOffsetX + rowEdge, weight: rowGrows, y: line, width: row.width, height: row.height, room: row.room, top: line - row.height / 2 },
+      row: { x: head + side.verticalHpTextOffsetX + rowEdge(side, sideName, rowGrows, row.room), weight: rowGrows, y: line, width: row.width, height: row.height, room: row.room, top: line - row.height / 2 },
       name: { x: head + side.verticalNameOffsetX, weight: alignWeight(side.verticalNameAlign), top: nameAt, height: nameHeight, free: Math.abs(middleX + drawn - head) - ultHalf - V_CLEAR },
       stamina: { x: head, top: header - 8, width: charge.width, height: charge.height, cap: cap },
       effects: { x: effectsX, y: top, width: boxWidth, height: boxHeight, scale: size },
@@ -420,8 +428,8 @@
       var room = Math.max(2, Math.ceil(side.nameOutline));
       var half = (sample ? Math.min(STOCK_NAME_MAX_WIDTH, 6 * side.verticalNameSize) : STOCK_NAME_MAX_WIDTH) / 2 + room - 2;
       layouts.forEach(function (l) {
-        var near = Math.min(half, l.name.free), before = l.name.weight === 0.5 ? l.right ? 2 * half - near : near : l.name.weight * 2 * half - (2 * l.name.weight - 1) * room;
-        add(l.name.x - before, l.name.top, l.name.x - before + 2 * half, l.name.top + l.name.height);
+        var x = l.name.x - nameBefore(l, half, room);
+        add(x, l.name.top, x + 2 * half, l.name.top + l.name.height);
       });
     }
     var chars = verticalChars(side, sample);
