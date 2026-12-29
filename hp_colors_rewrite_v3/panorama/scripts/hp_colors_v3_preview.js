@@ -1,6 +1,7 @@
 (function () {
   "use strict";
-  var SAMPLE = { idPrefix: "HPColorsPreview", ultimateAngle: 180, bounty: 1250, mirror: "visualFill" };
+  // The sample's stand-in for the timer facts, and its status row: six icons at most.
+  var SAMPLE = { idPrefix: "HPColorsPreview", pickupAllowed: true, ultimateAngle: 180, bounty: 1250, longRow: false, mirror: "visualFill" };
   var PREVIEW_ONLY = ["canvas", "fx", "visualFill"];
   var PARTS = {
     canvas: "HPColorsPreviewCanvas", name: "HPColorsPreviewName", motion: "HPColorsPreviewMotion",

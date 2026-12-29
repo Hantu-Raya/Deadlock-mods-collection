@@ -816,10 +816,10 @@
     if (gateChanged) lastPickups = -Infinity;
     stateVersion++;
     timerFacts = { pickupAllowed: next.pickupAllowed, ultimateAngle: next.ultimateAngle, bounty: bounty };
-    if (cache) { cache.ultimateAngle = next.ultimateAngle; cache.bounty = bounty; }
-    if (cache && bounty !== null && settings && settings.shared.killBountyEnabled) bountyParts(cache);
+    if (cache) { cache.ultimateAngle = ultimateFact(kind, settings, timerFacts); cache.bounty = bountyFact(kind, settings, timerFacts); }
+    if (cache && cache.bounty !== null) bountyParts(cache);
     if (!gateChanged && running && cachedFacts && settings && cache && (!ultimateChanged || valid(cache.ultimateOverlay))) {
-      var current = Object.assign({}, cachedFacts, { ultimateAngle: next.ultimateAngle, bounty: bounty });
+      var current = Object.assign({}, cachedFacts, { ultimateAngle: cache.ultimateAngle, bounty: cache.bounty });
       try { memo = null; apply(memoisedPlan(current)); cachedFacts = current; return; }
       catch (error) { /* retried next paint */ }
     }
@@ -1183,9 +1183,6 @@
     reconcilePickups();
     return true;
   }
-  function lineChildren(parts) {
-    return childrenOfKind(parts.lines, ["line_small", "line_large"]);
-  }
   function reconcileEffectRow() {
     if (!EDITION.framing || !cache || !kind || kind.kind !== "player" || valid(cache.effectRow)) return;
     cache.effectRow = valid(cache.effects) ? cache.effects.FindChild("StatusEffectContainer") : null;
@@ -1193,13 +1190,8 @@
   function crowdedWidth() {
     var row = cache.effectRow;
     if (!row) return 0;
-    try {
-      var count = row.GetChildCount();
-      if (verticalBar(kind, settings)) return count;
-      return count > STATUS_ROW_ICONS ? Math.round(css(row, "actuallayoutwidth")) : 0;
-    } catch (error) { cache.effectRow = null; return 0; }
+    try { return readEffects(row, kind, settings); } catch (error) { cache.effectRow = null; return 0; }
   }
-  function columnIcons(row, carrier, config) { return verticalBar(carrier, config) && valid(row) ? row.GetChildCount() : 0; }
   function verticalBar(carrier, config) {
     var side = carrier && carrier.kind === "player" && config && config.side[carrier.side];
     return !!(EDITION.framing && side && side.hpType === "vertical");
@@ -1215,6 +1207,70 @@
     if (heroName) heroMisses = 0;
     return heroName;
   }
+  // ====== BAR FACTS ======
+  // Beyond health and layout: once for each Fact, when a bar wants it and how it is read from parts. The world bar (reconcile and tick,
+  // with its own timing, caches and part discovery) and createPainter (readFacts, all at once) are its two adapters.
+  function heroBar(carrier, config) { return !!(config && carrier && carrier.eligible && carrier.kind === "player"); }
+  function lineChildren(parts) {
+    return childrenOfKind(parts.lines, ["line_small", "line_large"]);
+  }
+  function linesWanted(carrier, config) {
+    var side = config && config.shared.enabled && carrier && carrier.eligible && !carrier.spectating && config.side[carrier.side];
+    return !!(side && side.linesVisible && side.lineColorEnabled);
+  }
+  function levelWanted(carrier, config) {
+    return heroBar(carrier, config) && config.shared.enabled && carrier.side === "enemy" && config.side.enemy.levelsVisible;
+  }
+  function levelNumber(panel) {
+    var text = valid(panel) ? String(panel.text || "") : "";
+    return text.charAt(0) === "{" ? 0 : Number(text.replace(/\D/g, ""));
+  }
+  function staminaWanted(carrier, config) {
+    if (!heroBar(carrier, config) || !config.shared.enabled || (carrier.side !== "enemy" && carrier.side !== "ally")) return false;
+    var side = config.side[carrier.side];
+    return side.staminaColorEnabled || side.staminaShape !== "arrow" || side.staminaWidth !== DEFAULT_STAMINA_WIDTH || side.staminaHeight !== DEFAULT_STAMINA_HEIGHT ||
+      side.staminaOffsetX !== 0 || side.staminaOffsetY !== 0 || EDITION.framing && !!drawnFor(config, carrier.side, carrier.hero).to;
+  }
+  function staminaLow(carrier, config) {
+    return staminaWanted(carrier, config) && config.side[carrier.side].staminaColorEnabled && config.side[carrier.side].staminaLowThreshold > 0;
+  }
+  // `held(read)`: the charge states of a low bar the caller has kept current for these pips, if any.
+  function readStamina(container, carrier, config, held) {
+    var low = staminaLow(carrier, config), read = staminaParts(container, !low && config.side[carrier.side].staminaShape === "arrow");
+    if (low) read.empty = held && held(read) || pipEmpties(read.pips);
+    return read;
+  }
+  function pickupsWanted(carrier, config, timer) {
+    return heroBar(carrier, config) && config.shared.enabled && config.shared.pickupTimersEnabled && timer.pickupAllowed;
+  }
+  // No master switch here: the menu preview builds the ultimate art while HP Colors is off, and the world bar reads nothing then.
+  function ultimateFact(carrier, config, timer) { return heroBar(carrier, config) && config.shared.ultimateTimerEnabled ? timer.ultimateAngle : null; }
+  function bountyFact(carrier, config, timer) { return heroBar(carrier, config) && config.shared.killBountyEnabled ? timer.bounty : null; }
+  // A vertical bar's column takes every icon; a row only matters when it can hold more than six (`longRow`).
+  function effectsWanted(carrier, config, longRow) {
+    return EDITION.framing && heroBar(carrier, config) && (longRow || verticalBar(carrier, config));
+  }
+  function readEffects(row, carrier, config) {
+    var count = row.GetChildCount();
+    if (verticalBar(carrier, config)) return count;
+    return count > STATUS_ROW_ICONS ? Math.round(css(row, "actuallayoutwidth")) : 0;
+  }
+  function oldWanted(config, carrier) {
+    return !!(heroBar(carrier, config) && config.shared.enabled && config.shared.barStyle === "old");
+  }
+  // Every Fact at once, into `parts` where probeInput reads them (the OLD signal goes on the probe input itself). `source`: what the world
+  // bar gets from elsewhere, i.e. the timer facts (pickupAllowed, ultimateAngle, bounty), the ultimate art's id prefix and `longRow`.
+  function readFacts(parts, carrier, config, source) {
+    parts.lineChildren = linesWanted(carrier, config) ? lineChildren(parts) : [];
+    parts.levelNumber = levelWanted(carrier, config) ? levelNumber(parts.levelLabel) : 0;
+    var stamina = staminaWanted(carrier, config) ? readStamina(parts.stamina, carrier, config) : { icons: [], empty: [] };
+    parts.staminaIcons = stamina.icons; parts.staminaEmpty = stamina.empty;
+    Object.assign(parts, pickupsWanted(carrier, config, source) ? pickupParts(parts.pickupContainer, parts.pickupSamples) : emptyPickups());
+    parts.ultimateAngle = ultimateFact(carrier, config, source);
+    if (parts.ultimateAngle !== null) ultimateArtwork(parts, source.idPrefix);
+    parts.bounty = bountyFact(carrier, config, source);
+    parts.effectWidth = effectsWanted(carrier, config, source.longRow) && valid(parts.effects) ? readEffects(parts.effects, carrier, config) : 0;
+  }
   // ====== RECONCILE ======
   function reconcileLines() {
     if (!cache || !settings || !settings.shared.enabled || !kind || !kind.eligible) return;
@@ -1224,19 +1280,14 @@
         cache.lines = container; cache.lineChildren = []; stateVersion++; lastProbe = ""; lastFull = -Infinity;
       }
     }
-    var side = sideConfig(settings, kind);
-    var next = side && side.linesVisible && side.lineColorEnabled && kind.side !== "neutral" && !kind.spectating ? lineChildren(cache) : [];
+    var next = linesWanted(kind, settings) ? lineChildren(cache) : [];
     if (childKinds.has(cache.lines)) cache.nativeLineCount = childKinds.get(cache.lines).children.length;
     if (next.length !== cache.lineChildren.length || next.some(function (panel, i) { return panel !== cache.lineChildren[i]; })) {
       cache.lineChildren = next; stateVersion++; lastProbe = ""; lastFull = -Infinity;
     }
   }
-  function levelNumber(panel) {
-    var text = valid(panel) ? String(panel.text || "") : "";
-    return text.charAt(0) === "{" ? 0 : Number(text.replace(/\D/g, ""));
-  }
   function reconcileLevel() {
-    if (!cache || !settings || !settings.shared.enabled || !kind || !kind.eligible || kind.kind !== "player" || kind.side !== "enemy" || !settings.side.enemy.levelsVisible) return;
+    if (!cache || !levelWanted(kind, settings)) return;
     var number = levelNumber(cache.levelLabel);
     if (number !== cache.levelNumber) { cache.levelNumber = number; lastProbe = ""; lastFull = -Infinity; }
   }
@@ -1314,8 +1365,7 @@
       cache.effects = valid(effects) ? effects : null; stateVersion++; invalidate("facts");
     }
     var container = valid(effects) ? effects.FindChildTraverse("StatusEffectContainer") : null;
-    var next = kind && kind.kind === "player" && kind.eligible && settings && settings.shared.pickupTimersEnabled && timerFacts.pickupAllowed ? pickupParts(container)
-      : emptyPickups();
+    var next = pickupsWanted(kind, settings, timerFacts) ? pickupParts(container) : emptyPickups();
     var changed = Object.keys(next).some(function (key) {
       return next[key].length !== cache[key].length || next[key].some(function (value, i) { return value !== cache[key][i]; });
     });
@@ -1324,19 +1374,6 @@
       stateVersion++; invalidate("facts");
     }
     lastPickups = Date.now();
-  }
-  function staminaWanted(carrier, config) {
-    if (!config || !config.shared.enabled || !carrier || !carrier.eligible || carrier.kind !== "player" ||
-        (carrier.side !== "enemy" && carrier.side !== "ally")) return false;
-    var side = config.side[carrier.side];
-    return side.staminaColorEnabled || side.staminaShape !== "arrow" || side.staminaWidth !== DEFAULT_STAMINA_WIDTH || side.staminaHeight !== DEFAULT_STAMINA_HEIGHT ||
-      side.staminaOffsetX !== 0 || side.staminaOffsetY !== 0 || EDITION.framing && !!drawnFor(config, carrier.side, carrier.hero).to;
-  }
-  function staminaLow(carrier, config) {
-    return staminaWanted(carrier, config) && config.side[carrier.side].staminaColorEnabled && config.side[carrier.side].staminaLowThreshold > 0;
-  }
-  function staminaProbe(carrier, config) {
-    return config.side[carrier.side].staminaShape === "arrow" || staminaLow(carrier, config);
   }
   function staminaParts(container, probe) {
     var icons = [], empty = [], pips = [];
@@ -1377,11 +1414,13 @@
     var low = staminaLow(kind, settings);
     if (low && cache.staminaLowOn && valid(cache.stamina) && !cache.staminaStale && Date.now() - cache.staminaChecked < STAMINA_STRUCTURE_MS) return;
     var container = stageOf().FindChild("StaminaContainer");
-    var next = staminaParts(container, staminaProbe(kind, settings) && !low);
-    var same = cache.stamina === container && next.icons.length === cache.staminaIcons.length &&
-      next.icons.every(function (panel, i) { return panel === cache.staminaIcons[i] && next.pips[i] === cache.staminaPips[i]; });
+    function sameTree(read) {
+      return cache.stamina === container && read.icons.length === cache.staminaIcons.length &&
+        read.icons.every(function (panel, i) { return panel === cache.staminaIcons[i] && read.pips[i] === cache.staminaPips[i]; });
+    }
+    var next = readStamina(container, kind, settings, function (read) { return cache.staminaLowOn && sameTree(read) ? cache.staminaEmpty : null; });
+    var same = sameTree(next);
     if (!same) cache.staminaGate = "";
-    if (low) next.empty = same && cache.staminaLowOn ? cache.staminaEmpty : pipEmpties(next.pips);
     cache.staminaLowOn = low; cache.staminaChecked = Date.now(); cache.staminaStale = false;
     if (!same || next.empty.some(function (value, i) { return value !== cache.staminaEmpty[i]; })) keepStamina(container, next);
   }
@@ -1549,9 +1588,6 @@
       row: fillChecked ? rowSize(parts.row) : laid(parts.row) };
     return input;
   }
-  function oldWanted(config, carrier) {
-    return !!(config && config.shared.enabled && config.shared.barStyle === "old" && carrier && carrier.eligible && carrier.kind === "player");
-  }
   function probe() { return signProbe(probeInput(cache, geometry, true)); }
   function length(value, width) {
     var match = /^([+-]?(?:\d+\.?\d*|\.\d+))(px|%)$/i.exec(value);
@@ -1625,7 +1661,9 @@
     if (!cache || !kind) return { eligible: false, signature: "missing" };
     input = input || probe();
     var signature = carrierSignature + "|" + input.signature;
-    if (!cachedFacts || cachedFacts.signature !== signature) cachedFacts = factsFrom(kind, input, signature);
+    // The signature leaves these two out, and new settings can change what their rules let through.
+    if (!cachedFacts || cachedFacts.signature !== signature || cachedFacts.ultimateAngle !== input.ultimateAngle || cachedFacts.bounty !== input.bounty)
+      cachedFacts = factsFrom(kind, input, signature);
     return cachedFacts;
   }
   function mix(left, right, amount) {
@@ -2653,16 +2691,15 @@
       }
       if (!cache && !discover()) { status.state = "dormant"; return; }
       if (!valid(cache.fill)) { status.state = "dormant"; return; }
-      var lineSide = sideConfig(settings, kind);
-      if (kind.side !== "neutral" && lineSide.linesVisible && lineSide.lineColorEnabled && !kind.spectating && settings.shared.barStyle !== "old" &&
+      if (linesWanted(kind, settings) && settings.shared.barStyle !== "old" &&
           valid(cache.lines) && cache.lines.GetChildCount() !== cache.nativeLineCount) reconcileLines();
       if (force || Date.now() - lastPickups >= PICKUPS_MS) reconcilePickups();
-      cache.ultimateAngle = timerFacts.ultimateAngle; cache.bounty = timerFacts.bounty;
-      var counting = EDITION.framing && kind.kind === "player";
+      cache.ultimateAngle = ultimateFact(kind, settings, timerFacts); cache.bounty = bountyFact(kind, settings, timerFacts);
+      var counting = effectsWanted(kind, settings, true);
       if (counting && (status.state !== "idle" || ++effectIdleTicks % EFFECTS_IDLE_EVERY === 0)) cache.effectWidth = crowdedWidth();
-      if (kind.kind === "player" && settings.shared.ultimateTimerEnabled && cache.ultimateAngle !== null &&
-          (!valid(cache.ultimateOverlay) || !valid(cache.ultimateDark) || !valid(cache.ultimateFill))) ultimateArtwork(cache, WORLD_PREFIX);
-      if (kind.kind === "player" && settings.shared.killBountyEnabled && cache.bounty !== null && !cache.bountyLooked) bountyParts(cache);
+      if (cache.ultimateAngle !== null && (!valid(cache.ultimateOverlay) || !valid(cache.ultimateDark) || !valid(cache.ultimateFill)))
+        ultimateArtwork(cache, WORLD_PREFIX);
+      if (cache.bounty !== null && !cache.bountyLooked) bountyParts(cache);
       if (!geometry || settleGeometry || force || Date.now() - lastGeometry >= GEOMETRY_MS) sampleGeometry();
       if (cache.stamina && staminaLow(kind, settings) && (status.state !== "idle" ||
           ++staminaIdleTicks % Math.max(2, Math.ceil((cache.staminaPips.length + 1) / STAMINA_IDLE_CHARGES)) === 0)) sampleStamina();
@@ -2784,7 +2821,7 @@
   // ====== PREVIEW (no world state) ======
   function createPainter(canvas, parts, sample) {
     var target = { root: canvas, parts: parts, ledger: /** @type {Array<Loose>} */ ([]), settle: false, rediscover: false };
-    sample = sample || { idPrefix: "", ultimateAngle: null, bounty: null, mirror: "" };
+    sample = sample || { idPrefix: "", pickupAllowed: true, ultimateAngle: null, bounty: null, longRow: false, mirror: "" };
     return {
       paint: function (classes, config, view) {
         for (var i = target.ledger.length - 1; i >= 0; i--) if (!valid(target.ledger[i].panel)) { target.ledger.splice(i, 1); dropIndex(target.ledger); }
@@ -2794,20 +2831,7 @@
         };
         var carrier = classifyWith(anyOf, !!(config && config.shared.enabled), target.ledger.some(function (owner) { return owner.owned; }), config);
         target.settle = false;
-        parts.lineChildren = lineChildren(parts);
-        parts.levelNumber = config && config.shared.enabled && carrier.eligible && carrier.kind === "player" && carrier.side === "enemy" && config.side.enemy.levelsVisible
-          ? levelNumber(parts.levelLabel) : 0;
-        var staminaOn = staminaWanted(carrier, config), staminaLowOn = staminaOn && staminaLow(carrier, config);
-        var stamina = staminaOn ? staminaParts(parts.stamina, staminaProbe(carrier, config) && !staminaLowOn) : { icons: [], empty: [] };
-        if (staminaLowOn) stamina.empty = pipEmpties(stamina.pips);
-        parts.staminaIcons = stamina.icons; parts.staminaEmpty = stamina.empty;
-        var pickups = config && config.shared.enabled && carrier.eligible && carrier.kind === "player" && config.shared.pickupTimersEnabled
-          ? pickupParts(parts.pickupContainer, parts.pickupSamples) : emptyPickups();
-        Object.keys(pickups).forEach(function (key) { parts[key] = pickups[key]; });
-        parts.ultimateAngle = carrier.eligible && carrier.kind === "player" && config && config.shared.ultimateTimerEnabled ? sample.ultimateAngle : null;
-        if (parts.ultimateAngle !== null) ultimateArtwork(parts, sample.idPrefix);
-        parts.bounty = carrier.eligible && carrier.kind === "player" && config && config.shared.killBountyEnabled ? sample.bounty : null;
-        parts.effectWidth = columnIcons(parts.effects, carrier, config);
+        readFacts(parts, carrier, config, sample);
         var input = probeInput(parts, geometryOf(canvas, parts, canvas));
         if (oldWanted(config, carrier)) input.old = oldSignal(parts);
         refreshLayerVisibility(input, parts);
