@@ -300,8 +300,7 @@ def to_srgb(v):
 
 def reference(canvas, regions, code, box, size, fmt=RGBA8):
     """(picture, pixels to compare) of a valid marker, from the rules alone: every region puts its source rectangle at its
-    place, magnified by s (and across by 1 + stretch / 16), the first one on top; texels are read with Catmull-Rom (a
-    region with a mode: the Keys cubic, a = -1) over
+    place, magnified by s (and across by 1 + stretch / 16), the first one on top; texels are read with Catmull-Rom over
     4 x 4 clamped to the inner 2 x 2, the colour above the opacity only as far as in one of those (bilinear when a screen pixel spans more than 2 s texels) and never outside the
     source; premultiplied "over"; the stock shader then multiplies the colour by alpha. Pixel centres are interpolated
     as D3D11 does it, over the drawn rectangle (1 css around the places) with its corners snapped to 1/256 pixel.
@@ -327,7 +326,7 @@ def reference(canvas, regions, code, box, size, fmt=RGBA8):
     if code == S.HIDDEN_CODE:
         return out, solid
     near_x, near_y = 0.02 * width / pw, 0.02 * height / ph
-    for place_x, place_y, x, y, w, h, stretch, *mode in regions:
+    for place_x, place_y, x, y, w, h, stretch in regions:
         source, extent = np.array([x, y], float), np.maximum([w, h], 1).astype(float)
         across = extent[0] * s * (1 + stretch / S.STRETCH_STEPS)
         down = extent[1] * s
@@ -342,9 +341,7 @@ def reference(canvas, regions, code, box, size, fmt=RGBA8):
         t = at * texels - 0.5
         first = np.floor(t)
         f = t - first
-        if sharp and any(mode):
-            weights = [f * (-1 + f * (2 - f)), 1 + f * f * (-2 + f), f * (1 + f * (1 - f)), f * f * (-1 + f)]
-        elif sharp:
+        if sharp:
             weights = [f * (-.5 + f * (1 - .5 * f)), 1 + f * f * (-2.5 + 1.5 * f), f * (.5 + f * (2 - 1.5 * f)), f * f * (-.5 + .5 * f)]
         else:
             weights = [0 * f, 1 - f, f, 0 * f]
@@ -372,7 +369,7 @@ def reference(canvas, regions, code, box, size, fmt=RGBA8):
 def places(regions, code):
     """(left, top, right, bottom) around every place."""
     s = 1 + code / S.SCALE_STEPS
-    boxes = [(X, Y, X + max(w, 1) * s * (1 + st / S.STRETCH_STEPS), Y + max(h, 1) * s) for X, Y, x, y, w, h, st, *_ in regions]
+    boxes = [(X, Y, X + max(w, 1) * s * (1 + st / S.STRETCH_STEPS), Y + max(h, 1) * s) for X, Y, x, y, w, h, st in regions]
     b = np.array(boxes)
     return b[:, 0].min(), b[:, 1].min(), b[:, 2].max(), b[:, 3].max()
 
@@ -979,11 +976,10 @@ def mode_checks(draw, api, check):
              [(10 + 24 * k, 20 + 6 * k, 4 + 24 * k, 60, 20, 30, 0, k % 4) for k in range(8)])):
         worst, failed = measured(regions, sd, body, code)
         check(not failed, "%s: %d regions within %.2f css %s" % (text, len(regions), worst, failed[:2]))
-    # A quarter of the canvas' texels a pixel: the bilinear read, the one a group and a plain region share.
-    picture_, box, size = picture(3), (-40.0, -20.0, 280.0, 300.0), (140, 150)
+    picture_, box, size = picture(3), (-40.0, -20.0, 280.0, 300.0), (560, 600)
     moved = draw(stamp(picture_, S.marker(SIX, body=(31, 63, 0, 126))), 1.0, box, size)
     still = draw(stamp(picture_, S.marker([r[:7] for r in SIX])), 1.0, box, size)
-    check(same(moved, still) and np.any(still), "sd 1 seen level: all modes with a large body draw the plain picture, byte equal (bilinear)")
+    check(same(moved, still) and np.any(still), "sd 1 seen level: all modes with a large body draw the plain picture, byte equal")
 
 
 def quad_of_modes(gpu, sh, check):
@@ -1236,11 +1232,11 @@ def camera_checks(draw, api, check, views=None):
         box = (-40.0, -20.0, 280.0, 300.0)
         for side, D in (("left", 0), ("right", 12)):
             regions = PARTS[side]
-            hung = draw(stamp(picture(3), S.marker(regions, body=(HT, 25, D, H))), camera, box, (140, 150))   # bilinear
-            flat = draw(stamp(picture(3), S.marker([r[:7] for r in regions])), camera, box, (140, 150))
+            hung = draw(stamp(picture(3), S.marker(regions, body=(HT, 25, D, H))), camera, box, (560, 600))
+            flat = draw(stamp(picture(3), S.marker([r[:7] for r in regions])), camera, box, (560, 600))
             seen_px += int((flat[..., 3] > 0).sum())
             differ += [] if same(hung, flat) else [(where, side)]
-    check(not differ and seen_px > 1000, "level, centred and sd 1 under the camera: the plain picture, byte equal (bilinear) %s" % differ)
+    check(not differ and seen_px > 1000, "level, centred and sd 1 under the camera: the plain picture, byte equal %s" % differ)
 
 
 def clear_space(camera, bar, HT, W, H):
@@ -1441,19 +1437,3 @@ def sharpness_checks(gpu, sh, check):
     text = ", ".join("%g px/css %+.1f %%" % (d, 100 * g) for d, g in gains)
     check(all(g >= -0.01 for _, g in gains), "edge contrast over stock: %s" % text)
     check(over < 2e-3, "no pixel leaves the range of its 2 x 2 texels (worst %.5f)" % over)
-    # A group at sd 1 seen level with no body lies where its plain regions would; only the cubic differs.
-    group = [(0, 0, 0, 0, 200, 100, 0, S.MODES["header"])]
-    gains, worst = [], 0.0
-    for density in (2.4, 4.0, 5.4, 7.8):                           # 5.4 and 7.8: a vertical bar at 8 m and 4 m, 2160p
-        size = (round(200 * density), round(100 * density))
-        box = (0.0, 0.0, 200.0, 100.0)
-        kw = dict(box=box, size=size)
-        plain = gpu.draw(sh.vs, sh.ps, marked, **kw)
-        ours = gpu.draw(sh.vs, sh.ps, stamp(canvas, S.marker(group)), **kw)
-        stock_img = gpu.draw(sh.vs0, sh.ps0, canvas, **kw)
-        gains.append((density, contrast(ours, stock_img) / contrast(plain, stock_img) - 1))
-        want, solid = reference(stamp(canvas, S.marker(group)), group, 0, box, size)
-        worst = max(worst, float(np.abs(ours - want).max(axis=2)[solid].max()))
-    text = ", ".join("%g px/css %+.1f %%" % (d, 100 * g) for d, g in gains)
-    check(all(g > 0.01 for _, g in gains), "a group's edge contrast over a plain region's: %s" % text)
-    check(worst < TOLERANCE + 7.8 / 2 / 256, "a group's picture against the rules (max error %.5f)" % worst)

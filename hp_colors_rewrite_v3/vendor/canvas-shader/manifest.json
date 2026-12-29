@@ -64,7 +64,7 @@
     "sources": [
       {
         "path": "research/canvas-shader/canvas_window.hlsl",
-        "sha256": "7e57f91f3247a2a9f0a781f9dacec6be412aae4a26286ce9e460a1951aca13f8"
+        "sha256": "16a188872d6609a83a266c47dd71a688f5546998feb89570b58f5825b6a1c2ea"
       },
       {
         "path": "research/canvas-shader/canvas_shader.py",
@@ -94,13 +94,13 @@
     },
     {
       "path": "shaders/vfx/hpv3_canvas_pc_50_ps.vcs",
-      "size": 111967,
-      "sha256": "a960717659417915f6891d3ae32daf5b3ffca300d15b23fede05ddab0b5c31fe"
+      "size": 111922,
+      "sha256": "598909e1a663a672188956a75e0dfd5aabfb035696a86cc12e419aec3d4e0870"
     },
     {
       "path": "shaders/vfx/hpv3_canvas_pc_50_vs.vcs",
-      "size": 35316,
-      "sha256": "a8fdfdf296f20343f4b3e28e88957e1816c1ce1fb749615af3bc502250e5120d"
+      "size": 35305,
+      "sha256": "30c02134d4f73543c1a59909a26ba71806153e8eae491ed3e2bb8f15dcdb3f29"
     },
     {
       "path": "shaders/vfx/hpv3_canvas_vulkan_50_features.vcs",
@@ -109,13 +109,13 @@
     },
     {
       "path": "shaders/vfx/hpv3_canvas_vulkan_50_ps.vcs",
-      "size": 148743,
-      "sha256": "ee3131167abe325bd7932d047213c4196d70d5b311ac7f481452279c8116a023"
+      "size": 148696,
+      "sha256": "b8b4973a917e1aeab9f4f598c2d78d1e4b586ef882f393075a16d7cba809cabb"
     },
     {
       "path": "shaders/vfx/hpv3_canvas_vulkan_50_vs.vcs",
-      "size": 71476,
-      "sha256": "a087f177da68433eb16736d844b6e90a98c9aabebd1898467332b78db394460b"
+      "size": 71325,
+      "sha256": "1d8fe13a8c95acb760133367398e712a08cb4a9f5f57da98df50c9403f48cad7"
     }
   ],
   "stock": [

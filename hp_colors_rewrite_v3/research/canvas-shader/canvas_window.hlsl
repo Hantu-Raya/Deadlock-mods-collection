@@ -143,7 +143,6 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                 float2 size = max(1.0, float2(b >> 14 & 127, b >> 21 & 127) * GRID) * s;
                 size.x *= 1.0 + (a >> 22 & 15) / STRETCH_STEPS;
                 follows = follows || mode != MODE_PLAIN;
-                b |= mode != MODE_PLAIN ? 0x80000000u : 0;        // for the pixel part: this region is one of a group
                 side = mode == MODE_LEFT ? -1.0 : mode == MODE_RIGHT ? 1.0 : side;
                 low = min(low, to);
                 far = max(far, to + size);
@@ -247,23 +246,20 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
 #endif
 
 #ifdef PART_PIXEL
-// Catmull-Rom; a group's picture is enlarged more up close and takes the sharper cubic (Keys, a = -1).
-float4 weights(float f, bool group)
+float4 weights(float f)
 {
-    float4 c3 = group ? float4(-1.0, 1.0, -1.0, 1.0) : float4(-0.5, 1.5, -1.5, 0.5);
-    float4 c2 = group ? float4(2.0, -2.0, 1.0, -1.0) : float4(1.0, -2.5, 2.0, -0.5);
-    float4 c1 = group ? float4(-1.0, 0.0, 1.0, 0.0) : float4(-0.5, 0.0, 0.5, 0.0);
-    return ((c3 * f + c2) * f + c1) * f + float4(0.0, 1.0, 0.0, 0.0);
+    return ((float4(-0.5, 1.5, -1.5, 0.5) * f + float4(1.0, -2.5, 2.0, -0.5)) * f + float4(-0.5, 0.0, 0.5, 0.0)) * f
+        + float4(0.0, 1.0, 0.0, 0.0);
 }
 
-// A cubic over 4 x 4 texels, clamped to the inner 2 x 2 (no halo); bilinear when the picture is much smaller.
+// Catmull-Rom over 4 x 4 texels, clamped to the inner 2 x 2 (no halo); bilinear when the picture is much smaller.
 // The colour may pass the opacity only by as much as it does in one of those texels (added light): the picture is
 // premultiplied, and clamping each channel alone made corners too bright.
 // lo..hi: the texels of the region. They stay inside the texture: Vulkan leaves a fetch outside it undefined.
-float4 pick(float2 at, float2 lo, float2 hi, bool sharp, bool group)
+float4 pick(float2 at, float2 lo, float2 hi, bool sharp)
 {
     float2 t = at - 0.5, first = floor(t), f = t - first;
-    float4 wx = sharp ? weights(f.x, group) : float4(0.0, 1.0 - f.x, f.x, 0.0), wy = sharp ? weights(f.y, group) : float4(0.0, 1.0 - f.y, f.y, 0.0);
+    float4 wx = sharp ? weights(f.x) : float4(0.0, 1.0 - f.x, f.x, 0.0), wy = sharp ? weights(f.y) : float4(0.0, 1.0 - f.y, f.y, 0.0);
     float4 sum = 0.0, least = 0.0, most = 0.0;
     float3 added = 0.0;
     [unroll] for (int j = 0; j < 4; j++)
@@ -314,7 +310,7 @@ void main(float4 uv : A, float4 sized : B, float4 q0 : C0, float4 q1 : C1, float
                 uint w = i & 2 ? (i & 1 ? r.w : r.z) : (i & 1 ? r.y : r.x);
                 float2 from = float2(w & 127, w >> 7 & 127) * GRID, size = max(1.0, float2(w >> 14 & 127, w >> 21 & 127) * GRID);
                 float2 at = from + (i & 1 ? q.zw : q.xy) * size;
-                float4 c = pick(at * texels, from * texels, min((from + size) * texels, float2(wide, high)) - 1.0, sharp, w >> 31 != 0);
+                float4 c = pick(at * texels, from * texels, min((from + size) * texels, float2(wide, high)) - 1.0, sharp);
                 colour += c * (1.0 - colour.a);
                 spot.yz = at / float2(CANVAS_W, CANVAS_H);
             }
