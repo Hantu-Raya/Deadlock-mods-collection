@@ -54,7 +54,7 @@ Scripts read each other at call time, except `codec`, which reads the settings c
 | `doctor.js` | Build preflight |
 | `test.js` | Which suites a changed file affects, worked out from what each suite loads |
 | `dev.js` | Watch loop |
-| `budgets.js` | Operation budgets, read from the tests |
+| `budgets.js` | Operation budgets: measured against `tests/budget-limits.js` |
 | `engine-facts.js` | Checks used engine names against `lib/engine-facts.json` |
 | `vpk-check.js` | List, search, compare and hash paks |
 | `logscan.js` | Console log errors mapped to source |
@@ -135,7 +135,7 @@ Both variants consume v3 one way. v3 never imports or stages a variant. Each com
 
 ## Performance ceilings
 
-Per bar per second: 300 active, 200 idle, 30 dormant operations. Menu HUD and identity watch with no rules: 30 per second. The tests hold the limits and `tools/budgets.js` reads them. These are synthetic counts, not FPS. Deeper carrier chains than the fixtures are not measured. Benchmarks are not shipped; write a new one under `.tmp/` when you need one.
+Per bar per second: 300 active, 200 idle, 30 dormant operations. Menu HUD and identity watch with no rules: 30 per second. Every limit is in `tests/budget-limits.js`: the tests assert from it and `tools/budgets.js` prints from it. These are synthetic counts, not FPS. Deeper carrier chains than the fixtures are not measured. Benchmarks are not shipped; write a new one under `.tmp/` when you need one.
 
 Audit diagnostics (`boundaryValidityCalls`, `boundaryQueries`, scheduling and `MoveChild` calls) are separate from those counts. Use `tests/audit-performance.test.js` to compare preview gestures, own HUD, routing, boot, sync and row fan-out.
 

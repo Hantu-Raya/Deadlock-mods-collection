@@ -6,6 +6,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { loadLayout, MockPanel, installTopBarIdentityTree } = require('./boot-layout');
 const { setup } = require('./timers-fixture');
+const { audit: limits, measure, within } = require('./budget-limits');
 const results = {};
 const copy = value => JSON.parse(JSON.stringify(value));
 function reset(h) { for (const key of Object.keys(h.operationCounts)) h.operationCounts[key] = 0; }
@@ -126,47 +127,17 @@ test('audit review F2: generation replacement restarts the HUD watch before inco
   assert.equal(m.h.scheduler.jobs.filter(job=>job.fn.name==='hudWatch').length,1,'same HUD settings in a new generation still restart ownership watching');
 });
 test('audit: measured boundary budgets remain bounded',t=>{
-  const ops=name=>results[name].operations;
-  // Ticket 52: the preview's status effect sample is one more looked-up part; its inside-the-pane walk at each
-  // attach adds 40 parent reads (1974 -> 2014 measured). Painting adds none.
-  // The bar size is two style properties (ui-scale-x, ui-scale-y) instead of one: 40 more writes to check (8832 measured).
-  assert.ok(ops('preview').boundaryValidityCalls<=8832);assert.ok(ops('preview').parentReads<=2020);
-  assert.ok(ops('ownHud').parentReads<=10,'unrelated gestures retain only the full topology watch');
-  // +1 class read per identity sample since 2026-11-02: the ESC update badge reads #Hud.ShowEscapeMenu (70 -> 80, 80 measured).
-  assert.ok(ops('heroRoutingRootHud').classReads<=80);assert.ok(ops('heroRoutingRootHud').boundaryValidityCalls<=88);
-  // bindChrome attribution reads the function name from stacks. Release staging runs Closure ADVANCED,
-  // which renames it, so the attribution is checked on unminified (source/debug) scripts only.
   // Release staging (HPV3_DEBUG=0) is the minified run; there the attribution cannot see bindChrome.
-  if(process.env.HPV3_DEBUG!=='0'){
-    assert.equal(ops('bootChrome').classReads||0,0);
-    // Tickets 31 and 33 add four and four boot-only event bindings; each validates its target once.
-    // Ticket 35 adds the two preview team buttons (resolved and bound once each at boot).
-    // Ticket 36 adds the NEW tab: open and dismiss per item plus CLEAR ALL, bound once at boot (246 measured
-    // with 9 items); the five 3.4.0 items add one validity call each (251 measured with 14); the two 3.5.0
-    // items add two each (255 measured with 16; 251 with them removed). Ticket 50 (3.6.0) adds the Kill bounty
-    // card and preview pill (260 measured without its NEW item) and that item (262 measured with 17). The 3.6.0
-    // status-effects item adds two (264 measured with 18), and the deferred damage color item two more (266 with 19).
-    // Ticket 51 (3.7.0): the HP percent item adds two (268 measured with 20). Ticket 52: the Status effect sizes
-    // card, the preview sample and its NEW item add six (274 measured with 21).
-    // Perf pass: boot's bind/sync pass trusts the panels it just collected (no IsValid per lookup): 274 -> 15 measured.
-    assert.ok(ops('bootChrome').boundaryValidityCalls<=15);
-    assert.ok(ops('bootChrome').boundaryQueries>=1,'bindChrome attribution must observe its native query');
+  const minified=process.env.HPV3_DEBUG==='0';
+  if(minified)t.diagnostic('bootChrome attribution not checked: release staging renames bindChrome');
+  for(const entry of limits){
+    if(entry.lane||(minified&&entry.unminified))continue;
+    const name=entry.scenario+'.'+entry.metric;
+    assert.ok(results[entry.scenario],name+': no measurement');
+    const {operations}=results[entry.scenario];
+    // A bound needs its counter present; a sum or an expected count reads an absent counter as zero.
+    const value=entry.sumOf||entry.op==='=='?measure(entry,operations):operations[entry.metric];
+    assert.ok(within(value,entry.op,entry.limit),`${name} is ${value}, limit ${entry.op} ${entry.limit}`+(entry.reason?': '+entry.reason:''));
   }
-  else t.diagnostic('bootChrome attribution not checked: release staging renames bindChrome');
-  // About 4.5 validity calls per control row; ticket 35 grows the table from 176 to 195 controls (884 measured).
-  // 3.5.0 (user, 2026-10-29): five neutral HP number rows replace Customize NPC bars (two) for 199 controls (903 measured);
-  // five objective HP number rows make 204 controls (922 measured); three kill bounty rows make 207 (934 measured);
-  // the two deferred damage color rows (enemy, ally) make 209 (946 measured); kill bounty size and tilt make 211 (954 measured);
-  // ticket 51's HP number format rows (enemy, ally) make 213 (964 measured); ticket 52's eight status effect size
-  // rows make 221 (997 measured).
-  // Perf pass: same-value class writes are cached, so syncAll no longer re-validates a panel to rewrite its class (997 -> 392 measured).
-  // Record v24: the two Whole HP position sliders (both sides) add 8 calls (392 -> 400 measured); the four unit ones add 8 more (408).
-  // Record v25: 68 controls for camp and building types (408 -> 598 measured).
-  // Record v26: 24 controls for the vertical HP type (570 -> 610 measured).
-  assert.ok(ops('syncAll').boundaryValidityCalls<=638);assert.ok(ops('syncAll').boundaryQueries<=1);
-  assert.equal(ops('syncAll').jsCellVisits||0,0);assert.ok(ops('heroRouting').jsHeroNameReads<=10);
-  assert.ok(ops('heroSearch').classWrites<=55);
-  const panelCalls=['boundaryQueries','boundaryValidityCalls','parentReads','parentWrites','classReads','classWrites','styleReads','styleWrites','textReads','textWrites','layoutWidthReads','moveChildCalls'];
-  assert.ok(panelCalls.reduce((sum,key)=>sum+(ops('timers')[key]||0),0)/10<300,'eleven pickup rows remain under 300 panel calls/s/HUD');
 });
 test.after(()=>{if(process.env.HPV3_AUDIT_OUTPUT){fs.mkdirSync(path.dirname(process.env.HPV3_AUDIT_OUTPUT),{recursive:true});fs.writeFileSync(process.env.HPV3_AUDIT_OUTPUT,JSON.stringify(results,null,2)+'\n');}});

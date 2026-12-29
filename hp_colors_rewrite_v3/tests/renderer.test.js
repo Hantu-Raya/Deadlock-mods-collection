@@ -6,41 +6,11 @@ const crypto = require('node:crypto');
 const { MockPanel } = require('./boot-layout');
 const { inline } = require('./style-cascade');
 const oldGrid = require('./old-grid');
+const { scenarios, modeOf, baselinesFor, named, oldShieldTotalChurnCeiling } = require('./budget-limits');
 const { COUNTED, fixture, allCoreFeatures, deleteLive, barrierFixture, engineStamina, enginePickups, openUnitGates, engineLines, pipLayer, expectGrid, shakeClasses, plain, toggleBounds } = require('./renderer-fixture');
 
-for (const [scenario,ceiling] of [['active',300],['idle',200],['dormant',30],['released',30],['releasedSplitStock',30],['shieldedActive',300],['pulseActive',300],['pulseIdle',200],['shieldedPulseActive',300],['arrowPulseIdle',200],['shieldedArrowPulseActive',300],['pickupArrowPulseIdle',200],['shieldedPickupArrowPulseActive',300],['ordinaryEffectsPickupArrowPulseIdle',200],['ordinaryEffectsShieldedPickupArrowPulseActive',300],['ultimateOrdinaryEffectsPickupArrowPulseIdle',200],['ultimateOrdinaryEffectsShieldedPickupArrowPulseActive',300],['ultimateOrdinaryEffectsShieldedPickupArrowPulseIdle',200],['ultimateChurn12PickupArrowPulseIdle',200],['ultimateChurn24PickupArrowPulseIdle',200],['ultimateManyEffectsPickupArrowPulseIdle',200],['ultimateChurn12ShieldedPickupArrowPulseIdle',200],['ultimateChurn24ShieldedPickupArrowPulseIdle',200],['ultimateManyEffectsShieldedPickupArrowPulseIdle',200],
-    // Ticket 19 bar styles (V1 is every scenario above): V2 masks are class-only; OLD adds the line-total probe and box writes.
-    ['maskActive',300],['maskIdle',200],['oldActive',300],['oldIdle',200],['shieldedPulseOldActive',300],['pulseOldIdle',200],
-    ['ultimateOrdinaryEffectsShieldedPickupArrowPulseOldActive',300],['ultimateOrdinaryEffectsShieldedPickupArrowPulseOldIdle',200],
-    // Audit 19: 50 lines (12,500 HP, 125 boxes) and the 128-box cap (12,749 HP) under the full stress fixture.
-    ['oldHp12500Active',300],['oldHp12500Idle',200],['ultimateOrdinaryEffectsShieldedPickupArrowPulseOldHp12500Active',300],
-    ['ultimateOrdinaryEffectsShieldedPickupArrowPulseOldHp12500Idle',200],['ultimateOrdinaryEffectsShieldedPickupArrowPulseOldHp12749Active',300],
-    ['ultimateOrdinaryEffectsShieldedPickupArrowPulseOldHp12749Idle',200],
-    // Ticket 20: non-default shake strength and all three tilts are a class swap and plan-memoised inline values.
-    ['shakeTiltActive',300],['shakeTiltIdle',200],['ultimateChurn12ShieldedPickupArrowPulseShakeTiltIdle',200],
-    ['ultimateOrdinaryEffectsShieldedPickupArrowPulseShakeTiltActive',300],['shakeOffTiltOldActive',300],
-    // Ticket 21: non-default outline widths, both alignments and offsets are plan-memoised inline values.
-    ['textAlignActive',300],['textAlignIdle',200],['ultimateOrdinaryEffectsShieldedPickupArrowPulseTextAlignShakeTiltActive',300],
-    ['ultimateChurn12ShieldedPickupArrowPulseTextAlignIdle',200],['textAlignOldActive',300],['textAlignOldIdle',200],
-    // Ticket 22: SHOW BOUNDS is one owned root class; the HUD color lives in the menu, not on world bars.
-    ['boundsActive',300],['boundsIdle',200],
-    // Audit whole 3: hero bars with every unit gate open (NPC tags on a player cannot change ownership).
-    // Ticket 28: all three label leases coexist with the expensive active/idle fixtures.
-    ['ultimateOrdinaryEffectsShieldedPickupArrowPulseLabelsActive',300],['ultimateChurn12ShieldedPickupArrowPulseLabelsIdle',200],
-    ['ultimateChurn12ShieldedPickupArrowPulseUnitGatesIdle',200],['ultimateOrdinaryEffectsShieldedPickupArrowPulseUnitGatesActive',300],['ultimateOrdinaryEffectsShieldedPickupArrowPulseBoundsTextAlignShakeTiltActive',300],['ultimateChurn12ShieldedPickupArrowPulseBoundsIdle',200],
-    ['ultimateOrdinaryEffectsShieldedPickupArrowPulseLowStaminaActive',300],['ultimateChurn12ShieldedPickupArrowPulseLowStaminaIdle',200],
-    ['ultimateOrdinaryEffectsShieldedPickupPulseLowStaminaActive',300],['ultimateChurn12ShieldedPickupPulseLowStaminaIdle',200],
-    ['ultimateChurn12ShieldedPickupArrowPulseLowStaminaHiddenIdle',200],['ultimateChurn12ShieldedPickupPulseLowStaminaHiddenIdle',200],
-    // Review: six charges (base 4 plus Superior Stamina), the label leases and the show class on the window root.
-    ['ultimateChurn12ShieldedPickupPulseLabelsLowStaminaSixRootIdle',200],['ultimateChurn12ShieldedPickupArrowPulseLabelsLowStaminaSixRootIdle',200],
-    ['ultimateOrdinaryEffectsShieldedPickupArrowPulseLabelsLowStaminaSixRootActive',300],
-    // Vyper's ten charges: idle reads stretch so the idle ceiling still holds.
-    ['ultimateChurn12ShieldedPickupArrowPulseLabelsLowStaminaTenRootIdle',200],['ultimateOrdinaryEffectsShieldedPickupArrowPulseLabelsLowStaminaTenRootActive',300],
-    // Ticket 50: kill bounty snapshots every 2 s with a new value every 4 s (faster than the game moves it).
-    ['ultimateChurn12ShieldedPickupArrowPulseBountyIdle',200],['ultimateOrdinaryEffectsShieldedPickupArrowPulseBountyActive',300],
-    // Ticket 51: HP percent on both sides (one owned label text per percent step; tilt turns the row).
-    ['ultimateChurn12ShieldedPickupArrowPulseHpPercentIdle',200],['ultimateOrdinaryEffectsShieldedPickupArrowPulseHpPercentTiltActive',300]]) test(scenario+' operation ceiling includes world JSON parses',t => {
-  const mode = scenario.startsWith('released') ? 'dormant' : /Idle$/.test(scenario)?'idle': /Active$/.test(scenario)?'active':scenario;
+for (const [scenario,ceiling] of scenarios) test(scenario+' operation ceiling includes world JSON parses',t => {
+  const mode = modeOf(scenario);
   const hpTotal = /Hp(\d+)/.exec(scenario), total = hpTotal ? Number(hpTotal[1]) : 2000;
   const churn = /Churn(\d+)/.exec(scenario), ordinary = /ManyEffects/.test(scenario) ? 96 : /ordinaryEffects/i.test(scenario) ? 12 : 0;
   let effectContainer;
@@ -141,24 +111,15 @@ for (const [scenario,ceiling] of [['active',300],['idle',200],['dormant',30],['r
   const observedDigest = crypto.createHash('sha256').update(JSON.stringify(observe(fx.root))).digest('hex');
   t.diagnostic(JSON.stringify({scenario,mode,COUNTED:ops,boundaryValidityCallsPerBarSecond:(operations.boundaryValidityCalls||0)/10,validityCallsPerBarSecond:(operations.validityCalls||0)/10,uiScaleReadsPerBarSecond:(operations.uiScaleReads||0)/10,classTraversalNodesPerBarSecond:(operations.classTraversalNodes||0)/10,operations,observedDigest}));
   assert.ok(ops<=ceiling,`${ops} > ${ceiling}`); assert.ok(operations.traversal<=(/pickup/i.test(scenario)?350:180),'bounded topology reconciliation');
-  if (mode!=='dormant' && !/^old|Old|^mask|Labels|LowStamina|Bounty|HpPercent/.test(scenario)) assert.ok(ops<=(mode==='idle'?194.3:219.3),'closed unit gates preserve the pre-Units hero polling budget: '+ops);
-  // Ticket 50: on top of that budget the bounty may add only its 5 snapshot parses and, per new value, one name read and one label write (0.9/s).
-  if (/Bounty/.test(scenario)) assert.ok(ops<=(mode==='idle'?194.3:219.3)+0.9+1e-9,'the bounty adds only its JSON parses and one name read and label write per new value: '+ops);
-  // Ticket 51: idle costs nothing; the active sweep (a new health every 100 ms) adds one percent text write per shown step
-  // (25 in 10 s) and the percent's copy of the moving gradient color (21): 4.6/s measured, no reads.
-  if (/HpPercent/.test(scenario)) {
-    assert.ok(ops<=(mode==='idle'?194.3:219.3+4.6)+1e-9,'the HP percent adds only its text and color writes: '+ops);
-    assert.equal(fx.row.FindChild('HPColorsV3HPPercent').text.endsWith('%'),true,'HP percent path was exercised');
-  }
-  if (/LowStaminaHidden/.test(scenario)) assert.ok(ops<=194.3,'hidden low-stamina charges cost no more than the plain idle budget: '+ops);
+  for (const {limit,reason} of baselinesFor(scenario,mode)) assert.ok(ops<=limit,reason+ops);
+  if (/HpPercent/.test(scenario)) assert.equal(fx.row.FindChild('HPColorsV3HPPercent').text.endsWith('%'),true,'HP percent path was exercised');
   if (/LowStamina/.test(scenario)) {
     const icon=fx.parts.staminaPips[0].icon;
     if (/Arrow/.test(scenario)) assert.equal(icon.style.washColor,'#ABCDEF','low stamina path was exercised');
     else assert.equal(fx.parts.stamina.style.washColor,'#ABCDEF','low stamina path was exercised');
     assert.equal(fx.value.style.washColor.toUpperCase(),'#5B79E6','team HP number was exercised');
   }
-  if (/^old|Old/.test(scenario)) {assert.equal(fx.root.BHasClass('HPColorsV3BarPips'),true,'OLD boxes were painted throughout');assert.equal(oldGrid.boxes(fx.primary.FindChild('HPColorsV3PipGrid').FindChild('HPColorsV3PipEmpty')).length,Math.ceil(total/100-0.05));
-    if (mode==='active') assert.ok(ops<=270,'OLD active keeps 30 ops of margin under 300: '+ops);}
+  if (/^old|Old/.test(scenario)) {assert.equal(fx.root.BHasClass('HPColorsV3BarPips'),true,'OLD boxes were painted throughout');assert.equal(oldGrid.boxes(fx.primary.FindChild('HPColorsV3PipGrid').FindChild('HPColorsV3PipEmpty')).length,Math.ceil(total/100-0.05));}
   if (/^mask/.test(scenario)) assert.equal(fx.root.BHasClass('HPColorsV3BarMask'),true);
   if (/shakeOff/.test(scenario)) assert.deepEqual(shakeClasses(fx.root),['HPColorsV3ShakeOff'],'shake off holds its class under OLD');
   if (/Bounds/i.test(scenario)) assert.equal(fx.root.BHasClass('HPColorsV3Bounds'),true,'bounds shown throughout');
@@ -185,7 +146,7 @@ for (const [scenario,ceiling] of [['active',300],['idle',200],['dormant',30],['r
     }
   }
 });
-test('barrier line churn stays inside the active operation ceiling',t=>{
+test(named.barrierChurn.test,t=>{
   const {fx,gainBarrier}=barrierFixture(), throws={count:0};
   for(const key of Object.keys(fx.h.operationCounts)) fx.h.operationCounts[key]=0;
   let injected=0;
@@ -201,7 +162,7 @@ test('barrier line churn stays inside the active operation ceiling',t=>{
   const operations={...fx.h.operationCounts};operations.styleWrites-=injected;
   const ops=COUNTED.reduce((sum,key)=>sum+(operations[key]||0),0)/10;
   t.diagnostic(JSON.stringify({ops,throws:throws.count}));
-  assert.ok(ops<=300,`${ops} > 300`);
+  assert.ok(ops<=named.barrierChurn.ceiling,`${ops} > ${named.barrierChurn.ceiling}`);
   assert.ok(throws.count<=10,'each deleted line is written at most once: '+throws.count);
 });
 function counted(fx) { return COUNTED.reduce((sum,key)=>sum+(fx.h.operationCounts[key]||0),0)/10; }
@@ -218,6 +179,6 @@ test('ticket 19 audit budget: OLD shield totals alternating every second stay in
     fx.advance(100);
   }
   const ops=counted(fx);t.diagnostic(JSON.stringify({scenario:'oldShieldTotalChurn',ops}));
-  assert.ok(ops<=270,'shield total churn '+ops+' > 270');
+  assert.ok(ops<=oldShieldTotalChurnCeiling,'shield total churn '+ops+' > '+oldShieldTotalChurnCeiling);
   expectGrid(fx,2000,'last total');assert.equal(oldGrid.boxes(pipLayer(fx,'Shield')).length,0);
 });
