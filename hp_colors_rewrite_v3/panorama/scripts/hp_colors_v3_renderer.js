@@ -1208,8 +1208,7 @@
     return heroName;
   }
   // ====== BAR FACTS ======
-  // Beyond health and layout: once for each Fact, when a bar wants it and how it is read from parts. The world bar (reconcile and tick,
-  // with its own timing, caches and part discovery) and createPainter (readFacts, all at once) are its two adapters.
+  // When a bar wants a Fact and how it is read, for the world bar and for createPainter (readFacts).
   function heroBar(carrier, config) { return !!(config && carrier && carrier.eligible && carrier.kind === "player"); }
   function lineChildren(parts) {
     return childrenOfKind(parts.lines, ["line_small", "line_large"]);
@@ -1234,7 +1233,6 @@
   function staminaLow(carrier, config) {
     return staminaWanted(carrier, config) && config.side[carrier.side].staminaColorEnabled && config.side[carrier.side].staminaLowThreshold > 0;
   }
-  // `held(read)`: the charge states of a low bar the caller has kept current for these pips, if any.
   function readStamina(container, carrier, config, held) {
     var low = staminaLow(carrier, config), read = staminaParts(container, !low && config.side[carrier.side].staminaShape === "arrow");
     if (low) read.empty = held && held(read) || pipEmpties(read.pips);
@@ -1243,10 +1241,9 @@
   function pickupsWanted(carrier, config, timer) {
     return heroBar(carrier, config) && config.shared.enabled && config.shared.pickupTimersEnabled && timer.pickupAllowed;
   }
-  // No master switch here: the menu preview builds the ultimate art while HP Colors is off, and the world bar reads nothing then.
+  // No master switch: the preview builds the ultimate art while HP Colors is off.
   function ultimateFact(carrier, config, timer) { return heroBar(carrier, config) && config.shared.ultimateTimerEnabled ? timer.ultimateAngle : null; }
   function bountyFact(carrier, config, timer) { return heroBar(carrier, config) && config.shared.killBountyEnabled ? timer.bounty : null; }
-  // A vertical bar's column takes every icon; a row only matters when it can hold more than six (`longRow`).
   function effectsWanted(carrier, config, longRow) {
     return EDITION.framing && heroBar(carrier, config) && (longRow || verticalBar(carrier, config));
   }
@@ -1258,8 +1255,6 @@
   function oldWanted(config, carrier) {
     return !!(heroBar(carrier, config) && config.shared.enabled && config.shared.barStyle === "old");
   }
-  // Every Fact at once, into `parts` where probeInput reads them (the OLD signal goes on the probe input itself). `source`: what the world
-  // bar gets from elsewhere, i.e. the timer facts (pickupAllowed, ultimateAngle, bounty), the ultimate art's id prefix and `longRow`.
   function readFacts(parts, carrier, config, source) {
     parts.lineChildren = linesWanted(carrier, config) ? lineChildren(parts) : [];
     parts.levelNumber = levelWanted(carrier, config) ? levelNumber(parts.levelLabel) : 0;
