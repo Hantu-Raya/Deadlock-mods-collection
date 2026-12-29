@@ -45,13 +45,28 @@ function held(found, known = {}) {
     }
     return problems;
 }
+// "maxComments": { "percent": 2.5, "code": "HPV3_DEBUG" }: comments may be at most that share of all characters in the
+// mod's scripts together. Generated files do not count; a comment with the "code" word is code a debug build turns on.
+function tooManyComments(report, { percent }) {
+    const files = report.flatMap(({ filePath, messages }) => messages.filter(({ ruleId }) => ruleId === 'gates/comments').map(({ message }) => {
+        const [part, size] = message.split(' of ').map(Number);
+        return { name: path.basename(filePath), part, size };
+    }));
+    const sum = key => files.reduce((total, file) => total + file[key], 0), share = sum('part') / sum('size') * 100;
+    if (!files.length) return ['maxComments: no file was counted'];
+    if (share <= percent) return [];
+    return [`comments are ${share.toFixed(2)}% of the characters, allowed ${percent}%: shorten them or move the facts to the docs`,
+        ...files.sort((a, b) => b.part - a.part).slice(0, 3).map(({ name, part, size }) => `${name}: ${part} of ${size} characters`)];
+}
 function eslint(mod, config, files) {
-    const run = npx([`eslint@${VERSIONS.eslint}`, '--config', 'tools/gates/eslint.config.mjs', '--format', 'json', ...files], { GATES_RULES: JSON.stringify(config.banned || []) });
+    const limit = config.maxComments, run = npx([`eslint@${VERSIONS.eslint}`, '--config', 'tools/gates/eslint.config.mjs', '--format', 'json', ...files],
+        { GATES_RULES: JSON.stringify(config.banned || []), ...(limit ? { GATES_COMMENTS: '1', GATES_CODE_COMMENTS: limit.code || '' } : {}) });
     let report;
     try { report = JSON.parse(run.stdout); } catch { return [run.stdout + run.stderr]; }
     if (report.length !== files.length) return [`eslint read ${report.length} of ${files.length} files`];
-    return held(report.flatMap(({ filePath, messages }) => messages.map(({ line, ruleId, message }) =>
-        ({ rule: ruleId || 'parse', text: `${path.relative(REPO, filePath)}:${line} ${ruleId || 'parse'}: ${message}` }))), config.knownFindings);
+    const found = report.flatMap(({ filePath, messages }) => messages.filter(({ ruleId }) => ruleId !== 'gates/comments').map(({ line, ruleId, message }) =>
+        ({ rule: ruleId || 'parse', text: `${path.relative(REPO, filePath)}:${line} ${ruleId || 'parse'}: ${message}` })));
+    return [...held(found, config.knownFindings), ...(limit ? tooManyComments(report, limit) : [])];
 }
 function oxlint(mod, config, files) {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'gates-'));

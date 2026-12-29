@@ -11,7 +11,7 @@ node --test tools/gates/gates.test.js         # do the gates notice one?
 | Gate | Finds |
 | --- | --- |
 | `types` (TypeScript) | a panel or page that can be null, a wrong field or argument |
-| `eslint` | nested ternaries, an empty `{}` used as a map, the mod's own bans |
+| `eslint` | nested ternaries, an empty `{}` used as a map, the mod's own bans, more comments than `maxComments` allows |
 | `oxlint` | undefined and unused names, ES5 leftovers, functions above complexity 15 |
 
 ## Add a mod
