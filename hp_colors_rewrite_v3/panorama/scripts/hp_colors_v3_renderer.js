@@ -1195,19 +1195,20 @@
     if (!row) return 0;
     try {
       var count = row.GetChildCount();
-      if (verticalBar(kind)) return count;
+      if (verticalBar(kind, settings)) return count;
       return count > STATUS_ROW_ICONS ? Math.round(css(row, "actuallayoutwidth")) : 0;
     } catch (error) { cache.effectRow = null; return 0; }
   }
-  function verticalBar(carrier) {
-    var side = carrier && carrier.kind === "player" && settings && settings.side[carrier.side];
+  function columnIcons(row, carrier, config) { return verticalBar(carrier, config) && valid(row) ? row.GetChildCount() : 0; }
+  function verticalBar(carrier, config) {
+    var side = carrier && carrier.kind === "player" && config && config.side[carrier.side];
     return !!(EDITION.framing && side && side.hpType === "vertical");
   }
   // client.dll puts hero_<name> on the overlay's parent.
   var heroName = "", heroMisses = 0;
   function readHero(next) {
     var panel = ancestry.length > 1 ? ancestry[1].panel : null;
-    if (!next.eligible || !verticalBar(next) || !valid(panel)) return "";
+    if (!next.eligible || !verticalBar(next, settings) || !valid(panel)) return "";
     if (heroName) { if (has(panel, heroName)) return heroName; heroName = ""; heroMisses = 0; }
     if (heroMisses++ > 2 && heroMisses % 5) return "";
     for (var names = Object.keys(heroes()), i = 0; i < names.length && !heroName; i++) if (has(panel, names[i])) heroName = names[i];
@@ -2805,6 +2806,7 @@
         parts.ultimateAngle = carrier.eligible && carrier.kind === "player" && config && config.shared.ultimateTimerEnabled ? sample.ultimateAngle : null;
         if (parts.ultimateAngle !== null) ultimateArtwork(parts, sample.idPrefix);
         parts.bounty = carrier.eligible && carrier.kind === "player" && config && config.shared.killBountyEnabled ? sample.bounty : null;
+        parts.effectWidth = columnIcons(parts.effects, carrier, config);
         var input = probeInput(parts, geometryOf(canvas, parts, canvas));
         if (oldWanted(config, carrier)) input.old = oldSignal(parts);
         refreshLayerVisibility(input, parts);
