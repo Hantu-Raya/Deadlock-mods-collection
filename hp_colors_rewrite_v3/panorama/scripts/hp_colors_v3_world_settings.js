@@ -126,11 +126,13 @@
     "verticalNameSize",2,3,8,40,1,"",14,
     "nameOffsetX",1,3,-200,200,1,"",0,
     "nameOffsetY",1,3,-210,210,1,"",0,
+    "verticalNameOffsetX",1,3,-200,200,1,"",0,
     "verticalNameOffsetY",1,3,-210,210,1,"",0,
     "nameOutline",1,3,0,10,0.5,"",5,
     "nameAlign",1,2,0,0,0,"left|center|right","center",
     "nameOffsetX",2,3,-200,200,1,"",0,
     "nameOffsetY",2,3,-210,210,1,"",0,
+    "verticalNameOffsetX",2,3,-200,200,1,"",0,
     "verticalNameOffsetY",2,3,-210,210,1,"",0,
     "nameOutline",2,3,0,10,0.5,"",5,
     "nameAlign",2,2,0,0,0,"left|center|right","center",
@@ -317,7 +319,7 @@
     "shrineLow",2,1,0,0,0,"","#FFEFD7",
     "shrineLineOpacity",2,3,0,100,1,"",100,
   ];
-  var LAYOUT = "5965d83a";
+  var LAYOUT = "5410a33d";
   /** @type {Loose} */ var defaults = null, held = [];
   function check(row, value) {
     var type = rows[row + 2];

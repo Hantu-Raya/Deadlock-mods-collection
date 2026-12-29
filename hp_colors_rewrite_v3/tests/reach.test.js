@@ -59,7 +59,7 @@ const VERTICAL = {
   bar: ['barSide', 'verticalGap', 'verticalThickness', 'verticalBarLength', 'verticalLengthByHero', 'verticalOffsetY', 'barOutlineThickness', 'barStyle'],
   effects: ['barSide', 'verticalGap', 'verticalThickness', 'verticalBarLength', 'verticalOffsetY', 'barOutlineThickness', 'barStyle', 'verticalStatusSize'],
   value: ['verticalHpTextOffsetX', 'verticalHpTextOffsetY', 'verticalHpTextSize', 'verticalBarLength', 'verticalLengthByHero'],
-  name: [...SHARED_KEYS, 'verticalHpTextSize'],
+  name: [...SHARED_KEYS, 'verticalNameOffsetX', 'verticalHpTextSize'],
   stamina: ['verticalBarLength', 'verticalLengthByHero', 'staminaWidth', 'staminaHeight', 'staminaShape'],
   bounty: [...SHARED_KEYS, 'killBountyOffsetX', 'killBountyOffsetY', 'killBountySize', 'killBountyTilt'],
   rejuv: [...SHARED_KEYS, 'rejuvOffsetX', 'rejuvOffsetY', 'rejuvSize'],

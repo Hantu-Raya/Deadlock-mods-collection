@@ -2189,5 +2189,19 @@
     "setting": "verticalLengthByHero",
     "side": "ally",
     "type": "boolean"
+  },
+  {
+    "slot": 320,
+    "key": "enemyVerticalNameOffsetX",
+    "setting": "verticalNameOffsetX",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 321,
+    "key": "allyVerticalNameOffsetX",
+    "setting": "verticalNameOffsetX",
+    "side": "ally",
+    "type": "number"
   }
 ]

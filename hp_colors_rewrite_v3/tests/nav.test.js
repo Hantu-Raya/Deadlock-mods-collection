@@ -25,7 +25,7 @@ const STRUCTURE = [
   ]],
   ['Name', [
     ['Name and color', [['nameVisible', EA], ['nameColorEnabled', EA], ['nameColorMode', EA], ['nameColor', EA], ['nameSize', EA], ['verticalNameSize', EA]], []],
-    ['Position and outline', [], [['nameOffsetX', EA], ['nameOffsetY', EA], ['verticalNameOffsetY', EA], ['nameOutline', EA], ['nameAlign', EA], ['nameTilt', S], ['nameRiseWithPips', S]]],
+    ['Position and outline', [], [['nameOffsetX', EA], ['nameOffsetY', EA], ['verticalNameOffsetX', EA], ['verticalNameOffsetY', EA], ['nameOutline', EA], ['nameAlign', EA], ['nameTilt', S], ['nameRiseWithPips', S]]],
   ]],
   ['Indicators', [
     ['Lines and pips', [['linesVisible', EA], ['lineColorEnabled', EA], ['lineColor', EA]], [['lineOpacity', EA]]],

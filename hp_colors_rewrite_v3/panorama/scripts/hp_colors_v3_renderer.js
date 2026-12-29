@@ -369,7 +369,7 @@
         x0: middleX - (right ? inner : outer), x1: middleX + (right ? outer : inner), y0: top, y1: top + tall },
       ult: { x: middleX + drawn, y: top - V_ULT_RISE, size: ult, half: ultHalf },
       row: { x: 100 + side.verticalHpTextOffsetX, y: line, width: row.width, height: row.height, room: row.room, top: line - row.height / 2 },
-      name: { x: 100, top: nameAt, height: nameHeight, free: Math.abs(middleX + drawn - 100) - ultHalf - V_CLEAR },
+      name: { x: 100 + side.verticalNameOffsetX, top: nameAt, height: nameHeight, free: Math.abs(middleX + drawn - 100) - ultHalf - V_CLEAR },
       stamina: { x: 100, top: header - 8, width: charge.width, height: charge.height, cap: cap },
       effects: { x: effectsX, y: top, width: boxWidth, height: boxHeight, scale: size },
       bounty: { x: shared.killBountyOffsetX, top: above - 24 * scale + shared.killBountyOffsetY }, labels: labels,
@@ -418,7 +418,7 @@
       var half = (sample ? Math.min(STOCK_NAME_MAX_WIDTH, 6 * side.verticalNameSize) : STOCK_NAME_MAX_WIDTH) / 2 + room - 2;
       layouts.forEach(function (l) {
         var near = Math.min(half, l.name.free), far = 2 * half - near;
-        add(100 - (l.right ? far : near), l.name.top, 100 + (l.right ? near : far), l.name.top + l.name.height);
+        add(l.name.x - (l.right ? far : near), l.name.top, l.name.x + (l.right ? near : far), l.name.top + l.name.height);
       });
     }
     var chars = verticalChars(side, sample);
@@ -2118,7 +2118,7 @@
       if (nameSize !== DEFAULT_NAME_SIZE) {
         styles.name.fontSize = pixels(nameSize); styles.name.maxHeight = pixels(Math.ceil(nameSize * 1.5));
       }
-      if (upright) styles.name.transform = translation(to("name")[0] + nameShift(V, g.name.width), V.name.top - 45 + to("name")[1]);
+      if (upright) styles.name.transform = translation(to("name")[0] + V.name.x - 100 + nameShift(V, g.name.width), V.name.top - 45 + to("name")[1]);
       else if ((places || nameAlign !== "center" || side.nameOffsetX || nameOffsetY) && g.name.width > 0 && g.name.height > 0)
         styles.name.transform = translation(nameX - weight * w, nameY) + (nameRotation ? " " + nameRotation : "");
       else if (nameRotation) styles.name.transform = nameRotation;

@@ -248,6 +248,21 @@ test('the copy used everywhere equals a JSON round trip', () => {
   assert.deepEqual(Object.keys(copy.f), ['h']);
 });
 
+test('record v28: a beta 13 save keeps the name in the middle; its sideways offset is written only when changed, per side', () => {
+  const { codec, sharing, settings } = boot();
+  const old = sharing.importSettingsCode(frame(codec, { v: 27, k: 'settings', d: [292, 'vertical', 316, 70] }));
+  const want = plain(settings);
+  want.side.enemy.hpType = 'vertical'; want.side.enemy.verticalBarLength = 70;
+  assert.deepEqual([old.ok, old.newer, plain(old.settings)], [true, false, want]);
+  assert.deepEqual([want.side.enemy.verticalNameOffsetX, want.side.ally.verticalNameOffsetX], [0, 0]);
+  assert.deepEqual(raw(sharing.exportSettingsCode(old.settings).code).d, [292, 'vertical', 316, 70]);
+  const changed = plain(settings);
+  changed.side.enemy.verticalNameOffsetX = -80; changed.side.ally.verticalNameOffsetX = 35;
+  const code = sharing.exportSettingsCode(changed).code;
+  assert.deepEqual(raw(code).d, [320, -80, 321, 35]);
+  assert.deepEqual(plain(sharing.importSettingsCode(code).settings), changed);
+});
+
 test('record v27: a length saved in percent is dropped, the length in pixels and its switch read back per side', () => {
   const { codec, sharing, settings } = boot();
   const old = sharing.importSettingsCode(frame(codec, { v: 26, k: 'settings', d: [292, 'vertical', 296, 120, 297, 40, 298, 20] }));

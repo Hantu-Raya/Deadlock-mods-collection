@@ -11,7 +11,7 @@ const { decode } = require('./marker-fixture');
 
 const RENDERER = 'panorama/scripts/hp_colors_v3_renderer.js';
 const VERTICAL = { hpType: 'vertical', barSide: 'left', verticalBarLength: 55, verticalLengthByHero: false, verticalThickness: 14.4, verticalGap: 6, verticalOffsetY: 0,
-  verticalStatusSize: 65, verticalNameSize: 14, verticalNameOffsetY: 0, verticalHpTextSize: 14.5, verticalHpTextOffsetX: 0, verticalHpTextOffsetY: 0 };
+  verticalStatusSize: 65, verticalNameSize: 14, verticalNameOffsetX: 0, verticalNameOffsetY: 0, verticalHpTextSize: 14.5, verticalHpTextOffsetX: 0, verticalHpTextOffsetY: 0 };
 // name: [HT, W, H]: the head line under the panel's middle is the same for all; "" is a unit without a hero class.
 const BODIES = { '': [12, 22, 82], hero_inferno: [12, 25, 92], hero_atlas: [12, 30, 110], hero_krill: [12, 58, 86], hero_ratking: [12, 47, 116],
   hero_familiar: [12, 19, 64], hero_newcomer: [12, 22, 90] };
@@ -19,9 +19,9 @@ const BAR_END = 160; // the panel's middle (105) and 55 more
 const SLIDERS = {
   defaults: {},
   least: { verticalBarLength: 20, verticalThickness: 6, verticalGap: -60, verticalOffsetY: -210, verticalStatusSize: 30, verticalNameSize: 8,
-    verticalNameOffsetY: -210, verticalHpTextSize: 7, verticalHpTextOffsetX: -200, verticalHpTextOffsetY: -210 },
+    verticalNameOffsetX: -200, verticalNameOffsetY: -210, verticalHpTextSize: 7, verticalHpTextOffsetX: -200, verticalHpTextOffsetY: -210 },
   most: { verticalBarLength: 130, verticalLengthByHero: true, verticalThickness: 40, verticalGap: 120, verticalOffsetY: 210, verticalStatusSize: 250, verticalNameSize: 40,
-    verticalNameOffsetY: 210, verticalHpTextSize: 32, verticalHpTextOffsetX: 200, verticalHpTextOffsetY: 210 },
+    verticalNameOffsetX: 200, verticalNameOffsetY: 210, verticalHpTextSize: 32, verticalHpTextOffsetX: 200, verticalHpTextOffsetY: 210 },
 };
 const near = (actual, expected, note) => assert.ok(Math.abs(actual - expected) < 0.01, `${note}: ${actual} is not ${expected}`);
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -279,7 +279,7 @@ test('with default settings the column stays beside the body, moving out only as
   assert.equal(push({ verticalStatusSize: 250 }), push({}), 'status icons never count');
   assert.equal(push({ verticalNameSize: 40 }), push({}), 'a name above the ultimate does not count');
   // The player's own offsets move only what they name.
-  for (const offsets of [{ verticalNameOffsetY: 24 }, { verticalHpTextOffsetX: 40 }, { verticalHpTextOffsetX: -40 }, { verticalHpTextOffsetY: 30 }])
+  for (const offsets of [{ verticalNameOffsetX: 40 }, { verticalNameOffsetX: -40 }, { verticalNameOffsetY: 24 }, { verticalHpTextOffsetX: 40 }, { verticalHpTextOffsetX: -40 }, { verticalHpTextOffsetY: 30 }])
     assert.equal(push(offsets), push({}), JSON.stringify(offsets));
 });
 
@@ -358,6 +358,26 @@ test('more stamina charges than the number row holds are drawn smaller', () => {
     const widths = plan.styles.staminaIcons.map(icon => icon.width === undefined ? 8 : parseFloat(icon.width));
     assert.equal(widths[0] < 8, shrunk, `${count} charges`);
     assert.ok(count * (widths[0] + 2) <= cap + 0.01, `${count} charges stay within the row`);
+  }
+});
+
+test('the name goes sideways exactly as far as its slider says, and takes nothing with it', () => {
+  const facts = api.facts(), x = plan => Number(plan.styles.name.transform.match(/translate3d\(([-\d.]+)px/)[1]);
+  for (const barSide of ['left', 'right']) for (const width of [40, 174]) {
+    const seen = { ...facts, geometry: { ...facts.geometry, name: { ...facts.geometry.name, width, height: 16 } } };
+    const drawn = verticalNameOffsetX => api.plan(seen, config({ barSide, verticalNameOffsetX }), { flat: true });
+    const still = drawn(0), at = api.verticalLayout(config({ barSide }), 'enemy', 'hero_inferno');
+    near(x(still), (at.right ? -1 : 1) * Math.max(0, width / 2 - at.name.free), `${barSide} ${width}: in the middle, a long name clear of the ultimate`);
+    for (const offset of [-200, -80, 35, 200]) {
+      const moved = drawn(offset), note = `${barSide} ${width} ${offset}`;
+      near(x(moved) - x(still), offset, note);
+      // The point the damage shake swings about follows the packing of the canvas.
+      const rest = plan => ({ ...plan.styles, motion: null, name: { ...plan.styles.name, transform: null } });
+      assert.deepEqual(rest(moved), rest(still), note + ': nothing else');
+      const areas = by => api.windowFor(config({ barSide, verticalNameOffsetX: by }), 'enemy', true, 'hero_inferno').areas;
+      const from = areas(0), to = areas(offset);
+      for (const part of Object.keys(from)) near(to[part].x0 - from[part].x0, part === 'name' ? offset : 0, `${note} ${part} on the screen`);
+    }
   }
 });
 

@@ -765,7 +765,7 @@ test('HP type: each side keeps only its own sliders editable, also when an abili
   const off = (key, side) => m.find(row(key, side).rowId).BHasClass('HPC3RowDisabled');
   const pick = (key, side, value) => m.activate(row(key, side).options.find(option => option.value === value).id);
   const vertical = ['barSide', 'verticalBarLength', 'verticalLengthByHero', 'verticalThickness', 'verticalGap', 'verticalOffsetY', 'verticalStatusSize',
-    'verticalNameSize', 'verticalNameOffsetY', 'verticalHpTextSize', 'verticalHpTextOffsetX', 'verticalHpTextOffsetY'];
+    'verticalNameSize', 'verticalNameOffsetX', 'verticalNameOffsetY', 'verticalHpTextSize', 'verticalHpTextOffsetX', 'verticalHpTextOffsetY'];
   const horizontal = ['barWidth', 'barHeight', 'barOffsetX', 'barOffsetY', 'nameSize', 'nameOffsetX', 'nameOffsetY', 'nameAlign',
     'hpTextSize', 'hpTextOffsetX', 'hpTextOffsetY', 'hpTextAlign', 'hpTextTilt', 'staminaOffsetX', 'staminaOffsetY'];
   for (const side of ['enemy', 'ally']) if (!m.settings().side[side].hpTextVisible) m.activate(row('hpTextVisible', side).id);
