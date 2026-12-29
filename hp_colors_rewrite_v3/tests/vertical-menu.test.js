@@ -179,6 +179,153 @@ for (const key of ['labelSize', 'labelTilt']) {
   });
 }
 
+// ====== ROWS THE BAR TYPE OR STYLE RULES OUT LEAVE THE LIST ======
+
+const gone = (m, key, side = 'enemy') => computed(m.find(rowId(key, side)), 'visibility') === 'collapse';
+const greyedOut = (m, key, side = 'enemy') => m.find(rowId(key, side)).BHasClass('HPC3RowDisabled');
+const hiddenRows = m => rows.flatMap(row => sidesOf(row).filter(side => gone(m, row.key, side)).map(side => row.key + ' ' + side)).sort();
+function ruledOut(types, style) {
+  const excluded = (key, side) => (types[side] === 'vertical' ? HORIZONTAL_ONLY : VERTICAL_ONLY).includes(key)
+    || key === 'nameRiseWithPips' && style !== 'old' || key === 'linesVisible' && style === 'old';
+  return rows.flatMap(row => sidesOf(row)
+    .filter(side => (side === 'shared' ? SIDES : [side]).every(each => excluded(row.key, each)))
+    .map(side => row.key + ' ' + side)).sort();
+}
+function opened(options = windowEdition) {
+  const m = booted(options);
+  m.open();
+  return m;
+}
+const set = (m, types, more) => assert.equal(m.api().applySettings(everythingOn(m.settings(), types, more)), true);
+const pickType = (m, side, type) => activate(m.find, controlOf(m.h, 'hpType', side).options.find(option => option.value === type).id);
+const searchFor = (m, text) => {
+  m.find('HPColorsSearchField').text = text;
+  m.find('HPColorsSearchField').events.ontextentrychange();
+};
+const tooltip = (m, key, side) => {
+  m.find(rowId(key, side)).events.onmouseover();
+  return m.h.dispatches.filter(event => event[0] === 'UIShowTextTooltip').at(-1)[2];
+};
+const HORIZONTAL = { enemy: 'horizontal', ally: 'horizontal' }, VERTICAL = { enemy: 'vertical', ally: 'vertical' };
+
+test('a row the HP type or bar style rules out leaves the list, on each side by itself', () => {
+  const m = opened();
+  for (const types of [HORIZONTAL, VERTICAL, { enemy: 'vertical', ally: 'horizontal' }, { enemy: 'horizontal', ally: 'vertical' }]) {
+    for (const barStyle of ['none', 'old']) {
+      set(m, types, { barStyle });
+      assert.deepEqual(hiddenRows(m), ruledOut(types, barStyle), types.enemy + '/' + types.ally + ' ' + barStyle);
+    }
+  }
+});
+
+test('a row greyed out for a switch that is off stays in the list', () => {
+  const m = opened();
+  assert.equal(greyedOut(m, 'hpTextFormat', 'ally'), true);
+  assert.equal(gone(m, 'hpTextFormat', 'ally'), false);
+  // Ruled out by the type as well as by the switch: the type decides.
+  assert.equal(gone(m, 'verticalHpTextOffsetX', 'ally'), true);
+  for (const key of ['hpType', 'barStyle']) assert.equal(gone(m, key, key === 'barStyle' ? 'shared' : 'ally'), false, key);
+});
+
+test('rows come back at once by hand, by undo and by reset', () => {
+  const m = opened();
+  const shows = (type, note) => {
+    assert.equal(gone(m, 'verticalGap'), type !== 'vertical', note);
+    assert.equal(gone(m, 'barWidth'), type !== 'horizontal', note);
+    assert.equal(gone(m, 'verticalGap', 'ally'), true, note + ': the other side keeps its own');
+  };
+  shows('horizontal', 'at the start');
+  pickType(m, 'enemy', 'vertical');
+  shows('vertical', 'by hand');
+  activate(m.find, 'HPColorsUndoButton');
+  shows('horizontal', 'undo');
+  pickType(m, 'enemy', 'vertical');
+  activate(m.find, controlOf(m.h, 'hpType', 'enemy').resetId);
+  shows('horizontal', 'reset');
+});
+
+test('rows come back with an imported code', () => {
+  const from = storeMenu(profile()), to = storeMenu(profile());
+  const click = (menu, id) => activate(finder(menu.harness), id);
+  click(from, controlOf(from.harness, 'hpType', 'enemy').options.find(option => option.value === 'vertical').id);
+  click(from, 'HPColorsSettingsCopyButton');
+  const row = finder(to.harness)(rowId('verticalGap', 'enemy'));
+  assert.equal(row.BHasClass('HPC3TypeHidden'), true);
+  finder(to.harness)('HPColorsSettingsCodeEntry').text = finder(from.harness)('HPColorsSettingsCodeEntry').text;
+  click(to, 'HPColorsSettingsImportButton');
+  assert.equal(row.BHasClass('HPC3TypeHidden'), false);
+});
+
+test('a hero rule on HP type keeps both types\' rows in the list', () => {
+  const m = opened(), type = controlOf(m.h, 'hpType', 'enemy');
+  for (const id of [type.conditionId, 'HPColorsConditionOption1', 'HPColorsConditionApplyButton']) activate(m.find, id);
+  assert.deepEqual([gone(m, 'verticalGap'), gone(m, 'barWidth')], [false, false]);
+  assert.equal(gone(m, 'verticalGap', 'ally'), true);
+  for (const id of [type.conditionId, 'HPColorsConditionRemoveButton']) activate(m.find, id);
+  assert.deepEqual([gone(m, 'verticalGap'), gone(m, 'barWidth')], [true, false]);
+});
+
+test('search shows a row that left the list, greyed with its reason, until the search changes', () => {
+  const m = opened();
+  searchFor(m, 'side gap');
+  assert.deepEqual([gone(m, 'verticalGap'), greyedOut(m, 'verticalGap')], [false, true]);
+  assert.match(tooltip(m, 'verticalGap', 'enemy'), /^Set HP type to Vertical to change this\./);
+  assert.equal(gone(m, 'barSide'), true, 'a ruled-out row that does not match stays away');
+  searchFor(m, 'name size');
+  assert.equal(gone(m, 'verticalGap'), true);
+  searchFor(m, '');
+  assert.equal(gone(m, 'verticalGap'), true);
+  assert.equal(gone(m, 'verticalNameSize'), true);
+});
+
+test('the NEW tab shows a row that left the list, until the page or the search changes', () => {
+  const m = opened();
+  set(m, { enemy: 'horizontal', ally: 'vertical' });
+  const menu = m.h.$.HPColorsV3Settings.menu, item = menu.news.find(entry => entry.id === 'ally-stamina');
+  const nav = name => menu.pages.find(page => page.name === name).navId;
+  const follow = () => { activate(m.find, nav('New')); activate(m.find, item.buttonId); };
+  assert.equal(gone(m, 'staminaOffsetX', 'ally'), true);
+  follow();
+  assert.deepEqual([gone(m, 'staminaOffsetX', 'ally'), greyedOut(m, 'staminaOffsetX', 'ally')], [false, true]);
+  assert.equal(gone(m, 'barWidth', 'ally'), true, 'only the rows the item names');
+  activate(m.find, nav('Name'));
+  activate(m.find, nav('Indicators'));
+  assert.equal(gone(m, 'staminaOffsetX', 'ally'), true, 'after leaving the page');
+  follow();
+  searchFor(m, 'side gap');
+  searchFor(m, '');
+  assert.equal(gone(m, 'staminaOffsetX', 'ally'), true, 'after a search');
+});
+
+test('in the standard edition the vertical rows leave the list, and HP type stays with its reason', () => {
+  const m = opened({});
+  assert.deepEqual(hiddenRows(m), ruledOut(HORIZONTAL, 'none'));
+  assert.deepEqual([gone(m, 'hpType'), greyedOut(m, 'hpType')], [false, true]);
+  searchFor(m, 'side gap');
+  assert.equal(gone(m, 'verticalGap'), false);
+  assert.match(tooltip(m, 'verticalGap', 'enemy'), /^Window edition only\./);
+});
+
+test('an empty section goes too, no card or fold is left empty, and the fold counts the rows it shows', () => {
+  const m = opened(), menu = m.h.$.HPColorsV3Settings.menu;
+  const anchor = menu.containers.find(box => box.rows.length === 1 && box.rows[0] === rowId('accessoryAnchorEnabled', 'shared'));
+  for (const types of [HORIZONTAL, VERTICAL, { enemy: 'vertical', ally: 'horizontal' }]) {
+    for (const barStyle of ['none', 'old']) {
+      set(m, types, { barStyle });
+      assert.equal(m.find(anchor.id).BHasClass('HPC3TypeHidden'), types.enemy === 'vertical' && types.ally === 'vertical');
+      for (const side of SIDES) {
+        activate(m.find, menu.groups.flatMap(group => group.sides || []).find(tab => tab.side === side).id);
+        for (const fold of menu.folds) {
+          const shown = fold.rows.filter(row => (row.side === 'shared' || fold.singleSide || row.side === side)
+            && !m.find(row.id).BHasClass('HPC3TypeHidden')).length;
+          assert.ok(shown > 0, fold.id + ' ' + side);
+          assert.equal(m.find(fold.labelId).text, fold.level.toUpperCase() + ' · ' + shown);
+        }
+      }
+    }
+  }
+});
+
 // ====== 2. THE THIRTEEN NUMBER ROWS ======
 
 const storeMenu = storeProfile => {

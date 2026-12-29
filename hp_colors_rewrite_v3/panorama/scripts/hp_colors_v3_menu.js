@@ -977,7 +977,9 @@
   }
   var requirementRows = {}, requirementKeys = {}, shownActive = {};
   var requirementList = [], requirementIds = [];
+  var typeHidden = Object.create(null), revealed = Object.create(null);
   var WINDOW_ONLY = "Window edition only";
+  function isTypeCondition(condition) { return condition.key === "hpType" || condition.key === "barStyle"; }
   function drawsVertical() { return !!($.HPColorsV3Renderer && $.HPColorsV3Renderer.drawsVertical); }
   function conditionMissing(condition, side) {
     if (condition.any) {
@@ -990,7 +992,7 @@
       return condition.is ? condition.is.indexOf(value) >= 0 : condition.above !== undefined ? value > condition.above : value === true;
     }
     var held = holds(holder ? holder[condition.key] : undefined);
-    if (!held && condition.key === "hpType" && target) {
+    if (!held && isTypeCondition(condition) && target) {
       var rule = config.rules[cellFor(target)];
       held = !!rule && holds(rule.value);
     }
@@ -1018,10 +1020,18 @@
     var text = list.join(" and ");
     return text.charAt(0).toUpperCase() + text.slice(1) + " to change this. " + row.help;
   }
+  function typeExcluded(row) {
+    return !!row.requires && (row.side === "shared" ? SIDES : [row.side]).every(function (side) {
+      return row.requires.some(function (condition) { return isTypeCondition(condition) && conditionMissing(condition, side).length > 0; });
+    });
+  }
   function syncRequirements() {
     if (!contractRef || !config) return;
+    var moved = false;
     for (var i = 0; i < requirementList.length; i++) {
-      var row = requirementList[i], active = rowActive(row);
+      var row = requirementList[i], active = rowActive(row), hide = !revealed[row.rowId] && typeExcluded(row);
+      rowClass(row.rowId, "HPC3TypeHidden", hide);
+      if (hide !== !!typeHidden[row.rowId]) { typeHidden[row.rowId] = hide; moved = true; }
       if (shownActive[row.rowId] === active) continue;
       var target = panel(row.rowId);
       if (!target) continue;
@@ -1030,6 +1040,16 @@
       var ids = requirementIds[i];
       for (var j = 0; j < ids.length; j++) { var control = panel(ids[j]); if (control) control.enabled = active; }
     }
+    if (!moved || !host()) return;
+    contractRef.menu.containers.forEach(function (box) {
+      rowClass(box.id, "HPC3TypeHidden", box.rows.every(function (id) { return !!typeHidden[id]; }));
+    });
+    syncFoldCounts();
+  }
+  function conceal() {
+    if (!Object.keys(revealed).length) return;
+    revealed = Object.create(null);
+    syncRequirements();
   }
   var shownNav = {};
   function markNav(id, name, value) {
@@ -1277,7 +1297,7 @@
         var written = searching && shownRow[row.id];
         if (written && typeof written["SearchMiss"] === "boolean") return !written["SearchMiss"];
         var target = panel(row.id);
-        return target && (searching ? !target.BHasClass("SearchMiss") : row.side === "shared" || fold.singleSide || row.side === side);
+        return target && (searching ? !target.BHasClass("SearchMiss") : !typeHidden[row.id] && (row.side === "shared" || fold.singleSide || row.side === side));
       }).length;
       var label = panel(fold.labelId), text = fold.level.toUpperCase() + " · " + count;
       if (label && label.text !== text) label.text = text;
@@ -1300,6 +1320,7 @@
   }
   function showPage(index) {
     var pages = contractRef.menu.pages;
+    if (index !== pageIndex) conceal();
     pageIndex = index;
     closeFor(PAGE_CLOSES);
     for (var i = 0; i < pages.length; i++) {
@@ -1358,6 +1379,7 @@
       if (valid(clean) && typeof clean.ScrollToTop === "function") clean.ScrollToTop();
       return;
     }
+    conceal();
     var rows = contractRef.controls;
     if (!searchWords) searchWords = rows.map(function (row) { return words(searchText(row)); });
     var matched = Object.create(null);
@@ -1504,6 +1526,8 @@
       return contractRef.menu.containers.some(function (box) { return box.id === entry.id && box.rows.indexOf(first) >= 0; });
     })[0];
     selectGroup(group || null);
+    item.rowIds.forEach(function (id) { revealed[id] = true; });
+    syncRequirements();
     scrollAfterLayout(panel(first));
     newsFlash = item.rowIds.slice();
     newsFlash.forEach(function (id) { if (panel(id)) panel(id).AddClass("NewFlash"); });
@@ -2466,7 +2490,7 @@
     else {
       var found = Object.create(null);
       collect(root, found);
-      panels = found; shownActive = {}; shownNav = {}; shownRow = {};
+      panels = found; shownActive = {}; typeHidden = Object.create(null); shownNav = {}; shownRow = {};
       shownSide = found[contract.menu.rootId] && found[contract.menu.rootId].BHasClass("HPC3SideAlly") ? "ally" : "enemy";
       contract.ids.forEach(function (id) { if (id !== "HPColorsNativePicker" && !found[id]) missingIds.push(id); });
       booting = true;

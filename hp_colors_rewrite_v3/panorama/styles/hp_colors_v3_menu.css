@@ -140,6 +140,8 @@
 .HPC3Root.Searching .HPC3FoldToggle { visibility: collapse; }
 .HPC3Root.Searching .HPC3FoldBody { visibility: visible; }
 .HPC3Root.Searching .HPC3Placeholder, .HPC3Root.Searching .HPC3Share { visibility: collapse; }
+.HPC3Root .HPC3TypeHidden { visibility: collapse; }
+.HPC3Root.Searching .HPC3TypeHidden { visibility: visible; }
 .HPC3Root.Searching .SearchMiss { visibility: collapse; }
 .HPC3SearchEmpty { margin-top: 12px; font-family: sans; font-size: 18px; color: #FFEFD799; visibility: collapse; }
 .HPC3Root.Searching.NoResults .HPC3SearchEmpty { visibility: visible; }

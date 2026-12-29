@@ -61,7 +61,7 @@ test('PROP search: word-prefix matches and fold counts follow the query and side
       for (const fold of contract.menu.folds) {
         const single = find(contract.menu.groups.find(group => group.page === fold.page && group.name === fold.group).id).BHasClass('HPC3SingleSide');
         const count = contract.controls.filter(row => row.page === fold.page && row.group === fold.group && row.level === fold.level &&
-          (searching ? hit.has(row.rowId) : row.side === 'shared' || single || row.side === side)).length;
+          (searching ? hit.has(row.rowId) : !find(row.rowId).BHasClass('HPC3TypeHidden') && (row.side === 'shared' || single || row.side === side))).length;
         assert.equal(find(fold.labelId).text, fold.level.toUpperCase() + ' · ' + count, where + ': ' + fold.id);
       }
       // A new result list, or a cleared one, starts at its top; no row is fitted into view.
