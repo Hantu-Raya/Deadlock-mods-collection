@@ -79,7 +79,7 @@ Lab pack `.tmp/vs_probe/out/v55_dir.vpk`, md5 `1bdaa841` in the last run, game b
 - [ ] Panels reused between heroes: right body on the first paint in three cases, only one of them a true reuse.
 - [x] Frame rate on one machine (RX 9070, 1280 x 720, four to five bars): on DX11 vertical costs 0.09 ms a frame more than horizontal (2.97 to 3.06 ms). Vulkan runs at 31 FPS there without any mod file; vertical adds 0.75 ms.
 - [x] Vulkan in the game: beta 10 on Rat King, Rem, Abrams and Infernus, level camera. Beta 11 on Rem and Rat King.
-- [ ] Vulkan in the game with the camera looking steeply down or up (offline checks pass).
+- [x] Vulkan in the game with the camera looking steeply down or up: beta 17, Rem and Abrams, 40 degrees.
 - [x] The damage shake moved the parts of a vertical bar by different amounts (yesdaddy, 2026-12-28 and 29). Beta 16: one piece; measured in the game at 3 degrees and 4 m, 1280 x 720: ultimate 24 to 3 px, HP number 21 to 6 px, bar 4 px before and after.
 - [x] Settings a vertical bar ignored (yesdaddy, 2026-12-29), beta 16, record v30: name tilt, HP text tilt and ultimate size are shared by both types; own vertical offsets for ultimate (slots 326-327), dash charges (328-331), level (334-335) and pulse HP (336-337).
 - [x] Beta 17 (yesdaddy, 2026-12-30): the ultimate's disc and the bar's outline were cut (a panel that turns or shakes cuts its children at its own box: 60 px of padding); rejuvenator, labels and bounty hung on the name and on each other's size (every part has its own place now, `V_USUAL`); long tilted names started lower (they turn about the edge they grow from).
