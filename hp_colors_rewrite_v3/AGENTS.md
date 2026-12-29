@@ -7,6 +7,7 @@
 | name something | [GLOSSARY](GLOSSARY.md) |
 | change behaviour, saves or share codes | [SPEC](docs/SPEC.md), [ADRs](docs/adr/) |
 | touch scripts, tools or variants | [ARCHITECTURE](docs/ARCHITECTURE.md) |
+| change a function in `panorama/scripts` | its lines in [CODE-NOTES](docs/CODE-NOTES.md); new reasons go there, comments stay under 2.5% |
 | write CSS or read a game panel | [ENGINE](docs/ENGINE.md) |
 | build, test, release or take a ticket | [BUILD](docs/BUILD.md) |
 | port a game update | [UPDATING](docs/UPDATING.md) |

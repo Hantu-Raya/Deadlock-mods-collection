@@ -9,6 +9,10 @@
     "no-var",
     "prefer-const"
   ],
+  "maxComments": {
+    "percent": 2.5,
+    "code": "HPV3_DEBUG"
+  },
   "knownFindings": {
     "no-nested-ternary": 71,
     "no-restricted-syntax": 125

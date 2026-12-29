@@ -1,12 +1,10 @@
 (function () {
   "use strict";
-  // The class and layout path are pinned by layout/hp_colors_v3_relay.xml.
+  // The relay class and layout path are pinned by layout/hp_colors_v3_relay.xml.
   var RELAY_CLASS = "HPV3BridgeRelay";
   var RELAY_ID = "HPColorsV3EventRelay";
   var RELAY_LAYOUT = "file://{resources}/layout/hp_colors_v3_relay.xml";
-  var RELAY_ATTRIBUTE = "hpv3_config_request"; // carries every relayed message, not only config requests
-  // Message magics (wire strings). Each consumer caps sizes with its own literals: the hud and menu layouts do not
-  // include this script.
+  var RELAY_ATTRIBUTE = "hpv3_config_request";
   var MAGICS = {
     CONFIG_REQUEST: "HPV3_CONFIG_REQUEST",
     PICKUP_SNAPSHOT: "HPV3_PICKUP_SNAPSHOT",
@@ -19,18 +17,14 @@
   var sequence = 0;
   var lastRelayed = "";
   var instance = Date.now() + ":" + Math.random().toString(16).slice(2);
-  // Copy-on-write: a subscriber that unsubscribes during emit changes the next emit only.
   var hooks = [];
   /** @type {PanelGuard} */ function valid(panel) {
     try { return !!panel && panel.IsValid(); } catch (error) { return false; }
   }
-  // Runs in the relay layout's context. The hidden `seq` makes each message text unique, so the repeated-text check
-  // only drops a re-fired activation of the same message.
   function forward() {
     if (!valid(context)) return;
     var raw = context.GetAttributeString(RELAY_ATTRIBUTE, "");
     if (!raw || raw === lastRelayed) return;
-    // The world dialog consumes its own output.
     $.DispatchEvent("ClientUI_FireOutput", raw);
     lastRelayed = raw;
   }
@@ -44,7 +38,6 @@
     if (valid(relay)) relay.DeleteAsync(0);
     relay = null;
   }
-  // Returns false when the relay cannot be made.
   function send(message) {
     try {
       context = $.GetContextPanel();
@@ -69,8 +62,6 @@
       return false;
     }
   }
-  // The world's one ClientUI_FireOutput listener (the renderer's) hands non-config messages to emit; subscribers
-  // filter by magic.
   function subscribe(fn) {
     hooks = hooks.concat([fn]);
     return function () {

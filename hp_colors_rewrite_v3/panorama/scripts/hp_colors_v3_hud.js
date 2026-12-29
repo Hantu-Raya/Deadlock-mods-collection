@@ -1,8 +1,5 @@
 (function () {
   "use strict";
-  // The player's own bottom-HUD health bar: its colour, and the old Separate shield bar.
-  // Loads before hp_colors_v3_menu.js, which creates one painter per menu instance. env.root() is the menu root (the
-  // HUD is found from it); env.hero() is the local hero key, "" while unknown.
   /** @type {PanelGuard} */ function valid(panel) {
     try { return !!panel && panel.IsValid(); } catch (error) { return false; }
   }
@@ -13,23 +10,20 @@
     return child;
   }
   function create(env) {
-    // The shared settings last shown, null while loading or retired.
     var /** @type {Loose} */ shared = null, shownKey = "";
     var HUD_TEXTURE = 'url("s2r://panorama/images/hud/healthbar/healthbar_fill_texture_png.vtex")';
     var HUD_WHITE = "#FFFFFF";
     var HUD_PROPS = ["backgroundImage", "backgroundColor", "washColor"];
     var hud = { root: /** @type {Panel | null} */ (null), chain: /** @type {Loose} */ (null), container: /** @type {Panel | null} */ (null), owner: /** @type {Loose} */ (null), stale: /** @type {Array<Loose>} */ ([]), job: /** @type {number | null} */ (null) };
-    // The settings the HUD work reads (paintHud, legacyWanted); a publish that changes none of them leaves the HUD alone.
+    // Add every setting that paintHud or legacyWanted reads.
     var HUD_KEYS = ["enabled", "hudHealthColorMode", "hudHealthColor", "teamAmberColor", "teamSapphireColor", "hudShieldStyle"];
-    // ==== HudPainter: own bottom-HUD bar; only this menu writes its wash. A refused release is retried every second. ====
-    // OFF writes white (a cleared wash waits for a health update); HP Colors off, loading or unknown team release with null.
+    // A cleared wash waits for a health update, so OFF writes white.
     function show(next) {
       var key = "";
       for (var i = 0; i < HUD_KEYS.length; i++) { var value = next[HUD_KEYS[i]]; key += (i ? ":" : "") + (value == null ? "" : value); }
       shared = next;
       if (key !== shownKey) { shownKey = key; paintHud(); }
     }
-    // Timers only: inline styles stay, and the next context takes them over (LEGACY_ATTR marks what it finds).
     function retire() {
       if (hud.job) $.CancelScheduled(hud.job);
       if (legacy.job) $.CancelScheduled(legacy.job);
@@ -37,7 +31,6 @@
       shared = null; shownKey = "";
     }
     function hudRoot() {
-      // Not topPanel: that would need an extra valid() call on the result, which the audit counts.
       /** @type {Panel | null} */ var top = null;
       for (var node = env.root(), depth = 0; valid(node) && depth < 32; depth++) {
         if (node.id === "Hud") return node;
@@ -46,16 +39,14 @@
       return valid(top) ? top.FindChildTraverse("Hud") : null;
     }
     function writeHud(owner, property, value) {
-      if (!owner || owner.styles[property] === value || !valid(owner.panel)) return; // The cache test is free; a gone panel also writes nothing.
+      if (!owner || owner.styles[property] === value || !valid(owner.panel)) return;
       try { owner.panel.style[property] = value; owner.styles[property] = value; }
       catch (error) {
-        delete owner.styles[property]; // Still owned: retried on the next check.
+        delete owner.styles[property];
         // HPV3_DEBUG $.Msg("[HPV3] HUD health write failed for " + property + ": " + error);
       }
     }
     function releaseHud(owner) { HUD_PROPS.forEach(function (property) { writeHud(owner, property, null); }); }
-    // QOLLOCK's Colored Healthbar may clear this wash: a painted wash that reads empty drops its washColor and
-    // backgroundColor cache so paint rewrites both. Only empty counts; one style read per 1 s check.
     function recoverHud(owner) {
       if (!owner || owner.styles.washColor == null) return;
       var now = owner.panel.style.washColor;
@@ -71,7 +62,6 @@
       var chain = hud.chain, intact = !!chain && valid(hud.root);
       for (var i = 0; intact && i < chain.length; i++) intact = valid(chain[i].panel) && chain[i].panel.GetParent() === chain[i].parent;
       if (intact) return true;
-      // A replaced or moved bar must not keep the old wash; a refused release stays owned.
       releaseHud(hud.owner);
       if (releasePending(hud.owner)) hud.stale.push(hud.owner);
       hud.chain = null; hud.container = null; hud.owner = null;
@@ -82,12 +72,10 @@
       var bar = valid(bars) ? bars.FindChildTraverse("health_bar") : null;
       var left = valid(bar) ? bar.FindChildTraverse("health_bar_Left") : null;
       if (!valid(left) || left.GetParent() !== bar) return false;
-      // The parent chain up to the HUD root's link: any replacement, move or detach re-resolves on the next check.
       var links = [];
       for (var /** @type {Panel | null} */ node = left; valid(node) && node !== hud.root && links.length < 32; node = node.GetParent()) links.push({ panel: node, parent: node.GetParent() });
       if (!links.length || links[links.length - 1].parent !== hud.root) return false;
       links.push({ panel: hud.root, parent: hud.root.GetParent() });
-      // A bar this menu already owned (moved, or refused a release) keeps its write cache.
       var owner = null;
       hud.stale = hud.stale.filter(function (entry) { if (entry.panel !== left) return true; owner = entry; return false; });
       hud.chain = links; hud.container = container; hud.owner = owner || { panel: left, styles: {} };
@@ -113,8 +101,6 @@
         writeHud(hud.owner, "washColor", color);
       } else releaseHud(hud.owner);
       syncLegacy(found);
-      // Identity watch while on: 1 s once the bar is known, 5 s while the HUD or bar is missing. While off or loading it
-      // runs only until a refused release lands.
       var refusedRelease = hud.stale.length > 0 || (!color && releasePending(hud.owner));
       if (!live && !refusedRelease) return;
       hud.job = $.Schedule(live && !found ? 5 : 1, function hudWatch() {
@@ -123,45 +109,36 @@
       });
     }
 
-    // ==== ShieldLane: "Separate (old)" own shield bar. #health_bar draws lower/max; the game writes lower = h/D, ====
-    // D = max(max HP, h + S + B + recent loss), never max: max = max HP / D draws h / max HP. Inline only, on change.
+    // D = max(max HP, h+shield+barrier+recent loss); the game writes lower = h/D.
     var LEGACY_ATTR = "hpc3_legacy_shield";
     var LEGACY_OWN = { label: "HPColorsLegacyHealthLabel", zero: "HPColorsLegacyShieldZero", lines: "HPColorsLegacyLines",
       barrier: "HPColorsLegacyBarrier", barrierNumber: "HPColorsLegacyBarrierNumber" };
-    var LEGACY_RAT_KING = "#C8A165"; // #ratking_armor_bar .ProgressBarMiddle (hud_health.css)
-    // modifier_ratking_ratarmor is the caster's own armour (abilities.vdata "ratking_armor_caster").
+    var LEGACY_RAT_KING = "#C8A165";
     var LEGACY_RAT_KING_HERO = "hero_ratking";
-    // Pre-6711 "#shield_bar, #tech_shield_bar" rule (offBlack as hex); margin-right 29px alone, 12px beside an active
-    // shield bar.
     var LEGACY_BARRIER_STYLE = { backgroundColor: "rgba(0, 0, 0, 0.6)", border: "2px solid #10130D", borderRadius: "3px",
       ignoreParentFlow: "true", horizontalAlign: "right", transform: "rotateZ(12deg)", marginTop: "30px" };
-    // The recent heal/damage counters sit at 6711+ offsets, past the old 115px box's edge, so they get the 6710 ones.
     var /** @type {Array<Loose>} */ LEGACY_LAYOUT = [["regen", { width: "115px", horizontalAlign: "right", marginTop: "5px", marginRight: "10px" }],
       ["healCounters", { marginLeft: "35px", marginTop: "30px" }], ["damageCounters", { marginLeft: "35px", marginTop: "160px" }],
       ["box", { marginRight: "10px" }], ["numbers", { marginRight: "23px", visibility: "visible" }],
       ["shieldLeft", { backgroundColor: "#4BDC68" }]];
-    // QOLLOCK healthbar themes restyle these panels: LEGACY_LAYOUT stays off (its Minecraft bars are invisible: lane off).
     var LEGACY_QOL_THEMES = ["minimalist_healthbar_active", "fg_healthbar_active", "klutz_healthbar_active",
       "budhud_healthbar_active", "minecraft_healthbar_active"];
-    var LEGACY_QOL_HIDDEN = "minecraft_healthbar_active"; // #HealthBarContent at opacity 0.0001
-    // Inline styles this lane may own: [panel, property, stock value written before the clear]. Margin longhands and
-    // horizontalAlign throw when cleared alone, so margins clear through their base.
+    var LEGACY_QOL_HIDDEN = "minecraft_healthbar_active";
+    // Margin longhands and horizontalAlign throw when cleared alone.
     var LEGACY_OWNED = [["regen", "width"], ["regen", "margin"], ["regen", "horizontalAlign"], ["healCounters", "margin"], ["damageCounters", "margin"], ["box", "margin"],
       ["numbers", "margin"], ["numbers", "visibility"], ["shieldLeft", "backgroundColor"], ["shield", "visibility", "collapse"],
       ["merged", "visibility", "visible"], ["armor", "visibility"], ["lines", "visibility", "visible"], ["current", "opacity", "1"],
       ["bulletBox", "visibility"], ["bullet", "opacity", "1"], ["techBox", "visibility", "collapse"], ["tech", "opacity", "1"]];
-    // Watch cadence: a due callback runs once per frame, so this is every frame up to 120 fps.
+    // A due job runs once per frame: 1/120 means every frame up to 120 fps.
     var LEGACY_FRAME = 1 / 120;
-    // Full class/text samples: every 50 ms while a shield max, barrier or corrected scale can change unseen, else 100 ms.
     var LEGACY_SAMPLE_FAST_MS = 50, LEGACY_SAMPLE_SLOW_MS = 100, LEGACY_IDLE_S = 0.1;
-    var LEGACY_SCALED = ["health", "damage", "heal"]; // bars drawn on the D scale whose max is corrected
+    var LEGACY_SCALED = ["health", "damage", "heal"];
     var legacy = { job: /** @type {number | null} */ (null), container: /** @type {Panel | null} */ (null), p: /** @type {Loose} */ (null), styles: {}, scale: 1, scaled: {}, read: /** @type {Loose} */ (null), fullAt: NaN, qolFor: /** @type {Panel | null} */ (null), qol: false, themed: false,
       label: /** @type {Panel | null} */ (null), zero: /** @type {Panel | null} */ (null), lines: /** @type {Panel | null} */ (null), linesMax: NaN, text: "", colorKey: "", colorTicks: 0,
       barrierBar: /** @type {Panel | null} */ (null), barrierParts: false, barrierNumber: /** @type {Panel | null} */ (null), barrierPeak: 0, barrierFill: NaN, barrierText: "", revalidate: false };
     function legacyWanted() {
       return !!shared && shared.enabled === true && shared.hudShieldStyle === "separate";
     }
-    // scale NaN: the first tick writes max even over an earlier context's leftover, whose owned panels are reused.
     function legacyReset(container, p) {
       legacy.container = container; legacy.p = p; legacy.styles = {}; legacy.scale = p ? NaN : 1; legacy.scaled = {};
       legacy.read = null; legacy.fullAt = NaN; legacy.text = ""; legacy.colorKey = ""; legacy.linesMax = NaN;
@@ -172,13 +149,11 @@
       legacy.barrierNumber = p && p.techBox ? p.techBox.FindChildTraverse(LEGACY_OWN.barrierNumber) : null;
       legacy.barrierPeak = 0; legacy.barrierFill = NaN; legacy.barrierText = "";
     }
-    // The owned #tech_shield_bar beside the game's #shield_bar.
     function legacyOwnBarrier(p) {
       var list = valid(p.shield) && valid(p.shield.GetParent()) ? p.shield.GetParent().Children() : [];
       for (var i = 0; i < list.length; i++) if (list[i].BHasClass(LEGACY_OWN.barrier)) return list[i];
       return null;
     }
-    // All stock panels the lane uses, or null while any is missing.
     function legacyPanels(container) {
       if (!valid(container)) return null;
       var bars = container.FindChildTraverse("hud_health_bars"), regen = container.FindChildTraverse("HealthRegenAndTotal");
@@ -195,14 +170,11 @@
       p.bullet = byClass(p.bulletBox, "progress_bar_current"); p.bulletMax = byClass(p.bulletBox, "progress_bar_max");
       p.current = byClass(p.box, "currentHealthLabel"); p.total = byClass(p.box, "totalHealthLabel");
       for (var key in p) if (!valid(p[key])) return null;
-      // Optional: the unfed spirit-shield numbers carry the barrier number while they exist.
       p.techBox = byId(regen, "TechShieldNumbers"); p.tech = byClass(p.techBox, "progress_bar_current");
       if (!valid(p.techBox) || !valid(p.tech)) p.techBox = p.tech = null;
-      // Optional: the recent heal/damage counters; without them the rest of the old layout still applies.
       p.healCounters = byId(regen, "RecentHealContainer"); p.damageCounters = byId(regen, "RecentDamageContainer");
       return p;
     }
-    // The game's #healthLines (own = false) or the owned copy beside it (own = true).
     function legacySibling(lines, own) {
       var list = valid(lines) && valid(lines.GetParent()) ? (/** @type {Panel} */ (lines.GetParent())).Children() : [];
       for (var i = 0; i < list.length; i++) if (list[i].id === "healthLines" && list[i].BHasClass(LEGACY_OWN.lines) === own) return list[i];
@@ -218,8 +190,6 @@
     }
     function writeLegacy(key, property, value) { legacyStyle(legacy.p[key], key + "." + property, property, value); }
     function showLegacy(id, panel, shown) { legacyStyle(panel, id + ".visibility", "visibility", shown ? "visible" : "collapse"); }
-    // Health follows every change. Pending damage/heal bars draw only while their pending*Active class is set, so they
-    // follow every change then, else once per 50 ms sample; a refused write is retried.
     function scaleLegacy(k, all) {
       legacy.scale = k;
       for (var i = 0; i < LEGACY_SCALED.length; i++) {
@@ -228,8 +198,6 @@
         try { legacy.p[key].max = k; legacy.scaled[key] = k; } catch (error) { legacy.scaled[key] = NaN; }
       }
     }
-    // Hands everything back, an earlier context's too (container mark "1"; "2" under a QOLLOCK theme, never written). A
-    // released, unmarked container is cached so the 1 s watch skips it.
     /** @type {Panel | null} */ var legacyIdleFor = null;
     function releaseLegacy(container) {
       if (legacy.job) { $.CancelScheduled(legacy.job); legacy.job = null; }
@@ -249,18 +217,16 @@
             // HPV3_DEBUG $.Msg("[HPV3] legacy shield release failed: " + entry[0] + "." + property + " " + error);
           }
         });
-        LEGACY_SCALED.forEach(function (key) { if (valid(p[key])) try { p[key].max = 1; } catch (error) { /* Gone. */ } });
+        LEGACY_SCALED.forEach(function (key) { if (valid(p[key])) try { p[key].max = 1; } catch (error) {} });
         [valid(p.box) ? p.box.FindChildTraverse(LEGACY_OWN.label) : null, valid(p.bulletBox) ? p.bulletBox.FindChildTraverse(LEGACY_OWN.zero) : null,
           legacySibling(p.lines, true), legacyOwnBarrier(p), valid(p.techBox) ? p.techBox.FindChildTraverse(LEGACY_OWN.barrierNumber) : null].forEach(function (panel) {
-          if (valid(panel)) try { panel.style.visibility = "collapse"; } catch (error) { /* Gone. */ }
+          if (valid(panel)) try { panel.style.visibility = "collapse"; } catch (error) {}
         });
         if (valid(container)) container.SetAttributeString(LEGACY_ATTR, "");
       }
       legacyReset(null, null);
       legacyIdleFor = !p && mark === "" && valid(container) ? container : null;
     }
-    // QOLLOCK adds #currentHealthOverHearts to every healthbar type. The ancestor theme class is read each 1 s watch:
-    // "" (none), a theme, or the hidden one.
     function legacyTheme(container) {
       if (legacy.qolFor !== container) { legacy.qolFor = container; legacy.qol = !!container.FindChildTraverse("currentHealthOverHearts"); }
       if (!legacy.qol) return "";
@@ -275,7 +241,6 @@
       if (theme === null || theme === LEGACY_QOL_HIDDEN) { releaseLegacy(container); return; }
       if (legacy.p && legacy.themed !== (theme !== "")) releaseLegacy(container);
       if (!legacy.p) {
-        // A HUD with a panel still missing is retried by the 1 s HUD watch.
         var p = legacyPanels(container);
         if (!p) return;
         legacyReset(container, p);
@@ -287,16 +252,14 @@
       if (!legacy.job) legacyTick();
     }
     function legacyInt(text) { var match = /^\s*(?:\/\s*)?(\d+)\s*$/.exec(String(text)); return match ? Number(match[1]) : NaN; }
-    // An owned label with a game class over the game label it stands in for; a new one has an empty write cache.
     function forgetLegacy(id) { delete legacy.styles[id + ".visibility"]; delete legacy.styles[id + ".color"]; delete legacy.styles[id + ".marginRight"]; }
     function legacyOwnLabel(parent, id, className, over, text) {
       var label = passive("Label", parent, id, className, text); label.style.visibility = "collapse";
-      try { label.style.ignoreParentFlow = "true"; } catch (error) { /* Below it instead. */ }
+      try { label.style.ignoreParentFlow = "true"; } catch (error) {}
       parent.MoveChildAfter(label, over);
       forgetLegacy(id);
       return label;
     }
-    // Owned #healthLines spaced by max HP (the game's use D): a line per 250, large per 1000, rebuilt when max HP changes.
     function legacyLines(max) {
       var game = legacy.p.lines;
       if (!legacy.lines) {
@@ -321,31 +284,26 @@
       var full = !r || !(now - legacy.fullAt < (r.capacity || r.barrier || legacy.scale !== 1 ? LEGACY_SAMPLE_FAST_MS : LEGACY_SAMPLE_SLOW_MS));
       try {
         if (r && !r.barrier && !(r.shieldValue > 0)) {
-          // With no shield points or barrier the ratking top equals h/D; either appearing moves D or the top, so read both.
           lower = Number(p.health.lowervalue); top = Number(p.armor.uppervalue);
           if (!full && lower === r.lower && top === r.top) return legacySchedule();
           upper = Number(p.merged.uppervalue);
-          if (top !== lower) full = true; // something above health: take the classes now
+          if (top !== lower) full = true;
         } else {
-          // h/D and (h+S)/D move whenever h, S or D does; with a barrier its top (h+S+B)/D is read too.
           lower = Number(p.health.lowervalue); upper = Number(p.merged.uppervalue);
           if (r && r.barrier) top = Number(p.armor.uppervalue);
           if (!full && lower === r.lower && upper === r.upper && (!r.barrier || top === r.top)) return legacySchedule();
         }
         points = Number(p.shield.lowervalue);
       }
-      catch (error) { /* A dead HUD; the sample below hands it back. */ }
+      catch (error) {}
       if (full) {
-        // The stock HUD is built and removed as a whole, so one panel tells whether it is alive.
         if (!valid(p.health)) { var gone = legacy.container; releaseLegacy(gone); paintHud(); return; }
         r = legacySample(p, now, points);
       }
       r.lower = lower; r.upper = upper; r.top = top; r.shieldValue = points;
-      // Owned panels die only with the HUD; if one fails anyway, the next sample revalidates them.
       try { legacyApply(p, r, full); } catch (error) { legacy.fullAt = NaN; r.lower = NaN; legacy.revalidate = true; }
       legacySchedule();
     }
-    // Every 50 ms at most: classes, the slow texts and the empty-shield "0".
     function legacySample(p, now, shieldValue) {
       var r = legacy.read || (legacy.read = {});
       legacy.fullAt = now;
@@ -358,28 +316,23 @@
         if (legacy.barrierNumber && !valid(legacy.barrierNumber)) legacy.barrierNumber = null;
       }
       if (legacy.barrierBar && !legacy.barrierParts) legacyBarrierParts();
-      r.capacity = p.bars.BHasClass("shieldActive"); // the shield max, also when empty
+      r.capacity = p.bars.BHasClass("shieldActive");
       r.barrier = p.bars.BHasClass("ratKingArmorActive");
       writeLegacy("shield", "visibility", r.capacity ? "visible" : "collapse");
       writeLegacy("merged", "visibility", "collapse");
       writeLegacy("armor", "visibility", "collapse");
       writeLegacy("bulletBox", "visibility", r.capacity ? "visible" : null);
-      r.pending = r.shieldMax = r.textHealth = undefined; // read on demand, once per sample
+      r.pending = r.shieldMax = r.textHealth = undefined;
       r.max = r.capacity || r.barrier || legacy.scale !== 1 ? legacyInt(p.total.text) : NaN;
-      // With the shield empty the game's shield number does not read as 0.
       var zero = r.capacity && !(shieldValue > 0) && legacyInt(p.bullet.text) !== 0;
       if (zero && !legacy.zero) legacy.zero = legacyOwnLabel(p.bulletBox, LEGACY_OWN.zero, "progress_bar_current", p.bullet, "0");
       showLegacy(LEGACY_OWN.zero, legacy.zero, zero);
       writeLegacy("bullet", "opacity", zero ? "0" : "1");
       return r;
     }
-    // Pure: D from bars UpdateBar writes in one pass (shield points over the shield span), or NaN.
     function legacyBarScale(lower, upper, points) { var span = upper - lower; return points > 0 && span > 0 ? points / span : NaN; }
-    // Pure: h from the HP text h + S + B, the health lower h/D and the ratking top (h + S + B)/D, read together.
     function legacyTextHealth(total, lower, top) { return total > 0 && top > 0 ? Math.round(total * lower / top) : NaN; }
-    // Pure: D from health h and the health lower h/D, or NaN.
     function legacyHealthScale(health, lower) { return health > 0 && lower > 0 ? health / lower : NaN; }
-    // Pure: health h and the max correction k = max HP / D; k = 1 and h = NaN when they cannot be trusted.
     function legacyCorrection(out, lower, scale, max) {
       var health = NaN, k = 1;
       if (scale > 0) { health = Math.round(lower * scale); k = max / scale; }
@@ -388,7 +341,6 @@
       out.health = health; out.k = k;
       return out;
     }
-    // Whether a pending bar draws, read only when its max would change, once per sample.
     function legacyPending(p, r, k) {
       if (r.pending === undefined && (legacy.scaled.damage !== k || legacy.scaled.heal !== k))
         r.pending = p.bars.BHasClass("pendingIncomingDamageActive") || p.bars.BHasClass("pendingIncomingHealActive");
@@ -401,8 +353,6 @@
         if (shieldUp && r.shieldMax === undefined) r.shieldMax = legacyInt(p.bulletMax.text);
         scale = legacyBarScale(r.lower, r.upper, shieldUp ? r.shieldValue * r.shieldMax : 0);
         if (!(scale > 0)) {
-          // The HP text is read only when the bars cannot give D, once per sample, with that tick's bars.
-          // Without shield points or a barrier the top (h+S+B)/D is h/D, the health lower.
           fresh = r.textHealth === undefined;
           if (fresh) {
             if (!r.barrier) r.top = shieldUp ? Number(p.armor.uppervalue) : r.lower;
@@ -420,10 +370,6 @@
       legacyNumber(p, (shieldUp || r.barrier) && r.health >= 0, r.health, r.max);
       legacyBarrier(p, r, r.barrier && r.health >= 0 ? Math.round((r.top - r.upper) * scale) : NaN, fresh);
     }
-    // The Rat King barrier B (ratking top - shield_bar_2 top, times D) goes in the old spirit-shield pair: bar = B over
-    // its peak (no barrier max reaches the HUD), number = B.
-    // Only an estimate made from this callback's bars raises the peak: between samples the cached HP-text
-    // health is older than the bars, and a health drop would leave the peak inflated until the barrier ends.
     function legacyBarrier(p, r, points, fresh) {
       var shown = points >= 0;
       if (shown) {
@@ -446,14 +392,12 @@
       writeLegacy("techBox", "visibility", shown ? "visible" : null);
       writeLegacy("tech", "opacity", shown ? "0" : "1");
     }
-    // Created on the first barrier: the game builds a ProgressBarWithMiddle's Left/Middle/Right parts,
-    // which are coloured once they exist.
     function legacyBarrierBar(p) {
       if (!legacy.barrierBar) {
         var parent = p.shield.GetParent(), bar = $.CreatePanel("ProgressBarWithMiddle", parent, "tech_shield_bar", { vertical: "true", "class": "small_progress_bar" });
         bar.AddClass("small_progress_bar"); bar.AddClass(LEGACY_OWN.barrier); bar.hittest = false;
         parent.MoveChildBefore(bar, p.shield);
-        for (var property in LEGACY_BARRIER_STYLE) try { bar.style[property] = LEGACY_BARRIER_STYLE[property]; } catch (error) { /* Stock look otherwise. */ }
+        for (var property in LEGACY_BARRIER_STYLE) try { bar.style[property] = LEGACY_BARRIER_STYLE[property]; } catch (error) {}
         bar.style.visibility = "collapse";
         legacy.barrierBar = bar; legacy.barrierFill = NaN;
         forgetLegacy("ownBarrier");
@@ -461,7 +405,6 @@
       }
       return legacy.barrierBar;
     }
-    // Colours the bar parts once they exist: at creation, else retried by the 50 ms sample.
     function legacyBarrierParts() {
       var parts = { ProgressBarLeft: LEGACY_RAT_KING, ProgressBarMiddle: "rgba(0, 0, 0, 0)", ProgressBarRight: "rgba(0, 0, 0, 0)" }, found = 0;
       for (var name in parts) {
@@ -470,15 +413,13 @@
       }
       legacy.barrierParts = found === 3;
     }
-    // While the shield has points, the HP number is health in an owned label; the game's is faded (collapsed, it stays lost).
+    // Fade the game's HP number: collapsed, it stays lost.
     function legacyNumber(p, number, health, max) {
       if (number && !legacy.label) { legacy.label = legacyOwnLabel(p.box, LEGACY_OWN.label, "currentHealthLabel", p.current); legacy.text = ""; }
       var label = legacy.label;
       if (number) {
         var text = String(health), colorId = LEGACY_OWN.label + ".color", colorKey = text + "/" + max;
         if (legacy.text !== text) { (/** @type {Panel} */ (label)).text = text; legacy.text = text; }
-        // The game's mid/low classes follow health / max HP: re-read the colour when either changes or the label reappears,
-        // for two ticks (the class can land a frame later).
         if (legacy.colorKey !== colorKey || legacy.styles[LEGACY_OWN.label + ".visibility"] !== "visible") { legacy.colorKey = colorKey; legacy.colorTicks = 2; }
         if (legacy.colorTicks > 0) {
           legacy.colorTicks = Math.max(0, legacy.colorTicks - 1);
@@ -490,14 +431,11 @@
       // HPV3_DEBUG if (number !== (legacy.styles["current.opacity"] === "0")) $.Msg("[HPV3] legacy shield number " + (number ? "owned " + health : "game") + " game text=" + p.current.text + " shield text=" + p.bullet.text);
       writeLegacy("current", "opacity", number ? "0" : "1");
     }
-    // Every frame up to 120 fps while the bar can change unseen (shield max, barrier, corrected scale, Rat King or
-    // unknown hero); else 10/s keeps the classes fresh.
     function legacySchedule() {
       var r = legacy.read, hero = env.hero();
       var watch = !r || r.capacity || r.barrier || legacy.scale !== 1 || hero === "" || hero === LEGACY_RAT_KING_HERO;
       legacy.job = $.Schedule(watch ? LEGACY_FRAME : LEGACY_IDLE_S, function legacyShieldTick() { legacyTick(); });
     }
-    // refresh() repaints what show() last gave; before the first show() it releases an earlier instance's styles.
     return { show: show, refresh: paintHud, retire: retire };
   }
 
