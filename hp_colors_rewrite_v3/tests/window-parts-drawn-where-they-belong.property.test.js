@@ -137,6 +137,8 @@ test('PROP window: status icons have room for their pulse, all round when their 
   const MANY = ['enemy.barOffsetX', 'enemy.barOffsetY', 'enemy.barWidth', 'enemy.barHeight', 'enemy.nameOffsetX', 'enemy.nameOffsetY', 'enemy.hpTextOffsetX',
     'enemy.hpTextOffsetY', 'ultOffsetX', 'ultOffsetY', 'rejuvOffsetX', 'rejuvOffsetY', 'pickupOffsetX', 'pickupOffsetY', 'criticalOffsetX'];
   let alone = 0, full = 0, above = 0;
+  fx.show({ pickupTimersEnabled: true, rejuvOffsetX: -139, rejuvOffsetY: -42 });
+  assert.ok(marker(fx).regions.length === 1 && row('one window').above, 'one window for everything has the pulse\'s room too');
   for (const seed of seeds(3)) {
     const r = random(seed);
     for (let round = 0; round < 100; round++) {
@@ -146,10 +148,10 @@ test('PROP window: status icons have room for their pulse, all round when their 
       fx.show(changes);
       if (!marker(fx)) continue;
       const note = `seed ${seed} round ${round} ${JSON.stringify(changes)}`, room = row(note);
-      // Left out: a layout that cannot be split gets one window for everything, without the pulse's room. Seen with
-      // rejuvOffsetX -139, rejuvOffsetY -42: it starts 7 px above the row, 0.4 px short, though canvas is free below.
+      // Past bug: a layout that cannot be split gets one window for everything; with rejuvOffsetX -139, rejuvOffsetY -42 it
+      // started 7 px above the row, 0.4 px short, though canvas was free below.
       if (one) {
-        if (marker(fx).regions.length > 1) { alone++; assert.ok(room.around, note + ': no room for the pulse around the lifted row'); }
+        alone++; assert.ok(room.around, note + ': no room for the pulse around the lifted row');
         continue;
       }
       full++;

@@ -84,10 +84,11 @@ test('PROP vertical: every part stands in the same place on every hero, except w
   assert.ok(pairs > 1000 && lifted > 100 && aside > 100 && byHero > 100, JSON.stringify({ pairs, lifted, aside, byHero }));
 });
 
-// Left out: heroes the size list does not name (hero_newcomer, hero_cadence, hero_boho). Their painted bar gets the body of
-// a unit without a hero (h 82, not the 90 an unlisted hero should get), and the recycled overlay then takes the next hero
-// late: newcomer to atlas after 1.2 s instead of 0.2 s; in PROP_SEED=3, later rounds, not within 0.6 s.
+// Left out: a hero this build does not know (hero_newcomer). His painted bar gets the body of a unit without a hero (h 82,
+// not 90), and the recycled overlay then takes the next hero late: after 1.2 s instead of 0.2 s. No
+// player meets it: the size list has every playable hero, the menu's others (hero_cadence, hero_boho) are not released.
 const LISTED = ['hero_inferno', 'hero_atlas', 'hero_familiar', 'hero_ratking', 'hero_krill', 'hero_wraith'];
+
 test('PROP vertical: the painted bar hangs on one head line, whatever hero the overlay is recycled for', () => {
   let revision = PUBLISHED.revision + 1000, upright = 0;
   for (const seed of seeds(2)) {

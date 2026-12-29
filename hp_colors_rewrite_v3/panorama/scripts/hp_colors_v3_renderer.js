@@ -530,6 +530,16 @@
     }
     return [PIVOT_X, PIVOT_Y];
   }
+  // One window for from..to: spare room goes to the icons' pulse.
+  function pulseRoom(at, from, to, first, last, size) {
+    at = Math.max(Math.min(at, Math.floor(first - ICON_PULSE)), Math.ceil(to - size));
+    return Math.min(Math.max(at, Math.ceil(last + ICON_PULSE - size)), Math.floor(from));
+  }
+  function windowOrigin(x0, y0, x1, y1, s, icons) {
+    var wide = STOCK_CANVAS_WIDTH * s, high = USABLE_HEIGHT * s, x = fitOrigin(x0, x1, wide, 100 - 100 * s), y = fitOrigin(y0, y1, high, 105 - 105 * s);
+    return icons ? [pulseRoom(x, x0, x1, icons.x0, icons.x1, wide), pulseRoom(y, y0, y1, icons.y0, icons.y1, high)] : [x, y];
+  }
+  function boxOf(boxes, name) { return boxes && boxes.filter(function (part) { return part.parts[0] === name; })[0]; }
   function placeGroups(groups, s, turn, pulse) {
     var across = STOCK_CANVAS_WIDTH / REGION_GRID, down = USABLE_HEIGHT / REGION_GRID, cos = Math.sqrt(1 - turn * turn);
     var room = groups.map(function (group) {
@@ -638,9 +648,8 @@
       var split = side && code ? regionsFor(boxes, turn, fits ? code : HIDDEN_CODE) : null;
       if (split) return regionWindow(split, boxes, move);
       var s = 1 + code / SCALE_STEPS;
-      x = fitOrigin(x0, x1, STOCK_CANVAS_WIDTH * s, 100 - 100 * s);
-      y = fitOrigin(y0, y1, USABLE_HEIGHT * s, 105 - 105 * s);
-      var bar = boxes && boxes.filter(function (part) { return part.parts[0] === "bar"; })[0];
+      var bar = boxOf(boxes, "bar"), origin = windowOrigin(x0, y0, x1, y1, s, fits && boxOf(boxes, "effects"));
+      x = origin[0]; y = origin[1];
       if (bar) {
         x = clamp(x, Math.ceil(bar.x1 - STOCK_CANVAS_WIDTH * s), Math.floor(bar.x0));
         y = clamp(y, Math.ceil(bar.y1 - USABLE_HEIGHT * s), Math.floor(bar.y0));
@@ -2559,7 +2568,10 @@
   function checkMarker() {
     if (!windowHeld || !windowHeld.marked || !valid(root)) return;
     var block = root.FindChild(ID_MARKER);
-    if (!valid(block) || block.GetChildCount() < windowHeld.blocks) windowHeld = Object.assign({}, windowHeld, { key: "lost" });
+    if (!valid(block) || block.GetChildCount() < windowHeld.blocks) {
+      windowHeld = Object.assign({}, windowHeld, { key: "lost", blocks: 0 });
+      appliedPlan = null; lastFull = -Infinity;
+    }
   }
   function clearWindow() {
     hiding = false; windowWanted = null;

@@ -123,10 +123,9 @@ test('PROP window: parts are never where another marker or none says, whatever b
       if (event === 'edit') publish(settings());
       else if (event === 'refuse') budget = r.int(30);
       else if (event === 'allow') budget = Infinity;
-      // The engine drops some of the added blocks. Left out: dropping them while creation is refused (seed 1, step 38).
-      // Smallest case: barOffsetX -200 with rejuvOffsetX 200, refuse every marker block, drop the last one: ten seconds
-      // later the parts are still packed and scaled, with a marker the shader cannot read, and no stock bar comes back.
-      else if (budget === Infinity && block.Children().length > 21) { for (const child of block.Children().slice(21 + r.int(block.Children().length - 21))) child.DeleteAsync(0); seen.lost++; }
+      // The engine drops some of the added blocks. Past bug: dropped while no new one can be made, the parts stayed packed
+      // and scaled, with a marker the shader cannot read, and no stock bar came back.
+      else if (block.Children().length > 21) { for (const child of block.Children().slice(21 + r.int(block.Children().length - 21))) child.DeleteAsync(0); seen.lost++; }
       events.push(event);
       net.advance(1700);
       whole.add(JSON.stringify(picture(twin)));
