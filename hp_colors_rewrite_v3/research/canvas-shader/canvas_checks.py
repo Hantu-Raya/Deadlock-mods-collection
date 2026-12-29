@@ -883,7 +883,10 @@ def placed(region, sd, body, code=0, pitch=0.0, side=None):
         p, zoom = np.radians(pitch), 1 / sd
         q, hang = column_scale(zoom), np.floor(F["hang"] * H + 0.5)
         middle = np.array((CW / 2, snapped(CH / 2 + (HT + hang - F["raise"] * H * float(smooth(0, 0.6, abs(np.sin(p))))) * np.cos(p) / sd)))
-        at = middle - (0, (q + max(zoom - S.MOST_SCALE, 0)) * hang) + q * (at - (CW / 2, CH / 2 + HT))
+        pivot = middle - (0, (q + max(zoom - S.MOST_SCALE, 0)) * hang)
+        if pitch:                      # no depth tells up from down here, and the shader takes it for a view from below
+            pivot[1] = snapped(CH / 2 + HT * np.cos(p) / sd)
+        at = pivot + q * (at - (CW / 2, CH / 2 + HT))
         at[0] += side * max(W * zoom - q * (W + D), 0)
         size = q * size
     return np.array((*at, *(at + size)))
@@ -1103,7 +1106,11 @@ def frame(camera, HT, W, D, H):
         return camera.css(camera.screen(point)), (point - camera.EYE) @ camera.F
     hang = np.floor(F["hang"] * H + 0.5)
     raised = F["raise"] * H * float(smooth(0, 0.6, abs(np.sin(np.radians(camera.pitch)))))
-    centre = snapped(seen_at(HT + hang - raised)[0]) - down * (max(zoom - S.MOST_SCALE, 0) * hang)
+    centre = snapped(seen_at(HT + hang - raised)[0])
+    rise = max(zoom - S.MOST_SCALE, 0) * hang
+    if camera.pitch < 0:                                                        # seen from below: by the head itself
+        rise = (centre - snapped(seen_at(HT)[0])) @ down - q * hang
+    centre = centre - down * rise
     (one, depth1), (two, depth2) = seen_at(HT + 0.8 * W), seen_at(HT + H - 8)
     one, two = one - centre, two - centre
     thick = W * camera.d / camera.sd / np.array((depth1, depth2))
@@ -1159,7 +1166,7 @@ def camera_checks(draw, api, check, views=None):
     times the layout's distance from every other part. Seen level, the bar is a fixed share of the hero's height."""
     print("\na perspective camera, %s" % api)
     HT, H = HERO
-    worst = dict.fromkeys(("part", "area", "drift", "lean"), 0.0)
+    worst = dict.fromkeys(("part", "area", "drift", "lean", "below"), 0.0)
     cases, shares, scales, leans, ends = 0, {}, [], [], []
 
     def one(side, D, camera):
@@ -1180,6 +1187,10 @@ def camera_checks(draw, api, check, views=None):
                 along = (blue - red) / np.linalg.norm(blue - red)
                 length = np.linalg.norm(blue - red) / (1 - band)
                 bottom = blue + along * length * band / 2
+        if camera.pitch < 0:                                           # seen from below, by the camera alone: along the bar
+            head = camera.css(camera.screen(camera.O - HT * camera.UP))
+            under = regions[2][1] + regions[2][5] / 2 - (CH / 2 + HT)
+            worst["below"] = max(worst["below"], abs(((middles[2] - head) @ along) / seen["q"] - under))
         worst["lean"] = max(worst["lean"], abs(float(np.degrees(np.arctan2(along[0], along[1]) - seen["lean"]))))
         turn = np.array(((along[1], -along[0]), along))                 # the picture's own axis, not the rules'
         layout = np.array([(r[0] + r[4] * (1 + r[6] / S.STRETCH_STEPS) / 2, r[1] + r[5] / 2) for r in regions])
@@ -1207,6 +1218,7 @@ def camera_checks(draw, api, check, views=None):
           % (text, worst["part"], 100 * worst["area"], min(scales), max(scales), min(leans), max(leans)))
     check(worst["lean"] <= 0.5 and max(map(abs, leans)) > 30, "the bar's angle is the rule's to %.3f degrees" % worst["lean"])
     check(worst["drift"] <= 0.6, "one group: in its own frame every part keeps the layout's distance from the bar to %.3f css of the layout" % worst["drift"])
+    check(worst["below"] <= 0.6, "seen from below the bar stays by the head: as far under his head line as in the layout to %.3f css of it" % worst["below"])
     spread = max(max(v for _, v in rows) / min(v for _, v in rows) - 1 for rows in shares.values())
     check(spread <= 0.01 and all([m for m, _ in rows] == [8, 12, 25] for rows in shares.values()) and len(shares) == 6,
           "seen level, bar length / projected body height at 8, 12, 25 m (nearer, q is at its most): %.3f, the same within %.2f %%"

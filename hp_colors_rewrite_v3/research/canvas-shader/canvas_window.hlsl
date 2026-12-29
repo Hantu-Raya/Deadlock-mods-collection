@@ -28,7 +28,8 @@
 // fades out as the camera's elevation goes from LEAN_FULL to LEAN_NONE (straight above or below him), but not where he is so
 // far aside that a runs across the screen (KEEP_FROM, KEEP_FULL); and always where a is short or points up the screen.
 // pivot: q HANG H up the turned axis from the point of the hero beside the bar's middle, which moves up to his chest (RAISE)
-// when the camera looks down or up. Points nearer than eye / NEAR_SCALE slide.
+// when the camera looks down or up; seen from below, along that axis from the head itself, or the group would fly over him.
+// Points nearer than eye / NEAR_SCALE slide.
 // shift: out from the hero on the column's side, as far as his outline reaches past where the layout has the bar: two
 // discs, W wide at their own depths, at the shoulders and the feet, and the line between them, WIDEST W at most.
 
@@ -211,7 +212,11 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                     }
                     float2 centre = floor(on_canvas(mid, eye, ax, ay, sd) * 64.0 + 0.5) / 64.0;
                     // nearer than q follows, the bar's top stays by the head and its lower end rises
-                    centre -= down * (max(body_zoom - MOST_SCALE, 0.0) * hang);
+                    float rise = max(body_zoom - MOST_SCALE, 0.0) * hang;
+                    // seen from below the body is short on the screen: the group stays by the head itself
+                    [branch] if (up > 0.0)
+                        rise = dot(centre - floor(on_canvas(clip, eye, ax, ay, sd) * 64.0 + 0.5) / 64.0, down) - q * hang;
+                    centre -= down * rise;
                     float2 pivot = centre - down * (q * hang);
                     float2 one = on_canvas(high_, eye, ax, ay, sd) - centre, two = on_canvas(low_, eye, ax, ay, sd) - centre;
                     float2 thick = wide * eye.w / (sd * float2(high_.w, low_.w)), across = float2(down.y, -down.x);
