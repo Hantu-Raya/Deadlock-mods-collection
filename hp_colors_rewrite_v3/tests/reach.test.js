@@ -54,13 +54,14 @@ test('no slider end takes a horizontal part to the edge of the reach', () => {
   }
 });
 
-const SHARED_KEYS = ['verticalBarLength', 'verticalLengthByHero', 'verticalNameOffsetY', 'verticalNameSize'];
+// The text stands out with the bar: on a wide hero its place depends on the side and the gap.
+const OUT = ['barSide', 'verticalGap'], SHARED_KEYS = [...OUT, 'verticalBarLength', 'verticalLengthByHero', 'verticalNameOffsetY', 'verticalNameSize'];
 const VERTICAL = {
   bar: ['barSide', 'verticalGap', 'verticalThickness', 'verticalBarLength', 'verticalLengthByHero', 'verticalOffsetY', 'barOutlineThickness', 'barStyle'],
   effects: ['barSide', 'verticalGap', 'verticalThickness', 'verticalBarLength', 'verticalOffsetY', 'barOutlineThickness', 'barStyle', 'verticalStatusSize'],
-  value: ['verticalHpTextOffsetX', 'verticalHpTextOffsetY', 'verticalHpTextSize', 'verticalBarLength', 'verticalLengthByHero'],
-  name: [...SHARED_KEYS, 'verticalNameOffsetX', 'verticalHpTextSize'],
-  stamina: ['verticalBarLength', 'verticalLengthByHero', 'staminaWidth', 'staminaHeight', 'staminaShape'],
+  value: [...OUT, 'verticalHpTextAlign', 'verticalHpTextOffsetX', 'verticalHpTextOffsetY', 'verticalHpTextSize', 'verticalBarLength', 'verticalLengthByHero'],
+  name: [...SHARED_KEYS, 'verticalNameAlign', 'verticalNameOffsetX', 'verticalHpTextSize'],
+  stamina: [...OUT, 'verticalBarLength', 'verticalLengthByHero', 'staminaWidth', 'staminaHeight', 'staminaShape'],
   bounty: [...SHARED_KEYS, 'killBountyOffsetX', 'killBountyOffsetY', 'killBountySize', 'killBountyTilt'],
   rejuv: [...SHARED_KEYS, 'rejuvOffsetX', 'rejuvOffsetY', 'rejuvSize'],
   ...Object.fromEntries(LABELS.map(key => [key, [...SHARED_KEYS, key + 'OffsetX', key + 'OffsetY']]))

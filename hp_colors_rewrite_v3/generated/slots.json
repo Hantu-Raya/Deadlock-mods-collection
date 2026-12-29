@@ -2203,5 +2203,33 @@
     "setting": "verticalNameOffsetX",
     "side": "ally",
     "type": "number"
+  },
+  {
+    "slot": 322,
+    "key": "enemyVerticalHpTextAlign",
+    "setting": "verticalHpTextAlign",
+    "side": "enemy",
+    "type": "enum"
+  },
+  {
+    "slot": 323,
+    "key": "allyVerticalHpTextAlign",
+    "setting": "verticalHpTextAlign",
+    "side": "ally",
+    "type": "enum"
+  },
+  {
+    "slot": 324,
+    "key": "enemyVerticalNameAlign",
+    "setting": "verticalNameAlign",
+    "side": "enemy",
+    "type": "enum"
+  },
+  {
+    "slot": 325,
+    "key": "allyVerticalNameAlign",
+    "setting": "verticalNameAlign",
+    "side": "ally",
+    "type": "enum"
   }
 ]

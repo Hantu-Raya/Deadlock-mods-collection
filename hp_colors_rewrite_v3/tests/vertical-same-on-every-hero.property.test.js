@@ -1,7 +1,8 @@
 'use strict';
 // PROP (window edition): a vertical layout is the same on every hero, except where a setting says otherwise: with "Longer
-// bar on taller heroes" the bar's length, and sideways the column standing at a wide body. Past bug: the numbers kept per
-// hero for the head put the vertical bar up to 60 units too low on short heroes.
+// bar on taller heroes" the bar's length, and sideways the whole layout standing further out at a wide body. Past bugs: the
+// numbers kept per hero for the head put the vertical bar up to 60 units too low on short heroes; and beta 14's text stayed
+// over the head while the bar moved out, so a number beside Abrams' bar stood on Rat King's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,7 +22,7 @@ const HEROES = Array.from(menu.$.HPColorsV3Settings.heroes, hero => hero.key.sta
 const KEYS = CONTROLS.filter(row => row.side !== 'ally' && row.side !== 'neutral' && row.side !== 'objective' && row.type !== 'color' &&
   (/^(vertical|barSide$|barStyle$|barOutline|hpTextFormat$|hpTextVisible$|nameVisible$|levelsVisible$|ultSize$|killBounty|rejuv|statusScale)/.test(row.key) ||
     /^(critical|assassinate|unkillable)(Offset|IndicatorVisible)/.test(row.key)));
-// The parts at the bar. The rest stands over the hero's head.
+// The parts at the bar, as high as its top. The rest is over it, and all of them as far from it on every hero.
 const COLUMN = ['bar', 'ult', 'effects'];
 const PANEL_MIDDLE = 105; // the game's panel, where its own bar is; a bar that grows past it takes the header up
 
@@ -52,9 +53,9 @@ test('PROP vertical: every part stands in the same place on every hero, except w
         // The head line the shader hangs the whole layout on; a hero brings his sizes only.
         assert.equal(other.marker.ht, first.marker.ht, note + ': head line');
         assert.deepEqual(Object.keys(other.areas), Object.keys(first.areas), note);
-        // Wider body first: its column may stand further out, by no more than it is wider.
+        // Wider body first: its layout may stand further out, by no more than it is wider.
         const [wide, slim] = other.marker.w >= first.marker.w ? [other, first] : [first, other];
-        const step = wide.areas.bar ? (wide.areas.bar.x0 - slim.areas.bar.x0) * away : 0, wider = wide.marker.w - slim.marker.w;
+        const step = (wide.areas.ult.x0 - slim.areas.ult.x0) * away, wider = wide.marker.w - slim.marker.w;
         assert.ok(step > -0.01 && step < wider + 0.01, `${note}: the bar stands ${step} further out, the body is ${wider} wider`);
         if (step > 0) aside++;
         const length = drawn => drawn.areas.bar.y1 - drawn.areas.bar.y0;
@@ -64,15 +65,12 @@ test('PROP vertical: every part stands in the same place on every hero, except w
         for (const part of Object.keys(first.areas)) {
           const a = first.areas[part], b = other.areas[part], outward = (wide.areas[part].x0 - slim.areas[part].x0) * away;
           const same = (got, want, what) => assert.ok(Math.abs(got - want) < 1.01, `${note}: ${part} ${what} ${got.toFixed(2)} and ${want.toFixed(2)}`);
+          same(outward, step, 'outward');
           if (COLUMN.includes(part)) {
-            same(outward, step, 'outward');
             if (part === 'bar') same(b.y1, a.y1, 'lower end');
             // Ultimate and status effects hang on the bar's top; their own size is every hero's.
             else { same(b.y0 - other.areas.bar.y0, a.y0 - first.areas.bar.y0, 'under the bar\'s top'); same(b.y1 - b.y0, a.y1 - a.y0, 'height'); }
           } else {
-            // A long name grows away from the ultimate, so it may follow the column sideways.
-            if (part === 'name') assert.ok(outward > -0.01 && outward < step + 0.01, `${note}: name moved ${outward}`);
-            else same(outward, 0, 'sideways');
             const rise = first.areas.bar ? lift(other) - lift(first) : 0;
             if (rise) lifted++;
             // The whole-pixel bar top gives up to 1 px.

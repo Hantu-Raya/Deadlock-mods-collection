@@ -11,7 +11,7 @@ const { decode } = require('./marker-fixture');
 
 const RENDERER = 'panorama/scripts/hp_colors_v3_renderer.js';
 const VERTICAL = { hpType: 'vertical', barSide: 'left', verticalBarLength: 55, verticalLengthByHero: false, verticalThickness: 14.4, verticalGap: 6, verticalOffsetY: 0,
-  verticalStatusSize: 65, verticalNameSize: 14, verticalNameOffsetX: 0, verticalNameOffsetY: 0, verticalHpTextSize: 14.5, verticalHpTextOffsetX: 0, verticalHpTextOffsetY: 0 };
+  verticalStatusSize: 65, verticalNameSize: 14, verticalNameOffsetX: 0, verticalNameOffsetY: 0, verticalNameAlign: 'center', verticalHpTextAlign: 'center', verticalHpTextSize: 14.5, verticalHpTextOffsetX: 0, verticalHpTextOffsetY: 0 };
 // name: [HT, W, H]: the head line under the panel's middle is the same for all; "" is a unit without a hero class.
 const BODIES = { '': [12, 22, 82], hero_inferno: [12, 25, 92], hero_atlas: [12, 30, 110], hero_krill: [12, 58, 86], hero_ratking: [12, 47, 116],
   hero_familiar: [12, 19, 64], hero_newcomer: [12, 22, 90] };
@@ -93,13 +93,13 @@ test('nothing overlaps at full size, whatever the body, the side, the style and 
   for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const barStyle of ['none', 'original', 'old']) for (const wide of [40, 90, 174]) {
     const settings = config({ barSide, hpTextFormat: barStyle === 'none' ? 'number' : 'both' }, { barStyle, killBountyEnabled: true });
     const rows = barStyle === 'old' ? 4 : 0, at = api.verticalLayout(settings, 'enemy', hero, { rows }), charge = at.stamina;
-    const nameAt = 100 + (at.right ? -1 : 1) * Math.max(0, wide / 2 - at.name.free);
+    const nameAt = at.name.x + (at.right ? -1 : 1) * Math.max(0, wide / 2 - at.name.free);
     const boxes = {
       bar: [at.bar.x0, at.bar.y0, at.bar.x1, at.bar.y1],
       ult: [at.ult.x - 8, at.ult.y - 8, at.ult.x + 8, at.ult.y + 8],
       row: [at.row.x - at.row.width / 2, at.row.y - at.row.height / 2, at.row.x + at.row.width / 2, at.row.y + at.row.height / 2],
       name: [nameAt - wide / 2, at.name.top, nameAt + wide / 2, at.name.top + at.name.height],
-      stamina: [100 - charge.cap / 2, charge.top, 100 + charge.cap / 2, charge.top + charge.height],
+      stamina: [charge.x - charge.cap / 2, charge.top, charge.x + charge.cap / 2, charge.top + charge.height],
       icons: [at.effects.x, at.effects.y, at.effects.x + at.effects.width, at.effects.y + at.effects.height],
       bounty: [100 + at.bounty.x - 40, at.bounty.top, 100 + at.bounty.x + 40, at.bounty.top + 24],
       rejuv: [at.rejuv.x - 12, at.rejuv.y - 12, at.rejuv.x + 12, at.rejuv.y + 12],
@@ -378,6 +378,33 @@ test('the name goes sideways exactly as far as its slider says, and takes nothin
       const from = areas(0), to = areas(offset);
       for (const part of Object.keys(from)) near(to[part].x0 - from[part].x0, part === 'name' ? offset : 0, `${note} ${part} on the screen`);
     }
+  }
+});
+
+test('name and HP number are as far from the bar on every hero, also on the widest', () => {
+  for (const barSide of ['left', 'right']) for (const verticalGap of [0, 6, 40]) {
+    const from = hero => { const at = api.verticalLayout(config({ barSide, verticalGap, verticalHpTextOffsetX: 98 }), 'enemy', hero);
+      return [at.name.x, at.row.x, at.stamina.x, at.rejuv.x, at.ult.x, at.effects.x].map(x => x - at.bar.x); };
+    for (const hero of Object.keys(BODIES)) from(hero).forEach((x, i) => near(x, from('hero_inferno')[i], `${barSide} ${verticalGap} ${hero} ${i}`));
+  }
+  for (const hero of ['hero_inferno', 'hero_atlas', 'hero_familiar', '']) assert.equal(api.verticalLayout(config(), 'enemy', hero).head, 100, hero + ' has the name over his head');
+});
+
+test('Grow left and right hold one edge of name and HP number, whatever their length', () => {
+  const facts = api.facts(), x = style => Number(style.transform.match(/translate3d\(([-\d.]+)px/)[1]);
+  const side = { barSide: 'right', levelsVisible: false, verticalNameOffsetX: 60, verticalHpTextOffsetX: 60 };
+  for (const [align, inCanvas, edge] of [['right', 'left', 0], ['left', 'right', 1], ['center', 'center', 0.5]]) for (const width of [40, 174]) {
+    const seen = { ...facts, geometry: { ...facts.geometry, name: { ...facts.geometry.name, width, height: 16 } } };
+    const settings = config({ ...side, verticalNameAlign: align, verticalHpTextAlign: align });
+    const { styles } = api.plan(seen, settings, { flat: true }), at = api.verticalLayout(settings, 'enemy', 'hero_inferno');
+    assert.deepEqual([styles.name.horizontalAlign, styles.name.textAlign, styles.row.horizontalAlign], [inCanvas, inCanvas, inCanvas], align);
+    // The panel hangs on the canvas edge it is aligned to; the text ends its outline's room before the panel does.
+    const room = parseFloat(styles.name.padding.split(' ')[1]), shift = edge === 0.5 ? -Math.max(0, width / 2 - at.name.free) : 0;
+    near(x(styles.name) + edge * 200 + (1 - 2 * edge) * room, 160 + shift, `${align} ${width}: the name's edge`);
+    near(x(styles.row) + edge * 200 + (1 - 2 * edge) * at.row.room, 160, `${align}: the number's edge`);
+    const areas = api.windowFor(settings, 'enemy', true, 'hero_inferno').areas;
+    if (align === 'right') assert.ok(areas.name.x0 <= 160 && areas.name.x0 > 150 && areas.value.x0 <= 160 && areas.value.x0 > 150, 'drawn from the edge on');
+    if (align === 'left') assert.ok(areas.name.x1 >= 160 && areas.name.x1 < 170 && areas.value.x1 >= 160 && areas.value.x1 < 170, 'drawn up to the edge');
   }
 });
 

@@ -248,6 +248,21 @@ test('the copy used everywhere equals a JSON round trip', () => {
   assert.deepEqual(Object.keys(copy.f), ['h']);
 });
 
+test('record v29: a beta 14 save keeps its text centered; the growth of name and HP number is written only when changed, per side', () => {
+  const { codec, sharing, settings } = boot();
+  const old = sharing.importSettingsCode(frame(codec, { v: 28, k: 'settings', d: [292, 'vertical', 320, -80] }));
+  const want = plain(settings);
+  want.side.enemy.hpType = 'vertical'; want.side.enemy.verticalNameOffsetX = -80;
+  assert.deepEqual([old.ok, old.newer, plain(old.settings)], [true, false, want]);
+  assert.deepEqual(['enemy', 'ally'].flatMap(side => [want.side[side].verticalHpTextAlign, want.side[side].verticalNameAlign]), Array(4).fill('center'));
+  assert.deepEqual(raw(sharing.exportSettingsCode(old.settings).code).d, [292, 'vertical', 320, -80]);
+  const changed = plain(settings);
+  changed.side.enemy.verticalHpTextAlign = 'right'; changed.side.ally.verticalNameAlign = 'left';
+  const code = sharing.exportSettingsCode(changed).code;
+  assert.deepEqual(raw(code).d, [322, 'right', 325, 'left']);
+  assert.deepEqual(plain(sharing.importSettingsCode(code).settings), changed);
+});
+
 test('record v28: a beta 13 save keeps the name in the middle; its sideways offset is written only when changed, per side', () => {
   const { codec, sharing, settings } = boot();
   const old = sharing.importSettingsCode(frame(codec, { v: 27, k: 'settings', d: [292, 'vertical', 316, 70] }));

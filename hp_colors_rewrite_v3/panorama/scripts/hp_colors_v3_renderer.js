@@ -280,7 +280,7 @@
   }
   function heroBody(hero) { return hero ? heroes()[hero] || UNKNOWN_BODY : DUMMY_BODY; }
   var V_BADGE = 16, V_BADGE_GAP = 3;
-  var V_ULT_RISE = 24.5, V_SCALE_BODY = 110;
+  var V_ULT_RISE = 24.5, V_SCALE_BODY = 110, V_USUAL_BODY = 25;
   var V_CLEAR = 3, V_ICON_GAP = 4;
   var V_ICON_COLUMNS = 3, V_ICON_WIDEST = 150;
   var V_ICON_PX = 30, V_ICON_MARGIN = 4.6;
@@ -336,14 +336,16 @@
     var usual = usualRow(side, sideName), charge = staminaSize(side), gap = side.verticalGap;
     var cap = usualRow(Object.assign({}, side, { hpTextVisible: true }), sideName).width;
     var nearest = old ? away * (PIP_ROW_PX / 2 - PIP_BOTTOM) * sy : INNER_MIDDLE * sy;
-    var ultInner = body.w + gap + thick / 2 + away * nearest - ult / 2;
-    var push = Math.max(0, cap / 2 + V_CLEAR - (body.w + gap));
-    if (usual.width) push = Math.max(push, usual.width / 2 + V_CLEAR - ultInner);
+    function pushed(w) {
+      var more = Math.max(0, cap / 2 + V_CLEAR - (w + gap));
+      if (usual.width) more = Math.max(more, usual.width / 2 + V_CLEAR - (w + gap + thick / 2 + away * nearest - ult / 2));
+      return Math.min(63, Math.ceil(more));
+    }
+    var push = pushed(body.w), head = 100 + away * (body.w + push - V_USUAL_BODY - pushed(V_USUAL_BODY));
     var rowHeight = Math.max(usual.height, ult), nameHeight = Math.ceil(side.verticalNameSize * 1.5) + 2;
     // The bar's lower end stays; a longer bar lifts the header.
     var header = BODY_PANEL_Y + V_HEAD - Math.max(0, tall - V_BAR_END);
     var line = header - 10 - rowHeight / 2 + side.verticalHpTextOffsetY, nameAt = header - 10 - rowHeight - nameHeight + side.verticalNameOffsetY;
-    push = Math.min(63, Math.ceil(push));
     var middleX = 100 + away * (body.w + gap + push + thick / 2);
     var pipEnd = PIP_GRID_LEFT + PIP_GRID_WIDTH * ((PIPS_PER_ROW - 1) * 100 / PIPS_PER_ROW + PIP_WIDTH_PERCENT) / 100;
     var end = (old ? pipEnd : INNER_END) + edge;
@@ -356,7 +358,7 @@
     var labelBottom = above - Math.max(bounty ? 24 * scale : 0, shared.rejuvSize) - 2;
     var labels = STATUS_LABELS.map(function (key, index) {
       var at = LABEL_BOXES[index];
-      return [100 - (at[0] + at[2]) / 2 + shared[key + "OffsetX"], labelBottom - at[3] + shared[key + "OffsetY"]];
+      return [head - (at[0] + at[2]) / 2 + shared[key + "OffsetX"], labelBottom - at[3] + shared[key + "OffsetY"]];
     });
     var size = side.verticalStatusSize / 100, big = largestIcons(shared).map(function (icon) { return V_ICON_PX * icon + V_ICON_MARGIN; });
     var stock = V_ICON_PX + V_ICON_MARGIN, pair = size * (big[0] + big[1]);
@@ -364,18 +366,19 @@
     var boxWidth = columns === 1 ? size * big[0] : pair + (columns - 2) * size * stock, boxHeight = Math.max(side.verticalBarLength, size * big[0]);
     while (live.icons && size > 0.2 && iconRoom(size, big, boxWidth, boxHeight) < live.icons) size = Math.round((size - 0.05) * 100) / 100;
     var effectsX = right ? middleX + outer + V_ICON_GAP : middleX - outer - V_ICON_GAP - boxWidth;
-    return { right: right, body: body, push: push,
+    var rowGrows = alignWeight(side.verticalHpTextAlign), rowEdge = rowGrows === 1 ? row.room : rowGrows || sideName === "enemy" && side.levelsVisible ? 0 : -row.room;
+    return { right: right, body: body, push: push, head: head,
       bar: { x: middleX, y: panelTop + length / 2, length: length, thickness: thick, top: top,
         x0: middleX - (right ? inner : outer), x1: middleX + (right ? outer : inner), y0: top, y1: top + tall },
       ult: { x: middleX + drawn, y: top - V_ULT_RISE, size: ult, half: ultHalf },
-      row: { x: 100 + side.verticalHpTextOffsetX, y: line, width: row.width, height: row.height, room: row.room, top: line - row.height / 2 },
-      name: { x: 100 + side.verticalNameOffsetX, top: nameAt, height: nameHeight, free: Math.abs(middleX + drawn - 100) - ultHalf - V_CLEAR },
-      stamina: { x: 100, top: header - 8, width: charge.width, height: charge.height, cap: cap },
+      row: { x: head + side.verticalHpTextOffsetX + rowEdge, weight: rowGrows, y: line, width: row.width, height: row.height, room: row.room, top: line - row.height / 2 },
+      name: { x: head + side.verticalNameOffsetX, weight: alignWeight(side.verticalNameAlign), top: nameAt, height: nameHeight, free: Math.abs(middleX + drawn - head) - ultHalf - V_CLEAR },
+      stamina: { x: head, top: header - 8, width: charge.width, height: charge.height, cap: cap },
       effects: { x: effectsX, y: top, width: boxWidth, height: boxHeight, scale: size },
-      bounty: { x: shared.killBountyOffsetX, top: above - 24 * scale + shared.killBountyOffsetY }, labels: labels,
-      rejuv: { x: 100 + (bounty ? 40 * scale + 4 + rejuvHalf : 0) + shared.rejuvOffsetX, y: above - rejuvHalf + shared.rejuvOffsetY } };
+      bounty: { x: head - 100 + shared.killBountyOffsetX, top: above - 24 * scale + shared.killBountyOffsetY }, labels: labels,
+      rejuv: { x: head + (bounty ? 40 * scale + 4 + rejuvHalf : 0) + shared.rejuvOffsetX, y: above - rejuvHalf + shared.rejuvOffsetY } };
   }
-  function nameShift(layout, width) { return (layout.right ? -1 : 1) * Math.max(0, width / 2 - layout.name.free); }
+  function nameShift(layout, width) { return layout.name.weight !== 0.5 ? 0 : (layout.right ? -1 : 1) * Math.max(0, width / 2 - layout.name.free); }
   function rowCounts(shared, sample) {
     if (shared.barStyle !== "old") return [0];
     return sample ? [1] : [1, PIP_TALL_ROWS];
@@ -417,8 +420,8 @@
       var room = Math.max(2, Math.ceil(side.nameOutline));
       var half = (sample ? Math.min(STOCK_NAME_MAX_WIDTH, 6 * side.verticalNameSize) : STOCK_NAME_MAX_WIDTH) / 2 + room - 2;
       layouts.forEach(function (l) {
-        var near = Math.min(half, l.name.free), far = 2 * half - near;
-        add(l.name.x - (l.right ? far : near), l.name.top, l.name.x + (l.right ? near : far), l.name.top + l.name.height);
+        var near = Math.min(half, l.name.free), before = l.name.weight === 0.5 ? l.right ? 2 * half - near : near : l.name.weight * 2 * half - (2 * l.name.weight - 1) * room;
+        add(l.name.x - before, l.name.top, l.name.x - before + 2 * half, l.name.top + l.name.height);
       });
     }
     var chars = verticalChars(side, sample);
@@ -428,15 +431,15 @@
       var row = verticalRow(side, sideName, chars * 0.6, entry[1]);
       if (!row.width) return;
       begin(entry[0], MODE_HEADER);
-      var x = at.row.x;
-      add(x - row.width / 2, at.row.y - row.height / 2, x + row.width / 2, at.row.y + row.height / 2);
+      var x = at.row.x - at.row.weight * row.width;
+      add(x, at.row.y - row.height / 2, x + row.width, at.row.y + row.height / 2);
     });
     if (!side.hpTextVisible && sideName === "ally") {
       begin("native", MODE_HEADER);
-      add(60, at.row.top, 140, at.row.top + 36);
+      add(at.head - 40, at.row.top, at.head + 40, at.row.top + 36);
     }
     begin("stamina", MODE_HEADER);
-    add(100 - at.stamina.cap / 2, at.stamina.top - 1, 100 + at.stamina.cap / 2, at.stamina.top + at.stamina.height + 2);
+    add(at.head - at.stamina.cap / 2, at.stamina.top - 1, at.head + at.stamina.cap / 2, at.stamina.top + at.stamina.height + 2);
     if (!sample) tags();
     if (shared.killBountyEnabled && sideName === "enemy") {
       begin("bounty", MODE_HEADER);
@@ -1983,7 +1986,7 @@
       var chargeColor = lowStamina ? side.staminaLowColor : fillColor;
       classes.stamina = { HPColorsV3StaminaCircle: side.staminaShape === "circle", HPColorsV3StaminaBox: side.staminaShape === "box" };
       styles.stamina = {};
-      if (upright) styles.stamina.transform = translation(to("stamina")[0], V.stamina.top - STAMINA_STOCK_TOP + to("stamina")[1]);
+      if (upright) styles.stamina.transform = translation(V.head - 100 + to("stamina")[0], V.stamina.top - STAMINA_STOCK_TOP + to("stamina")[1]);
       else if (places || side.staminaOffsetX || side.staminaOffsetY)
         styles.stamina.transform = translation(side.staminaOffsetX + to("stamina")[0], side.staminaOffsetY + to("stamina")[1]);
       if (colored) styles.stamina.washColor = shaped ? chargeColor : "#FFFFFF";
@@ -2024,12 +2027,12 @@
     var hpTeam = side.hpTextColorMode === "team" && teamColor(config, input.team);
     var hpColor = hpTeam || (side.hpTextColorMode === "custom"
       ? bands(input, config, side, "hpText", side.hpTextTeamHigh && teamColor(config, input.team)) : bandColor);
-    var room = Math.ceil(side.hpTextOutline), align = upright ? "center" : side.hpTextAlign;
+    var room = Math.ceil(side.hpTextOutline), align = upright ? side.verticalHpTextAlign : side.hpTextAlign;
     var readout = readoutText(side, pulseModifiers ? "pulseReadout" : "hpText", cx, cy, w), q = readout.weight;
     var place = pulseModifiers ? "pulse" : "value", spot = writtenSpot(surface.textArea(drawn, w, h, place), readout, row.width, row.height,
       !!side.hpTextTilt && (side.hpTextFormat === "both" || side.hpTextFormat === "percent"), to(place), !hpPercent);
     var x = spot[0], y = spot[1];
-    if (upright) { x = V.row.x + to(place)[0]; y = V.row.top + to(place)[1]; q = 0.5; }
+    if (upright) { x = V.row.x + to(place)[0]; y = V.row.top + to(place)[1]; q = V.row.weight; }
     styles.anchor = { width: pixels(framed ? w + 2 * FRAME_PAD_X : w), height: pixels(framed ? h + 2 * FRAME_PAD_Y : h) };
     styles.row = { horizontalAlign: align === "left" ? "right" : align === "center" ? "center" : "left" };
     if (upright || row.width > 0 && row.height > 0) styles.row.transform = translation(x - q * w, y);
@@ -2065,10 +2068,10 @@
   }
   function planNativeNumber({ styles, classes, upright, to, input, w, h, V }) {
     if (!upright) { styles.value = { marginTop: pixels(66 + to("value")[1]), marginRight: pixels((input.friend ? 20 : 10) + (w - 100) / 2 - to("value")[0]) }; return; }
-    styles.value = { marginTop: pixels(V.row.top + to("native")[1]), marginRight: pixels(30 + (w - 100) / 2 - to("native")[0]) };
+    styles.value = { marginTop: pixels(V.row.top + to("native")[1]), marginRight: pixels(30 + (w - 100) / 2 - (V.head - 100) - to("native")[0]) };
     if (!classes.root.HPColorsV3Level) return;
     styles.anchor = { width: pixels(w + 2 * FRAME_PAD_X), height: pixels(h + 2 * FRAME_PAD_Y) };
-    styles.row = { horizontalAlign: "center", transform: translation(V.row.x + to("value")[0] - w / 2, V.row.top + to("value")[1]) };
+    styles.row = { horizontalAlign: "center", transform: translation(V.head + to("value")[0] - w / 2, V.row.top + to("value")[1]) };
   }
   function planUnitNumber({ unitHp, g, surface, drawn, input, parents, classes, styles, shared }) {
     var offX = shared[unitHp + "HpOffsetX"], offY = shared[unitHp + "HpOffsetY"];
@@ -2106,14 +2109,15 @@
     var nameTilt = shared.nameTilt, nameRotation = nameTilt ? "rotateZ(" + nameTilt + "deg)" : "";
     if (player && side.nameVisible && (upright || places || side.nameAlign !== "center" || side.nameOffsetX || nameOffsetY || nameTilt ||
         side.nameColorEnabled || side.nameSize !== DEFAULT_NAME_SIZE || side.nameOutline !== DEFAULT_NAME_OUTLINE)) {
-      var nameGrowth = upright || nameAlign === "center" ? "center" : nameAlign === "left" ? "right" : "left";
+      if (upright) nameAlign = side.verticalNameAlign;
+      var nameGrowth = nameAlign === "center" ? "center" : nameAlign === "left" ? "right" : "left";
       var nameSize = upright ? side.verticalNameSize : side.nameSize;
       styles.name = { padding: "2px " + pixels(nameRoom) + " 0px " + pixels(nameRoom), maxWidth: pixels((Number.isFinite(g.name.maxWidth) ? g.name.maxWidth : STOCK_NAME_MAX_WIDTH) + 2 * (nameRoom - 2)),
         horizontalAlign: nameGrowth, textAlign: nameGrowth };
       if (nameSize !== DEFAULT_NAME_SIZE) {
         styles.name.fontSize = pixels(nameSize); styles.name.maxHeight = pixels(Math.ceil(nameSize * 1.5));
       }
-      if (upright) styles.name.transform = translation(to("name")[0] + V.name.x - 100 + nameShift(V, g.name.width), V.name.top - 45 + to("name")[1]);
+      if (upright) styles.name.transform = translation(to("name")[0] + V.name.x + (2 * V.name.weight - 1) * nameRoom - V.name.weight * w + nameShift(V, g.name.width), V.name.top - 45 + to("name")[1]);
       else if ((places || nameAlign !== "center" || side.nameOffsetX || nameOffsetY) && g.name.width > 0 && g.name.height > 0)
         styles.name.transform = translation(nameX - weight * w, nameY) + (nameRotation ? " " + nameRotation : "");
       else if (nameRotation) styles.name.transform = nameRotation;

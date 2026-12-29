@@ -2620,14 +2620,14 @@
 								<Panel id="HPColorsPageHPTextPositionAndOutlineAdvancedFold" class="HPC3Fold">
 									<Button id="HPColorsPageHPTextPositionAndOutlineAdvancedFoldToggle" class="HPC3FoldToggle">
 										<Panel class="HPC3FoldChevron" hittest="false" />
-										<Label id="HPColorsPageHPTextPositionAndOutlineAdvancedFoldLabel" class="HPC3FoldLabel" text="ADVANCED · 7" hittest="false" />
+										<Label id="HPColorsPageHPTextPositionAndOutlineAdvancedFoldLabel" class="HPC3FoldLabel" text="ADVANCED · 8" hittest="false" />
 									</Button>
 									<Panel id="HPColorsPageHPTextPositionAndOutlineAdvancedFoldBody" class="HPC3FoldBody">
 										<Panel class="HPC3SideColumns">
 											<Panel id="HPColorsPageHPTextPositionAndOutlineAdvancedEnemyColumn" class="HPC3Column HPC3Enemy">
 												<Panel class="HPC3ColumnHeading">
 													<Label class="HPC3ColumnTitle" text="ENEMY" hittest="false" />
-													<Label class="HPC3ColumnCount" text="7" hittest="false" />
+													<Label class="HPC3ColumnCount" text="8" hittest="false" />
 												</Panel>
 												<Panel id="HPColorsHpTextOffsetXEnemyRow" class="HPC3Row HPC3TypeNumber">
 													<Panel class="HPC3RowBg" hittest="false" />
@@ -2723,6 +2723,20 @@
 														<Button id="HPColorsConditionHpTextAlignEnemy" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
 													</Panel>
 												</Panel>
+												<Panel id="HPColorsVerticalHpTextAlignEnemyRow" class="HPC3Row HPC3TypeEnum">
+													<Panel class="HPC3RowBg" hittest="false" />
+													<Panel class="HPC3RowRule" hittest="false" />
+													<Label class="HPC3RowTitle" text="HP alignment (Vertical)" hittest="false" />
+													<Panel class="HPC3RowControls HPC3ControlsEnum">
+														<Panel id="HPColorsVerticalHpTextAlignEnemySegment" class="HPC3Segment">
+															<Button id="HPColorsVerticalHpTextAlignEnemyOptionLeft" class="HPC3SegmentButton"><Panel class="HPC3RadioBox" hittest="false" /><Label text="Grow left" hittest="false" /></Button>
+															<Button id="HPColorsVerticalHpTextAlignEnemyOptionCenter" class="HPC3SegmentButton Selected"><Panel class="HPC3RadioBox" hittest="false" /><Label text="Centered" hittest="false" /></Button>
+															<Button id="HPColorsVerticalHpTextAlignEnemyOptionRight" class="HPC3SegmentButton"><Panel class="HPC3RadioBox" hittest="false" /><Label text="Grow right" hittest="false" /></Button>
+														</Panel>
+														<Button id="HPColorsVerticalHpTextAlignEnemyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
+														<Button id="HPColorsConditionVerticalHpTextAlignEnemy" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
+													</Panel>
+												</Panel>
 												<Panel id="HPColorsHpTextTiltEnemyRow" class="HPC3Row HPC3TypeNumber">
 													<Panel class="HPC3RowBg" hittest="false" />
 													<Panel class="HPC3RowRule" hittest="false" />
@@ -2743,7 +2757,7 @@
 											<Panel id="HPColorsPageHPTextPositionAndOutlineAdvancedAllyColumn" class="HPC3Column HPC3Ally">
 												<Panel class="HPC3ColumnHeading">
 													<Label class="HPC3ColumnTitle" text="ALLY" hittest="false" />
-													<Label class="HPC3ColumnCount" text="7" hittest="false" />
+													<Label class="HPC3ColumnCount" text="8" hittest="false" />
 												</Panel>
 												<Panel id="HPColorsHpTextOffsetXAllyRow" class="HPC3Row HPC3TypeNumber">
 													<Panel class="HPC3RowBg" hittest="false" />
@@ -2837,6 +2851,20 @@
 														</Panel>
 														<Button id="HPColorsHpTextAlignAllyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
 														<Button id="HPColorsConditionHpTextAlignAlly" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
+													</Panel>
+												</Panel>
+												<Panel id="HPColorsVerticalHpTextAlignAllyRow" class="HPC3Row HPC3TypeEnum">
+													<Panel class="HPC3RowBg" hittest="false" />
+													<Panel class="HPC3RowRule" hittest="false" />
+													<Label class="HPC3RowTitle" text="HP alignment (Vertical)" hittest="false" />
+													<Panel class="HPC3RowControls HPC3ControlsEnum">
+														<Panel id="HPColorsVerticalHpTextAlignAllySegment" class="HPC3Segment">
+															<Button id="HPColorsVerticalHpTextAlignAllyOptionLeft" class="HPC3SegmentButton"><Panel class="HPC3RadioBox" hittest="false" /><Label text="Grow left" hittest="false" /></Button>
+															<Button id="HPColorsVerticalHpTextAlignAllyOptionCenter" class="HPC3SegmentButton Selected"><Panel class="HPC3RadioBox" hittest="false" /><Label text="Centered" hittest="false" /></Button>
+															<Button id="HPColorsVerticalHpTextAlignAllyOptionRight" class="HPC3SegmentButton"><Panel class="HPC3RadioBox" hittest="false" /><Label text="Grow right" hittest="false" /></Button>
+														</Panel>
+														<Button id="HPColorsVerticalHpTextAlignAllyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
+														<Button id="HPColorsConditionVerticalHpTextAlignAlly" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
 													</Panel>
 												</Panel>
 												<Panel id="HPColorsHpTextTiltAllyRow" class="HPC3Row HPC3TypeNumber">
@@ -3077,14 +3105,14 @@
 								<Panel id="HPColorsPageNamePositionAndOutlineAdvancedFold" class="HPC3Fold">
 									<Button id="HPColorsPageNamePositionAndOutlineAdvancedFoldToggle" class="HPC3FoldToggle">
 										<Panel class="HPC3FoldChevron" hittest="false" />
-										<Label id="HPColorsPageNamePositionAndOutlineAdvancedFoldLabel" class="HPC3FoldLabel" text="ADVANCED · 8" hittest="false" />
+										<Label id="HPColorsPageNamePositionAndOutlineAdvancedFoldLabel" class="HPC3FoldLabel" text="ADVANCED · 9" hittest="false" />
 									</Button>
 									<Panel id="HPColorsPageNamePositionAndOutlineAdvancedFoldBody" class="HPC3FoldBody">
 										<Panel class="HPC3SideColumns">
 											<Panel id="HPColorsPageNamePositionAndOutlineAdvancedEnemyColumn" class="HPC3Column HPC3Enemy">
 												<Panel class="HPC3ColumnHeading">
 													<Label class="HPC3ColumnTitle" text="ENEMY" hittest="false" />
-													<Label class="HPC3ColumnCount" text="6" hittest="false" />
+													<Label class="HPC3ColumnCount" text="7" hittest="false" />
 												</Panel>
 												<Panel id="HPColorsNameOffsetXEnemyRow" class="HPC3Row HPC3TypeNumber">
 													<Panel class="HPC3RowBg" hittest="false" />
@@ -3180,11 +3208,25 @@
 														<Button id="HPColorsConditionNameAlignEnemy" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
 													</Panel>
 												</Panel>
+												<Panel id="HPColorsVerticalNameAlignEnemyRow" class="HPC3Row HPC3TypeEnum">
+													<Panel class="HPC3RowBg" hittest="false" />
+													<Panel class="HPC3RowRule" hittest="false" />
+													<Label class="HPC3RowTitle" text="Name alignment (Vertical)" hittest="false" />
+													<Panel class="HPC3RowControls HPC3ControlsEnum">
+														<Panel id="HPColorsVerticalNameAlignEnemySegment" class="HPC3Segment">
+															<Button id="HPColorsVerticalNameAlignEnemyOptionLeft" class="HPC3SegmentButton"><Panel class="HPC3RadioBox" hittest="false" /><Label text="Grow left" hittest="false" /></Button>
+															<Button id="HPColorsVerticalNameAlignEnemyOptionCenter" class="HPC3SegmentButton Selected"><Panel class="HPC3RadioBox" hittest="false" /><Label text="Centered" hittest="false" /></Button>
+															<Button id="HPColorsVerticalNameAlignEnemyOptionRight" class="HPC3SegmentButton"><Panel class="HPC3RadioBox" hittest="false" /><Label text="Grow right" hittest="false" /></Button>
+														</Panel>
+														<Button id="HPColorsVerticalNameAlignEnemyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
+														<Button id="HPColorsConditionVerticalNameAlignEnemy" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
+													</Panel>
+												</Panel>
 											</Panel>
 											<Panel id="HPColorsPageNamePositionAndOutlineAdvancedAllyColumn" class="HPC3Column HPC3Ally">
 												<Panel class="HPC3ColumnHeading">
 													<Label class="HPC3ColumnTitle" text="ALLY" hittest="false" />
-													<Label class="HPC3ColumnCount" text="6" hittest="false" />
+													<Label class="HPC3ColumnCount" text="7" hittest="false" />
 												</Panel>
 												<Panel id="HPColorsNameOffsetXAllyRow" class="HPC3Row HPC3TypeNumber">
 													<Panel class="HPC3RowBg" hittest="false" />
@@ -3278,6 +3320,20 @@
 														</Panel>
 														<Button id="HPColorsNameAlignAllyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
 														<Button id="HPColorsConditionNameAlignAlly" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
+													</Panel>
+												</Panel>
+												<Panel id="HPColorsVerticalNameAlignAllyRow" class="HPC3Row HPC3TypeEnum">
+													<Panel class="HPC3RowBg" hittest="false" />
+													<Panel class="HPC3RowRule" hittest="false" />
+													<Label class="HPC3RowTitle" text="Name alignment (Vertical)" hittest="false" />
+													<Panel class="HPC3RowControls HPC3ControlsEnum">
+														<Panel id="HPColorsVerticalNameAlignAllySegment" class="HPC3Segment">
+															<Button id="HPColorsVerticalNameAlignAllyOptionLeft" class="HPC3SegmentButton"><Panel class="HPC3RadioBox" hittest="false" /><Label text="Grow left" hittest="false" /></Button>
+															<Button id="HPColorsVerticalNameAlignAllyOptionCenter" class="HPC3SegmentButton Selected"><Panel class="HPC3RadioBox" hittest="false" /><Label text="Centered" hittest="false" /></Button>
+															<Button id="HPColorsVerticalNameAlignAllyOptionRight" class="HPC3SegmentButton"><Panel class="HPC3RadioBox" hittest="false" /><Label text="Grow right" hittest="false" /></Button>
+														</Panel>
+														<Button id="HPColorsVerticalNameAlignAllyResetButton" class="HPC3RowReset"><Image src="s2r://panorama/images/icons/reset.vsvg" texturewidth="20px" textureheight="20px" scaling="stretch-to-fit-preserve-aspect" hittest="false" /></Button>
+														<Button id="HPColorsConditionVerticalNameAlignAlly" class="HPC3ConditionAction"><Label text="◆" hittest="false" /></Button>
 													</Panel>
 												</Panel>
 											</Panel>
@@ -6805,7 +6861,7 @@
 							<Button id="HPColorsPreviewCreditsButton" class="SecondaryButton light HPC3CreditsButton"><Label text="CREDITS" hittest="false" /></Button>
 							<Button id="HPColorsPreviewFeedbackButton" class="SecondaryButton light HPC3CreditsButton"><Label text="FEEDBACK" hittest="false" /></Button>
 							<Button id="HPColorsPreviewDonateButton" class="SecondaryButton light HPC3CreditsButton"><Label text="DONATE" hittest="false" /></Button>
-							<Label id="HPColorsPreviewVersion" class="HPC3PreviewVersion" text="v3.8.0-beta.14" hittest="false" />
+							<Label id="HPColorsPreviewVersion" class="HPC3PreviewVersion" text="v3.8.0-beta.15" hittest="false" />
 						</Panel>
 						<CitadelHTMLPanel id="HPColorsSupporterStrip" class="HPC3SupporterStrip" hittest="false" hittestchildren="false" acceptsfocus="false" />
 					</Panel>

@@ -104,6 +104,7 @@
     "verticalHpTextOffsetY",1,3,-210,210,1,"",0,
     "hpTextOutline",1,3,0,10,0.5,"",5,
     "hpTextAlign",1,2,0,0,0,"left|center|right","left",
+    "verticalHpTextAlign",1,2,0,0,0,"left|center|right","center",
     "hpTextTilt",1,3,-360,360,1,"",0,
     "hpTextOffsetX",2,3,-334,334,1,"",0,
     "verticalHpTextOffsetX",2,3,-200,200,1,"",0,
@@ -111,6 +112,7 @@
     "verticalHpTextOffsetY",2,3,-210,210,1,"",0,
     "hpTextOutline",2,3,0,10,0.5,"",5,
     "hpTextAlign",2,2,0,0,0,"left|center|right","left",
+    "verticalHpTextAlign",2,2,0,0,0,"left|center|right","center",
     "hpTextTilt",2,3,-360,360,1,"",0,
     "nameVisible",1,0,0,0,0,"",true,
     "nameColorEnabled",1,0,0,0,0,"",false,
@@ -130,12 +132,14 @@
     "verticalNameOffsetY",1,3,-210,210,1,"",0,
     "nameOutline",1,3,0,10,0.5,"",5,
     "nameAlign",1,2,0,0,0,"left|center|right","center",
+    "verticalNameAlign",1,2,0,0,0,"left|center|right","center",
     "nameOffsetX",2,3,-200,200,1,"",0,
     "nameOffsetY",2,3,-210,210,1,"",0,
     "verticalNameOffsetX",2,3,-200,200,1,"",0,
     "verticalNameOffsetY",2,3,-210,210,1,"",0,
     "nameOutline",2,3,0,10,0.5,"",5,
     "nameAlign",2,2,0,0,0,"left|center|right","center",
+    "verticalNameAlign",2,2,0,0,0,"left|center|right","center",
     "nameTilt",0,3,-360,360,1,"",0,
     "nameRiseWithPips",0,0,0,0,0,"",true,
     "linesVisible",1,0,0,0,0,"",true,
@@ -319,7 +323,7 @@
     "shrineLow",2,1,0,0,0,"","#FFEFD7",
     "shrineLineOpacity",2,3,0,100,1,"",100,
   ];
-  var LAYOUT = "5410a33d";
+  var LAYOUT = "e95d8f40";
   /** @type {Loose} */ var defaults = null, held = [];
   function check(row, value) {
     var type = rows[row + 2];
