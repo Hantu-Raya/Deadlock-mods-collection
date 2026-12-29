@@ -74,7 +74,7 @@ _Avoid_: Per-preset scope mode.
 
 **Bar part**: One thing a bar shows (bar, name, HP number, level, ultimate, status effects, tags, kill bounty and so on). Each has its own function in the plan.
 
-**Header** and **column** (vertical bar): the header is the text over the head (name, level, HP number, stamina, tags) and stays upright; the column is the bar, the ultimate and the status effects beside it. Both are one group: they hang on the head, grow by the same scale and stay upright, so the distances between their parts never change.
+**Header** and **column** (vertical bar): the header is the text over the head (name, level, HP number, stamina, tags); the column is the bar, the ultimate and the status effects beside it. Both are one **group**: they hang on the hero, grow by the same scale and lean by the same angle, so the distances between their parts never change.
 
 **Apply**: Making the owned panel properties and classes match the plan.
 

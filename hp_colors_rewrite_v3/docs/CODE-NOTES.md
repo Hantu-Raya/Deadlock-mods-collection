@@ -45,7 +45,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - Sizes: `CRITICAL_GROWTH` 1.2 = stock pre-transform-scale2d of a critical enemy's bars. `ICON_PULSE` 8: the strongest pulse of a 30 px icon (1.3 x 1.15) passes its row by 7.4. `REGION_GAP` 3: room for outlines, icon pulses, the sharp filter.
 - Coordinates (`regionWindow`): layout place L draws at (L - region corner) * stretch + screen corner. The canvas is s times smaller than the layout (root ui-scale), so the region corner in the layout is its canvas corner * s. `body` marks a vertical window: regions carry modes and the marker carries the body.
 - Regions are ordered front to back. The native number is the value label elsewhere in the tree; a vertical side also has the badge row. A text stays in its part's box; the rest of the region is shake room.
-- Modes (`MODE_*`): how the shader moves a region with the panel's shrink; 0 stays.
+- Modes (`MODE_*`): 0 stays where it is. Any other value in a marker makes all of its regions one group that scales, leans and moves with the hero, so a marker is all 0 or has no 0; left and right also say on which side of him the bar stands.
 
 ### Marker
 
@@ -66,7 +66,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 ### Vertical bar (window edition)
 
 - Laid out for a full-size panel, canvas css px; x = 100 is the hero's middle, `BODY_PANEL_Y` the panel's. The game hangs the panel 16 units over the head bone. One rule for every hero: the bar starts at the panel's middle (where the game has its own), ends `V_BAR_END` under it; the text stands above.
-- The game shrinks the panel up close but not the body: the shader scales header and column (bar, ultimate, status effects) with the body from the head line (`V_HEAD` below the middle) and moves the header with the bar's top.
+- The game shrinks the panel up close but not the body: the shader scales header and column (bar, ultimate, status effects) with the body from the head line (`V_HEAD` below the middle) and leans and moves them as one group.
 - `HERO_BODIES`: `name:W:H`, sizes only, world units of build 6965. W = body half width, H = head line to ground (even). No hero has a place of its own; unlisted gets `UNKNOWN_BODY`; `""` is a unit without a hero class (target dummy, `DUMMY_BODY`).
 - `V_SCALE_BODY` 110: the H whose bar keeps its set length (Abrams). `V_ULT_RISE`: bar top to ultimate middle. `V_CLEAR`: column to header. `V_ICON_GAP`: bar to status icons. Three status columns reserved, at most `V_ICON_WIDEST` px.
 - Fill box: native px 6 to 75 along the frame, 0.5 below its middle. OLD boxes start 6.5 below the frame's middle and grow away from the hero.
