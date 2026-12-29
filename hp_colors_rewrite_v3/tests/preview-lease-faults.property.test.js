@@ -4,7 +4,8 @@
 // menus; in one, a native setter sometimes throws while the painter paints, before or after it changed the panel. After
 // the faults, the next paint must leave the pane exactly like the menu that never failed.
 // Not injected: clearing a shorthand (writeStyle: style.animation = null, then the other longhands written back). A
-// throw in there loses a longhand whose lease still claims it, a separate open defect (PROP_SEEDS=200, seed 68).
+// throw in there loses a longhand whose lease still claims it, a separate open defect. To see it, send every style
+// write through native() and run PROP_SEED=62.
 // A failure prints its seed. PROP_SEED=<seed> replays that one sequence.
 const assert = require('node:assert/strict');
 const test = require('node:test');
@@ -12,6 +13,9 @@ const { seeds, propRng, booted, randomValue, edit } = require('./property-fixtur
 
 const PAGES = ['Bar', 'HP Text', 'Name', 'Indicators', 'Icons', 'Units'];
 const SHORTHANDS = ['margin', 'uiScale', 'font', 'animation', 'border'];
+// The preview's camera writes these after a paint that succeeded, not under a lease; a mod-off pane keeps the old ones.
+const CAMERA = { HPColorsPreviewCanvas: ['marginLeft', 'marginTop'], HPColorsPreviewCanvasBounds: ['marginLeft', 'marginTop'],
+  HPColorsPreviewScale: ['uiScale'], HPColorsPreviewHeroModel: ['width', 'height', 'marginLeft', 'marginTop'] };
 // The painter releases these with the stock value written out, because Panorama cannot clear them.
 const EXPLICIT_STOCK = { HPColorsPreviewName: { horizontalAlign: 'center', textAlign: 'center' }, HPColorsPreviewReadoutLine: { horizontalAlign: 'right' } };
 
@@ -68,7 +72,7 @@ function shown(menu) {
     if (id === 'HPColorsPreviewPipGrid' && !panel.BHasClass('HPColorsV3PipGridActive')) return;
     for (const key of Object.keys(panel.style).sort()) {
       const value = String(panel.style[key] ?? '');
-      if (value !== '' && value !== explicit[key]) lines.push(`${at}.${key}=${value}`);
+      if (value !== '' && value !== explicit[key] && !(CAMERA[id] || []).includes(key)) lines.push(`${at}.${key}=${value}`);
     }
     panel.children.forEach(child => walk(child, at));
   })(menu.find('HPColorsPreview'), '');
@@ -92,9 +96,9 @@ function history(seed) {
   const rows = Array.from({ length: 5 }, () => controls[r(controls.length)]).concat(master);
   const values = new Map(rows.map(row => [row, row.type === 'boolean' ? [true, false] : [randomValue(r, row), randomValue(r, row)]]));
   const holder = (settings, row) => row.side === 'shared' ? settings.shared : settings.side[row.side];
-  let hp = 50, last = null;
-  const change = (row, value) => {
-    log.push(`${row.side}.${row.key}=${value}`);
+  let hp = 50, last = null, failed = false;
+  const change = (row, value, undo) => {
+    log.push(`${undo ? 'undo ' : ''}${row.side}.${row.key}=${value}`);
     return menu => edit(menu, row, value);
   };
   const health = next => menu => { menu.find('HPColorsPreviewHealthSlider').value = next; menu.fire('HPColorsPreviewHealthSlider', 'onvaluechanged'); };
@@ -102,16 +106,18 @@ function history(seed) {
     const op = r(10);
     if (op === 0) { const side = r(2) ? 'Enemy' : 'Ally'; log.push('side ' + side); return menu => menu.fire('HPColorsPreviewSideOption' + side); }
     if (op === 1) { hp = 1 + r(100); log.push('hp ' + hp); return health(hp); }
-    if (op < 5 && last) { log.push('undo:'); const undone = last; last = null; return change(...undone); }
-    const row = rows[r(rows.length)];
-    last = [row, holder(clean.settings(), row)[row.key]];
-    return change(row, values.get(row)[r(2)]);
+    // A player undoes what came out wrong: half the time straight after a failed paint.
+    if (last && (failed ? r(2) === 0 : op < 4)) { const undone = last; last = null; return change(...undone, true); }
+    const row = rows[r(rows.length)], before = holder(clean.settings(), row)[row.key], value = values.get(row)[r(2)];
+    if (value !== before) last = [row, before];
+    return change(row, value);
   }
   for (let i = 0; i < 40; i++) {
-    const act = step(), after = r(3) === 0 ? 1 + r(8) : 0;
+    const act = step(), after = r(3) === 0 ? r(2) ? 1 : 1 + r(8) : 0;
     if (after) log[log.length - 1] += ` (native write ${after} fails)`;
     faulty.fail(after, () => { act(faulty); faulty.h.scheduler.runFor(2000); });
     act(clean); clean.h.scheduler.runFor(2000);
+    failed = after > 0;
     if (after || r(3)) continue;
     // The faults are over for now: one more paint of both.
     hp = hp % 100 + 1; log.push('hp ' + hp);
@@ -126,7 +132,7 @@ function history(seed) {
 
 test('PROP preview lease: after a native setter fails, the next paint shows what the settings say', () => {
   let thrown = 0;
-  for (const seed of seeds(24)) {
+  for (const seed of seeds(48)) {
     try { thrown += history(seed); }
     catch (error) { throw new Error(`seed ${seed} (replay: PROP_SEED=${seed}): ${error.message.slice(0, 900)}`, { cause: error }); }
   }
