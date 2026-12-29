@@ -7,6 +7,6 @@
   "version": 1,
   "regions": { "most": 8, "grid": 2, "origin": 1024, "stretchSteps": 16 },
   "marker": { "left": 16, "line": 209, "size": 2, "head": 11, "region": 10 },
-  "body": { "heightBias": 32, "bodyStep": 2, "headRadius": 18, "leastScale": 0.5, "mostScale": 2, "leanMost": 80, "leanFull": 52, "leanNone": 88 },
+  "body": { "heightBias": 32, "bodyStep": 2, "headRadius": 18, "leastScale": 0.5, "mostScale": 2 },
   "modes": { "plain": 0, "header": 1, "left": 2, "right": 3 }
 }

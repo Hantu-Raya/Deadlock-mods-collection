@@ -23,7 +23,7 @@ blocks; then marker.region blocks a region: X + origin | (Y + origin) << 11 | st
 scaleSteps, the region is w * s * (1 + stretch / stretchSteps) css wide; hiddenCode draws nothing. The first region
 is on top. Without a valid marker the picture is stock.
 """
-import collections, ctypes as C, hashlib, json, math, os, re, struct, sys
+import collections, ctypes as C, hashlib, json, os, re, struct, sys
 import lz4.block as LZ
 import zstandard as Z
 
@@ -40,6 +40,7 @@ PROJECT = os.path.normpath(os.path.join(HERE, "..", ".."))
 WINDOW_FILE = os.path.join(PROJECT, "settings", "window.json")
 HLSL = os.path.join(HERE, "canvas_window.hlsl")
 SOURCES = ("canvas_window.hlsl", "canvas_shader.py", "canvas_vulkan.py")     # what the manifest pins
+CHECKED = SOURCES + ("canvas_checks.py", "canvas_twins.py")                   # what a full run of the checks covers
 
 
 def read_window():
@@ -55,16 +56,13 @@ SCALE_STEPS, HIDDEN_CODE, VERSION = float(WINDOW["scaleSteps"]), int(WINDOW["hid
 ORIGIN, STRETCH_STEPS = int(REGIONS["origin"]), int(REGIONS["stretchSteps"])
 HEIGHT_BIAS, BODY_STEP = int(WINDOW["body"]["heightBias"]), int(WINDOW["body"]["bodyStep"])      # units
 LEAST_SCALE, MOST_SCALE = float(WINDOW["body"]["leastScale"]), float(WINDOW["body"]["mostScale"])  # of a hero's column
-LEAN_MOST = float(WINDOW["body"]["leanMost"])      # degrees: the column's softly limited lean
-LEAN_FULL, LEAN_NONE = float(WINDOW["body"]["leanFull"]), float(WINDOW["body"]["leanNone"])  # degrees of elevation
 HEAD_RADIUS = float(WINDOW["body"]["headRadius"])   # world units the head reaches towards a camera that looks down
 MODES = WINDOW["modes"]                              # name -> the value of a region's mode block
 # What the block layout fixes: 3 bits of region count and eight interpolator slots, 11 bits a place, 4 a stretch, the
 # head's version, check and body blocks, the 54 bits and the mode block of a region, and every block on the canvas.
 assert REGIONS["most"] == 8 and ORIGIN == 1024 and STRETCH_STEPS == 16 and MARK["head"] == 11 and MARK["region"] == 10
 assert MARK_X0 + MARK_SIZE * (MARK["head"] + MARK["region"] * REGIONS["most"]) <= CANVAS[0]
-assert 0 < VERSION < 8 and 0 <= HIDDEN_CODE < 64 and 0 < LEAST_SCALE <= 1 <= MOST_SCALE and 0 < LEAN_MOST < 90
-assert 0 <= LEAN_FULL < LEAN_NONE <= 90
+assert 0 < VERSION < 8 and 0 <= HIDDEN_CODE < 64 and 0 < LEAST_SCALE <= 1 <= MOST_SCALE
 assert MODES == {"plain": 0, "header": 1, "left": 2, "right": 3}
 MAX_TEXELS = 2.0        # the sharp filter runs while a screen pixel spans at most this many canvas texels per axis
 NAME = "hpv3_canvas"
@@ -649,8 +647,7 @@ def defines(part):
             "SCALE_STEPS": num(SCALE_STEPS), "HIDDEN_CODE": str(HIDDEN_CODE), "ORIGIN": str(ORIGIN),
             "GRID": num(REGIONS["grid"]), "STRETCH_STEPS": num(STRETCH_STEPS), "MAX_TEXELS": num(MAX_TEXELS),
             "HEIGHT_BIAS": num(HEIGHT_BIAS), "BODY_STEP": num(BODY_STEP),
-            "LEAST_SCALE": num(LEAST_SCALE), "MOST_SCALE": num(MOST_SCALE), "LEAN_MOST": num(math.radians(LEAN_MOST)),
-            "LEAN_FULL": num(math.radians(LEAN_FULL)), "LEAN_NONE": num(math.radians(LEAN_NONE)),
+            "LEAST_SCALE": num(LEAST_SCALE), "MOST_SCALE": num(MOST_SCALE),
             "HEAD_RADIUS": num(HEAD_RADIUS), "PART_" + part: "1",
             **{"MODE_" + re.sub("(?=[A-Z])", "_", name).upper(): str(value) for name, value in MODES.items()}}
 
@@ -1027,10 +1024,10 @@ def build(name=NAME, shrink=True, files=None, report=None):
     return out
 
 
-def source_hashes():
+def source_hashes(names=SOURCES):
     """What the export was made from, besides window.json: sha256 of each source with LF line ends."""
     out = []
-    for name in SOURCES:
+    for name in names:
         with open(os.path.join(HERE, name), "rb") as f:
             data = f.read().replace(b"\r\n", b"\n")
         out.append({"path": os.path.relpath(os.path.join(HERE, name), PROJECT).replace("\\", "/"),
@@ -1079,7 +1076,13 @@ def main(argv):
             print("%9d  %s  %s" % (f["size"], f["sha256"][:16], f["path"]))
         return 0
     import canvas_checks
-    return 0 if canvas_checks.selftest() else 1
+    before = source_hashes(CHECKED)
+    if not canvas_checks.selftest():
+        return 1
+    assert read_window() == WINDOW and source_hashes(CHECKED) == before, "window.json or a source changed during the checks"
+    with open(os.path.join(HERE, "checked.json"), "w", encoding="ascii", newline="\n") as f:    # tests/canvas-shader.test.js reads it
+        f.write(json.dumps({"window": WINDOW, "sources": before}, indent=1) + "\n")
+    return 0
 
 
 if __name__ == "__main__":

@@ -450,8 +450,6 @@ def selftest():
         return gpu.draw(shaders.vs, shaders.ps, canvas, tex=shaders.tex[0], size=size, sd=camera.sd, scene=camera,
                         inset=(1e-7, 1e-7))                        # no uv inset: css x sd exactly
     camera_checks(under, "DX11 (D3D11 WARP)", check, views=150)
-    lean_steps(check)
-    capsule_checks(check)
     v5_checks(gpu, shaders, check)
     sharpness_checks(gpu, shaders, check)
     canvas_twins.check_twins(gpu, check)
@@ -858,7 +856,7 @@ def column_scale(zoom):
 
 def placed(region, sd, body, code=0, pitch=0.0, head=None, zoom=None):
     """(left, top, right, bottom) on the screen, in canvas css, by the rules of canvas_window.hlsl's header. head: where
-    the header hangs; zoom: eye / (sd w) of the body's middle. By default those of Panel's parallel view."""
+    the group hangs; zoom: eye / (sd w) of the body's middle. By default those of Panel's parallel view."""
     X, Y, _, _, w, h, stretch, *rest = region
     name = {v: k for k, v in S.MODES.items()}[rest[0] if rest else S.MODES["plain"]]
     HT, W, D, H = body
@@ -871,15 +869,7 @@ def placed(region, sd, body, code=0, pitch=0.0, head=None, zoom=None):
         head0 = np.array((CW / 2, CH / 2 + HT))
         zoom = 1 / sd if zoom is None else zoom
         q = column_scale(zoom)
-        size = q * size
-        if name == "header":
-            at = head + q * (at - head0)
-        else:
-            hang = np.floor(HANG * H + 0.5)
-            middle = np.array((CW / 2, snapped(CH / 2 + (HT + hang - RAISE * H * float(smooth(0, 0.6, abs(np.sin(p))))) * np.cos(p) / sd)))
-            at = middle - (0, (q + max(zoom - S.MOST_SCALE, 0)) * hang) + q * (at - head0)
-            out_by = max(W * zoom, max(q, 1) * (W + D) + max(q - 1, 0) * GROWN_GAP) - q * (W + D)
-            at[0] += -out_by if name == "left" else out_by
+        at, size = head + q * (at - head0), q * size
     return np.array((*at, *(at + size)))
 
 
@@ -1052,98 +1042,17 @@ class Camera:
         return vectors(29, **rows, r17=(0, 0, 0, 1), r24=(*-s.EYE, 0))
 
 
-def smooth(a, b, x):
-    t = np.clip((x - a) / (b - a), 0, 1)
-    return t * t * (3 - 2 * t)
-
-
-def lean_rule(way_x, way_y, shows, elevation):  # way * shows = a
-    """The column's angle from screen down, radians (positive: the lower end goes right), from the screen direction of the
-    world's down through the head, the share of a vertical line's length the camera sees and the camera's elevation
-    (degrees from level, down is positive)."""
-    most, angle = np.radians(S.LEAN_MOST), np.arctan2(LEAN_SHARE * way_x * shows, np.maximum(
-        way_y * shows + UPRIGHT + UPRIGHT_UP * np.sin(np.radians(elevation)), 0.02))
-    knee, big = 0.75 * most, np.abs(angle)
-    big = np.where(big > knee, knee + (most - knee) * np.tanh(np.maximum(big - knee, 0) / (most - knee)), big)
-    influence = 1 - smooth(S.LEAN_FULL, S.LEAN_NONE, np.abs(elevation))
-    influence = influence + (1 - influence) * smooth(*KEEP, np.abs(way_x * shows))
-    return np.sign(angle) * big * influence * smooth(-0.95, -0.35, way_y) * smooth(0.05, 0.35, shows)
-
-
-# canvas_window.hlsl's own numbers
-KEEP, HANG, RAISE, WIDEST = (0.8, 1.6), 0.46, 0.11, 1.35     # and these
-LEAN_SHARE, UPRIGHT, UPRIGHT_UP = 0.72, 0.3, 0.35
-GROWN_GAP, GROWN_LEAN = 9.0, 20.0
-
-
-def vertical(camera, HT):
-    """(a, depth): the screen direction of the world's down through the head, of length 1 seen level, from two projected
-    world points; the head's depth, no nearer than the shader's K_MAX."""
-    head = camera.O - HT * camera.UP
-    depth = (head - camera.EYE) @ camera.F
-    if depth < camera.d / 2:
-        head = head + camera.UP * (camera.d / 2 - depth) / (camera.UP @ camera.F)
-        depth = camera.d / 2
-    return (camera.screen(head - 0.01 * camera.UP) - camera.screen(head)) / 0.01 * depth / (camera.FX * 960), depth
-
-
-def camera_lean(camera, HT):
-    """lean_rule() for the head of a hero under a Camera."""
-    a, _ = vertical(camera, HT)
-    shows = float(np.linalg.norm(a))
-    return float(lean_rule(a[0] / max(shows, 1e-9), a[1] / max(shows, 1e-9), shows, camera.pitch))
-
-
 def frame(camera, HT, W, D, H):
-    """What the rules give a view: head (css, lifted), q, the axis (down, across), the pivot, the columns' side shift."""
-    head, zoom = camera.head(HT), camera.zoom(HT, H)
-    q = column_scale(zoom)
-    lean = camera_lean(camera, HT)
-    down = np.array((np.sin(lean), np.cos(lean)))
-    across = np.array((down[1], -down[0]))
-    lift = S.HEAD_RADIUS * abs(np.sin(np.radians(camera.pitch))) / camera.sd
-    bare = snapped(camera.css(camera.screen(camera.O - HT * camera.UP)))
-    a, depth = vertical(camera, HT)
-    grown = max(q, 1)
-    header = grown * (W + D) * (down[1] + 0.75 * abs(down[0])) + (grown - 1) * (GROWN_GAP + GROWN_LEAN * abs(down[0]))
-
-    def seen_at(z):
-        """(css, depth) of the hero's axis z units under the panel's centre, no nearer than the head's clamp."""
-        point = camera.O - z * camera.UP
-        near = camera.d / 2 - (point - camera.EYE) @ camera.F
-        if near > 0:
-            point = point + camera.UP * near / (camera.UP @ camera.F)
-        return camera.css(camera.screen(point)), (point - camera.EYE) @ camera.F
-    hang = np.floor(HANG * H + 0.5)
-    raised = RAISE * H * float(smooth(0, 0.6, abs(np.sin(np.radians(camera.pitch)))))
-    centre = np.floor(seen_at(HT + hang - raised)[0] * 64 + 0.5) / 64
-    centre = centre - down * (max(zoom - S.MOST_SCALE, 0) * hang)
-    pivot = centre - down * (q * hang)
-    (one, depth1), (two, depth2) = seen_at(HT + 0.8 * W), seen_at(HT + H - 8)
-    one, two = one - centre, two - centre
-    thick = W * camera.d / camera.sd / np.array((depth1, depth2))
-    ends = np.array((-1, 1)) * (q * hang + 0.3 * thick)
-    part = np.clip((ends - one @ down) / max((two - one) @ down, 1e-3), 0, 1)
-    edges = []
-    for side in (-1, 1):
-        reach, last = side * (one @ across) + thick[0], side * (two @ across) + thick[1]
-        edges.append(max(np.clip(np.max(reach + (last - reach) * part), 0.8 * W * zoom, WIDEST * W * zoom), header))
-    out_by = [np.floor(edge * 64 + 0.5) / 64 - q * (W + D) for edge in edges]
-    return dict(head=head, q=q, zoom=zoom, lean=lean, down=down, across=across, pivot=pivot,
-                bare=bare, lift=lift, edge=max(edges), header=header, out_by=out_by)
+    """What the rules give a view: head (css, lifted: where the group hangs) and q, its scale."""
+    zoom = camera.zoom(HT, H)
+    return dict(head=camera.head(HT), q=column_scale(zoom), zoom=zoom)
 
 
 def quad(region, seen, HT):
-    """(top left, axis across, axis down, width, height) of a region by the rules, canvas css."""
-    X, Y, _, _, w, h, stretch, mode = region
-    head0 = np.array((CW / 2, CH / 2 + HT))
-    size = np.array((w * (1 + stretch / S.STRETCH_STEPS), h), float)
-    if mode == S.MODES["header"]:
-        return seen["head"] + seen["q"] * (np.array((X, Y)) - head0), np.array((1.0, 0.0)), np.array((0.0, 1.0)), *(seen["q"] * size)
-    from_top = seen["q"] * (np.array((X, Y)) - head0)
-    from_top[0] += -seen["out_by"][0] if mode == S.MODES["left"] else seen["out_by"][1]
-    corner = seen["pivot"] + seen["across"] * from_top[0] + seen["down"] * from_top[1]
-    return corner, seen["across"], seen["down"], *(seen["q"] * size)
+    """(left, top, width, height) of a region by the rules, canvas css."""
+    X, Y, _, _, w, h, stretch, _ = region
+    at = seen["head"] + seen["q"] * (np.array((X, Y)) - (CW / 2, CH / 2 + HT))
+    return (*at, seen["q"] * w * (1 + stretch / S.STRETCH_STEPS), seen["q"] * h)
 
 
 def banded(region):
@@ -1158,9 +1067,8 @@ def banded(region):
 
 def drawn_bands(draw, camera, region, blocks, want):
     """(centre of the red band, of the blue band, area), canvas css, of a region drawn alone."""
-    corner, across, down, w, h = want
-    corners = np.array([corner + across * w * i + down * h * j for i in (0, 1) for j in (0, 1)])
-    low, high = np.floor(corners.min(0)) - 4, np.ceil(corners.max(0)) + 4
+    x, y, w, h = want
+    low, high = np.floor((x, y)) - 4, np.ceil((x + w, y + h)) + 4
     box = (*low, *(high - low))
     step = min(8.0, 1400 / max(box[2:]))
     img = draw(stamp(banded(region), blocks), camera, box, (int(box[2] * step), int(box[3] * step)))
@@ -1177,46 +1085,31 @@ def drawn_bands(draw, camera, region, blocks, want):
 
 def camera_checks(draw, api, check, views=None):
     """draw(canvas, camera, box, size) = the picture of the css box. Under the camera: the head anchor against the
-    projected world point; the header upright, q times its size; the column one block of q times its size along the axis
-    through the head, top beside the head and bottom beside the line to the feet; seen level, the bar a fixed share of the
-    hero's height on screen. views: how many random cameras beside the fixed ones."""
+    projected world point; every part upright, q times its size, and the same q times the layout's distance from every
+    other part; seen level, the bar a fixed share of the hero's height on screen. views: random cameras beside the fixed."""
     print("\na perspective camera, %s" % api)
     (HT, H), head0 = HERO, np.array((CW / 2, CH / 2 + HERO[0]))
-    worst = dict.fromkeys(("part", "area", "head", "top", "lean"), 0.0)
-    cases, shares, leans, scales, ends = 0, {}, [], [], []
+    worst = dict.fromkeys(("part", "area", "head", "drift"), 0.0)
+    cases, shares, scales, ends = 0, {}, [], []
 
-    def one(side, D, camera, header=True):
+    def one(side, D, camera):
         nonlocal cases
         regions, body = PARTS[side], (HT, 25, D, H)
-        blocks = S.marker(regions, body=body)
-        seen = frame(camera, *body)
+        blocks, seen, at = S.marker(regions, body=body), frame(camera, *body), []
         cases += 1
         scales.append(seen["q"])
-        leans.append(np.degrees(seen["lean"]))
-        bar_ends = None
         for k, region in enumerate(regions):
-            if not header and region[7] == S.MODES["header"]:
-                continue
-            want = quad(region, seen, HT)
-            corner, across, down, w, h = want
+            x, y, w, h = want = quad(region, seen, HT)
             red, blue, area = drawn_bands(draw, camera, region, blocks, want)
-            middle = corner + across * w / 2
             band = (region[5] // 4) / 2 / region[5]                    # the painted band's share of the region's height
-            off = max(np.abs(red - (middle + down * h * band / 2)).max(), np.abs(blue - (middle + down * h * (1 - band / 2))).max())
-            worst["part"] = max(worst["part"], float(off))
+            worst["part"] = max(worst["part"], *np.abs(red - (x + w / 2, y + h * band / 2)), *np.abs(blue - (x + w / 2, y + h * (1 - band / 2))))
             worst["area"] = max(worst["area"], abs(area / (w * h) - 1))
-            if region[7] == S.MODES["header"]:
-                corner_seen = (red + blue) / 2 - (w / 2, h / 2)
-                worst["head"] = max(worst["head"], float(np.abs(corner_seen - seen["q"] * (region[:2] - head0) - seen["head"]).max()))
-            if k == 2:                                                 # the bar: its ends from the two bands
-                run = blue - red
-                along = run / np.linalg.norm(run)
-                length = np.linalg.norm(run) / (1 - band)
-                bar_ends = (red - along * length * band / 2, blue + along * length * band / 2, along, length)
-        top, bottom, along, length = bar_ends
-        worst["lean"] = max(worst["lean"], abs(float(np.degrees(np.arctan2(along[0], along[1]) - seen["lean"]))))
-        # the bar starts where the layout has it against the head, q times as far along the axis
-        worst["top"] = max(worst["top"], abs(float((top - seen["pivot"]) @ seen["down"] - seen["q"] * (regions[2][1] - head0[1]))))
+            at.append((red + blue) / 2 - (w / 2, h / 2) - seen["q"] * (region[:2] - head0))   # where this part puts the head
+            if k == 2:                                                 # the bar: its length and lower end from the two bands
+                length = (blue - red)[1] / (1 - band)
+                bottom = (0, blue[1] + length * band / 2)
+        worst["head"] = max(worst["head"], float(np.abs(at[0] - seen["head"]).max()))
+        worst["drift"] = max(worst["drift"], float(np.ptp(at, axis=0).max()))                  # drawn, not from the rules
         return seen, camera, length, bottom
 
     for side, D in (("left", 0), ("right", 12)):
@@ -1228,20 +1121,17 @@ def camera_checks(draw, api, check, views=None):
                         head_y, ground_y = (camera.css(camera.screen(camera.O - z * camera.UP))[1] for z in (HT, HT + H))
                         shares.setdefault((side, where), []).append((metres, length / (ground_y - head_y)))
                         ends.append((bottom[1] - head_y) / (ground_y - head_y))
-    for where in (-1.3, 1.3):                                   # the strongest lean: far aside, looking up at him
-        one("left", 0, Camera(-60, where, 4), header=False)
     rng = np.random.default_rng(11)
     for n in range(views or 0):
         camera = Camera(float(rng.uniform(-88, 88)) if n % 3 else float(rng.choice((-1, 1)) * rng.uniform(72, 88)),
                         float(rng.uniform(-1.3, 1.3)) if n % 3 else float(rng.uniform(-0.25, 0.25)), float(rng.uniform(3, 20)))
-        one(("left", "right")[n % 2], 0, camera, header=False)
+        one(("left", "right")[n % 2], 0, camera)
     text = "%d views (pitch 0, 35, 60 down, 35 up and %d random to 88; both sides; 1.5..25 m)" % (cases, views or 0)
     check(worst["part"] <= 0.6 and worst["area"] <= 0.02 and min(scales) < 1 and max(scales) == S.MOST_SCALE,
-          "%s: every part within %.3f css of the rules, its area q x q its own to %.2f %%; q %.2f..%.2f, lean %.1f..%.1f"
-          % (text, worst["part"], 100 * worst["area"], min(scales), max(scales), min(leans), max(leans)))
+          "%s: every part within %.3f css of the rules, its area q x q its own to %.2f %%; q %.2f..%.2f"
+          % (text, worst["part"], 100 * worst["area"], min(scales), max(scales)))
     check(worst["head"] <= 0.3, "the head anchor, read off the header, is the projected world point to %.3f css" % worst["head"])
-    check(worst["lean"] <= 0.5 and max(map(abs, leans)) > 45, "the bar's angle is the rule's to %.3f degrees" % worst["lean"])
-    check(worst["top"] <= 0.6, "the bar's top is where the layout has it against the head, to %.3f css" % worst["top"])
+    check(worst["drift"] <= 0.6, "one group: the drawn parts keep q times the layout's distances from each other to %.3f css" % worst["drift"])
     spread = max(max(v for _, v in rows) / min(v for _, v in rows) - 1 for rows in shares.values())
     check(spread <= 0.01 and all([m for m, _ in rows] == [8, 12, 25] for rows in shares.values()) and len(shares) == 6,
           "seen level, bar length / projected body height at 8, 12, 25 m (nearer, q is at its most): %.3f, the same within %.2f %%"
@@ -1260,88 +1150,6 @@ def camera_checks(draw, api, check, views=None):
             seen_px += int((flat[..., 3] > 0).sum())
             differ += [] if same(hung, flat) else [(where, side)]
     check(not differ and seen_px > 1000, "level, centred and sd 1 under the camera: the plain picture, byte equal %s" % differ)
-
-
-def clear_space(camera, bar, HT, W, H):
-    """css between a bar (corner, axes, width, height) and the hero's outline, a capsule; negative: he reaches into it."""
-    corner, across, down, w, h = bar
-    space = 1e9
-    for z in np.linspace(HT + W, HT + H - W, 60):
-        point = camera.O - z * camera.UP
-        depth = (point - camera.EYE) @ camera.F
-        if depth < camera.d / 2:
-            continue
-        rel = camera.css(camera.screen(point)) - corner
-        u, v = float(np.clip(rel @ across, 0, w)), float(np.clip(rel @ down, 0, h))
-        space = min(space, float(np.linalg.norm(rel - across * u - down * v)) - W * camera.d / (camera.sd * depth))
-    return space
-
-
-def capsule_checks(check):
-    """The rules' bar (14.4 css drawn, gap 6) against the hero as a capsule 2 W wide from head to feet, and the column
-    against the header's content (64 css wide): pitch to 50 down and up, hero to 0.8 of the half width, 3 to 12 m."""
-    print("\nthe column beside a leaning hero")
-    (HT, H), W, D = HERO, 25, 0
-    head0 = np.array((CW / 2, CH / 2 + HT))
-    views, crossed, hit, deepest = 0, 0, 0, 0.0
-    for side, mode in (("left", S.MODES["left"]), ("right", S.MODES["right"])):
-        bar = (55 if side == "left" else 131, 105, 4, 56, 14, 56, 0, mode)
-        ult = (PARTS[side][1][0], 73, 26, 56, 16, 16, 0, mode)
-        header = (68, 74, 40, 0, 64, 52, 0, S.MODES["header"])
-        for pitch in range(-50, 51, 10):
-            for x in (-0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8):
-                for metres in (3, 5, 8, 12):
-                    camera = Camera(pitch, (x if side == "left" else -x) / 0.7, metres)
-                    seen = frame(camera, HT, W, D, H)
-                    views += 1
-                    corner, across, down, w, h = quad(bar, seen, HT)
-                    worst = -clear_space(camera, (corner, across, down, w, h), HT, W, H)
-                    crossed += worst > 1.0
-                    deepest = max(deepest, worst, 0.0)
-                    head_box = quad(header, seen, HT)
-                    lo, hi = head_box[0], head_box[0] + (head_box[3], head_box[4])
-                    touched = False
-                    for part in (bar, ult):
-                        c, a, d, pw, ph = quad(part, seen, HT)
-                        s = np.linspace(0, 1, 25)
-                        grid = c + a * (s[:, None, None] * pw) + d * (s[None, :, None] * ph)
-                        touched |= bool(np.any(np.all((grid > lo + 1) & (grid < hi - 1), axis=-1)))
-                    hit += touched
-    check(crossed <= 0.02 * views and deepest <= 6, "the bar crosses the hero by more than 1 css in %d of %d views "
-          "(%.1f %%), deepest %.1f css" % (crossed, views, 100 * crossed / views, deepest))
-    check(hit <= 0.02 * views, "the bar or the ultimate reaches into the header's content in %d of %d views" % (hit, views))
-    # steeper: beside him, neither standing far off nor much behind him (straight from above he can still touch it)
-    gaps = []
-    for pitch in [p for p in range(-80, 81, 5) if abs(p) > 50]:
-        for x in (-0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8):
-            for metres in (3, 5, 8, 12):
-                camera = Camera(pitch, x / 0.7, metres)
-                seen = frame(camera, HT, W, D, H)
-                space = clear_space(camera, quad(bar, seen, HT), HT, W, H)
-                if space < 1e9:                             # else he stands over the camera, no part of the outline is seen
-                    gaps.append(space / (W * seen["zoom"]))
-    gaps = np.array(gaps)
-    check(np.mean(gaps > 1.0) <= 0.03 and np.mean(gaps < -0.25) <= 0.08, "steeper than 50: the space between bar and hero, in half "
-          "widths of his: median %.2f, over 1 in %.1f %%, he covers over a quarter in %.1f %% of %d views"
-          % (np.median(gaps), 100 * np.mean(gaps > 1.0), 100 * np.mean(gaps < -0.25), len(gaps)))
-
-
-def lean_steps(check):
-    """No jump of the lean, over everything a hero can be seen at: it depends on where the head is on the screen and on the
-    pitch only (lean_rule and Camera: the drawn bar follows it, camera_checks)."""
-    print("\nthe lean, over pitch and screen position")
-    pitch = np.radians(np.arange(-89, 90, 1.0))[:, None, None]
-    across = np.arange(0, 1.001, 0.02)[None, :, None] / Camera.FX        # 2 % of the half width
-    up = np.arange(-1, 1.001, 0.02)[None, None, :] / Camera.FY           # 2 % of the half height
-    x = -across * np.sin(pitch) * np.ones_like(up)
-    y = (np.cos(pitch) + up * np.sin(pitch)) * np.ones_like(across)
-    shows = np.hypot(x, y)
-    elevation = np.degrees(pitch)
-    lean = np.degrees(lean_rule(x / np.maximum(shows, 1e-9), y / np.maximum(shows, 1e-9), shows, elevation))
-    steps = [float(np.abs(np.diff(lean, axis=axis)).max()) for axis in (0, 1, 2)]
-    check(max(steps) <= 12, "largest step of the lean between neighbours: %.1f degrees for 1 degree of pitch, %.1f for 2 %% "
-          "across, %.1f for 2 %% up (%d views, both halves mirrored)" % (*steps, lean.size))
-    return lean
 
 
 # ---- against the shipped version 5 ---------------------------------------------------------------------------------------

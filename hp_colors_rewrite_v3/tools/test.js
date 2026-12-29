@@ -133,6 +133,7 @@ function mapFile(file, ctx) {
   const pick = (tests, why) => ({ file, tests: [...new Set(tests)], why });
   const full = (tests, why) => ({ ...pick(tests, why), full: true });
   const base = path.posix.basename(file), project = projectOf(file);
+  if (file.startsWith(V3 + '/research/canvas-shader/')) return pick(ctx.projects.v3.tests.filter(test => test === V3 + '/tests/canvas-shader.test.js'), 'shader source: its export and its offline checks');
   if (DOCS.test(file)) return pick([], 'documentation/build output');
   // Sheets are read by the suites that compute styles, not by every suite that boots a layout.
   if (STYLES.test(file)) return pick([...cssTests(ctx), ...VARIANTS.flatMap(key => ctx.projects[key].tests)], 'stylesheet: suites that load CSS + variant lanes');

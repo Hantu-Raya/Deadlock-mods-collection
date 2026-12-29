@@ -108,6 +108,15 @@ test('the export is of the current window contract and shader sources', () => {
   }
 });
 
+test('the offline checks passed on exactly these sources: python research/canvas-shader/canvas_shader.py (Windows, 4 minutes)', () => {
+  const checked = JSON.parse(fs.readFileSync(path.join(root, 'research/canvas-shader/checked.json'), 'utf8'));
+  assert.deepEqual(checked.window, contract(), 'settings/window.json changed since');
+  assert.deepEqual(checked.sources.map(source => path.basename(source.path)).slice(0, SOURCES.length), SOURCES.map(file => path.basename(file)));
+  for (const source of checked.sources) {
+    assert.equal(source.sha256, hash(fs.readFileSync(path.join(root, source.path), 'utf8').replace(/\r\n/g, '\n')), source.path + ' changed since');
+  }
+});
+
 test('the marker of the most regions fits the canvas, and every mode and body height has a block value', () => {
   const { canvas: [width], marker, regions, body, modes } = contract();
   assert.ok(marker.left + marker.size * (marker.head + marker.region * regions.most) <= width);
@@ -116,8 +125,6 @@ test('the marker of the most regions fits the canvas, and every mode and body he
   assert.deepEqual(Object.values(modes), [0, 1, 2, 3]);
   assert.equal(modes.plain, 0, 'a horizontal layout writes 0 and draws what it drew before');
   assert.ok(body.leastScale > 0 && body.leastScale <= 1 && body.mostScale >= 1, 'a hero seen level at full size leaves the column as it is');
-  assert.ok(body.leanMost > 0 && body.leanMost < 90, 'the column never lies flat or turns over');
-  assert.ok(body.leanFull > 0 && body.leanFull < body.leanNone && body.leanNone < 90, 'the lean is gone before the camera looks straight up or down');
   assert.ok(body.headRadius >= 0, 'the head reaches towards the camera, never away');
   for (const block of [-32 + body.heightBias, 31 + body.heightBias, 126 / body.bodyStep])
     assert.ok(Number.isInteger(block) && block >= 0 && block < 64, 'block ' + block);
