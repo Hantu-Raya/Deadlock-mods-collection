@@ -173,7 +173,7 @@ test('the ultimate is centred over the drawn bar in every style, thickness and s
     const layout = api.verticalLayout(settings, 'enemy', 'hero_inferno');
     near(fill.x, layout.bar.x, note + ' bar x'); near(fill.y, layout.bar.y, note + ' bar y');
     near(fill.sx * 79, layout.bar.length, note + ' length'); near(fill.sy * 18, verticalThickness, note + ' thickness');
-    const ult = parseFloat(plan.styles.ult.marginLeft) + 8, away = barSide === 'right' ? 1 : -1;
+    const ult = parseFloat(plan.styles.ult.marginLeft) + 60 + 8, away = barSide === 'right' ? 1 : -1;
     // OLD boxes: 6 px a row from 2.5 px above the frame's lower edge (turned: its right edge), mirrored on the right.
     near(ult, barStyle === 'old' ? fill.x + away * (3 * 3 - 6.5) * fill.sy : fill.middle, note);
     assert.equal(!!(plan.old && plan.old.flip), barStyle === 'old' && barSide === 'right', note + ': OLD columns grow away from the hero');
@@ -284,11 +284,29 @@ test('with default settings the column stays beside the body, moving out only as
     assert.equal(push(offsets), push({}), JSON.stringify(offsets));
 });
 
-test('the column never goes further out than the marker can say', () => {
-  const settings = config({ hpTextFormat: 'both', verticalHpTextSize: 40 });
-  const layout = api.verticalLayout(settings, 'enemy', 'hero_inferno');
-  assert.equal(layout.push, 63);
-  assert.equal(decode(api.markerColors(api.windowFor(settings, 'enemy', true, 'hero_inferno').marker)).d, 63);
+test('the column never goes further out than the marker can say, and the size of a text does not move it', () => {
+  for (const verticalHpTextSize of [7, 14.5, 40]) {
+    const settings = config({ hpTextFormat: 'both', verticalHpTextSize }), layout = api.verticalLayout(settings, 'enemy', 'hero_inferno');
+    assert.equal(layout.push, 35);
+    assert.equal(decode(api.markerColors(api.windowFor(settings, 'enemy', true, 'hero_inferno').marker)).d, 35);
+  }
+});
+
+test('like the game\u2019s own bar, the size of one part moves no other part', () => {
+  const on = [{ killBountyEnabled: true, ultimateTimerEnabled: true }, { levelsVisible: true, pulseEnabled: true, pulseReadoutModifiers: true }];
+  // [setting, is shared, values, parts it may move]
+  const sizes = [['verticalHpTextSize', 0, [7, 32], []], ['pulseReadoutSize', 0, [7, 32], []], ['hpTextOutline', 0, [2, 8], ['row']], ['levelsVisible', 0, [false], ['row']], ['verticalNameSize', 0, [8, 40], ['name']],
+    ['verticalNameOffsetY', 0, [-90, 90], ['name']], ['verticalHpTextOffsetY', 0, [-90, 90], ['row']], ['verticalStatusSize', 0, [30, 250], ['effects']], ['rejuvSize', 1, [10, 48], []], ['killBountySize', 1, [10, 30], ['bounty']],
+    ['ultSize', 1, [5, 40], []], ['labelSize', 1, [50, 200], ['labels']], ['verticalGap', 0, [-60, 120], ['bar', 'ult', 'effects']], ['verticalOffsetY', 0, [-90, 90], ['bar', 'ult', 'effects']]];
+  const at = settings => { const l = api.verticalLayout(settings, 'enemy', 'hero_atlas');
+    return { bar: [l.bar.x, l.bar.y], ult: [l.ult.x, l.ult.y], row: [l.row.x, l.row.y], name: [l.name.x, l.name.top], stamina: [l.stamina.x, l.stamina.top], effects: [l.effects.x, l.effects.y], bounty: [l.bounty.x, l.bounty.top], rejuv: [l.rejuv.x, l.rejuv.y], labels: l.labels.flat() }; };
+  for (const barSide of ['left', 'right']) {
+    const still = at(config({ barSide, ...on[1] }, on[0]));
+    for (const [key, shared, values, may] of sizes) for (const value of values) {
+      const moved = at(config({ barSide, ...on[1], ...(shared ? {} : { [key]: value }) }, { ...on[0], ...(shared ? { [key]: value } : {}) }));
+      for (const part of Object.keys(still)) if (!may.includes(part)) moved[part].forEach((x, i) => near(x, still[part][i], `${barSide} ${key} ${value} moves ${part}`));
+    }
+  }
 });
 
 test('the status column keeps room for the two largest icons and shrinks only when they do not fit', () => {
@@ -324,7 +342,8 @@ const FRAME = { bar: 'stack', name: 'nameFrame', value: 'anchor', pulse: 'anchor
 function originOf(plan, part, layout) {
   const [x, y] = plan.styles[FRAME[part]].transformOrigin.split(' ').map(parseFloat);
   if (part !== 'ult') return [x * 18 - 800, y * 18.1 - 800];
-  return [parseFloat(plan.styles.ult.marginLeft) + x / 100 * layout.ult.size, parseFloat(plan.styles.ult.marginTop) + y / 100 * layout.ult.size];
+  const box = layout.ult.size + 120;
+  return [parseFloat(plan.styles.ult.marginLeft) + x / 100 * box, parseFloat(plan.styles.ult.marginTop) + y / 100 * box];
 }
 test('the damage shake moves every part as one piece, about the bar\u2019s top, and cuts nothing', () => {
   let packed = 0;

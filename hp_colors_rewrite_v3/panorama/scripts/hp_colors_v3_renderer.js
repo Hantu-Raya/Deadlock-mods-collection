@@ -288,8 +288,10 @@
   }
   function heroBody(hero) { return hero ? heroes()[hero] || UNKNOWN_BODY : DUMMY_BODY; }
   var V_BADGE = 16, V_BADGE_GAP = 3, LEVEL_ROOM = 230;
+  var ULT_ROOM = 60;
   var V_ULT_RISE = 24.5, V_SCALE_BODY = 110, V_USUAL_BODY = 25;
-  var V_CLEAR = 3, V_ICON_GAP = 4;
+  var V_CLEAR = 3, V_ICON_GAP = 4, V_NAME_HEIGHT = 23;
+  var V_USUAL = Object.freeze({ verticalHpTextSize: 14.5, verticalGap: 6, verticalThickness: 14.4, hpTextOutline: DEFAULT_HP_TEXT_OUTLINE });
   var V_ICON_COLUMNS = 3, V_ICON_WIDEST = 150;
   var V_ICON_PX = 30, V_ICON_MARGIN = 4.6;
   function iconRoom(size, big, width, height) {
@@ -321,10 +323,6 @@
     for (var i = 0; i < text.length; i++) ems += NARROW_EMS[text.charAt(i)] || 0.6;
     return ems;
   }
-  function usualRow(side, sideName) {
-    var size = side.pulseEnabled && side.pulseReadoutModifiers ? Math.max(side.verticalHpTextSize, side.pulseReadoutSize) : side.verticalHpTextSize;
-    return verticalRow(side, sideName, textEms(USUAL_HP[side.hpTextFormat]), size);
-  }
   function staminaSize(side) {
     var arrow = side.staminaShape === "arrow";
     return { width: arrow ? 8 * side.staminaWidth / DEFAULT_STAMINA_WIDTH : side.staminaWidth,
@@ -354,12 +352,13 @@
     var outer = Math.max(STOCK_BAR_HEIGHT / 2, rows ? rows * PIP_ROW_PX - PIP_BOTTOM + edge : 6 + INNER_MIDDLE + edge) * sy;
     var inner = Math.max(STOCK_BAR_HEIGHT / 2, (rows ? PIP_BOTTOM : 6 + INNER_MIDDLE) + edge) * sy;
     var ult = V_BADGE, ultHalf = badgeExtent(shared, "ult")[0] * V_BADGE / 20;
-    // Sizes only: the shader's D must match every paint.
-    var usual = usualRow(side, sideName), charge = staminaSize(side), gap = side.verticalGap;
-    var cap = usualRow(Object.assign({}, side, { hpTextVisible: true }), sideName).width;
-    var nearest = old ? away * (PIP_ROW_PX / 2 - PIP_BOTTOM) * sy : INNER_MIDDLE * sy;
+    // Each part has its own place: sizes and gaps count as their defaults.
+    var plain = Object.assign({}, side, V_USUAL, { levelsVisible: sideName === "enemy" });
+    var usual = verticalRow(plain, sideName, textEms(USUAL_HP[side.hpTextFormat]), plain.verticalHpTextSize), charge = staminaSize(side), gap = side.verticalGap;
+    var cap = verticalRow(Object.assign(plain, { hpTextVisible: true }), sideName, textEms(USUAL_HP[side.hpTextFormat]), plain.verticalHpTextSize).width;
+    var nearest = (old ? away * (PIP_ROW_PX / 2 - PIP_BOTTOM) : INNER_MIDDLE) * plain.verticalThickness / STOCK_BAR_HEIGHT;
     // For a body of no width.
-    var needed = Math.max(cap / 2 + V_CLEAR - gap, usual.width ? usual.width / 2 + V_CLEAR - (gap + thick / 2 + away * nearest - ult / 2) : 0);
+    var needed = Math.max(cap / 2 + V_CLEAR - plain.verticalGap, usual.width ? usual.width / 2 + V_CLEAR - (plain.verticalGap + plain.verticalThickness / 2 + away * nearest - ult / 2) : 0);
     var push = columnPush(needed, body.w), head = 100 + away * (body.w + push - V_USUAL_BODY - columnPush(needed, V_USUAL_BODY));
     var rowHeight = Math.max(usual.height, ult), nameHeight = Math.ceil(side.verticalNameSize * 1.5) + 2;
     // The bar's lower end stays; a longer bar lifts the header.
@@ -372,9 +371,8 @@
     var top = Math.round(BODY_PANEL_Y + V_BAR_END - tall + side.verticalOffsetY);
     var panelTop = top - (STOCK_BAR_WIDTH - end) * length / STOCK_BAR_WIDTH;
     var row = verticalRow(side, sideName, textEms(USUAL_HP[side.hpTextFormat]), live.size || side.verticalHpTextSize);
-    var above = nameAt - 2, scale = shared.killBountySize / 17, bounty = sideName === "enemy" && shared.killBountyEnabled;
-    var rejuvHalf = shared.rejuvSize / 2;
-    var labelBottom = above - Math.max(bounty ? 24 * scale : 0, shared.rejuvSize) - 2;
+    var above = header - 10 - rowHeight - V_NAME_HEIGHT - 2, scale = shared.killBountySize / 17, bounty = sideName === "enemy" && shared.killBountyEnabled;
+    var labelBottom = above - 26;
     var labels = STATUS_LABELS.map(function (key, index) {
       var at = labelGrown(shared, index);
       return [head - LABEL_SPOTS[index] + shared[key + "OffsetX"], labelBottom - at.y - at.tall + shared[key + "OffsetY"]];
@@ -393,9 +391,9 @@
       row: { x: head + side.verticalHpTextOffsetX + rowEdge(side, sideName, rowGrows, row.room) + pulseMoved[0], weight: rowGrows, y: line, width: row.width, height: row.height, room: row.room, top: line - row.height / 2 + pulseMoved[1] },
       name: { x: head + side.verticalNameOffsetX, weight: alignWeight(side.verticalNameAlign), top: nameAt, height: nameHeight, free: Math.abs(middleX + drawn - head) - ultHalf - V_CLEAR },
       stamina: { x: head + side.verticalStaminaOffsetX, top: header - 8 + side.verticalStaminaOffsetY, width: charge.width, height: charge.height, cap: cap },
-      effects: { x: effectsX, y: top, width: boxWidth, height: boxHeight, scale: size },
+      effects: { x: effectsX + side.verticalStatusOffsetX, y: top + side.verticalStatusOffsetY, width: boxWidth, height: boxHeight, scale: size },
       bounty: { x: head - 100 + shared.killBountyOffsetX, top: above - 24 * scale + shared.killBountyOffsetY }, labels: labels,
-      rejuv: { x: head + (bounty ? 40 * scale + 4 + rejuvHalf : 0) + shared.rejuvOffsetX, y: above - rejuvHalf + shared.rejuvOffsetY } };
+      rejuv: { x: head + (bounty ? 56 : 0) + shared.rejuvOffsetX, y: above - 12 + shared.rejuvOffsetY } };
   }
   function nameShift(layout, width) { return layout.name.weight !== 0.5 ? 0 : (layout.right ? -1 : 1) * Math.max(0, width / 2 - layout.name.free); }
   function rowCounts(shared, sample) {
@@ -1822,7 +1820,7 @@
     function within(x, y, wide, high) { return percents((drawn.pivot[0] - x) / wide + 0.5, (drawn.pivot[1] - y) / high + 0.5); }
     swing("stack", turnAt(drawn, w, h, to("bar")));
     swing("nameFrame", turnAt(drawn, w, h, to("name")));
-    swing("ult", within(V.ult.x, V.ult.y, V.ult.size, V.ult.size));
+    swing("ult", within(V.ult.x, V.ult.y, V.ult.size + 2 * ULT_ROOM, V.ult.size + 2 * ULT_ROOM));
     if (styles.anchor) swing("anchor", turnAt(drawn, w, h, to(pulseModifiers ? "pulse" : "value")));
     if (places.native) swing("value", within(V.head + 20 - UNIT_NUMBER_WIDTH / 2, V.row.top + UNIT_NUMBER_HEIGHT / 2, UNIT_NUMBER_WIDTH, UNIT_NUMBER_HEIGHT));
   }
@@ -1950,7 +1948,7 @@
     var { upright, places, side, gridLift, classes, styles, V, to, g, badgeAt, pulseHidden, color, parents, shared } = c;
     /** @type {boolean | undefined} */ var ultPlaced = upright || !!places || ultMoved(side, shared, gridLift);
     classes.root.HPColorsV3UltPlaced = ultPlaced;
-    if (upright) styles.ult = { marginLeft: pixels(V.ult.x + to("ult")[0] - V.ult.size / 2), marginTop: pixels(V.ult.y + to("ult")[1] - V.ult.size / 2) };
+    if (upright) styles.ult = { marginLeft: pixels(V.ult.x + to("ult")[0] - V.ult.size / 2 - ULT_ROOM), marginTop: pixels(V.ult.y + to("ult")[1] - V.ult.size / 2 - ULT_ROOM) };
     else if (ultPlaced && g.ult) styles.ult = badgeAt("ult", g.ult);
     if (shared.ultimateTimerEnabled) styles.ultBackground = { preTransformScale2d: String(shared.ultSize / 20) };
     if (side.barColorEnabled) {
@@ -2120,7 +2118,7 @@
     }
     if (textPulse) pulse(c, "hpPercent");
   }
-  // A child wholly outside its parent is not drawn; a row larger than the frame's content is squeezed.
+  // A child wholly outside its parent is not drawn, a row larger than it squeezed.
   function roomForLevel(c, grows) {
     var { side, styles, levelShown, rowAt, healthKnown, upright } = c;
     if (!upright || !levelShown || !levelOffset(side)) return;

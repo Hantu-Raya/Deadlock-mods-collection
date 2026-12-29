@@ -906,7 +906,7 @@
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Vertical #HPColorsPreviewReadoutLine #HPColorsPreviewHpPercent {
   vertical-align: center; margin: 0px; transform: none; transition-property: none;
 }
-#HPColorsPreviewCanvas.HPColorsV3Vertical #HPColorsPreviewUltPanel { width: 16px; height: 16px; }
+#HPColorsPreviewCanvas.HPColorsV3Vertical #HPColorsPreviewUltPanel { width: 136px; height: 136px; padding: 60px; }
 #HPColorsPreviewCanvas.HPColorsV3Vertical #HPColorsPreviewStamina { margin-top: 9px; }
 #HPColorsPreviewCanvas.HPColorsV3BarOld.HPColorsV3BarPips.HPColorsV3VerticalRight #HPColorsPreviewBar #HPColorsPreviewPipGrid.HPColorsV3PipGridActive {
   vertical-align: top; margin-top: 2.5px; margin-bottom: 0px;

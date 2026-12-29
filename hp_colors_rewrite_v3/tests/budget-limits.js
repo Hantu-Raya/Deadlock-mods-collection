@@ -103,7 +103,7 @@ const audit = [
   // Record v24: the two Whole HP position sliders (both sides) add 8 calls (392 -> 400 measured); the four unit ones add 8 more (408).
   // Record v25: 68 controls for camp and building types (408 -> 598 measured).
   // Record v26: 24 controls for the vertical HP type (570 -> 610 measured). Record v28: the name's sideways offset (610 -> 614).
-  { scenario: 'syncAll', metric: 'boundaryValidityCalls', op: '<=', limit: 638 },
+  { scenario: 'syncAll', metric: 'boundaryValidityCalls', op: '<=', limit: 654 }, // 646 with the 16 vertical rows of records v30 and v31
   { scenario: 'syncAll', metric: 'boundaryQueries', op: '<=', limit: 1 },
   { scenario: 'heroRouting', metric: 'jsHeroNameReads', op: '<=', limit: 10 },
   { scenario: 'heroSearch', metric: 'classWrites', op: '<=', limit: 55 },

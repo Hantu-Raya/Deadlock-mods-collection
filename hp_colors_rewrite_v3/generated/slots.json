@@ -2315,5 +2315,33 @@
     "setting": "verticalPulseReadoutOffsetY",
     "side": "enemy",
     "type": "number"
+  },
+  {
+    "slot": 338,
+    "key": "enemyVerticalStatusOffsetX",
+    "setting": "verticalStatusOffsetX",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 339,
+    "key": "allyVerticalStatusOffsetX",
+    "setting": "verticalStatusOffsetX",
+    "side": "ally",
+    "type": "number"
+  },
+  {
+    "slot": 340,
+    "key": "enemyVerticalStatusOffsetY",
+    "setting": "verticalStatusOffsetY",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 341,
+    "key": "allyVerticalStatusOffsetY",
+    "setting": "verticalStatusOffsetY",
+    "side": "ally",
+    "type": "number"
   }
 ]

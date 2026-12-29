@@ -59,10 +59,14 @@
     "barOffsetY",1,3,-210,210,0.1,"",-3.8,
     "verticalGap",1,3,-60,120,1,"",6,
     "verticalOffsetY",1,3,-210,210,1,"",0,
+    "verticalStatusOffsetX",1,3,-200,200,1,"",0,
+    "verticalStatusOffsetY",1,3,-210,210,1,"",0,
     "barOffsetX",2,3,-200,200,0.1,"",0,
     "barOffsetY",2,3,-210,210,0.1,"",-3.8,
     "verticalGap",2,3,-60,120,1,"",6,
     "verticalOffsetY",2,3,-210,210,1,"",0,
+    "verticalStatusOffsetX",2,3,-200,200,1,"",0,
+    "verticalStatusOffsetY",2,3,-210,210,1,"",0,
     "barOutlineEnabled",1,0,0,0,0,"",true,
     "barOutlineEnabled",2,0,0,0,0,"",true,
     "barOutlineCustomColor",1,0,0,0,0,"",false,
@@ -335,7 +339,7 @@
     "shrineLow",2,1,0,0,0,"","#FFEFD7",
     "shrineLineOpacity",2,3,0,100,1,"",100,
   ];
-  var LAYOUT = "b5518a50";
+  var LAYOUT = "3128e575";
   /** @type {Loose} */ var defaults = null, held = [];
   function check(row, value) {
     var type = rows[row + 2];

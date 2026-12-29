@@ -1566,10 +1566,12 @@
 	transform: none;
 	transition-property: none;
 }
+/* The padding is room for the disc and the kill-streak flame: while it shakes, the panel is cut at its own box. */
 .WindowRoot.HPColorsV3Vertical #HPColorsV3MotionFrame .unit_info_panel
 {
-	width: 16px;
-	height: 16px;
+	width: 136px;
+	height: 136px;
+	padding: 60px;
 }
 /* A hidden name lowers the stock stamina bar; the upright layout places it itself. */
 .WindowRoot.HPColorsV3Vertical #HPColorsV3Stage #StaminaContainer
