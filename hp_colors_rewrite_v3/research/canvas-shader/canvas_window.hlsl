@@ -14,15 +14,23 @@
 // nothing. Region width on screen: w * s * (1 + stretch / STRETCH_STEPS).
 //
 // The game shrinks the panel by sd (0.2..1, seen in the quad's height): a css px is sd world units while the hero keeps
-// its size. HT: units from the panel's centre down to the head; H: from there to the ground. W and D are the script's own
-// (its layout keeps the bar beside a hero half W wide and D css further out, to clear the header). Plain regions stay
-// where the marker puts them. ALL others, whatever their mode, are one group on one anchor with one scale, always upright:
-//     place = head + q (place in the marker - head at sd 1), size = q size.
-// So the distance between any two parts is q times the player's own at every distance and angle, and parts that do not
-// overlap in the layout never do in the game. head: the point HT units under the panel's centre, projected with the
-// camera (the panel is parallel to the image), moved up by lift = HEAD_RADIUS sin(pitch) / sd, how much higher a head with
-// depth reaches; at sd 1 seen level it is the panel's centre + HT. q = eye / (sd w), w the depth of the body's middle
-// (half way from the head to the ground) and eye the panel's, held in LEAST_SCALE..MOST_SCALE.
+// its size. HT: units from the panel's centre down to the head, H: from there to the ground, W: half the hero's width; D:
+// css px at sd 1 the layout keeps the bar further out than he needs. Plain regions stay where the marker puts them.
+// ALL others, whatever their mode, are one group: one point it hangs on, one scale, one turn, one shift:
+//     place = pivot + turn (q (place in the marker - head at sd 1) + shift), size = q size, the picture turned with it.
+// The vertex part does that once, for the corners of the one rectangle it draws: the parts keep their places inside it, and
+// the pixel part never sees a turn. A marker holds plain regions or a group, never both (tests/marker-round-trip).
+// So the distance between any two parts is q times the player's own at every view, and parts that do not overlap in the
+// layout never do in the game. Seen level at sd 1 the pivot is the head, q 1, turn and shift nothing: the layout itself.
+// q = eye / (sd w), w the depth of the body's middle and eye the panel's, held in LEAST_SCALE..MOST_SCALE.
+// turn: from screen down towards the hero's axis, but less (LEAN_SHARE, UPRIGHT, UPRIGHT_UP), softly limited to LEAN_MOST. a is
+// the screen direction of the world's down through the head, its length the share of a vertical the camera sees. The turn
+// fades out as the camera's elevation goes from LEAN_FULL to LEAN_NONE (straight above or below him), but not where he is so
+// far aside that a runs across the screen (KEEP_FROM, KEEP_FULL); and always where a is short or points up the screen.
+// pivot: q HANG H up the turned axis from the point of the hero beside the bar's middle, which moves up to his chest (RAISE)
+// when the camera looks down or up. Points nearer than eye / NEAR_SCALE slide.
+// shift: out from the hero on the column's side, as far as his outline reaches past where the layout has the bar: two
+// discs, W wide at their own depths, at the shoulders and the feet, and the line between them, WIDEST W at most.
 
 Texture2D<float4> canvas;
 
@@ -103,13 +111,13 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
             uint want = symbol(5);
             want |= symbol(6) << 6;
             float ht = checked(7) - HEIGHT_BIAS;
-            checked(8);                                        // W and D: read for the check only
-            checked(9);
+            float wide = checked(8);
+            float clear = checked(9);
             float tall = checked(10) * BODY_STEP;
             float sd = abs(pos.y) / (0.5 * CANVAS_H);          // pos is still the quad's own corner
-            float q = 1.0;                                     // the group's scale
-            float2 head0 = float2(0.5 * CANVAS_W, 0.5 * CANVAS_H + ht), head_at = head0;
-            bool seen = false;                                 // the camera terms: only for a region that hangs on the head
+            float2 head0 = float2(0.5 * CANVAS_W, 0.5 * CANVAS_H + ht);
+            float side = 0.0;                                  // where the column stands: -1 to the hero's left, 1 to his right
+            bool follows = false;                              // these regions are a group on a hero
             uint code = head >> 3 & 63;
             int count = int(head & 7) + 1;
             float s = 1.0 + code / SCALE_STEPS;
@@ -133,42 +141,10 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                 float2 to = float2(int(a & 2047) - ORIGIN, int(a >> 11 & 2047) - ORIGIN);
                 float2 size = max(1.0, float2(b >> 14 & 127, b >> 21 & 127) * GRID) * s;
                 size.x *= 1.0 + (a >> 22 & 15) / STRETCH_STEPS;
-                [branch] if (mode != MODE_PLAIN)
-                {
-                    [branch] if (!seen)
-                    {
-                        seen = true;
-                        float3 ex = float3(row0.x, row1.x, row2.x), ey = float3(row0.y, row1.y, row2.y);
-                        float3 origin = float3(row0.w, row1.w, row2.w) + offset.xyz;
-                        // clip of the panel's centre, and its change a local unit along x and y
-                        float4 eye = col0 * origin.x + col1 * origin.y + col2 * origin.z + col3 * (1.0 + offset.w);
-                        eye.w = max(eye.w, 1e-3);                                // behind the camera: not drawn, but finite
-                        float4 ax = col0 * ex.x + col1 * ex.y + col2 * ex.z, ay = col0 * ey.x + col1 * ey.y + col2 * ey.z;
-                        // the head: col2 is clip's change a world unit up
-                        float4 clip = eye - col2 * (ht * length(ex));
-                        float nearest = eye.w / NEAR_SCALE;    // a point of the hero is magnified at most this much against the panel: nearer, it slides
-                        if (clip.w < nearest && abs(col2.w) > 1e-6)
-                            clip += col2 * ((nearest - clip.w) / col2.w);
-                        head_at = on_canvas(clip, eye, ax, ay, sd);
-                        // the sine of the camera's elevation: how far the quad's up is from the world's
-                        float sine = length(ey.xy) / max(length(ey), 1e-6);
-                        head_at.y -= HEAD_RADIUS * sine / sd;                    // a head with depth reaches higher
-                        // whole 64ths: seen level and centred at sd 1 the head is exactly where the marker's layout has it
-                        head_at = floor(head_at * 64.0 + 0.5) / 64.0;
-
-
-                        // the body's middle, no nearer than the head's clamp; q in whole 1024ths, for the same reason
-                        float depth = max(eye.w - col2.w * ((ht + 0.5 * tall) * length(ex)), nearest);
-                        float body_zoom = eye.w / (depth * sd);
-                        q = floor(clamp(body_zoom, LEAST_SCALE, MOST_SCALE) * 1024.0 + 0.5) / 1024.0;
-                    }
-                    to = head_at + q * (to - head0);
-                    size *= q;
-                }
-                float2 wide_ = float2(size.x, 0.0);
-                float2 high = float2(0.0, size.y);
-                low = min(low, min(min(to, to + wide_), min(to + high, to + wide_ + high)));
-                far = max(far, max(max(to, to + wide_), max(to + high, to + wide_ + high)));
+                follows = follows || mode != MODE_PLAIN;
+                side = mode == MODE_LEFT ? -1.0 : mode == MODE_RIGHT ? 1.0 : side;
+                low = min(low, to);
+                far = max(far, to + size);
                 bool4 pair = uint4(0, 1, 2, 3) == uint(i) >> 1;
                 bool4 own = bool4(!(i & 1), !(i & 1), i & 1, i & 1);          // xy: the even region, zw: the odd one
                 float4 place4 = own ? to.xyxy : 0.0, size4 = own ? 1.0 / size.xyxy : 0.0;
@@ -187,10 +163,70 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
             if (check == want && head >> 9 == VERSION)
             {
                 float2 middle = 0.5 * float2(CANVAS_W, CANVAS_H), from = uv * float2(CANVAS_W, CANVAS_H) - middle;
-                float2 edge = (uv < 0.5 ? low - 1.0 : far + 1.0) - middle;
-                edge = code == HIDDEN_CODE ? 0.0 : edge;                            // nothing is drawn
-                place = float4(pos.xy * (edge / from), pos.z, s);
-                edge += middle;
+                float2 edge = uv < 0.5 ? low - 1.0 : far + 1.0, at = edge;    // this corner in the layout, and on the screen
+                [branch] if (follows)
+                {
+                    float3 ex = float3(row0.x, row1.x, row2.x), ey = float3(row0.y, row1.y, row2.y);
+                    float3 origin = float3(row0.w, row1.w, row2.w) + offset.xyz;
+                    // clip of the panel's centre, and its change a local unit along x and y
+                    float4 eye = col0 * origin.x + col1 * origin.y + col2 * origin.z + col3 * (1.0 + offset.w);
+                    eye.w = max(eye.w, 1e-3);                                // behind the camera: not drawn, but finite
+                    float4 ax = col0 * ex.x + col1 * ex.y + col2 * ex.z, ay = col0 * ey.x + col1 * ey.y + col2 * ey.z;
+                    // the head: col2 is clip's change a world unit up
+                    float4 clip = eye - col2 * (ht * length(ex));
+                    float nearest = eye.w / NEAR_SCALE;
+                    if (clip.w < nearest && abs(col2.w) > 1e-6)
+                        clip += col2 * ((nearest - clip.w) / col2.w);
+                    // the sine of the camera's elevation: how far the quad's up is from the world's
+                    float sine = length(ey.xy) / max(length(ey), 1e-6);
+                    // a: the screen direction of the world's down through the head; length 1 seen level
+                    float2 ndc = clip.xy / clip.w, v = ndc * col2.w - col2.xy;
+                    float2 a_ = float2(ay.y * v.x - ay.x * v.y, ax.y * v.x - ax.x * v.y)
+                        / (ax.x * ay.y - ay.x * ax.y) * length(ex);
+                    float shows = length(a_);
+                    float2 way = a_ / max(shows, 1e-6);
+                    float up = col2.w < 0.0 ? -sine : sine;                 // 1: the camera looks straight up, -1: down
+                    float angle = atan2(LEAN_SHARE * a_.x, max(a_.y + UPRIGHT - UPRIGHT_UP * up, 0.02)), knee = 0.75 * LEAN_MOST, big = abs(angle);
+                    if (big > knee)
+                        big = knee + (LEAN_MOST - knee) * tanh((big - knee) / (LEAN_MOST - knee));
+                    float calm = 1.0 - smoothstep(LEAN_FULL, LEAN_NONE, asin(min(sine, 1.0)));
+                    big *= lerp(calm, 1.0, smoothstep(KEEP_FROM, KEEP_FULL, abs(a_.x)))
+                        * smoothstep(-0.95, -0.35, way.y) * smoothstep(0.05, 0.35, shows);
+                    float2 down = float2(sin(angle < 0.0 ? -big : big), cos(big));
+
+                    // the body's middle, no nearer than the head's clamp; q in whole 1024ths, for the same reason
+                    float depth = max(eye.w - col2.w * ((ht + 0.5 * tall) * length(ex)), nearest);
+                    float body_zoom = eye.w / (depth * sd);
+                    float q = floor(clamp(body_zoom, LEAST_SCALE, MOST_SCALE) * 1024.0 + 0.5) / 1024.0;
+                    // the bar's middle: the point of the hero beside which the layout has it seen level, or his chest
+                    float hang = floor(HANG * tall + 0.5);
+                    float4 mid = eye - col2 * ((ht + hang - RAISE * tall * smoothstep(0.0, 0.6, sine)) * length(ex));
+                    // the hero's outline beside it: two discs, shoulders and feet, each as wide as he is there
+                    float4 high_ = eye - col2 * ((ht + 0.8 * wide) * length(ex)), low_ = eye - col2 * ((ht + tall - 8.0) * length(ex));
+                    if (abs(col2.w) > 1e-6)
+                    {
+                        mid += col2 * (max(nearest - mid.w, 0.0) / col2.w);
+                        high_ += col2 * (max(nearest - high_.w, 0.0) / col2.w);
+                        low_ += col2 * (max(nearest - low_.w, 0.0) / col2.w);
+                    }
+                    float2 centre = floor(on_canvas(mid, eye, ax, ay, sd) * 64.0 + 0.5) / 64.0;
+                    // nearer than q follows, the bar's top stays by the head and its lower end rises
+                    centre -= down * (max(body_zoom - MOST_SCALE, 0.0) * hang);
+                    float2 pivot = centre - down * (q * hang);
+                    float2 one = on_canvas(high_, eye, ax, ay, sd) - centre, two = on_canvas(low_, eye, ax, ay, sd) - centre;
+                    float2 thick = wide * eye.w / (sd * float2(high_.w, low_.w)), across = float2(down.y, -down.x);
+                    // its reach on the column's side, on the line between them as far as the bar goes
+                    float reach = side * dot(one, across) + thick.x, last = side * dot(two, across) + thick.y;
+                    float2 ends = float2(-1.0, 1.0) * (q * hang + 0.3 * thick);
+                    float along_one = dot(one, down), way_down = max(dot(two - one, down), 1e-3);
+                    float2 part = saturate((ends - along_one) / way_down);
+                    float room = clamp(max(lerp(reach, last, part.x), lerp(reach, last, part.y)), 0.8 * wide * body_zoom, WIDEST * wide * body_zoom);
+                    float shift = side * max(floor((room - q * (wide + clear)) * 64.0 + 0.5) / 64.0, 0.0);
+                    float2 off = q * (edge - head0) + float2(shift, 0.0);
+                    at = pivot + across * off.x + down * off.y;
+                }
+                at = code == HIDDEN_CODE ? middle : at;                             // nothing is drawn
+                place = float4(pos.xy * ((at - middle) / from), pos.z, s);
                 spot.xy = edge / float2(CANVAS_W, CANVAS_H);
             // 0..1 across a region, linear on the quad; a region that is not used stays at -1
             #define SPOT(o, d, first) ((d) > 0.0 ? (edge.xyxy - (o)) * (d) : -1.0)

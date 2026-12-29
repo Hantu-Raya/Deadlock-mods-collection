@@ -38,7 +38,7 @@ function copies(at) {
   if (/^canvas/.test(at)) return ['renderer', 'menu.css', 'world.css'];
   if (/^frame\.(left|top)$/.test(at)) return ['renderer', 'menu.css', 'world.css'];
   if (/^frame\./.test(at)) return ['menu.css', 'world.css'];
-  if (/^body\.(headRadius|feet|columnTop|leastScale|mostScale|nearScale)$/.test(at)) return []; // the shader's alone
+  if (/^(body\.(leastScale|mostScale|nearScale)|follow\..*)$/.test(at)) return []; // the shader's alone
   return ['renderer'];
 }
 

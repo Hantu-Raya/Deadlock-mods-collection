@@ -13,10 +13,11 @@
 //   marker        colour blocks the shader reads: left edge of the first, their centre line, their size, the blocks
 //                 before the first region and those of one region
 //   body          the hero's body in the marker: head distance in units, from -heightBias up, and in steps of bodyStep the
-//                 way from there to the ground. The rest is the shader's own: headRadius, the world units the head
-//                 reaches towards a camera that looks down or up; all parts of a vertical bar scale
+//                 way from there to the ground. The rest is the shader's own: all parts of a vertical bar scale
 //                 as one with the hero, between leastScale and mostScale; nearScale: a point of the hero nearer to the
 //                 camera than the panel counts as magnified at most this much
+//   follow        the shader's own: how the group of a vertical bar, text included, stands by the hero and leans with him.
+//                 canvas_window.hlsl says at each number what it does; the angles are in degrees
 //   modes         how the shader moves a region with the body
 const fs = require('node:fs');
 const path = require('node:path');

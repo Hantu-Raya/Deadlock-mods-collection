@@ -118,14 +118,16 @@ test('the offline checks passed on exactly these sources: python research/canvas
 });
 
 test('the marker of the most regions fits the canvas, and every mode and body height has a block value', () => {
-  const { canvas: [width], marker, regions, body, modes } = contract();
+  const { canvas: [width], marker, regions, body, follow, modes } = contract();
   assert.ok(marker.left + marker.size * (marker.head + marker.region * regions.most) <= width);
   // 6 bits a block: the modes are told apart, the head stands from 32 units over the panel's centre to 31 under it, and the
   // ground up to 126 further down, in even steps.
   assert.deepEqual(Object.values(modes), [0, 1, 2, 3]);
   assert.equal(modes.plain, 0, 'a horizontal layout writes 0 and draws what it drew before');
   assert.ok(body.leastScale > 0 && body.leastScale <= 1 && body.mostScale >= 1, 'a hero seen level at full size leaves the column as it is');
-  assert.ok(body.headRadius >= 0, 'the head reaches towards the camera, never away');
+  // The bar and everything on it lean with the hero up to leanFull degrees and stand upright again from leanNone.
+  assert.ok(follow.leanFull < follow.leanNone && follow.leanNone <= 90 && follow.leanMost <= 90 && follow.leanShare <= 1, 'the lean comes and goes once');
+  assert.ok(follow.keepFrom < follow.keepFull && follow.widest >= 1, 'the space to the hero grows, and is never less than he is wide');
   for (const block of [-32 + body.heightBias, 31 + body.heightBias, 126 / body.bodyStep])
     assert.ok(Number.isInteger(block) && block >= 0 && block < 64, 'block ' + block);
 });
@@ -135,7 +137,7 @@ test('a window.json or shader source that differs from the export stops staging 
   assert.equal(canvasShaderFiles(dir).length, EXPECTED.length);
   const window = contract();
   const edits = { 'settings/window.json': [{ scaleSteps: 17 }, { body: { ...window.body, mostScale: 4 } },
-    { body: { ...window.body, headRadius: 19 } },
+    { follow: { ...window.follow, leanShare: 0.5 } },
     { modes: { ...window.modes, left: 3, right: 2 } }].map(change => () => JSON.stringify({ ...window, ...change })) };
   for (const file of ['settings/window.json', ...SOURCES]) {
     const target = path.join(dir, file), text = fs.readFileSync(target, 'utf8');

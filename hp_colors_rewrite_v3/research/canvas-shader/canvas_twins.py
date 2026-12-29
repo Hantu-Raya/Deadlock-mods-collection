@@ -151,17 +151,18 @@ def pipeline(gpu, compiled, canvas, box, size, sd=1.0, pitch=0.0, yaw=0.0, scale
         u, v = 1 / W if cx < 0 else 1 - 1 / W, 1 / H if cy > 0 else 1 - 1 / H
         constants = struct.pack("<4f4f32f", cx * 100.0 * sd, cy * 105.0 * sd, 0, 0, u, v, 0, 0, *given_to)
         got = run(gpu, vs, vertex, constants, canvas, (1, 1), [2] * 6 + [3] * 2)
-        corners.append([g[0, 0] for g in got])
+        corners.append(((cx * 100.0 * sd, cy * 105.0 * sd), (u, v), [g[0, 0] for g in got]))
     vs, registers = feeder(pixel, 4)
     data = b""
     left, top, width, height = box
-    for place, spot, q0, q1, q2, q3, r0, r1 in corners:
+    for pos, uv, (place, spot, q0, q1, q2, q3, r0, r1) in corners:
         given = [spot, place, q0, q1, q2, q3, r0, r1]               # A, B, C0..C5 of the pixel part
-        css = spot[:2] * S.CANVAS
+        middle = np.array(S.CANVAS) / 2                             # where the corner is drawn, not what it shows: a group turns
+        css = middle + place[:2] / np.array(pos) * (np.array(uv) * S.CANVAS - middle)
         clip = np.array([(css[0] - left) / width * 2 - 1, 1 - (css[1] - top) / height * 2, 0.5, 1], np.float32)
         data += b"".join(np.asarray(given[r]).tobytes() for r in registers) + clip.tobytes()
     colour, spot = run(gpu, vs, pixel, data, canvas, size, [2, 2])
-    return corners, colour, spot
+    return [out for _, _, out in corners], colour, spot
 
 
 def cases(seed):
@@ -173,7 +174,7 @@ def cases(seed):
     sd, body = float(rng.choice([1.0, 0.59, 0.4, rng.uniform(0.2, 1)])), K.any_body(seed)
     seen = dict(sd=sd, pitch=float(rng.uniform(-89, 89)), yaw=float(rng.uniform(0, 360)))
     regions = [r + (int(rng.integers(len(S.MODES))),) for r in regions]
-    moved, _ = K.view([K.placed(r, sd, body, code, seen["pitch"]) for r in regions])
+    moved, _ = K.view([K.placed(r, sd, body, code, seen["pitch"], K.standing(regions)) for r in regions])
     box = (moved[0] + 0.3, moved[1] + 0.3, moved[2], moved[3])
     size = (min(int(moved[2]), 600), min(int(moved[3]), 600))
     kind = str(rng.choice(["marker"] * 6 + ["broken", "broken", "hidden", "none"]))

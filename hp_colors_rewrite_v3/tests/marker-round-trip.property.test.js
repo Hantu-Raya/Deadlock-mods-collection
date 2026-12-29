@@ -1,6 +1,7 @@
 'use strict';
 // PROP: whatever the settings and the hero, the shader reads back exactly what the script meant, and the regions lie
-// inside the canvas without touching. A value too big for its bits would be cut without a sign and move a part.
+// inside the canvas without touching. A value too big for its bits would be cut without a sign and move a part. The parts
+// of a vertical bar lean as one group, so all of its regions belong to the group, and none of a horizontal one does.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -10,7 +11,7 @@ const { latestPublishedConfig } = require('./boot-layout');
 const { seeds, propRng } = require('./property-fixture');
 const { decode } = require('./marker-fixture');
 const { enableCanvasWindow } = require('../tools/stage-scripts');
-const { canvas: [WIDE], usableHeight: HIGH } = require('../settings/window.json');
+const { canvas: [WIDE], usableHeight: HIGH, modes: MODES } = require('../settings/window.json');
 
 const SOURCE = fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'), WINDOW = enableCanvasWindow(SOURCE);
 const base = fixture({ classes: ['player', 'enemy', 'hero_krill'], transformScript: (relative, text) => relative.endsWith('hp_colors_v3_renderer.js') ? WINDOW : text });
@@ -19,6 +20,7 @@ const HEROES = Array.from(menu.$.HPColorsV3Settings.heroes, hero => hero.key.sta
 
 test('PROP marker: the shader reads every region and body value back, and no region touches another', () => {
   let read = 0;
+  const groups = { horizontal: 0, vertical: 0 };
   for (const seed of seeds(6)) {
     const next = propRng(seed), pick = list => list[next(list.length)];
     for (let round = 0; round < 250; round++) {
@@ -35,6 +37,9 @@ test('PROP marker: the shader reads every region and body value back, and no reg
       read++;
       const seen = decode(base.api.markerColors(marker));
       for (const key of ['ht', 'w', 'd', 'h']) assert.equal(seen[key], marker[key] || 0, `${note} ${key}`);
+      const group = seen.regions.filter(region => region.mode !== MODES.plain).length;
+      assert.equal(group, seen.h > 0 ? seen.regions.length : 0, `${note}: ${group} of ${seen.regions.length} regions lean with the hero, height ${seen.h}`);
+      groups[group ? 'vertical' : 'horizontal']++;
       marker.regions.forEach((region, index) => {
         const [X, Y, x, y, w, h, , mode] = region, got = seen.regions[index];
         assert.deepEqual([got.X, got.Y, got.x, got.y, got.w, got.h, got.mode], [X, Y, x, y, w, h, mode || 0], `${note} region ${index}`);
@@ -44,4 +49,5 @@ test('PROP marker: the shader reads every region and body value back, and no reg
     }
   }
   assert.ok(read > 500, 'most rounds draw in regions: ' + read);
+  assert.ok(groups.horizontal > 100 && groups.vertical > 100, 'both kinds of bar: ' + JSON.stringify(groups));
 });
