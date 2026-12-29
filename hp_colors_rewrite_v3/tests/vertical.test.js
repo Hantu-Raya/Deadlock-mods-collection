@@ -113,7 +113,7 @@ test('nothing overlaps at full size, whatever the body, the side, the style and 
   }
 });
 
-test('every vertical window is at most seven regions, each in its part’s mode, inside the canvas, with the body in the marker', () => {
+test('every vertical window is at most eight regions, each in its part’s mode, inside the canvas, with the body in the marker', () => {
   for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const [name, sliders] of Object.entries(SLIDERS))
     for (const barStyle of ['none', 'old']) {
       const settings = config({ barSide, ...sliders }, { barStyle }), note = [hero, barSide, name, barStyle].join(' ');
@@ -123,7 +123,7 @@ test('every vertical window is at most seven regions, each in its part’s mode,
       assert.deepEqual([marker.version, marker.ht, marker.w, marker.h], [1, ...BODIES[hero].slice(0, 3)], note);
       const at = api.verticalLayout(settings, 'enemy', hero);
       assert.equal(marker.d, Math.min(63, at.push), note);
-      assert.ok(marker.regions.length <= 7, note);
+      assert.ok(marker.regions.length <= 8, note);
       const column = barSide === 'right' ? 3 : 2;
       for (const region of marker.regions) {
         assert.ok([1, column].includes(region.mode), `${note} mode ${region.mode}`);
@@ -158,7 +158,7 @@ function drawnFill(facts, plan) {
   const sx = parseFloat(style.uiScaleX) / 100, sy = parseFloat(style.uiScaleY) / 100;
   // The turn takes (x, y) to (y, -x), and the translation with it.
   const x = g.status.x + g.info.x + g.stack.x + g.primary.x + g.primary.width / 2 + wy;
-  const y = g.status.y + g.info.y + g.stack.y + g.primary.y + g.primary.height / 2 - wx - g.primary.height / 2 * (1 - sy);
+  const y = g.status.y + g.info.y + g.stack.y + g.primary.y + g.primary.height / 2 - wx - (g.primary.height / 2 + 60) * (1 - sy);
   return { x, y, sx, sy, middle: x + (g.inner.y + g.inner.height / 2 - g.primary.height / 2) * sy };
 }
 
@@ -553,11 +553,13 @@ test('a tilt turns name, HP number and labels in their place, and the canvas kee
     assert.ok(drawn.vertical, note);
     for (const width of [30, 174]) {
       const input = { ...facts, hero, geometry: { ...facts.geometry, name: { ...facts.geometry.name, width, height: 18 } } };
-      const plan = at => api.plan(input, at).styles, x = { left: width / 2, center: 100, right: 200 - width / 2 }[plan(settings).name.horizontalAlign];
+      const plan = at => api.plan(input, at).styles, grows = { left: 0, center: 0.5, right: 1 }[plan(settings).name.horizontalAlign], x = 200 * grows;
       const now = middle(plan(settings).name, x, 45 + 9), before = middle(plan(level).name, x, 45 + 9), to = drawn.to.name, from = seen(level).to.name;
       near(now[0] - to[0], before[0] - from[0], note + ' name x'); near(now[1] - to[1], before[1] - from[1], note + ' name y');
-      const a = tilt * Math.PI / 180, half = [(width * Math.abs(Math.cos(a)) + 18 * Math.abs(Math.sin(a))) / 2, (width * Math.abs(Math.sin(a)) + 18 * Math.abs(Math.cos(a))) / 2];
-      assert.ok(marker.regions.some(r => now[0] - half[0] >= r.x * s && now[0] + half[0] <= (r.x + r.w) * s && now[1] - half[1] >= r.y * s && now[1] + half[1] <= (r.y + r.h) * s), note + ' name is cut at ' + width);
+      // The edge the text grows from stays, so a long name starts where a short one does (yesdaddy, 2026-12-30).
+      assert.equal(plan(settings).name.transformOrigin, grows * 100 + '% 50%', note);
+      const a = tilt * Math.PI / 180, corners = [-grows * width, (1 - grows) * width].flatMap(cx => [-9, 9].map(cy => [now[0] + cx * Math.cos(a) - cy * Math.sin(a), now[1] + cx * Math.sin(a) + cy * Math.cos(a)]));
+      assert.ok(marker.regions.some(r => corners.every(([cx, cy]) => cx >= r.x * s && cx <= (r.x + r.w) * s && cy >= r.y * s && cy <= (r.y + r.h) * s)), note + ' name is cut at ' + width);
       const label = plan(settings).criticalAnchor;
       assert.match(label.transform, new RegExp('rotateZ\\(' + tilt + 'deg'), note); assert.ok(label.transformOrigin, note);
       near(middle(plan(settings).row, 0, 0)[0] - drawn.to.value[0], middle(plan(level).row, 0, 0)[0] - seen(level).to.value[0], note + ' row x');
@@ -569,5 +571,18 @@ test('the parts at the ends of all their sliders at once still get a vertical ba
     const ends = Object.fromEntries(['verticalUltOffset', 'verticalStaminaOffset', 'verticalLevelOffset', 'verticalPulseReadoutOffset'].flatMap((key, i) => [[key + 'X', (i % 2 ? sign : -sign) * 200], [key + 'Y', sign * 210]]));
     const settings = config({ ...(sign > 0 ? SLIDERS.most : SLIDERS.least), barSide, levelsVisible: true, pulseEnabled: true, pulseReadoutModifiers: true, hpTextTilt: tilt, ...ends }, { ...ends, nameTilt: tilt, labelTilt: tilt, labelSize: 200, ultSize: 40 });
     assert.ok(api.windowFor(settings, 'enemy', true, hero).vertical, [hero, barSide, sign, tilt].join(' '));
+  }
+});
+test('panels that turn or shake have room for what is drawn past their box', () => {
+  const read = file => fs.readFileSync(path.join(__dirname, '..', 'panorama', 'styles', file), 'utf8').replace(/\s+/g, ' ');
+  const bar = /width: 199px; height: 138px; padding: 60px; margin-top: 5px;/, badge = /width: 136px; height: 136px; padding: 60px;/;
+  for (const file of ['hp_colors_v3_world.css', 'hp_colors_v3_menu.css']) { assert.match(read(file), bar, file); assert.match(read(file), badge, file); }
+});
+test('the native HP number, shown when ours is off, keeps the other parts where they are', () => {
+  for (const barSide of ['left', 'right']) for (const hero of Object.keys(BODIES)) {
+    const at = hpTextVisible => { const l = api.verticalLayout(config({ barSide, hpTextVisible }), 'ally', hero); return [l.bar.x, l.bar.y, l.name.x, l.name.top, l.stamina.top, l.rejuv.y, ...l.labels.flat()]; };
+    assert.deepEqual(at(false), at(true), barSide + ' ' + hero);
+    const l = api.verticalLayout(config({ barSide, hpTextVisible: false }), 'ally', hero);
+    assert.ok(l.native >= l.name.top + l.name.height - 1 && l.native + 30 <= l.stamina.top + 1, 'the number stands between the name and the dash charges');
   }
 });

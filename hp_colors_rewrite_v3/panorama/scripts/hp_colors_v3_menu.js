@@ -1184,7 +1184,10 @@
     if (!gesture) record(before);
     sync(row, hueEdit);
     if (requirementKeys[row.key]) syncRequirements();
-    if (row.side === "enemy" || row.side === "ally") previewSetSide(row.side);
+    var moved = row.side !== "shared" ? [row.side] : SIDES.filter(function (side) {
+      return (row.requires || []).some(function (c) { return c.key === "hpType" && c.is.indexOf(effectiveSettings.side[side].hpType) >= 0; });
+    });
+    if (moved.length === 1) previewSetSide(moved[0]);
     previewShakeEdit(previousEffective);
     if (gesture) gesturePublish();
     else { publish(); notifyStore(); }

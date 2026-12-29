@@ -895,7 +895,7 @@
 }
 
 /* Vertical bar preview: the upright rules at the end of world.css, under preview ids. */
-#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Vertical #HPColorsPreviewBar { transform-origin: 50% 50%; }
+#HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Vertical #HPColorsPreviewBar { transform-origin: 50% 50%; pre-transform-scale2d: 1; width: 199px; height: 138px; padding: 60px; margin-top: 5px; }
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Vertical #HPColorsPreviewBars { animation-name: none; pre-transform-scale2d: 1; }
 #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Vertical #HPColorsPreviewReadoutLine { padding: 0px; }
 #HPColorsPreviewCanvas.HPColorsV3Vertical #HPColorsPreviewReadoutLine #HPColorsPreviewLevel {

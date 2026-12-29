@@ -4,7 +4,7 @@
   var SAMPLE = { idPrefix: "HPColorsPreview", pickupAllowed: true, ultimateAngle: 180, bounty: 1250, longRow: false, mirror: "visualFill" };
   var PREVIEW_ONLY = ["canvas", "fx", "visualFill"];
   var PARTS = {
-    canvas: "HPColorsPreviewCanvas", name: "HPColorsPreviewName", motion: "HPColorsPreviewMotion",
+    canvas: "HPColorsPreviewCanvas", name: "HPColorsPreviewName", motion: "HPColorsPreviewMotion", nameFrame: "HPColorsPreviewMotion",
     anchor: "HPColorsPreviewReadoutAnchor", row: "HPColorsPreviewReadoutLine", status: "HPColorsPreviewUnitStatus",
     info: "HPColorsPreviewInfo", stack: "HPColorsPreviewBars", primary: "HPColorsPreviewBar", inner: "HPColorsPreviewBarInner",
     fill: "HPColorsPreviewBarFill", healing: "HPColorsPreviewBarHealing", shield: "HPColorsPreviewBarShield",
@@ -445,6 +445,20 @@
     paint();
   }
   function kindFor(name) { return name === "Units" ? unitKind : "hero"; }
+  function chooseSamples(next, renderer) {
+    if (!settings || !next || !renderer) return;
+    var before = settings.shared, after = next.shared, labels = renderer.statusLabels || [];
+    labels.forEach(function (key) {
+      if (["IndicatorVisible", "OffsetX", "OffsetY"].some(function (suffix) { return before[key + suffix] !== after[key + suffix]; })) sampleLabel = key;
+    });
+    if (before.labelSize !== after.labelSize || before.labelTilt !== after.labelTilt) {
+      var shown = labels.filter(function (key) { return after[key + "IndicatorVisible"]; });
+      if (shown.indexOf(sampleLabel) < 0) sampleLabel = shown[0] || "";
+    }
+    (renderer.statusScales || []).forEach(function (entry) {
+      if (before[entry.key] !== after[entry.key]) sampleFx = entry.key;
+    });
+  }
   function change(update) {
     if (!available || retired) return;
     var owed = !!settleSlot.job;
@@ -517,14 +531,7 @@
     setSide: setSide,
     setSettings: function (next, nextView) {
       try {
-        var shared = $.HPColorsV3Renderer;
-        if (settings && next && shared && shared.statusLabels) shared.statusLabels.forEach(function (key) {
-          if (["IndicatorVisible", "OffsetX", "OffsetY"].some(function (suffix) { return settings.shared[key + suffix] !== next.shared[key + suffix]; }))
-            sampleLabel = key;
-        });
-        if (settings && next && shared && shared.statusScales) shared.statusScales.forEach(function (entry) {
-          if (settings.shared[entry.key] !== next.shared[entry.key]) sampleFx = entry.key;
-        });
+        chooseSamples(next, $.HPColorsV3Renderer);
         var unit = settings && next && page === "Units" ? editedUnit(settings, next) : null;
         settings = next;
         if (unit && (unitKind !== unit[0] || unitSample[unit[0]] !== unit[1])) {

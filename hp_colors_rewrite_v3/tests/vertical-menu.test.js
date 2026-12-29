@@ -31,8 +31,9 @@ const HORIZONTAL_ONLY = ['barWidth', 'barHeight', 'barOffsetX', 'barOffsetY', 'h
   'nameSize', 'nameOffsetX', 'nameOffsetY', 'nameAlign', 'nameRiseWithPips', 'staminaOffsetX', 'staminaOffsetY', 'pulseReadoutOffsetX',
   'pulseReadoutOffsetY', 'levelOffsetX', 'levelOffsetY', 'ultOffsetX', 'ultOffsetY', 'accessoryAnchorEnabled'];
 const VERTICAL_ONLY = ['barSide', 'verticalBarLength', 'verticalLengthByHero', 'verticalThickness', 'verticalGap', 'verticalOffsetY',
-  'verticalStatusOffsetX', 'verticalStatusOffsetY', 'verticalStatusSize', 'verticalHpTextSize', 'verticalHpTextOffsetX', 'verticalHpTextOffsetY', 'verticalHpTextAlign', 'verticalNameSize',
-  'verticalNameOffsetX', 'verticalNameOffsetY', 'verticalNameAlign', 'verticalStaminaOffsetX', 'verticalStaminaOffsetY',
+  'verticalStatusOffsetX', 'verticalStatusOffsetY', 'verticalStatusSize', 'verticalHpTextSize', 'verticalHpTextOffsetX',
+  'verticalHpTextOffsetY', 'verticalHpTextAlign', 'verticalNameSize', 'verticalNameOffsetX', 'verticalNameOffsetY', 'verticalNameAlign',
+  'verticalStaminaOffsetX', 'verticalStaminaOffsetY',
   'verticalPulseReadoutOffsetX', 'verticalPulseReadoutOffsetY', 'verticalLevelOffsetX', 'verticalLevelOffsetY', 'verticalUltOffsetX',
   'verticalUltOffsetY'];
 
@@ -148,23 +149,15 @@ function deadOnVertical() {
     (side === 'shared' ? next.shared : next.side[side])[row.key] = value;
     return inputs.some((input, index) => (side === 'shared' || input.side === side) && drawn(next, input) !== before[at][index]);
   }));
-  // These draw on the player's own HUD or the top bar, never over a hero.
-  const elsewhere = ['hudHealthColorMode', 'hudHealthColor', 'hudShieldStyle', 'pickupSize', 'pickupSpacing'];
+  // These draw on the player's own HUD or the top bar; over a hero they do nothing to a vertical bar.
+  const elsewhere = ['hudHealthColorMode', 'hudHealthColor', 'hudShieldStyle', 'pickupSize', 'pickupSpacing', 'pickupOffsetX', 'pickupOffsetY'];
   return [...new Set(rows.filter(row => row.key !== 'hpType' && !elsewhere.includes(row.key) && !HORIZONTAL_ONLY.includes(row.key))
     .filter(row => sidesOf(row).some(side => !acts(row, side))).map(row => row.key))].sort();
 }
-let dead = null;
-const deadRows = () => dead || (dead = deadOnVertical());
-const KNOWN_DEAD = ['pickupOffsetX', 'pickupOffsetY'];
-
-test('every other row that is usable on a vertical bar changes what is drawn over the hero', () => {
-  assert.deepEqual(deadRows().filter(key => !KNOWN_DEAD.includes(key)), []);
+test('every row that is usable on a vertical bar changes what is drawn over the hero, or draws elsewhere', () => {
+  assert.deepEqual(deadOnVertical(), []);
+  for (const key of ['pickupOffsetX', 'pickupOffsetY']) assert.match(rowOf(key).help, /vertical bar has its own status effect offsets/, key);
 });
-
-test('no row that is usable on a vertical bar leaves it unchanged',
-  { todo: 'the status row offsets move a horizontal bar\'s icons only (and the top bar\'s pickups), and are not greyed out' }, () => {
-    assert.deepEqual(deadRows(), []);
-  });
 
 function greyedWith(key, change) {
   const m = booted(windowEdition);
@@ -174,14 +167,15 @@ function greyedWith(key, change) {
   assert.equal(m.api().applySettings(next), true);
   return m.find(rowId(key, 'shared')).BHasClass('HPC3RowDisabled');
 }
-test('Name tilt is greyed out while neither side shows a name', { todo: 'nameTilt has no requires' }, () => {
+test('Name tilt is greyed out only while neither side shows a name', () => {
   assert.equal(greyedWith('nameTilt', next => { for (const side of SIDES) next.side[side].nameVisible = false; }), true);
+  assert.equal(greyedWith('nameTilt', next => { next.side.enemy.nameVisible = false; }), false);
 });
 for (const key of ['labelSize', 'labelTilt']) {
-  test(key + ' is greyed out while all three labels are hidden', { todo: key + ' has no requires' }, () => {
-    assert.equal(greyedWith(key, next => {
-      for (const label of ['critical', 'assassinate', 'unkillable']) next.shared[label + 'IndicatorVisible'] = false;
-    }), true);
+  test(key + ' is greyed out only while all three labels are hidden', () => {
+    const hide = labels => next => { for (const label of labels) next.shared[label + 'IndicatorVisible'] = false; };
+    assert.equal(greyedWith(key, hide(['critical', 'assassinate', 'unkillable'])), true);
+    assert.equal(greyedWith(key, hide(['critical', 'assassinate'])), false);
   });
 }
 
@@ -273,30 +267,83 @@ test('each of the thirteen changes its panel of the preview\'s vertical bar', ()
   }
 });
 
+const shownLabels = m => ['Critical', 'Assassinate', 'Unkillable']
+  .filter(label => computed(m.find('HPColorsPreview' + label + 'Indicator'), 'visibility') === 'visible');
 for (const key of ['labelSize', 'labelTilt']) {
-  test(key + ': the preview shows a label to judge it by',
-    { todo: 'only a label\'s offset or visibility rows put a sample label in the preview' }, () => {
-      const m = previewMenu();
-      slideInPreview(m, cases.find(item => item.key === key));
-      assert.ok(['Critical', 'Assassinate', 'Unkillable']
-        .some(label => computed(m.find('HPColorsPreview' + label + 'Indicator'), 'visibility') !== 'collapse'
-          && computed(m.find('HPColorsPreview' + label + 'Indicator'), 'visibility') !== undefined));
-    });
+  test(key + ': the preview shows a label to judge it by', () => {
+    const m = previewMenu();
+    assert.deepEqual(shownLabels(m), [], 'no label at this health');
+    slideInPreview(m, cases.find(item => item.key === key));
+    assert.deepEqual(shownLabels(m), ['Critical']);
+    const hidden = previewMenu();
+    activate(hidden.find, controlOf(hidden.h, 'criticalIndicatorVisible', 'shared').toggleId);
+    hidden.h.scheduler.runFor(1500);
+    slideInPreview(hidden, cases.find(item => item.key === key));
+    assert.deepEqual(shownLabels(hidden), ['Assassinate'], 'the first label that is switched on');
+  });
 }
 
-for (const [key, types] of [['verticalUltOffsetX', { enemy: 'horizontal', ally: 'vertical' }],
-  ['ultOffsetX', { enemy: 'vertical', ally: 'horizontal' }]]) {
-  test(key + ' with one side of each type: the preview shows the side it moves',
-    { todo: 'a row for both sides leaves the preview on the side it was showing' }, () => {
-      const m = previewMenu(types), before = painted(m, 'UltPanel'), side = m.preview().side;
-      slideInPreview(m, { key, side: 'shared', value: 40 });
-      assert.notEqual(m.preview().side, side);
-      assert.notEqual(painted(m, 'UltPanel'), before);
-    });
+for (const [key, types, shows] of [['verticalUltOffsetX', { enemy: 'horizontal', ally: 'vertical' }, 'ally'],
+  ['ultOffsetX', { enemy: 'vertical', ally: 'horizontal' }, 'ally'], ['verticalUltOffsetX', { enemy: 'vertical', ally: 'horizontal' }, 'enemy']]) {
+  test(key + ' with ' + types.enemy + ' enemies and ' + types.ally + ' allies: the preview shows the side it moves', () => {
+    const m = previewMenu(types);
+    activate(m.find, 'HPColorsPreviewSideOption' + pascal(shows === 'ally' ? 'enemy' : 'ally'));
+    m.h.scheduler.runFor(1500);
+    const before = painted(m, 'UltPanel');
+    slideInPreview(m, { key, side: 'shared', value: 40 });
+    assert.equal(m.preview().side, shows);
+    assert.notEqual(painted(m, 'UltPanel'), before);
+  });
 }
+test('a row for both sides leaves the preview\'s side alone when both sides take it', () => {
+  const m = previewMenu();
+  for (const side of ['Ally', 'Enemy']) {
+    activate(m.find, 'HPColorsPreviewSideOption' + side);
+    slideInPreview(m, { key: 'verticalUltOffsetX', side: 'shared', value: side === 'Ally' ? 40 : 50 });
+    assert.equal(m.preview().side, side.toLowerCase());
+  }
+});
 
-test('Stamina width still widens the dashes of a vertical bar at its upper end',
-  { todo: 'dashes are shrunk whole to fit the bar\'s column: past that, a wider setting only makes them flatter' }, () => {
+test('the preview\'s name is in the frame that shakes on a hero, and leaves it on a unit', () => {
+  for (const type of ['vertical', 'horizontal']) {
+    const m = previewMenu({ enemy: type, ally: type });
+    assert.equal(m.find('HPColorsPreviewName').GetParent().id, 'HPColorsPreviewMotion', type);
+    activate(m.find, 'HPColorsNavUnitsButton');
+    m.h.scheduler.runFor(1500);
+    assert.equal(m.find('HPColorsPreviewName').GetParent().id, 'HPColorsPreviewCanvas', type + ' then Units');
+  }
+});
+
+test('a turned preview bar has room around it for its thickest outline', () => {
+  for (const type of ['horizontal', 'vertical']) {
+    const m = booted({ ...windowEdition, previewLayout: 'engine' });
+    const run = () => { for (let at = 0; at < 2000; at += 20) { m.relayout(); m.h.scheduler.runFor(20); } };
+    m.open();
+    m.api().applySettings(everythingOn(m.settings(), { enemy: type, ally: type }));
+    run();
+    slide(m.h, controlOf(m.h, 'barOutlineThickness', 'enemy'), 10);
+    run();
+    const bar = m.find('HPColorsPreviewBar'), px = name => parseFloat(computed(bar, name));
+    assert.deepEqual([px('marginLeft'), px('marginTop') + px('height') / 2], [13, 74], type);
+    if (type === 'horizontal') continue;
+    const outline = m.find('HPColorsPreviewBarOutline').style, width = parseFloat(outline.width), height = parseFloat(outline.height);
+    assert.ok(width > 79 && width <= px('width') && height > 18 && height <= px('height'), 'outline ' + width + ' by ' + height);
+    const [x, y] = outline.transform.match(/-?[\d.]+px/g).map(parseFloat);
+    // The bar's inside is 69 by 12, at 6 and 3.5 of its content box.
+    assert.deepEqual([x + width / 2, y + height / 2], [40.5, 9.5], 'the outline stays around the inside');
+  }
+});
+
+test('a vertical preview bar does not grow at critical health', () => {
+  for (const [type, grown] of [['vertical', '1'], ['horizontal', '1.2']]) {
+    const m = previewMenu({ enemy: type, ally: type });
+    m.slider(5);
+    m.h.scheduler.runFor(1500);
+    assert.equal(computed(m.find('HPColorsPreviewBar'), 'preTransformScale2d'), grown, type);
+  }
+});
+
+test('Stamina width still widens the dashes of a vertical bar at its upper end', () => {
     const m = previewMenu();
     activate(m.find, 'HPColorsPreviewSideOptionAlly');
     activate(m.find, controlOf(m.h, 'staminaShape', 'ally').options.find(option => option.value === 'box').id);

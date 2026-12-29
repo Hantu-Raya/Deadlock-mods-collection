@@ -1524,6 +1524,14 @@
 {
 	transform-origin: 50% 50%;
 }
+/* A turned panel cuts its children at its own box: 60 px of room for the outline and the OLD boxes, the middle in place. */
+.WindowRoot.HPColorsV3Core.HPColorsV3Vertical #HPColorsV3MotionFrame #UnitHealthbar
+{
+	width: 199px;
+	height: 138px;
+	padding: 60px;
+	margin-top: 5px;
+}
 /* The stock critical grow scales the bar stack about the canvas middle, which would throw a bar beside the hero off. */
 .WindowRoot.HPColorsV3Core.HPColorsV3Vertical #HPColorsV3MotionFrame #UnitHealthbarsContainer
 {
