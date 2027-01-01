@@ -164,7 +164,8 @@
     var arrow = side.staminaShape === "arrow";
     var width = arrow ? 8 * side.staminaWidth / DEFAULT_STAMINA_WIDTH : side.staminaWidth;
     var height = arrow ? 12 * side.staminaHeight / DEFAULT_STAMINA_HEIGHT : side.staminaHeight;
-    return { half: 4 * (width + 2), bottom: 67 + Math.max(0, height - 12) };
+    var half = 4 * (width + 2), turn = turned(half, height / 2 + 1, side.staminaTilt);
+    return { half: half, bottom: 67 + Math.max(0, height - 12), wider: turn[0] - half, taller: Math.max(0, turn[1] - height / 2 - 1) };
   }
   function largestIcons(shared) {
     var first = 1, second = 1;
@@ -236,7 +237,7 @@
     badge("ult", STOCK_ULT);
     begin("stamina");
     var pips = staminaExtent(side), pipsX = 100 + side.staminaOffsetX;
-    add(pipsX - pips.half, 30 + side.staminaOffsetY, pipsX + pips.half, pips.bottom + side.staminaOffsetY);
+    add(pipsX - pips.half - pips.wider, 30 + side.staminaOffsetY - pips.taller, pipsX + pips.half + pips.wider, pips.bottom + side.staminaOffsetY + pips.taller);
     begin("effects");
     var row = rowMove(side, shared), icon = statusIcon(shared), half = STATUS_ROW_ICONS * 15 * icon;
     add(100 + row[0] - half, row[1], 100 + row[0] + half, row[1] + 32 * icon + 20);
@@ -473,6 +474,7 @@
     }
     begin("stamina", MODE_HEADER);
     add(at.stamina.x - at.stamina.cap / 2, at.stamina.top - 1, at.stamina.x + at.stamina.cap / 2, at.stamina.top + at.stamina.height + 2);
+    if (side.staminaTilt) add(at.stamina.x - at.stamina.cap / 2, at.stamina.top, at.stamina.x + at.stamina.cap / 2, at.stamina.top + at.stamina.height, side.staminaTilt);
     tags();
     if (shared.killBountyEnabled && sideName === "enemy") {
       begin("bounty", MODE_HEADER);
@@ -484,6 +486,7 @@
   // ====== REGIONS ======
   var DRAW_ORDER = ["effects", "bar", "ult", "native", "level", "name", "value", "pulse", "stamina", "rejuv", "bounty", "critical", "assassinate", "unkillable"];
   var SWINGING = { bar: true, ult: true, level: true, name: true, native: true, value: true, pulse: true };
+  var SWINGING_UPRIGHT = { rejuv: true, bounty: true, critical: true, assassinate: true, unkillable: true };
   var CRITICAL_GROWTH = 1.2;
   var ICON_PULSE = 8;
   var REGION_GAP = 3;
@@ -580,7 +583,7 @@
       });
       regions.forEach(function (region, i) {
         var group = region.group;
-        if (!turn || !group.parts.some(function (part) { return SWINGING[part]; })) return;
+        if (!turn || !group.parts.some(function (part) { return SWINGING[part] || about && SWINGING_UPRIGHT[part]; })) return;
         var k = 1 + region.stretch / STRETCH_STEPS, x0 = about ? group.x0 - about[0] : region.x * s + (group.x0 - region.X) / k - PIVOT_X, x1 = x0 + (group.x1 - group.x0) / k;
         var y0 = about ? group.y0 - about[1] : region.y * s + group.y0 - region.Y - PIVOT_Y, y1 = y0 + group.y1 - group.y0;
         var swept = [x0 - (x0 * cos + y0 * turn), y0 - (y0 * cos - x1 * turn), x1 * cos + y1 * turn - x1, y1 * cos - x0 * turn - y1];
@@ -1265,7 +1268,7 @@
     if (!heroBar(carrier, config) || !config.shared.enabled || (carrier.side !== "enemy" && carrier.side !== "ally")) return false;
     var side = config.side[carrier.side];
     return side.staminaColorEnabled || side.staminaShape !== "arrow" || side.staminaWidth !== DEFAULT_STAMINA_WIDTH || side.staminaHeight !== DEFAULT_STAMINA_HEIGHT ||
-      side.staminaOffsetX !== 0 || side.staminaOffsetY !== 0 || EDITION.framing && !!drawnFor(config, carrier.side, carrier.hero).to;
+      side.staminaOffsetX !== 0 || side.staminaOffsetY !== 0 || side.staminaTilt !== 0 || EDITION.framing && !!drawnFor(config, carrier.side, carrier.hero).to;
   }
   function staminaLow(carrier, config) {
     return staminaWanted(carrier, config) && config.side[carrier.side].staminaColorEnabled && config.side[carrier.side].staminaLowThreshold > 0;
@@ -1764,7 +1767,7 @@
     var tx = side.barOffsetX, ty = side.barOffsetY + barHeight / 2 * (1 - sy);
     var framed = !!drawn && drawn.framed;
     return { shared: config.shared, player, neutral, side, g, row, surface, unitHp, hero, drawn, upright, reach, places, to, colorsEnabled, w, h, sx, sy, measured,
-      barHeight, cx, cy, tx, ty, framed, input, config, view, styles: { outline: {} }, texts: {},
+      barHeight, cx, cy, tx, ty, framed, input, config, view, styles: { outline: {} }, texts: {}, anchored: Object.create(null),
       parents: player ? { status: "motion", name: "nameFrame" } : {} };
   }
   // A turned panel cuts its children at its own box: world.css pads it.
@@ -1821,7 +1824,7 @@
     return translation(at[0], at[1]) + (tilt ? " rotateZ(" + tilt + "deg)" : "");
   }
   // Each packed part turns by itself, about the bar's top as seen from there.
-  function planSwing({ upright, places, drawn, classes, styles, to, V, w, h, pulseModifiers }) {
+  function planSwing({ upright, places, drawn, classes, styles, to, V, w, h, pulseModifiers, anchored }) {
     if (!upright || !places) return;
     function swing(part, origin) {
       classes[part] = Object.assign({ HPColorsV3Swing: true }, classes[part]);
@@ -1833,6 +1836,15 @@
     swing("ult", within(V.ult.x, V.ult.y, V.ult.size + 2 * ULT_ROOM, V.ult.size + 2 * ULT_ROOM));
     if (styles.anchor) swing("anchor", turnAt(drawn, w, h, to(pulseModifiers ? "pulse" : "value")));
     if (places.native) swing("value", within(V.head + 20 - UNIT_NUMBER_WIDTH / 2, V.native + UNIT_NUMBER_HEIGHT / 2, UNIT_NUMBER_WIDTH, UNIT_NUMBER_HEIGHT));
+    Object.keys(anchored).forEach(function (anchor) {
+      var part = anchored[anchor].part, at = anchored[anchor].at;
+      swing(anchor, turnAt(drawn, w, h, [to(part)[0] - at[0], to(part)[1] - at[1]]));
+    });
+  }
+  function turnStyle(tilt) { return tilt ? { preTransformRotate2d: tilt + "deg" } : {}; }
+  function anchorAt(c, anchor, part, x, y) {
+    c.anchored[anchor] = { part: part, at: [x, y] };
+    return { position: pixels(x) + " " + pixels(y) + " 0px" };
   }
   function planClasses(c) {
     var { player, colorsEnabled, side, pulseHidden, old, input, framed, upright, V, style, view, pipCount, shared } = c;
@@ -1928,7 +1940,8 @@
     }
     c.oldPlan = oldPlan;
   }
-  function planTags({ styles, side, places, parents, upright, V, to, shared, framed, w, h }) {
+  function planTags(c) {
+    var { styles, side, places, parents, upright, V, to, shared, framed, w, h } = c;
     STATUS_LABELS.forEach(function (key, index) {
       if (!shared[key + "IndicatorVisible"]) styles[key] = { visibility: "collapse" };
       /** @type {Loose} */ var move = labelMove(side, shared, key);
@@ -1936,8 +1949,15 @@
       var at = labelGrown(shared, index);
       parents[key] = key + "Anchor";
       move = upright ? V.labels[index] : move || STILL;
-      styles[key + "Anchor"] = { transform: tilted(move[0] + to(key)[0] - at.dx, move[1] + to(key)[1] - at.dy, shared.labelTilt) };
-      if (shared.labelTilt) styles[key + "Anchor"].transformOrigin = framePoint(framed, w, h, at.x + at.dx, at.y + at.dy);
+      var x = move[0] + to(key)[0] - at.dx, y = move[1] + to(key)[1] - at.dy;
+      if (upright) {
+        var apart = at.x + at.dx - LABEL_MIDDLES[index], turnedApart = spin(apart, 0, shared.labelTilt);
+        styles[key + "Anchor"] = anchorAt(c, key + "Anchor", key, x + apart - turnedApart[0], y - turnedApart[1]);
+        styles[key] = Object.assign(turnStyle(shared.labelTilt), styles[key]);
+      } else {
+        styles[key + "Anchor"] = { transform: tilted(x, y, shared.labelTilt) };
+        if (shared.labelTilt) styles[key + "Anchor"].transformOrigin = framePoint(framed, w, h, at.x + at.dx, at.y + at.dy);
+      }
       if (shared.labelSize !== 100) styles[key] = Object.assign({ uiScaleX: shared.labelSize + "%", uiScaleY: shared.labelSize + "%" }, styles[key]);
     });
   }
@@ -2003,20 +2023,24 @@
       if (crowded) (styles.effects || (styles.effects = {})).preTransformScale2d = String(Math.round(lineRoom / input.effects * 1000000) / 1000000);
     }
   }
-  function planRejuv({ parents, upright, V, styles, to, shared }) {
+  function planRejuv(c) {
+    var { parents, upright, V, styles, to, shared } = c;
     parents.rejuv = "rejuvAnchor";
     var rejuvAt = upright ? [V.rejuv.x - 147, V.rejuv.y - 68] : [shared.rejuvOffsetX, shared.rejuvOffsetY];
-    styles.rejuvAnchor = { transform: translation(rejuvAt[0] + to("rejuv")[0], rejuvAt[1] + to("rejuv")[1]) };
+    var rejuvX = rejuvAt[0] + to("rejuv")[0], rejuvY = rejuvAt[1] + to("rejuv")[1];
+    styles.rejuvAnchor = upright ? anchorAt(c, "rejuvAnchor", "rejuv", rejuvX, rejuvY) : { transform: translation(rejuvX, rejuvY) };
     styles.rejuv = { transform: "rotateZ(" + shared.rejuvTilt + "deg)",
       preTransformScale2d: String(Math.round(shared.rejuvSize / 24 * 1000000) / 1000000) };
   }
-  function planBounty({ input, classes, side, cy, barHeight, upright, V, surface, w, h, styles, to, texts, shared }) {
+  function planBounty(c) {
+    var { input, classes, side, cy, barHeight, upright, V, surface, w, h, styles, to, texts, shared } = c;
     if (shared.killBountyEnabled && input.enemy && Number.isSafeInteger(input.bounty) && input.bounty >= 0) {
       classes.root.HPColorsV3KillBounty = true;
       var bountyScale = shared.killBountySize / 17;
       var bountyMoved = bountyMove(side, shared, cy, barHeight), bountyLeft = bountyMoved[0], bountyTop = bountyMoved[1];
       var bountyAt = upright ? [V.bounty.x, V.bounty.top] : surface.bounty(shared, bountyLeft, bountyTop, w, h);
-      styles.bountyAnchor = { transform: translation(bountyAt[0] + to("bounty")[0], bountyAt[1] + to("bounty")[1]) };
+      var bountyX = bountyAt[0] + to("bounty")[0], bountyY = bountyAt[1] + to("bounty")[1];
+      styles.bountyAnchor = upright ? anchorAt(c, "bountyAnchor", "bounty", bountyX, bountyY) : { transform: translation(bountyX, bountyY) };
       styles.bountyPill = {};
       if (bountyScale !== 1) styles.bountyPill.uiScale = Math.round(bountyScale * 1000) / 10 + "%";
       if (shared.killBountyTilt) styles.bountyPill.transform = "rotateZ(" + shared.killBountyTilt + "deg)";
@@ -2044,7 +2068,7 @@
       var lowStamina = colored && side.staminaLowThreshold > 0 && charges.length > 0 && filled <= side.staminaLowThreshold;
       var chargeColor = lowStamina ? side.staminaLowColor : fillColor;
       classes.stamina = { HPColorsV3StaminaCircle: side.staminaShape === "circle", HPColorsV3StaminaBox: side.staminaShape === "box" };
-      styles.stamina = {};
+      styles.stamina = turnStyle(side.staminaTilt);
       if (upright) styles.stamina.transform = translation(V.stamina.x - 100 + to("stamina")[0], V.stamina.top - STAMINA_STOCK_TOP + to("stamina")[1]);
       else if (places || side.staminaOffsetX || side.staminaOffsetY)
         styles.stamina.transform = translation(side.staminaOffsetX + to("stamina")[0], side.staminaOffsetY + to("stamina")[1]);

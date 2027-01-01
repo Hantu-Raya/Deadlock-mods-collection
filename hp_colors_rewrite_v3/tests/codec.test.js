@@ -57,8 +57,9 @@ const SLOTS = [
     [308, 'enemyVerticalNameOffsetY', 0], [309, 'allyVerticalNameOffsetY', 0], [310, 'enemyVerticalHpTextSize', 14.5], [311, 'allyVerticalHpTextSize', 14.5],
     [312, 'enemyVerticalHpTextOffsetX', 0], [313, 'allyVerticalHpTextOffsetX', 0], [314, 'enemyVerticalHpTextOffsetY', 0], [315, 'allyVerticalHpTextOffsetY', 0]],
   [27, [316, 'enemyVerticalBarLength', 55], [317, 'allyVerticalBarLength', 55], [318, 'enemyVerticalLengthByHero', false], [319, 'allyVerticalLengthByHero', false]],
+  [32, [342, 'enemyStaminaTilt', 0], [343, 'allyStaminaTilt', 0]],
 ];
-test('record v13 to v27: each pinned slot keeps its id, key and default', () => {
+test('record v13 to v32: each pinned slot keeps its id, key and default', () => {
   const { codec, contract } = boot();
   for (const [version, ...slots] of SLOTS) {
     assert.ok(contract.recordVersion >= version);

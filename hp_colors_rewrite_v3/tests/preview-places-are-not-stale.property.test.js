@@ -45,6 +45,8 @@ function history(seed) {
   // Status rows also choose which sample status is shown, which is history on purpose.
   const renderer = m.h.$.HPColorsV3Renderer, sample = new Set(Array.from(renderer.statusScales, entry => entry.key));
   for (const key of renderer.statusLabels) for (const suffix of ['IndicatorVisible', 'OffsetX', 'OffsetY']) sample.add(key + suffix);
+  // Label size and tilt pick a sample label too (preview chooseSamples).
+  sample.add('labelSize'); sample.add('labelTilt');
   const rows = Array.from(m.h.$.HPColorsV3Settings.controls).filter(row => row.type !== 'color' && row.key !== 'enabled' && !sample.has(row.key));
   let side = 'enemy';
   for (let step = 0; step < 5; step++) {

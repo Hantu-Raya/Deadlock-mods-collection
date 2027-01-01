@@ -848,8 +848,9 @@ test('flame follows ultimate placement/scale and rejuvenator controls preserve n
   assert.equal(computed(flame,'visibility'),'collapse');
   fx.h.root.AddClass('has_killstreak');assert.equal(computed(flame,'visibility'),'visible');
   assert.equal(flame.FindChildrenWithClassTraverse('KSImage').length,1);
-  assert.equal(computed(flame,'horizontalAlign'),'center');assert.equal(computed(fx.ult,'flowChildren'),'none');
-  assert.equal(computed(flame,'marginTop'),'-20px','flame sits 7.5px above centre');assert.equal(computed(flame,'verticalAlign'),'top');assert.equal(computed(flame,'marginLeft'),'0px');assert.equal(computed(flame,'zIndex'),'2');
+  // A child wider than its parent starts at its left edge under horizontal-align center: the margin centres it.
+  assert.equal(computed(flame,'horizontalAlign'),'left');assert.equal(computed(fx.ult,'flowChildren'),'none');
+  assert.equal(computed(flame,'marginTop'),'-20px','flame sits 7.5px above centre');assert.equal(computed(flame,'verticalAlign'),'top');assert.equal(computed(flame,'marginLeft'),'-6px','32 px flame centred on the 20 px badge');assert.equal(computed(flame,'zIndex'),'2');
   assert.equal(flame.style.preTransformScale2d,'1','v2 shipped ultimate size mirrors scale 1 on the adopted flame');
   fx.edit('ultSize',40);fx.edit('ultOffsetX',23.4);fx.edit('ultOffsetY',-12.3);
   assert.equal(flame.style.preTransformScale2d,'2');assert.equal(fx.ultBackground.style.preTransformScale2d,'2');
