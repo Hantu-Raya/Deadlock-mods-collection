@@ -324,7 +324,7 @@ test('each tool maps to the suites that load it, never the full suites', () => {
   for (const name of ['build-tool', 'doctor', 'logscan']) assert.ok(names(map('tools/source2/compiler.js').tests).includes(name), 'tools/source2 -> ' + name);
   // Audit cases the old hand-written table missed.
   for (const name of ['codec', 'nav', 'logging']) assert.ok(map(V3 + '/tools/lib/engine-facts.json').tests.includes(suite(name)), 'engine-facts.json -> ' + name);
-  assert.ok(map('scripts/fixtures/hp-colors-rewrite-contract.js').tests.includes(suite('ability-conditions')));
+  assert.ok(map('scripts/hp-colors-panorama-test-adapter.js').tests.includes(suite('ability-conditions')));
 });
 
 test('generator modules: any tools/lib file but the build tools, whatever its name; menu.js also reaches legacy-shield', () => {

@@ -599,7 +599,7 @@
       if (gate) { status("SAVING"); schedule(0.5); }
       else if (started && !loading && !corrupt) {
         cancel();
-        timer = $.Schedule(Math.max(0, retryAt - Date.now()) / 1000, function () {
+        timer = $.Schedule(Math.max(0, Math.min(UNAVAILABLE_RETRY_MS, retryAt - Date.now())) / 1000, function () {
           timer = null;
           if (!stopped && pending && !gate && !loading && !readonly && !corrupt) beginLoad(true);
         });

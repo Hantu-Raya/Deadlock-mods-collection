@@ -9,7 +9,7 @@ const work = h => h.scheduler.jobs.filter(job => !(job.fn && ['hudWatch', 'ident
 const { computed, inline } = require('./style-cascade');
 const { modelPreviewLayout } = require('./preview-layout');
 const { booted } = require('./preview-fixture');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 
 const root = path.resolve(__dirname, '..');
 const STEPS = [90, 72, 45, 20, 8, 28, 52, 78, 100];
@@ -940,7 +940,7 @@ test('the shared painter reports painted and reason; the status line and inspect
 test('HP type Vertical: the preview stands the bar beside the hero in the window edition only', () => {
   // From the source: a staged renderer has its switch folded away.
   const window = { transformScript: (file, source) => file.includes('hp_colors_v3_renderer')
-    ? enableCanvasWindow(require('node:fs').readFileSync(require('node:path').join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8')) : source };
+    ? windowRenderer() : source };
   const read = (options, edit) => {
     const m = booted(options);
     m.open();
@@ -986,7 +986,7 @@ test('HP type switches: every preview part sits where a freshly opened preview p
   // The game lays panels out on the next frame, and the menu reselects the page in the same frame as some edits.
   // From the source: a staged renderer has its switch folded away.
   const window = { previewLayout: 'engine', transformScript: (file, source) => file.includes('hp_colors_v3_renderer')
-    ? enableCanvasWindow(require('node:fs').readFileSync(require('node:path').join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8')) : source };
+    ? windowRenderer() : source };
   const run = (m, ms) => { for (let at = 0; at < ms; at += 20) { m.relayout(); m.h.scheduler.runFor(20); } };
   const type = (m, value) => { const next = m.settings(); next.side.enemy.hpType = value; m.api().applySettings(next); };
   const repaint = m => m.fire('HPColorsSubNavBarSizeAndPositionButton', 'onactivate');

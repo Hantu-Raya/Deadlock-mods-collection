@@ -246,4 +246,50 @@ function loadLayout(relative, options = {}) {
   return { harness, context, tree, panelNode, mount, includeScripts, onload };
 }
 
-module.exports = { ...adapter, runInVm, heapStats, createPanoramaHarness, createVmContext, sourceRoot, parseLayout, loadLayout, latestPublishedConfig, toWire, fromWire };
+// The shared mock does not model focus: moving it blurs the panel that had it, as the game does. For the panels
+// already under root.
+function focusModel(root) {
+  let focused = null;
+  (function patch(panel) {
+    panel.SetFocus = () => {
+      if (focused === panel) return;
+      const previous = focused; focused = panel;
+      if (previous) { previous.focused = false; if (previous.events.onblur) previous.events.onblur(); }
+      panel.focused = true; if (panel.events.onfocus) panel.events.onfocus();
+    };
+    panel.Children().forEach(patch);
+  })(root);
+}
+
+// The same with BHasKeyFocus, over the context panel and every panel made later.
+function keyFocusModel(h) {
+  let focused = null;
+  const patch = panel => {
+    panel.BHasKeyFocus = () => focused === panel;
+    panel.SetFocus = () => {
+      const previous = focused;
+      if (previous === panel) return;
+      focused = panel;
+      if (previous && previous.events.onblur) previous.events.onblur();
+      if (panel.events.onfocus) panel.events.onfocus();
+    };
+    for (const child of panel.children) patch(child);
+  };
+  patch(h.contextPanel);
+  const create = h.$.CreatePanel;
+  h.$.CreatePanel = (...args) => { const panel = create(...args); patch(panel); return panel; };
+}
+
+// The window edition's renderer, its switch on: from the tree under test while that still spells the switch out, else
+// from this repository (a release build runs the tests on minified scripts, where the switch is folded away).
+let windowSource;
+function windowRenderer() {
+  if (windowSource) return windowSource;
+  const { enableCanvasWindow } = require('../tools/stage-scripts');
+  const read = root => fs.readFileSync(path.join(root, 'panorama/scripts/hp_colors_v3_renderer.js'), 'utf8');
+  try { windowSource = enableCanvasWindow(read(sourceRoot)); }
+  catch { windowSource = enableCanvasWindow(read(path.join(__dirname, '..'))); }
+  return windowSource;
+}
+
+module.exports = { ...adapter, focusModel, keyFocusModel, runInVm, heapStats, createPanoramaHarness, createVmContext, sourceRoot, windowRenderer, parseLayout, loadLayout, latestPublishedConfig, toWire, fromWire };

@@ -2,13 +2,11 @@
 // Rule world-state-is-a-function-of-settings-and-native-facts: what one settled bar must show, stated from the settings
 // and the native facts (not from the renderer's plan). renderer-history.property.test.js adds the history half.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
 const { computed } = require('./style-cascade');
 const { fixture, position } = require('./renderer-fixture');
 const { layOut } = require('./renderer-layout-model');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 const { replay, seeded, publisher, randomSettings, randomFacts, applyFacts, addClasses, engine, OBJECTIVES, BOSSES, NPCS, NEUTRALS } = require('./renderer-property');
 const { frame } = require('../settings/window.json'), PAD = [-frame.left, -frame.top]; // a window frame's padding
 
@@ -351,7 +349,7 @@ test('PROP world: a critical-state change repaints the outline at the next one-s
 // tree out from the styles. The window edition is the repo's renderer with its switch on, as canvas-window.test.js has it.
 const STAGED_WINDOW = process.env.HPV3_CANVAS_WINDOW === '1';
 const windowSource = STAGED_WINDOW ? undefined : (relative, source) => relative.endsWith('hp_colors_v3_renderer.js')
-  ? enableCanvasWindow(fs.readFileSync(path.join(__dirname, '..', 'panorama/scripts/hp_colors_v3_renderer.js'), 'utf8')) : source;
+  ? windowRenderer() : source;
 
 function styles(root) {
   const out = [];

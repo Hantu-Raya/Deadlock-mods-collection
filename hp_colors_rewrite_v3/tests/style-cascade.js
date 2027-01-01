@@ -1,4 +1,5 @@
 'use strict';
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { sourceRoot } = require('./boot-layout');
@@ -138,4 +139,18 @@ function keyframes(name) {
   }
   return null;
 }
-module.exports = { computed, keyframes, inline };
+// The order the overlay's own tree and stylesheets paint these panels in: at the first common parent the lower z-index
+// first, then the earlier child.
+function painted(panels) {
+  const chain = panel => { const list = []; for (let at = panel; at; at = at.GetParent()) list.unshift(at); return list; };
+  const layer = panel => Number(computed(panel, 'zIndex')) || 0;
+  return Object.keys(panels).sort((a, b) => {
+    const p = chain(panels[a]), q = chain(panels[b]);
+    let i = 0;
+    while (p[i] && p[i] === q[i]) i++;
+    assert.ok(p[i] && q[i], a + ' and ' + b + ' are not inside each other');
+    return layer(p[i]) - layer(q[i]) || p[i].GetParent().Children().indexOf(p[i]) - p[i].GetParent().Children().indexOf(q[i]);
+  });
+}
+
+module.exports = { computed, keyframes, inline, painted };

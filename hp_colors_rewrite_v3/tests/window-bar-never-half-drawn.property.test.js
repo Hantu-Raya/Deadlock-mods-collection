@@ -11,9 +11,9 @@ const { latestPublishedConfig } = require('./boot-layout');
 const { decode } = require('./marker-fixture');
 const { random, seeds } = require('./seeded');
 const { randomValue } = require('./property-fixture');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 
-const SOURCE = fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'), WINDOW = enableCanvasWindow(SOURCE);
+const SOURCE = fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'), WINDOW = windowRenderer();
 const edition = text => (relative, source) => relative.endsWith('hp_colors_v3_renderer.js') ? text : source;
 
 const UNSET = [undefined, null, '', '0px', '100%', 'none'];

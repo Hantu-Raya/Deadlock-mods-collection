@@ -1,21 +1,22 @@
 'use strict';
 // PROP (window edition): wherever the settings put the parts of a hero bar, each is drawn whole and where it belongs, in
 // the overlay's order, with its room. Past bugs: icon pulse cut, an ally's own number off its place, wrong draw order, the
-// critical bar off its place, one limit for bar and ultimate, a tilted name or HP row off the canvas (default edition).
+// critical bar off its place, one limit for bar and ultimate, a tilted name or HP row off the canvas (default edition),
+// a far bar cut by a stock-sized frame, outline and disc cut by a turned panel, the kill-streak flame off its badge.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { fixture, network, mountMenu, engineStamina } = require('./renderer-fixture');
-const { latestPublishedConfig } = require('./boot-layout');
-const { computed } = require('./style-cascade');
+const { fixture, network, mountMenu, engineStamina, engineLines } = require('./renderer-fixture');
+const { latestPublishedConfig, sourceRoot } = require('./boot-layout');
+const { computed, painted } = require('./style-cascade');
 const { decode } = require('./marker-fixture');
 const { randomValue } = require('./property-fixture');
 const { random, seeds } = require('./seeded');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 const { frame } = require('../settings/window.json');
 
-const SOURCE = fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'), WINDOW = enableCanvasWindow(SOURCE);
+const SOURCE = fs.readFileSync(path.join(sourceRoot, 'panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'), WINDOW = windowRenderer();
 const WINDOW_EDITION = (relative, text) => relative.endsWith('hp_colors_v3_renderer.js') ? WINDOW : text;
 const DEFAULT_EDITION = (relative, text) => relative.endsWith('hp_colors_v3_renderer.js') ? SOURCE : text;
 
@@ -187,18 +188,6 @@ test('PROP window: an ally\'s own HP number is drawn at its place, moved only wi
   assert.ok(split > 20, 'layouts with several regions: ' + split);
 });
 
-// The order the overlay's own tree and stylesheets paint panels in: at the first common parent the lower z-index first,
-// then the earlier child.
-function painted(panels) {
-  const chain = panel => { const list = []; for (let at = panel; at; at = at.GetParent()) list.unshift(at); return list; };
-  const layer = panel => Number(computed(panel, 'zIndex')) || 0;
-  return Object.keys(panels).sort((a, b) => {
-    const p = chain(panels[a]), q = chain(panels[b]);
-    let i = 0;
-    while (p[i] && p[i] === q[i]) i++;
-    return layer(p[i]) - layer(q[i]) || p[i].GetParent().Children().indexOf(p[i]) - p[i].GetParent().Children().indexOf(q[i]);
-  });
-}
 test('PROP window: parts that overlap on the screen are stacked as the overlay\'s own tree paints them, whichever regions hold them', () => {
   const compared = {};
   for (const [side, classes, number] of [['enemy', ['player', 'enemy'], 'hpText'], ['ally', ['player', 'friend'], 'native']]) {
@@ -278,6 +267,142 @@ test('PROP window: the bar goes exactly where asked, and the level and ultimate 
       }
     }
   }
+});
+
+// ====== NOTHING IS CUT ======
+// Any value the row allows, with the slider's ends as common as the rest.
+function pushed(r, fx, keys, share) {
+  const changes = draw(r, fx, keys, share);
+  for (const key of Object.keys(changes)) {
+    const [name, side = 'shared'] = key.split('.').reverse(), { bounds } = fx.controls.find(row => row.key === name && row.side === side);
+    if (bounds && r.chance(0.35)) changes[key] = bounds[r.int(2)];
+  }
+  return changes;
+}
+const inside = (box, [x0, y0, x1, y1]) => box[0] >= x0 - 0.3 && box[1] >= y0 - 0.3 && box[2] <= x1 + 0.3 && box[3] <= y1 + 0.3;
+const grow = ([x0, y0, x1, y1], by) => [x0 - by, y0 - by, x1 + by, y1 + by];
+const cssPx = (panel, key) => { const value = computed(panel, key); return /px$/.test(value || '') ? parseFloat(value) : undefined; };
+// The smallest box around `box` turned by `angle` about (px, py).
+function turned(box, angle, [px0, py0]) {
+  const corners = [[0, 1], [2, 1], [0, 3], [2, 3]].map(([i, j]) => spin([box[i] - px0, box[j] - py0], angle));
+  const xs = corners.map(c => c[0] + px0), ys = corners.map(c => c[1] + py0);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+// A name or HP row of any length where the engine draws it: aligned in the canvas, turned about its own middle.
+function textBox(panel, width, top, height, tilt) {
+  const [x, y] = drawn(panel), left = x + WEIGHT[panel.style.horizontalAlign] * (200 - width), box = [left, top + y, left + width, top + y + height];
+  return tilt ? turned(box, tilt, [left + width / 2, top + y + height / 2]) : box;
+}
+// The flame as the engine lays it in the badge's content box (`badge` wide): a child wider than its parent is not
+// centred by horizontal-align (ENGINE facts, beta 17), and its scale is about its own middle.
+function flameBox(flame, badge) {
+  const width = cssPx(flame, 'width'), height = cssPx(flame, 'height'), k = parseFloat(flame.style.preTransformScale2d || '1');
+  const margin = cssPx(flame, 'marginLeft') || 0, centred = computed(flame, 'horizontalAlign') === 'center' && width <= badge;
+  const x = (centred ? (badge - width) / 2 + margin : margin) + width / 2, y = (cssPx(flame, 'marginTop') || 0) + height / 2;
+  return [x - width * k / 2, y - height * k / 2, x + width * k / 2, y + height * k / 2];
+}
+
+test('PROP window: no frame above a hero part cuts it, and it stays whole in one region at rest and at the shake ends', () => {
+  const fx = world(['player', 'enemy', 'has_killstreak']);
+  const KEYS = ['enemy.barOffsetX', 'enemy.barOffsetY', 'enemy.barWidth', 'enemy.barHeight', 'enemy.levelOffsetX', 'enemy.levelOffsetY', 'enemy.nameOffsetX',
+    'enemy.nameOffsetY', 'enemy.nameAlign', 'enemy.hpTextOffsetX', 'enemy.hpTextOffsetY', 'enemy.hpTextAlign', 'enemy.hpPositionX', 'enemy.hpPositionY', 'ultOffsetX',
+    'ultOffsetY', 'ultSize', 'rejuvOffsetX', 'rejuvOffsetY', 'criticalOffsetX', 'criticalOffsetY'];
+  const PARTS = { bar: () => fx.primary, ult: () => fx.ult, level: () => fx.level, name: () => fx.name, hpText: () => fx.row, flame: () => fx.ult.FindChild('KillStreakIndicator') };
+  let far = 0, shaken = 0;
+  for (const seed of seeds(3)) {
+    const r = random(seed);
+    for (let round = 0; round < 40; round++) {
+      const strength = r.pick([1, 3, 10, 1 + r.int(10)]);
+      const changes = { damageShakeEnabled: true, damageShakeStrength: strength, ultimateTimerEnabled: r.chance(0.7),
+        'enemy.hpTextFormat': r.pick(['number', 'both', 'percent']), ...pushed(r, fx, KEYS, r.pick([0.2, 0.5])) };
+      // Any name length up to the stock 170 px limit, and a tilt on the name and the HP row. (The HP row's width follows
+      // its font, which the mock has none of.)
+      const long = { name: 20 + r.int(151), row: 28 }, tilts = { name: 0, hpText: 0 };
+      if (r.chance(0.4)) tilts.name = changes.nameTilt = r.int(721) - 360;
+      if (r.chance(0.4)) tilts.hpText = changes['enemy.hpTextTilt'] = r.int(721) - 360;
+      fx.name.actuallayoutwidth = long.name * 2;
+      fx.show(changes);
+      if (!marker(fx)) continue;
+      const note = `seed ${seed} round ${round} ${JSON.stringify(changes)} name ${long.name} px`;
+      for (const [part, panelOf] of Object.entries(PARTS)) {
+        const panel = panelOf();
+        const ult = part === 'flame' && BOXES.ult(fx);
+        let box = ult ? shift(flameBox(panel, ult[2] - ult[0]), [ult[0], ult[1]]) : part === 'name' ? textBox(fx.name, long.name, 45, 16, tilts.name)
+          : part === 'hpText' ? textBox(fx.row, long.row, 0, 23, tilts.hpText) : BOXES[part](fx);
+        const frames = [];
+        for (let up = panel.GetParent(); up && up !== fx.root; up = up.GetParent()) if (up !== fx.ult) frames.push(up);
+        const moving = frames.some(up => up.id === 'HPColorsV3MotionFrame');
+        // The motion frame turns from 0 to -strength about 100, 85.
+        for (const angle of moving ? [0, -strength] : [0]) {
+          const drawnBox = angle ? turned(box, angle, [100, 85]) : box;
+          if (angle) shaken++;
+          whole(fx, drawnBox, `${note} ${part} turned ${angle}`);
+          // A child wholly outside its parent is not drawn and a shaking one cuts at its own box: every frame spans the part.
+          for (const up of frames) {
+            // A frame wider than the canvas spans from 800 px before it; any other stands on the canvas at its own size.
+            const width = cssPx(up, 'width') ?? 200, height = cssPx(up, 'height') ?? 210, x = width > 200 ? frame.left : 0, y = height > 210 ? frame.top : 0;
+            const own = [x, y, x + width, y + height];
+            assert.ok(inside(drawnBox, own), `${note}: ${part} at ${drawnBox.map(Math.round)} is cut by ${up.id} at ${own}`);
+          }
+          if (drawnBox[2] < 0 || drawnBox[0] > 200 || drawnBox[3] < 0 || drawnBox[1] > 210) far++;
+        }
+      }
+    }
+  }
+  assert.ok(far > 40 && shaken > 200, JSON.stringify({ far, shaken }));
+});
+
+test('PROP window: a turned or shaking panel has room for all drawn past its content, and the flame stands whole over its badge', () => {
+  const fx = world(['player', 'enemy', 'hero_inferno', 'has_killstreak']);
+  const inner = fx.primary.FindChild('UnitHealthbarInner'), flame = () => fx.ult.FindChild('KillStreakIndicator');
+  // The engine measures a panel at its css size and lays its children inside its padding.
+  for (const [panel, key, value] of [[fx.primary, 'actuallayoutwidth', () => cssPx(fx.primary, 'width')], [fx.primary, 'actuallayoutheight', () => cssPx(fx.primary, 'height')],
+    [inner, 'actualxoffset', () => 6 + (cssPx(fx.primary, 'padding') || 0)], [inner, 'actualyoffset', () => 3.5 + (cssPx(fx.primary, 'padding') || 0)]]) {
+    let own = panel[key];
+    Object.defineProperty(panel, key, { configurable: true, set: next => { own = next; }, get: () => value() === undefined ? own : value() * panel.actualuiscale_x });
+  }
+  engineLines(fx, 3000);
+  const seen = { vertical: 0, outline: 0, grid: 0, flame: 0 };
+  for (const seed of seeds(3)) {
+    const r = random(seed);
+    for (let round = 0; round < 32; round++) {
+      const hpType = r.chance(0.7) ? 'vertical' : 'horizontal';
+      const changes = { 'enemy.hpType': hpType, barStyle: r.pick(['none', 'original', 'old']), ultimateTimerEnabled: r.chance(0.6), ultSize: r.pick([5, 20, 40, 5 + r.int(36)]),
+        'enemy.barOutlineEnabled': r.chance(0.8), 'enemy.barOutlineThickness': r.pick([0.5, 10, (1 + r.int(20)) / 2]),
+        ...pushed(r, fx, ['enemy.barSide', 'enemy.verticalThickness', 'enemy.verticalBarLength', 'verticalUltOffsetX', 'verticalUltOffsetY', 'ultOffsetX', 'ultOffsetY'], 0.3) };
+      fx.show(changes);
+      if (!marker(fx)) continue;
+      const note = `seed ${seed} round ${round} ${JSON.stringify(changes)}`, upright = hpType === 'vertical';
+      const pad = cssPx(fx.ult, 'padding') || 0, size = cssPx(fx.ult, 'width') ?? 20, badge = size - 2 * pad;
+      const streak = flameBox(flame(), badge), middle = (streak[0] + streak[2]) / 2;
+      assert.ok(Math.abs(middle - badge / 2) < 0.5, `${note}: the flame's middle is at ${middle}, the badge's at ${badge / 2}`);
+      // The badge's content box on the canvas, and what is drawn in it: the disc scaled about its middle, and the flame.
+      const at = upright ? [px(fx.ult.style.marginLeft) + pad, px(fx.ult.style.marginTop) + pad] : BOXES.ult(fx);
+      const disc = grow([0, 0, badge, badge], badge * (parseFloat(fx.ult.FindChild('unit_info_bg').style.preTransformScale2d || '1') - 1) / 2);
+      for (const [name, box] of [['disc', disc], ['flame', streak]]) whole(fx, shift(box, [at[0], at[1]]), `${note}: ${name}`);
+      seen.flame++;
+      if (!upright) continue;
+      seen.vertical++;
+      // Past bug (beta 17): a turned or shaking panel cuts its children at its own box.
+      const room = (panel, name, box, own) => assert.ok(inside(box, own), `${note}: ${name} at ${box.map(v => v.toFixed(1))} is cut by its panel's box ${own}`);
+      for (const [name, box] of [['disc', disc], ['flame', streak]]) room(fx.ult, name, shift(box, [pad, pad]), [0, 0, size, size]);
+      const edge = cssPx(fx.primary, 'padding') || 0, width = cssPx(fx.primary, 'width') ?? 79, height = cssPx(fx.primary, 'height') ?? 18;
+      const outline = fx.primary.FindChild('HPColorsV3BarOutline').style, grid = fx.primary.FindChild('HPColorsV3PipGrid');
+      if (changes['enemy.barOutlineEnabled'] && changes.barStyle !== 'old') {
+        const [x, y] = moved({ style: outline });
+        seen.outline++;
+        room(fx.primary, 'outline', shift([0, 0, px(outline.width), px(outline.height)], [edge + x, edge + y]), [0, 0, width, height]);
+      }
+      if (grid && grid.BHasClass('HPColorsV3PipGridActive')) {
+        // The OLD boxes stand on the fill box's floor (hang from its top on the right side), ringed by the outline.
+        const tall = px(grid.style.height), left = edge + cssPx(grid, 'marginLeft'), rim = changes['enemy.barOutlineEnabled'] ? changes['enemy.barOutlineThickness'] : 0;
+        const top = computed(grid, 'verticalAlign') === 'top' ? edge + cssPx(grid, 'marginTop') : height - edge - cssPx(grid, 'marginBottom') - tall;
+        seen.grid++;
+        room(fx.primary, 'OLD boxes', grow([left, top, left + cssPx(grid, 'width'), top + tall], rim), [0, 0, width, height]);
+      }
+    }
+  }
+  assert.ok(seen.vertical > 40 && seen.outline > 20 && seen.grid > 10 && seen.flame > 60, JSON.stringify(seen));
 });
 
 test('PROP default edition: a tilted name or HP row is held on the canvas where the engine draws it, whatever its offset', () => {

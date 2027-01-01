@@ -108,6 +108,7 @@ Modules (deep modules, small interfaces):
   ```text
   active   paint every 0.15 s
   idle     0.15 s fill-signature probe; full paint on change or every 1.5 s
+  asleep   master off and every lease back: no timer; the next config message wakes the bar
   dormant  1 s cheap player/open-gate wake and existing-carrier role check
            ledger validity and ownership lineage checked at the same 1 s cadence
   full walk only when carriers die or lineage changes

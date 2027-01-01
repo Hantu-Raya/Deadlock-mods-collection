@@ -142,6 +142,20 @@ test('a lost write that never landed is still saved over the other window\'s cha
   assert.match(B.status, /^Saved/);
 });
 
+test('a wall clock set back does not hold the retry of an unavailable save for as long as the step', () => {
+  for (const back of [1000, 60000, 3600000]) {
+    const w = world(), A = w.contexts.A;
+    edit(A, low('#000001'));
+    for (let step = 0; step < 40 && A.status !== 'UNAVAILABLE'; step++) { model.fireTimer(A); A.requests.length = 0; }
+    assert.equal(A.status, 'UNAVAILABLE');
+    A.now -= back;
+    edit(A, low('#000002'));
+    drive(w, A);
+    assert.equal(A.status, 'Saved', `clock ${back} ms back`);
+    assert.equal(onDisk(w).settings.side.enemy.barColorLow, '#000002');
+  }
+});
+
 test('a write that landed and was then replaced by the other window is not replayed over it', () => {
   for (const unsent of [false, true]) {
     const w = world({}, ['A', 'B']), { A, B } = w.contexts;

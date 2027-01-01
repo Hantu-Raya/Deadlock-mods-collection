@@ -2,15 +2,13 @@
 // The menu preview and the game read the same number of status effects, so a vertical bar's effects have the same size in
 // both (after beta 12: the preview counted none and drew four or more at full size). Run from hp_colors_rewrite_v3/tests/.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
 const { fixture } = require('./renderer-fixture');
 const { MockPanel, runInVm } = require('./boot-layout');
 const { seeds, random } = require('./seeded');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 
-const WINDOW = enableCanvasWindow(fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'));
+const WINDOW = windowRenderer();
 const windowed = (name, source) => name.endsWith('hp_colors_v3_renderer.js') ? WINDOW : source;
 
 test('PROP a vertical bar shows its status effects as large in the menu preview as in the game', () => {

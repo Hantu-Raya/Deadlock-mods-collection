@@ -3,7 +3,9 @@
 // answers or broadcasts: one listener, one epoch, no queued job of the old one, and the newest edit wins.
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { loadLayout, fromWire } = require('./boot-layout');
+const fs = require('node:fs');
+const path = require('node:path');
+const { loadLayout, fromWire, runInVm } = require('./boot-layout');
 const { profile, launch } = require('./storage-fixture');
 const { hudTree, setStyle, legacyJobs } = require('./shield-fixture');
 const { propRng, seeds } = require('./seeded');
@@ -26,6 +28,77 @@ test('reinclusion: a failing cancel while retiring leaves no HUD job of the old 
   assert.equal(thrown, true);
   assert.equal(jobs('hudWatch').length, 1);
   assert.equal(legacyJobs(f).length, 1);
+});
+
+function menuOnly() {
+  const boot = loadLayout('hud_escape_menu.xml', { skipScripts: ['hp_colors_v3_storage'] });
+  boot.includeScripts(); boot.onload();
+  const h = boot.harness, find = id => h.contextPanel.FindChildTraverse(id);
+  const sent = () => h.dispatches.filter(event => event[0] === 'ClientUI_FireOutput').map(event => fromWire(JSON.parse(event[1])));
+  return { boot, h, find, sent };
+}
+// A wall clock set back, as by a time sync: `back.ms` is the total step so far.
+function steppingClock(context) {
+  const Clock = context.Date, back = { ms: 0 };
+  context.Date = class extends Clock { static now() { return Clock.now() - back.ms; } };
+  return back;
+}
+const askAsNewBar = h => {
+  for (const entry of h.handlerEntries.filter(entry => entry.channel === 'ClientUI_FireOutput'))
+    entry.fn(JSON.stringify({ magic: 'HPV3_CONFIG_REQUEST', epoch: '', revision: -1 }));
+};
+
+test('PROP clock: a new bar is answered within 200 ms after the wall clock went back', () => {
+  for (const seed of seeds(8)) {
+    const r = propRng(seed), { boot, h, sent } = menuOnly(), back = steppingClock(boot.context);
+    for (let step = 0; step < 6; step++) {
+      h.scheduler.runFor(r(400));
+      back.ms += 1 + r(3600000);
+      const before = sent().length;
+      askAsNewBar(h); h.scheduler.runFor(200);
+      assert.ok(sent().length > before, `seed ${seed} step ${step}: no answer with the clock ${back.ms} ms back`);
+    }
+  }
+});
+
+test('PROP clock: a dragged slider still reaches the bars within 200 ms after the wall clock went back', () => {
+  for (const seed of seeds(4)) {
+    const r = propRng(seed), { boot, h, find, sent } = menuOnly(), back = steppingClock(boot.context);
+    const slider = find('HPColorsLowThresholdSlider');
+    for (let step = 0; step < 4; step++) {
+      h.scheduler.runFor(400 + r(400));
+      back.ms += 1000 + r(3600000);
+      const value = 10 + step * 5 + r(5);
+      slider.value = value; slider.events.onvaluechanged(); h.scheduler.runFor(200);
+      assert.equal(sent().at(-1).settings.shared.lowThreshold, value, `seed ${seed} step ${step}: clock ${back.ms} ms back`);
+    }
+  }
+});
+
+test('PROP reboot: the revision never falls within an epoch when boot() rebuilds the config', () => {
+  const contractSource = fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_settings.js'), 'utf8');
+  for (const seed of seeds(6)) {
+    const r = propRng(seed), { boot, h, find, sent } = menuOnly(), highest = {}, LOG = [];
+    let read = 0;
+    for (let step = 0; step < 16; step++) {
+      // A new contract object makes boot() rebuild the config on the same root.
+      if (step === 6 || (step > 1 && r(4) === 0)) {
+        LOG.push('reboot');
+        runInVm(contractSource, boot.context, 'hp_colors_v3_settings.js'); h.$.HPColorsMenuBoot();
+      } else {
+        LOG.push('edit');
+        const hex = find('HPColorsBarColorLowEnemyHex');
+        hex.text = '#' + (0x100000 + seed * 512 + step).toString(16).toUpperCase(); hex.events.ontextentrysubmit();
+      }
+      h.scheduler.runFor(r(300));
+      askAsNewBar(h); h.scheduler.runFor(200);
+      for (const config of sent().slice(read)) {
+        assert.ok(config.revision >= (highest[config.epoch] || 0), `seed ${seed}: revision fell to ${config.revision} after ${LOG.join(',')}`);
+        highest[config.epoch] = config.revision;
+      }
+      read = sent().length;
+    }
+  }
 });
 
 test('PROP reinclusion: a retired publisher never answers, broadcasts or outlives the script', () => {

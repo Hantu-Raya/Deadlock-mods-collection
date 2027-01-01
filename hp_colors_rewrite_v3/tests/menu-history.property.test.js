@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
-const { loadLayout, createPanoramaHarness, createVmContext, runInVm, sourceRoot, latestPublishedConfig } = require('./boot-layout');
+const { loadLayout, createPanoramaHarness, createVmContext, runInVm, sourceRoot, latestPublishedConfig, keyFocusModel } = require('./boot-layout');
 const { launch, profile, CURRENT } = require('./storage-fixture');
 const { installTopBarIdentityTree } = require('../../scripts/hp-colors-panorama-test-adapter');
 const { clone: copy, propRng, seeds } = require('./seeded');
@@ -119,30 +119,12 @@ const tools = createPanoramaHarness(), toolsContext = createVmContext(tools);
 for (const file of ['settings', 'codec']) runInVm(fs.readFileSync(path.join(sourceRoot, `panorama/scripts/hp_colors_v3_${file}.js`), 'utf8'), toolsContext);
 const codec = tools.$.HPColorsV3Codec;
 
-// The focus moves like the game's: SetFocus blurs the previous panel.
-function savedFocus(h) {
-  let focused = null;
-  const patch = panel => {
-    panel.BHasKeyFocus = () => focused === panel;
-    panel.SetFocus = () => {
-      const previous = focused;
-      if (previous === panel) return;
-      focused = panel;
-      if (previous && previous.events.onblur) previous.events.onblur();
-      if (panel.events.onfocus) panel.events.onfocus();
-    };
-    panel.Children().forEach(patch);
-  };
-  patch(h.contextPanel);
-  const create = h.$.CreatePanel;
-  h.$.CreatePanel = (...args) => { const panel = create(...args); patch(panel); return panel; };
-}
 // One booted game over the profile: real layout, menu, preview and hosted store page.
 function savedEditor(disk) {
   let api = null, previewed = null;
   const m = launch(disk, { boot() {
     const fixture = loadLayout('hud_escape_menu.xml'), h = fixture.harness, include = fixture.includeScripts;
-    savedFocus(h);
+    keyFocusModel(h);
     let store;
     Object.defineProperty(h.$, 'HPColorsV3Store', { configurable: true, get: () => store,
       set: real => { store = Object.freeze({ ...real, attach(value) { api = value; real.attach(value); } }); } });

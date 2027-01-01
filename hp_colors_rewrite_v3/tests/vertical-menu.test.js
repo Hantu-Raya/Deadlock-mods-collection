@@ -10,12 +10,11 @@ const { loadLayout, latestPublishedConfig } = require('./boot-layout');
 const { booted } = require('./preview-fixture');
 const { profile, launch } = require('./storage-fixture');
 const { computed } = require('./style-cascade');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 
 const root = path.resolve(__dirname, '..');
 const schema = JSON.parse(fs.readFileSync(path.join(root, 'settings/schema.json'), 'utf8'));
-// From the source: a staged renderer has its window switch folded away.
-const renderer = enableCanvasWindow(fs.readFileSync(path.join(root, 'panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'));
+const renderer = windowRenderer();
 const windowEdition = { transformScript: (file, source) => file.includes('hp_colors_v3_renderer') ? renderer : source };
 
 const PAGES = ['Bar', 'HP Text', 'Name', 'Indicators', 'Icons'];

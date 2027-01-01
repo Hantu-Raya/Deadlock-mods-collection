@@ -41,17 +41,7 @@ const slotsOf = perVersion(version => {
 const retiredOf = perVersion(version => Array.from(contract.retiredSlots).filter(id =>
   contract.slotAdditions.some(change => change.version <= version && Array.from(change.slots).includes(id))));
 
-const { random } = require('./seeded');
-
-function value(rng, row) {
-  if (row.type === 'boolean') return rng.chance(0.5);
-  if (row.type === 'color') return '#' + rng.int(0x1000000).toString(16).padStart(6, '0').toUpperCase();
-  if (row.type === 'enum') return rng.pick(Array.from(row.options)).value;
-  assert.equal(row.type, 'number', 'a new control type needs a generator here');
-  const decimals = (String(row.step).split('.')[1] || '').length;
-  const steps = Math.floor((row.bounds[1] - row.bounds[0]) / row.step + 1e-9);
-  return Number((row.bounds[0] + rng.int(steps + 1) * row.step).toFixed(decimals));
-}
+const { random, rowValue: value } = require('./seeded');
 
 // One settings block: its wire pairs, and the settings a load must give.
 function block(rng, version) {

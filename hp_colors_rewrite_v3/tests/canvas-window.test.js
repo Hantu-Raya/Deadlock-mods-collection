@@ -7,16 +7,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { fixture, network, mountMenu, editMenu, engineStamina } = require('./renderer-fixture');
 const { runInVm, MockPanel } = require('./boot-layout');
-const { computed } = require('./style-cascade');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { computed, painted } = require('./style-cascade');
+const { windowRenderer } = require('./boot-layout');
 const { seeded } = require('./renderer-property');
 
 const STAGED_WINDOW = process.env.HPV3_CANVAS_WINDOW === '1';
-const RENDERER = 'panorama/scripts/hp_colors_v3_renderer.js';
 const { sourceRoot, latestPublishedConfig } = require('./boot-layout');
 // The window edition of the source renderer (the staged window tree already is one).
 const WINDOW = STAGED_WINDOW ? undefined : (relative, source) => relative.endsWith('hp_colors_v3_renderer.js')
-  ? enableCanvasWindow(fs.readFileSync(path.join(__dirname, '..', RENDERER), 'utf8')) : source;
+  ? windowRenderer() : source;
 const shaderless = STAGED_WINDOW ? 'the staged tree is the window edition' : false;
 const { frame } = require('../settings/window.json');
 const PAD = [-frame.left, -frame.top]; // a window frame's padding
@@ -25,7 +24,7 @@ const UNIT_REACH = { x0: -187, y0: -190, x1: 387, y1: 401 };
 // The reference: the same renderer with no regions and one window big enough for any layout. It never packs or
 // squeezes anything, so where it writes a part, moved by the whole-HP position, is where the settings ask for it.
 function oneWindow() {
-  let source = enableCanvasWindow(fs.readFileSync(path.join(__dirname, '..', RENDERER), 'utf8'));
+  let source = windowRenderer();
   for (const [from, to] of [['side && code ? regionsFor(boxes, turn, fits ? code : HIDDEN_CODE) : null', 'null'],
     ['SCALE_STEPS = 16', 'SCALE_STEPS = 8'], ['WIDEST_CODE = 32', 'WIDEST_CODE = 62']]) {
     assert.equal(source.split(from).length, 2, 'the reference renderer needs: ' + from);
@@ -948,19 +947,6 @@ test('window edition: the widest and tallest bar, with room to grow at critical 
   assertShown(fx, ['bar', 'level', 'ult', 'name'], 'widest bar');
 });
 
-// The order the overlay's own tree and stylesheets paint these panels in: at the first common parent the lower z-index
-// first, then the earlier child.
-function painted(panels) {
-  const chain = panel => { const list = []; for (let at = panel; at; at = at.GetParent()) list.unshift(at); return list; };
-  const layer = panel => Number(computed(panel, 'zIndex')) || 0;
-  return Object.keys(panels).sort((a, b) => {
-    const p = chain(panels[a]), q = chain(panels[b]);
-    let i = 0;
-    while (p[i] && p[i] === q[i]) i++;
-    assert.ok(p[i] && q[i], a + ' and ' + b + ' are not inside each other');
-    return layer(p[i]) - layer(q[i]) || p[i].GetParent().Children().indexOf(p[i]) - p[i].GetParent().Children().indexOf(q[i]);
-  });
-}
 test('window edition: the draw order of the parts is the one of the real overlay', () => {
   // The project's own source: the staged scripts a build tests are minified and have lost the name.
   const source = fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8');

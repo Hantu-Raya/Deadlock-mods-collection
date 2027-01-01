@@ -155,8 +155,10 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - Only health/layer and bound-row extent signatures run at 0.15 s; geometry refreshes at 1.5 s plus one settling sample after a layout write. Low stamina follows the bar: every active tick, every other idle tick. The row height and inner width are re-read only when row/fill width, panel, settings or geometry sample changed. `probe()` already signs the input; only changed layer visibility re-signs. OLD total and feedback layers are read on paints, and any change moves the idle probe.
 - `REQUEST_DELAYS`: start() sends the first request; delay 0 retries next frame if it could not.
 - A failing read backs off to the dormant period: no fast arrival polling, nothing hidden. A pending stock lease survives; the next cold tick retries.
+- `needsTick`: with the master off, nothing leased, no window held and nothing to rediscover the tick schedules nothing, and only a config message (or a timer fact that changes) wakes the bar. A deleted overlay is noticed at the next config message, so `onConfig` tears down on an invalid root.
 - `invalidate` scopes: `facts` forces repaint; `probe` forgets the probe signature; `painted` is probe without repaint (lease release); `geometry` drops sampled geometry. Change events only.
 - A cancelled or replaced callback delivered late fails the generation/ticket check before touching the job slot.
+- The wall clock can be set back (time sync). `elapsed` counts a time in the future as long ago, so no gate waits the step out; `legacyTick` in the HUD does the same.
 - `setTimerFacts` fast path: timer-only changes reuse the last health/layout facts (no second geometry poll, no shift of the 0.15 s scheduler) and keep the applied plan as the next tick's memo; `memoKey` leaves timer facts out and is shared by both paint paths.
 - World timers view: one shared object with lazy getters. `barName` is upper-cased, `""` while unreadable or a {localization} token; `ultReadyVisible` null when the panel is gone; `pickups` is as of the last reconcile.
 - Low stamina needs Custom stamina color; threshold 0 is off. Arrows always read charge states; shapes only for low stamina (CSS owns depletion). The structure walk runs every 3 s or at once when a read pip is gone; a new pip tree or low stamina just turned on reads all states at once so the first paint is right.
@@ -176,7 +178,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - Show bounds is session-only view state beside the settings, never in them; only customized bars outline.
 - Outlives the IIFE: `$.HPColorsV3RendererAuthority` (epoch floor, retired epochs), `root.HPColorsV3StockLedger`, `grid.HPColorsV3PipState`, the previous instance (stopped first). Never evict retired epochs: that reopens replay.
 - `acceptsConfig` shares its rule with hp_colors_v3_timers_hud.js: keep the revision floor, refuse retired epochs; a restarted consumer may hydrate the current revision once, never an older one. The envelope is accepted in one place; consume the shared `accepted` record at once.
-- The publisher owns the envelope header; other messages stay opaque even if a player name has the magic. The panel validity read waits until a config message needs state.
+- The publisher owns the envelope header; other messages stay opaque even if a player name has the magic. Only a config message reads panel validity.
 - `unaffected`: shared settings, own side (neutral reads enemy) and the other side's objective switch (classification reads both); unchanged sections are the same object. The running tick then only moves its key, so a revision alone does not repaint. `moves` holds every side, so every accepted configuration clears it.
 - Teardown (also start's first step): stop scheduling, release panels (`checkCarriers` before `resetCache`), report "stopped", release the relay; release is guarded so native races cannot block cancellation or reinclusion.
 - The stock-write ledger persists across stop/restart and reinclusion, not across dead roots. start() asks for config at once: with a synchronous relay an overlay with classes paints before its first frame. [ENGINE: not proven in game]
@@ -215,6 +217,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - `send()` adds `showBounds` only while on: the default message is exactly the settings envelope.
 - The preview follows edits while the save load still holds publication back. Nothing toggles before the first publication.
 - A repeated world request for the same revision needs no preview or HUD repaint.
+- The wall clock can be set back (time sync): the menu's publish throttles, identity discovery and the storage retry treat a far-future time as due. A config rebuilt under the same epoch continues its revision, or bars ignore it.
 - Independently valid threshold rules may cross: `low < high` is re-enforced on the result.
 - A new revision means some control's value changed: only control rows are compared, and every settings key has one.
 - While the condition dialog is open every ability slot is read, so HUD-style outlines show live tiers.

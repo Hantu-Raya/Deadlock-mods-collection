@@ -214,7 +214,7 @@
   }
   function gesturePublish() {
     if (!publicationResolved || publishJob) return;
-    var remaining = GESTURE_PUBLISH_MS - (Date.now() - lastPublishedAt);
+    var remaining = GESTURE_PUBLISH_MS - Math.abs(Date.now() - lastPublishedAt);
     if (remaining <= 0) { publish(); return; }
     var token = generation;
     publishJob = $.Schedule(remaining / 1000, function () {
@@ -229,7 +229,7 @@
       if (request.magic !== "HPV3_CONFIG_REQUEST" || typeof request.epoch !== "string" || request.epoch.length > 128 ||
           !Number.isSafeInteger(request.revision) || request.revision < -1 ||
           (request.epoch === config.epoch && request.revision >= config.revision)) return;
-      var remaining = ANSWER_THROTTLE_MS - (Date.now() - lastPublishedAt);
+      var remaining = ANSWER_THROTTLE_MS - Math.abs(Date.now() - lastPublishedAt);
       if (remaining <= 0) {
         if (answerJob) $.CancelScheduled(answerJob);
         answerJob = null;
@@ -431,7 +431,7 @@
     var root = topPanel();
     if (identity.root !== root) { identity.root = root; clearIdentityRefs(); }
     if (!validOnce(root)) return false;
-    if ((!validOnce(identity.hud) || !validOnce(identity.topBar)) && Date.now() >= identity.discoverAt) {
+    if ((!validOnce(identity.hud) || !validOnce(identity.topBar)) && (Date.now() >= identity.discoverAt || identity.discoverAt - Date.now() > 5000)) {
       if (!validOnce(identity.hud)) identity.hud = root.id === "Hud" ? root : root.FindChildTraverse("Hud");
       if (!validOnce(identity.topBar)) {
         identity.topBar = (validOnce(identity.hud) ? identity.hud : root).FindChildTraverse("TopBar");
@@ -2330,6 +2330,7 @@
     });
   }
 
+  function firstRevision() { return config && config.epoch === publisherEpoch ? config.revision + 1 : 0; }
   function collect(parent, found) {
     var children = parent.Children();
     for (var i = 0; i < children.length; i++) {
@@ -2378,7 +2379,7 @@
         : config && contractRef === contract && contract.validate(config.settings) ? config.settings : contract.defaults;
       publicationResolved = !!(inherited && contract.validate(inherited.settings) || !store());
       if (inherited) routedKey = inherited.routedKey || "";
-      config = { magic: contract.magic, epoch: publisherEpoch, revision: 0, settings: clone(initial), rules: clone(inherited && inherited.rules || config && config.rules || {}) };
+      config = { magic: contract.magic, epoch: publisherEpoch, revision: firstRevision(), settings: clone(initial), rules: clone(inherited && inherited.rules || config && config.rules || {}) };
       contractRef = contract;
       heroKeys = Object.create(null); heroByKey = Object.create(null);
       contract.heroes.forEach(function (hero) {

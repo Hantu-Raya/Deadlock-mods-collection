@@ -4,16 +4,14 @@
 // of a vertical bar lean as one group, so all of its regions belong to the group, and none of a horizontal one does.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { fixture } = require('./renderer-fixture');
 const { latestPublishedConfig } = require('./boot-layout');
 const { seeds, propRng } = require('./property-fixture');
 const { decode } = require('./marker-fixture');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 const { canvas: [WIDE], usableHeight: HIGH, modes: MODES } = require('../settings/window.json');
 
-const SOURCE = fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'), WINDOW = enableCanvasWindow(SOURCE);
+const WINDOW = windowRenderer();
 const base = fixture({ classes: ['player', 'enemy', 'hero_krill'], transformScript: (relative, text) => relative.endsWith('hp_colors_v3_renderer.js') ? WINDOW : text });
 const menu = base.net.menu.harness, PUBLISHED = latestPublishedConfig(menu).settings, ROWS = Array.from(menu.$.HPColorsV3Settings.controls);
 const HEROES = Array.from(menu.$.HPColorsV3Settings.heroes, hero => hero.key.startsWith('hero_') ? hero.key : 'hero_' + hero.key).concat('', 'hero_newcomer');

@@ -279,7 +279,7 @@
       legacy.job = null;
       if (!legacyWanted() || !legacy.p) return;
       var p = legacy.p, r = legacy.read, now = Date.now(), lower = NaN, upper = NaN, top = NaN, points = NaN;
-      var full = !r || !(now - legacy.fullAt < (r.capacity || r.barrier || legacy.scale !== 1 ? LEGACY_SAMPLE_FAST_MS : LEGACY_SAMPLE_SLOW_MS));
+      var full = !r || !(Math.abs(now - legacy.fullAt) < (r.capacity || r.barrier || legacy.scale !== 1 ? LEGACY_SAMPLE_FAST_MS : LEGACY_SAMPLE_SLOW_MS));
       try {
         if (r && !r.barrier && !(r.shieldValue > 0)) {
           lower = Number(p.health.lowervalue); top = Number(p.armor.uppervalue);

@@ -5,16 +5,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { loadLayout, latestPublishedConfig, MockPanel } = require('./boot-layout');
 const { computed } = require('./style-cascade');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 const schema = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'settings/schema.json'), 'utf8'));
 
 // Real generated panels and menu handlers; only pointer/focus state is supplied by the fixture.
 // 'window' boots the renderer with its switch on, as tools/stage-scripts.js builds that edition; default is standard.
 function theme(edition) {
   const boot = loadLayout('hud_escape_menu.xml', edition === 'window'
-    // From the source: a staged renderer has its switch folded away.
-    ? { transformScript: (file, source) => file.includes('hp_colors_v3_renderer')
-      ? enableCanvasWindow(require('node:fs').readFileSync(require('node:path').join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8')) : source } : {});
+    ? { transformScript: (file, source) => file.includes('hp_colors_v3_renderer') ? windowRenderer() : source } : {});
   boot.includeScripts();
   const h = boot.harness, commits = [], resets = [];
   let api;

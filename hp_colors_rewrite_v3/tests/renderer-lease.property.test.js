@@ -11,6 +11,8 @@ const { latestPublishedConfig } = require('./boot-layout');
 const { setup, evidence } = require('./timers-fixture');
 
 const FAULT_RATE = 0.03;
+// A timer reading repaints outside the tick, where no rollback follows a throw; it writes little, so it fails more often.
+const READING_FAULT_RATE = 0.2;
 const replay = process.env.PROP_SEED ? Number(process.env.PROP_SEED) : null;
 const { random, seeds } = require('./seeded');
 
@@ -35,10 +37,10 @@ function leaseCase(seed) {
   const rng = random(seed), f = setup({ noTopBoot: true });
   const config = latestPublishedConfig(f.menu.harness), controls = f.menu.harness.$.HPColorsV3Settings.controls;
   const validate = f.menu.harness.$.HPColorsV3Settings.validate;
-  let settings = JSON.parse(JSON.stringify(config.settings)), revision = config.revision, armed = false, injected = 0;
+  let settings = JSON.parse(JSON.stringify(config.settings)), revision = config.revision, armed = false, rate = FAULT_RATE, injected = 0;
 
   function native(apply) {
-    if (!armed || rng() >= FAULT_RATE) return apply();
+    if (!armed || rng() >= rate) return apply();
     injected++;
     if (rng() < 0.5) apply(); // Half the faults change the panel first, half do not.
     throw new Error('injected native failure');
@@ -61,6 +63,14 @@ function leaseCase(seed) {
     try { run(); }
     catch (error) { if (!String(error.message).includes('injected native failure')) throw error; }
     finally { armed = false; }
+  }
+  // Ultimate and bounty readings come and go between two paints.
+  function readings(step) {
+    for (let count = 1 + rng.int(4); count > 0; count--) {
+      const facts = { pickupAllowed: true, ultimateAngle: rng() < 0.5 ? null : 1 + rng.int(358), bounty: rng() < 0.5 ? null : rng.int(900) };
+      rate = READING_FAULT_RATE; faulty(() => f.h.$.HPColorsV3Renderer.setTimerFacts(facts)); rate = FAULT_RATE;
+      claims(step);
+    }
   }
   function mutate() {
     for (let count = 1 + rng.int(6); count > 0; count--) {
@@ -95,6 +105,7 @@ function leaseCase(seed) {
     else if (op < 0.7) fill.style.clip = `rect(0%, ${rng.int(101)}%, 100%, 0%)`;
     else if (op < 0.8) f.h.root.classes = ['CLASS_PLAYER', rng() < 0.5 ? 'enemy' : 'friend'];
     claims(step);
+    readings(step);
     faulty(() => f.advance(50 + rng.int(1000)));
     claims(step);
   }

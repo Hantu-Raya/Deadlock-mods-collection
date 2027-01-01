@@ -7,7 +7,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { loadLayout, parseLayout, runInVm, sourceRoot, latestPublishedConfig, createPanoramaHarness, createVmContext } = require('./boot-layout');
 const { profile, launch } = require('./storage-fixture');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 // HUD paint and local-hero detection continue independently of menu interaction work.
 const work = h => h.scheduler.jobs.filter(job => !(job.fn && ['hudWatch', 'identityWatch', 'updateCheck'].includes(job.fn.name)));
 
@@ -757,7 +757,7 @@ test('preview stage: the script camera box is the CSS box minus its 1px transpar
 // The window edition is the renderer with its switch on, as tools/stage-scripts.js builds it.
 // From the source: a staged renderer has its switch folded away.
 const windowEdition = { transformScript: (file, source) => file.includes('hp_colors_v3_renderer')
-  ? enableCanvasWindow(require('node:fs').readFileSync(require('node:path').join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8')) : source };
+  ? windowRenderer() : source };
 
 test('HP type: each side keeps only its own sliders editable, also when an ability rule switches the type', () => {
   const m = booted(windowEdition);

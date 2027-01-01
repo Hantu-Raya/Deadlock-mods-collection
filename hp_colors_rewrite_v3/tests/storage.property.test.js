@@ -22,7 +22,7 @@ const controls = new Map(contract.controls.map(row => [row.side + '/' + row.key,
 const slots = Array.from(contract.slots);
 const rowOf = slot => controls.get(slot.side + '/' + slot.setting);
 
-const { random } = require('./seeded');
+const { random, rowValue: value } = require('./seeded');
 function property(name, first, cases, run) {
   test(name, () => {
     const replay = process.env.PROP_SEED;
@@ -38,15 +38,6 @@ function property(name, first, cases, run) {
   });
 }
 
-function value(rng, row) {
-  if (row.type === 'boolean') return rng.chance(0.5);
-  if (row.type === 'color') return '#' + rng.int(0x1000000).toString(16).padStart(6, '0').toUpperCase();
-  if (row.type === 'enum') return rng.pick(Array.from(row.options)).value;
-  assert.equal(row.type, 'number', 'a new control type needs a generator here');
-  const decimals = (String(row.step).split('.')[1] || '').length;
-  const steps = Math.floor((row.bounds[1] - row.bounds[0]) / row.step + 1e-9);
-  return Number((row.bounds[0] + rng.int(steps + 1) * row.step).toFixed(decimals));
-}
 function settingsOf(rng) {
   const settings = plain(contract.defaults);
   for (let i = rng.int(12); i > 0; i--) {

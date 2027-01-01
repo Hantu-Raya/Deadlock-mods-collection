@@ -19,6 +19,20 @@ function seeded(count, run) {
   }
 }
 
+// change(rng, settings, control, side): one row changed to a random value; an invalid combination keeps the old settings.
+const changeWith = validate => function change(rng, settings, control, side) {
+  const next = structuredClone(settings), values = control.side === 'shared' ? next.shared : next.side[side];
+  if (!(control.key in values)) return settings; // an enemy-only row
+  if (control.type === 'boolean') values[control.key] = rng.chance(0.55);
+  else if (control.type === 'enum') values[control.key] = rng.pick(control.options).value;
+  else if (control.type === 'color') values[control.key] = '#' + rng.int(0x1000000).toString(16).padStart(6, '0').toUpperCase();
+  else if (control.type === 'number') {
+    const [low, high] = control.bounds, random = low + rng.int(Math.round((high - low) / control.step) + 1) * control.step;
+    values[control.key] = Math.round((rng.chance(0.2) ? control.default : random) * 1000) / 1000;
+  }
+  return validate(next) ? next : settings;
+};
+
 // A booted menu and its config: publish() delivers any settings to every bar on the network; `stock` is a bar with the
 // mod off, so computed() on it is what the game itself shows.
 function publisher() {
@@ -28,19 +42,7 @@ function publisher() {
   const publish = (settings, showBounds) => net.broadcast(JSON.stringify({ ...config, revision: ++revision, settings, showBounds }));
   const stockNet = network(), stock = fixture({ network: stockNet, classes: [] });
   stockNet.broadcast(JSON.stringify({ ...config, settings: { ...config.settings, shared: { ...config.settings.shared, enabled: false } } }));
-  // One row changed to a random value; an invalid combination keeps the old settings.
-  function change(rng, settings, control, side) {
-    const next = structuredClone(settings), values = control.side === 'shared' ? next.shared : next.side[side];
-    if (!(control.key in values)) return settings; // an enemy-only row
-    if (control.type === 'boolean') values[control.key] = rng.chance(0.55);
-    else if (control.type === 'enum') values[control.key] = rng.pick(control.options).value;
-    else if (control.type === 'color') values[control.key] = '#' + rng.int(0x1000000).toString(16).padStart(6, '0').toUpperCase();
-    else if (control.type === 'number') {
-      const [low, high] = control.bounds, random = low + rng.int(Math.round((high - low) / control.step) + 1) * control.step;
-      values[control.key] = Math.round((rng.chance(0.2) ? control.default : random) * 1000) / 1000;
-    }
-    return menu.harness.$.HPColorsV3Settings.validate(next) ? next : settings;
-  }
+  const change = changeWith(menu.harness.$.HPColorsV3Settings.validate);
   return { net, menu, config, controls, publish, stock, change };
 }
 
@@ -121,4 +123,4 @@ function engine(parts, h) {
 }
 
 
-module.exports = { replay, seeded, publisher, randomSettings, randomClasses, randomFacts, applyFacts, addClasses, engine, OBJECTIVES, BOSSES, NPCS, NEUTRALS };
+module.exports = { replay, seeded, publisher, changeWith, randomSettings, randomClasses, randomFacts, applyFacts, addClasses, engine, OBJECTIVES, BOSSES, NPCS, NEUTRALS };

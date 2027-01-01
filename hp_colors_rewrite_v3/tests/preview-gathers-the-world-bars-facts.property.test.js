@@ -2,17 +2,15 @@
 // A world bar and the menu preview given the same settings and the same native parts hand the plan the same Facts, except
 // where DIFFERENCES says otherwise (0b85262e: the preview had forgotten the status effects). Run from hp_colors_rewrite_v3/tests/.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
 const { fixture } = require('./renderer-fixture');
 const { MockPanel } = require('./boot-layout');
 const { booted } = require('./preview-fixture');
 const { seeds, random } = require('./seeded');
 const { publisher, randomSettings } = require('./renderer-property');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 
-const WINDOW = enableCanvasWindow(fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'));
+const WINDOW = windowRenderer();
 const windowed = (name, source) => name.endsWith('hp_colors_v3_renderer.js') ? WINDOW : source;
 
 const PICKUPS = [['Gun', 'gunpower_pickup'], ['Movement', 'movement_pickup'], ['Spirit', 'casting_pickup'], ['Survival', 'survival_pickup']];

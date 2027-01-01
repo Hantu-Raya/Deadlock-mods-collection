@@ -5,16 +5,14 @@
 // over the head while the bar moved out, so a number beside Abrams' bar stood on Rat King's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { fixture } = require('./renderer-fixture');
 const { latestPublishedConfig } = require('./boot-layout');
 const { decode } = require('./marker-fixture');
 const { randomValue } = require('./property-fixture');
 const { random, seeds } = require('./seeded');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 
-const WINDOW = enableCanvasWindow(fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'));
+const WINDOW = windowRenderer();
 const fx = fixture({ classes: ['player', 'enemy', 'hero_atlas'], transformScript: (relative, text) => relative.endsWith('hp_colors_v3_renderer.js') ? WINDOW : text });
 const menu = fx.net.menu.harness, PUBLISHED = latestPublishedConfig(menu), CONTROLS = Array.from(menu.$.HPColorsV3Settings.controls);
 // Every hero of the menu, one this build does not know, and a unit without a hero class.

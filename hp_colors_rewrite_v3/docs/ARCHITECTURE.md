@@ -6,7 +6,7 @@ Rules a change must keep. Terms: [GLOSSARY](../GLOSSARY.md). Behaviour: [SPEC](S
 
 `settings/schema.json`, `settings/record.json`, `settings/news.json`, `settings/window.json` (the window contract, checked only) and the pinned game data in `vendor/` go through `tools/generate.js`, which writes the generated scripts, layouts and styles. The handwritten scripts in `panorama/scripts/` are the runtime. `tools/build.js` stages, tests, compiles and packs one pak02 per lane.
 
-Never hand-edit generated files. `OUTPUTS` in `tools/generate.js` lists them: `generated/` (`defaults.json`, `slots.json`, `menu-rows.xml`), `hp_colors_v3_settings.js`, `hp_colors_v3_world_settings.js`, the layouts `hud_escape_menu`, `unit_status_overlay_v2`, `citadel_hud_top_bar`, `citadel_status_effect`, and `panorama/styles/unit_status_v2.css`. `hp_colors_v3_relay.xml` is handwritten.
+Never hand-edit generated files. `OUTPUTS` in `tools/generate.js` lists them: `generated/` (`defaults.json`, `slots.json`, `menu-rows.xml`), `hp_colors_v3_settings.js`, `hp_colors_v3_world_settings.js`, the layouts `hud_escape_menu`, `unit_status_overlay_v2`, `citadel_hud_top_bar`, `citadel_status_effect`, and the sheets `unit_status_v2.css` and `hp_colors_v3_status.css` in `panorama/styles/` (the latter's source is `tools/lib/status-sheet.js`). `hp_colors_v3_relay.xml` is handwritten.
 
 ## Runtime modules
 
@@ -75,6 +75,7 @@ Scripts read each other at call time, except `codec`, which reads the settings c
 | `pin.js`, `showrank-carrier.js` | Reading pin files; finding the pak that carries ShowRank's runtime |
 | `schema.js`, `slot-contract.js`, `news.js` | Validating settings, slots and NEW items |
 | `settings-scripts.js`, `stylesheets.js` | The settings scripts; the stylesheet engine limits |
+| `status-sheet.js` | The source of `hp_colors_v3_status.css`: its hand-written rules and the icon size steps |
 | `stock-layouts.js`, `layout-compose.js` | Stock layout patches; shared composer mechanics |
 | `menu-markup.js`, `menu-rows.js`, `menu-buttons.js`, `menu-dialogs.js`, `menu-presets.js`, `menu-news.js`, `menu-preview.js` | Menu XML parts |
 
@@ -137,7 +138,7 @@ Both variants consume v3 one way. v3 never imports or stages a variant. Each com
 
 ## Performance ceilings
 
-Per bar per second: 300 active, 200 idle, 30 dormant operations. Menu HUD and identity watch with no rules: 30 per second. Every limit is in `tests/budget-limits.js`: the tests assert from it and `tools/budgets.js` prints from it. These are synthetic counts, not FPS. Deeper carrier chains than the fixtures are not measured. Benchmarks are not shipped; write a new one under `.tmp/` when you need one.
+Per bar per second: 300 active, 200 idle, 30 dormant operations, none with the master setting off (the bar stops its timer). Menu HUD and identity watch with no rules: 30 per second. Every limit is in `tests/budget-limits.js`: the tests assert from it and `tools/budgets.js` prints from it. These are synthetic counts, not FPS. Deeper carrier chains than the fixtures are not measured. Benchmarks are not shipped; write a new one under `.tmp/` when you need one.
 
 Audit diagnostics (`boundaryValidityCalls`, `boundaryQueries`, scheduling and `MoveChild` calls) are separate from those counts. Use `tests/audit-performance.test.js` to compare preview gestures, own HUD, routing, boot, sync and row fan-out.
 

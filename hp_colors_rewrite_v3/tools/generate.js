@@ -7,6 +7,7 @@
 //   slot-contract.js    defaults, slots, release and the codec slot contract
 //   stock-layouts.js    the Escape menu, unit-status overlay and topbar patches
 //   settings-scripts.js the generated settings scripts
+//   status-sheet.js     the status icon sheet (hp_colors_v3_status.css)
 //   stylesheets.js      the packed stylesheet contract (run by build() on the generated stock sheet and the folder)
 //   window-contract.js  settings/window.json against the renderer, the stylesheets and the vendored shader
 //   output.js           JSON inputs, writing and --check
@@ -19,6 +20,7 @@ const { validateNews } = require('./lib/news');
 const { validateRelease, buildSlots, checkSlotContract } = require('./lib/slot-contract');
 const { stockLayouts, menuSteps, MENU_SCRIPTS, OWNED_STYLES } = require('./lib/stock-layouts');
 const { WIRE_VERSION, wireLayout, worldSettingsScript, settingsScript } = require('./lib/settings-scripts');
+const { statusSheet } = require('./lib/status-sheet');
 const { checkStylesheets } = require('./lib/stylesheets');
 const { checkWindowContract } = require('./lib/window-contract');
 const { json, readJson, staleFiles, writeOrCheck } = require('./lib/output');
@@ -26,11 +28,13 @@ const ROOT = path.resolve(__dirname, '..');
 
 // The one list of generated outputs (relative to the lane), in write order: tools/dev.js, the variant lanes and the
 // tests read it. `make` builds the text from build()'s pieces; `stockSheet` marks the generated stock stylesheet, which
-// lib/stylesheets.js checks as the game's sheet (colour macros allowed, no mask).
+// lib/stylesheets.js checks as the game's sheet (colour macros allowed, no mask); `ownSheet` a generated v3 sheet, which
+// it checks from the generated text by the same rules as the hand-written ones.
 const OUTPUTS = Object.freeze({
   'generated/defaults.json': { make: b => json(b.defaults) },
   'generated/slots.json': { make: b => json(b.slots) },
   'panorama/styles/unit_status_v2.css': { make: b => b.gameData.stylesheet, stockSheet: true },
+  'panorama/styles/hp_colors_v3_status.css': { make: statusSheet, ownSheet: true },
   'generated/menu-rows.xml': { make: b => b.menu.fragment },
   'panorama/layout/hud_escape_menu.xml': { make: b => b.layouts.menu },
   'panorama/layout/unit_status_overlay_v2.xml': { make: b => b.layouts.overlay },
@@ -58,14 +62,15 @@ function build(rows, gameData, metadata, news, { root = ROOT, stylesRoot } = {})
   const contract = { magic: 'HP_COLORS_V3_CONFIG', version: WIRE_VERSION, wireLayout: wireLayout(menu.controls), release: metadata.release, recordVersion: metadata.recordVersion, defaultChanges: metadata.defaultChanges, slotAdditions: metadata.slotAdditions, retiredSlots: metadata.retiredSlots || [], defaults, slots, ids: menu.ids, controls: menu.controls, menu: menu.menu,
     heroes: gameData.catalog, gameDataCommit: gameData.pin.commit, gameDataClientVersion: gameData.pin.clientVersion };
   const pieces = { defaults, slots, gameData, menu, layouts, contract };
-  const files = {}, stock = {};
+  const files = {}, stock = {}, own = {};
   for (const [file, output] of Object.entries(OUTPUTS)) {
     files[file] = output.make(pieces);
     if (output.stockSheet) stock[path.basename(file)] = files[file];
+    if (output.ownSheet) own[path.basename(file)] = files[file];
   }
-  // The sheet contract covers the generated stock sheet plus the shipped folder; a custom --styles-root is a fixture
-  // folder, so only the shipped one is held to the layouts' include lists.
-  const css = checkStylesheets(stylesRoot || path.join(root, 'panorama/styles'), { stock, shipped: stylesRoot ? null : [...OWNED_STYLES, ...Object.keys(stock).map(name => name.slice(0, -4))] });
+  // The sheet contract covers the generated sheets plus the shipped folder; a custom --styles-root is a fixture folder,
+  // so only the shipped one takes the generated v3 sheets and is held to the layouts' include lists.
+  const css = checkStylesheets(stylesRoot || path.join(root, 'panorama/styles'), { stock, own: stylesRoot ? {} : own, shipped: stylesRoot ? null : [...OWNED_STYLES, ...Object.keys(stock).map(name => name.slice(0, -4))] });
   return { files, menu, css };
 }
 
