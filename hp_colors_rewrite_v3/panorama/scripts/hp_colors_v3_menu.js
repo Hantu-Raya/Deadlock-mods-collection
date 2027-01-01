@@ -51,7 +51,7 @@
   var deletePreset = "";
   /** @type {Loose} */ var bundleReplacement = null;
   function limits() { return $.HPColorsV3Codec.RECORD; }
-  // Copies codec RECORD.reservedPresetId: tests boot the menu without the codec.
+  // Copies codec RECORD.reservedPresetId.
   var DEFAULT_PRESET_ID = "baked_default", DEFAULT_PRESET_NAME = "Rewrite Default";
   var UNUSABLE_CODE = "That code holds settings this version cannot use.";
   var LINKS = { supporters: "https://hantu-raya.github.io/hp-colors-preset-builder/supporters-strip-v3/", donate: "https://ko-fi.com/hantuaraya" };
@@ -82,6 +82,7 @@
     retire: function () {
       retired = true;
       generation++;
+      hudPainter.retire();
       stopIdentityWatch();
       previewOpen(false);
       setSupporterStripOpen(false);
@@ -92,7 +93,6 @@
       if (answerJob) $.CancelScheduled(answerJob);
       if (publishJob) $.CancelScheduled(publishJob);
       if (loadFallback) $.CancelScheduled(loadFallback);
-      hudPainter.retire();
       publishJob = null; loadFallback = null;
       pending = null; answerJob = null;
       if (handlerId !== null) {
@@ -106,60 +106,7 @@
   /** @type {PanelGuard} */ function valid(panel) {
     try { return !!panel && panel.IsValid(); } catch (error) { return false; }
   }
-  function clone(value) {
-    if (jsonSkipped(value)) return JSON.parse(JSON.stringify(value));
-    try { return copyJson(value); } catch (error) { if (error instanceof RangeError) return JSON.parse(JSON.stringify(value)); throw error; }
-  }
-  var OBJECT_PROTO = Object.getPrototypeOf(JSON.parse("{}")), ARRAY_PROTO = Object.getPrototypeOf(JSON.parse("[]"));
-  var LITERAL_OBJECT = Object.getPrototypeOf({}), LITERAL_ARRAY = Object.getPrototypeOf([]);
-  function jsonSkipped(item) { var kind = typeof item; return kind === "undefined" || kind === "function" || kind === "symbol"; }
-  function copyJson(value) {
-    if (value === null || typeof value !== "object") return typeof value === "number" ? (isFinite(value) ? value || 0 : null) : value;
-    var out, item, key, i;
-    if (Array.isArray(value)) {
-      out = [];
-      if (ARRAY_PROTO !== LITERAL_ARRAY) Object.setPrototypeOf(out, ARRAY_PROTO);
-      for (i = 0; i < value.length; i++) out[i] = jsonSkipped(value[i]) ? null : copyJson(value[i]);
-      return out;
-    }
-    out = OBJECT_PROTO === LITERAL_OBJECT ? {} : Object.create(OBJECT_PROTO);
-    var keys = Object.keys(value);
-    for (i = 0; i < keys.length; i++) {
-      key = keys[i]; item = value[key];
-      if (jsonSkipped(item)) continue;
-      if (key === "__proto__") Object.defineProperty(out, key, { value: copyJson(item), writable: true, enumerable: true, configurable: true });
-      else out[key] = copyJson(item);
-    }
-    return out;
-  }
-  function sameJson(a, b) {
-    if (a === b) return true;
-    var aObject = a !== null && typeof a === "object", bObject = b !== null && typeof b === "object";
-    if (!aObject || !bObject) {
-      if (aObject || bObject) return false;
-      return (typeof a === "number" && !isFinite(a) ? null : a) === (typeof b === "number" && !isFinite(b) ? null : b);
-    }
-    var aArray = Array.isArray(a);
-    if (aArray !== Array.isArray(b)) return false;
-    var i, j, aKeys, bKeys;
-    if (aArray) {
-      if (a.length !== b.length) return false;
-      for (i = 0; i < a.length; i++) if (!sameJson(jsonSkipped(a[i]) ? null : a[i], jsonSkipped(b[i]) ? null : b[i])) return false;
-      return true;
-    }
-    aKeys = Object.keys(a); bKeys = Object.keys(b); j = 0;
-    for (i = 0; i < aKeys.length; i++) {
-      if (jsonSkipped(a[aKeys[i]])) continue;
-      while (j < bKeys.length && jsonSkipped(b[bKeys[j]])) j++;
-      if (j >= bKeys.length || bKeys[j] !== aKeys[i] || !sameJson(a[aKeys[i]], b[bKeys[j]])) return false;
-      j++;
-    }
-    while (j < bKeys.length && jsonSkipped(b[bKeys[j]])) j++;
-    return j === bKeys.length;
-  }
-  function sameJsonSafe(a, b) {
-    try { return sameJson(a, b); } catch (error) { if (error instanceof RangeError) return JSON.stringify(a) === JSON.stringify(b); throw error; }
-  }
+  function clone(value) { return $.HPColorsV3Codec.clone(value); }
   function valuesFor(settings, row) { return row.side === "shared" ? settings.shared : settings.side[row.side]; }
   // Validity goes unchecked only inside boot's synchronous pass over fresh panels.
   var booting = false;
@@ -180,10 +127,6 @@
     target.RemoveClass(className);
     if (!repeated) target.AddClass(className);
     else $.Schedule(0, function () { if (!retired && token === generation && valid(target)) target.AddClass(className); });
-  }
-  function mark(id, name, value) {
-    var target = panel(id);
-    if (target && target.BHasClass(name) !== value) target.SetHasClass(name, value);
   }
   function scrollTo(target) {
     if (valid(target) && typeof target.ScrollParentToMakePanelFit === "function") {
@@ -301,7 +244,7 @@
     } catch (error) {}
   }
   function resolveEffective() {
-    var next = copyJson(config.settings);
+    var next = clone(config.settings);
     // HPV3_DEBUG var matched = [], unmatched = [];
     Object.keys(config.rules).forEach(function (cell) {
       var row = ruleRows[cell], rule = config.rules[cell];
@@ -312,7 +255,7 @@
     next.shared.lowThreshold = Math.min(next.shared.lowThreshold, next.shared.highThreshold - THRESHOLD_GAP);
     // HPV3_DEBUG var observation = matched.join(",") + "|" + unmatched.join(",");
     // HPV3_DEBUG if (observation !== matchedRules) { matchedRules = observation; $.Msg("[HPV3] rules matched " + matched.join(",") + " unmatched " + unmatched.join(",")); };
-    if (sameJsonSafe(next, effectiveSettings)) return false;
+    if (effectiveSettings && contractRef.controls.every(function (row) { return valuesFor(next, row)[row.key] === valuesFor(effectiveSettings, row)[row.key]; })) return false;
     if (effectiveSettings !== null) config.revision++;
     effectiveSettings = next;
     return true;
@@ -1051,15 +994,6 @@
     revealed = Object.create(null);
     syncRequirements();
   }
-  var shownNav = {};
-  function markNav(id, name, value) {
-    var key = id + "\n" + name;
-    if (shownNav[key] === value) return;
-    var target = panel(id);
-    if (!target) return;
-    if (target.BHasClass(name) !== value) target.SetHasClass(name, value);
-    shownNav[key] = value;
-  }
   function syncNavDots() {
     if (!contractRef || !config) return;
     var pages = {}, changedPages = {}, changedGroups = {};
@@ -1072,11 +1006,11 @@
       changedGroups[row.page + "\n" + row.group] = true;
     });
     contractRef.menu.pages.forEach(function (page) {
-      markNav(page.navId, "HasCond", pages[page.name] === true);
-      markNav(page.navId, "Changed", changedPages[page.name] === true);
+      rowClass(page.navId, "HasCond", pages[page.name] === true);
+      rowClass(page.navId, "Changed", changedPages[page.name] === true);
     });
     contractRef.menu.groups.forEach(function (group) {
-      markNav(group.subNavId, "Changed", changedGroups[group.page + "\n" + group.name] === true);
+      rowClass(group.subNavId, "Changed", changedGroups[group.page + "\n" + group.name] === true);
     });
   }
 
@@ -1192,7 +1126,7 @@
     if (retired) return false;
     if (!config || value === null || value === undefined) { sync(row); return false; }
     if (!rowActive(row)) { sync(row, hueEdit); return false; }
-    var next = copyJson(config.settings);
+    var next = clone(config.settings);
     var values = valuesFor(next, row);
     if (values[row.key] === value) { sync(row, hueEdit); return false; }
     values[row.key] = value;
@@ -1467,16 +1401,16 @@
     var showing = newsShowing(), rows = Object.create(null), pages = Object.create(null);
     showing.forEach(function (item) { pages[item.page] = true; item.rowIds.forEach(function (id) { rows[id] = true; }); });
     contractRef.menu.news.forEach(function (item) {
-      mark(item.itemId, "Gone", showing.indexOf(item) < 0);
-      item.rowIds.forEach(function (id) { mark(id, "IsNew", rows[id] === true); });
+      rowClass(item.itemId, "Gone", showing.indexOf(item) < 0);
+      item.rowIds.forEach(function (id) { rowClass(id, "IsNew", rows[id] === true); });
     });
     contractRef.menu.pages.forEach(function (page) {
-      mark(page.navId, "HasNew", page.name === PAGE_NEW ? showing.length > 0 : pages[page.name] === true);
-      if (page.name === PAGE_NEW) mark(page.id, "NoNews", !showing.length);
+      rowClass(page.navId, "HasNew", page.name === PAGE_NEW ? showing.length > 0 : pages[page.name] === true);
+      if (page.name === PAGE_NEW) rowClass(page.id, "NoNews", !showing.length);
     });
     var groups = Object.create(null);
     showing.forEach(function (item) { item.subNavIds.forEach(function (id) { groups[id] = true; }); });
-    contractRef.menu.news.forEach(function (item) { item.subNavIds.forEach(function (id) { mark(id, "HasNew", groups[id] === true); }); });
+    contractRef.menu.news.forEach(function (item) { item.subNavIds.forEach(function (id) { rowClass(id, "HasNew", groups[id] === true); }); });
     return showing;
   }
   function dismissNews(ids) {
@@ -1669,7 +1603,7 @@
     return DIALOGS.some(function (entry) { return entry.isOpen && busy(entry); }) || DIALOGS.some(function (entry) { return !entry.isOpen && busy(entry); }) || textEntryFocused();
   }
   function updateDownload(downloads) {
-    var build = panel("QOLStorageBridge") ? "qollock" : panel("ShowRankBarebonesPartyBridge") ? "showrank" : "normal";
+    var build = $.HPColorsV3Build === "qollock" ? "qollock" : panel("ShowRankBarebonesPartyBridge") ? "showrank" : "normal";
     var url = downloads && Object.prototype.hasOwnProperty.call(downloads, build) ? downloads[build] : null;
     var target = store();
     return typeof url === "string" && target && typeof target.isDownloadUrl === "function" && target.isDownloadUrl(url) ? url : null;
@@ -2399,9 +2333,9 @@
   function collect(parent, found) {
     var children = parent.Children();
     for (var i = 0; i < children.length; i++) {
-      if (!valid(children[i])) continue;
-      if (children[i].id) found[children[i].id] = children[i];
-      collect(children[i], found);
+      var child = children[i], id = child.id;
+      if (id && valid(child)) found[id] = child;
+      collect(child, found);
     }
   }
 
@@ -2416,7 +2350,7 @@
       pending = null;
       generation++;
       retryCount = 0;
-      panels = Object.create(null); shownNav = {}; shownRow = {};
+      panels = Object.create(null); shownRow = {};
       hueThumbs = Object.create(null);
       conditionImages = [];
       presetTiles = []; heroTiles = []; librarySignature = ""; selectedName = "";
@@ -2490,7 +2424,7 @@
     else {
       var found = Object.create(null);
       collect(root, found);
-      panels = found; shownActive = {}; typeHidden = Object.create(null); shownNav = {}; shownRow = {};
+      panels = found; shownActive = {}; typeHidden = Object.create(null); shownRow = {};
       shownSide = found[contract.menu.rootId] && found[contract.menu.rootId].BHasClass("HPC3SideAlly") ? "ally" : "enemy";
       contract.ids.forEach(function (id) { if (id !== "HPColorsNativePicker" && !found[id]) missingIds.push(id); });
       booting = true;

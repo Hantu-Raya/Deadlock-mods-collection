@@ -10,6 +10,7 @@
 // Closes call the unwrapped originals, so no path re-enters another. No QOLLOCK storage or state.
 (function () {
   "use strict";
+  $.HPColorsV3Build = "qollock";
   var toggleV3 = $.HPColorsMenuToggle, context = $.GetContextPanel();
   var api = typeof QOL !== "undefined" && QOL && QOL.ui && QOL.ui.window ? QOL.ui.window : null;
   var global = typeof globalThis !== "undefined" ? globalThis : null;

@@ -17,7 +17,7 @@ const { buildMenu } = require('./menu-layout');
 const { sidesOf, validate } = require('./lib/schema');
 const { validateNews } = require('./lib/news');
 const { validateRelease, buildSlots, checkSlotContract } = require('./lib/slot-contract');
-const { stockLayouts, menuSteps, topbarSteps, MENU_SCRIPTS, TOPBAR_SCRIPTS, TOPBAR_CLASS, OWNED_STYLES } = require('./lib/stock-layouts');
+const { stockLayouts, menuSteps, MENU_SCRIPTS, OWNED_STYLES } = require('./lib/stock-layouts');
 const { WIRE_VERSION, wireLayout, worldSettingsScript, settingsScript } = require('./lib/settings-scripts');
 const { checkStylesheets } = require('./lib/stylesheets');
 const { checkWindowContract } = require('./lib/window-contract');
@@ -69,19 +69,15 @@ function build(rows, gameData, metadata, news, { root = ROOT, stylesRoot } = {})
   return { files, menu, css };
 }
 
-// Published for variant lanes (hp_colors_rewrite_v3_qollock, _showrank): the exact v3 Escape-menu and topbar
-// pieces and patch steps this generator injects, computed from the v3 sources, plus the generated `files` and
-// `assertFresh()` (a lane refuses a checkout whose v3 outputs in `root` are out of date). `lane.profile`
-// ('stock' by default, or 'qollock') picks the base differences of the patch steps and `lane.topbarClasses`
-// adds the lane's own classes to the topbar root. The v3 lane itself knows nothing about variants.
-function menuParts(root = ROOT, lane = {}) {
-  const { profile = 'stock', topbarClasses = [] } = lane;
+// Published for variant lanes (hp_colors_rewrite_v3_qollock, _showrank): the exact v3 Escape-menu pieces and patch
+// steps this generator injects, computed from the v3 sources, plus the generated `files` and `assertFresh()` (a lane
+// refuses a checkout whose v3 outputs in `root` are out of date). `lane.profile` ('stock' by default, or 'qollock')
+// picks the base differences of the patch steps. The v3 lane itself knows nothing about variants.
+function menuParts(root = ROOT, { profile = 'stock' } = {}) {
   const { files, menu } = build(readJson(path.join(root, 'settings/schema.json')), derive(root),
     readJson(path.join(root, 'settings/record.json')), readNews(root), { root });
   const stale = staleFiles(files, root);
-  const topbarClass = [TOPBAR_CLASS, ...topbarClasses].join(' ');
-  return { scripts: MENU_SCRIPTS, ids: menu.ids, topbarScripts: TOPBAR_SCRIPTS, files,
-    menuPatches: menuSteps(profile, menu), topbarPatches: topbarSteps(profile, topbarClass), assertFresh: () => {
+  return { scripts: MENU_SCRIPTS, ids: menu.ids, files, menuPatches: menuSteps(profile, menu), assertFresh: () => {
       if (stale.length) throw new Error('hp_colors_rewrite_v3 generated outputs are stale (' + stale.join(', ') + '); run hp_colors_rewrite_v3/tools/generate.js first.');
     } };
 }

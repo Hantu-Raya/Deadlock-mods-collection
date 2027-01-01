@@ -53,7 +53,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - `markerColors`: four levels a channel, 6 bits a block, low bits red. Order: white and two greys (what the levels look like on this surface); head (regions - 1, scale code, version); a check over all that follows; body (HT, W, D, H; zeros unless vertical); ten blocks a region: screen corner, stretch, canvas corner and size, mode. Shader and tests decode the same layout.
 - Body: block 7 = HT + `HEIGHT_BIAS`, then W, D and H / `BODY_STEP`. D tops out at 63.
 - Screen corners range -1024..1023; a part past that (never at default sizes) ends there.
-- A block is two canvas px at every scale. The layout ships one region's blocks; the rest are made when first needed.
+- A block is two canvas px at every scale. The layout ships the empty marker panel; every block is made when first needed.
 - Write order: blocks first, so if one cannot be made nothing is written and the next tick retries. A region picture without its marker means nothing: a panel that lost blocks is rewritten (`checkMarker`), and on failure the player gets the game's bar. A window already written with enough blocks is not re-checked before painting.
 
 ### Window writer
@@ -112,8 +112,8 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - The game writes the player's own enemy color (a game setting) inline on `#name` when a unit becomes an enemy; we record it as stock and give it back. Known gap: a bar that turns from friend to enemy while we already hold a record (a team change in hero testing) gets the stylesheet's red after our name color is switched on and off.
 - Native line/stamina-icon identity classes are fixed for a panel's lifetime; depletion classes are live (CSS for shapes, polled for arrows).
 - The status-effect row moves as a whole: one icon moved below its row is clipped. A line wider than six icons of the largest set size is scaled about its centre into that width (window edition). The game's row is as wide as the icons that take room, so hidden ones drop out. A column (hp_colors_v3_status.css classes) takes width/height in its own ui-scale.
-- Status icon sizes: hp_colors_v3_status.css (via citadel_status_effect.xml) scales icons by class; the script only sets root classes, never reads or writes an icon. Letters A..H pair by index with `abilities.vdata` m_strSmallIconCssClass (a test pins it).
-- Status labels (CRITICAL, ASSASSINATE, UNKILLABLE): an owned full-canvas anchor moves, not the animated tag; at zero offsets and outside regions the native panel is untouched. One child snapshot resolves all three label/anchor pairs.
+- Status icon sizes: hp_colors_v3_status.css (via citadel_status_effect.xml and the Escape menu) scales icons by class; the script only sets root classes, never reads or writes an icon. Letters A..H pair by index with `abilities.vdata` m_strSmallIconCssClass (a test pins it).
+- Status labels (CRITICAL, ASSASSINATE, UNKILLABLE): an owned full-canvas anchor moves, not the animated tag; at zero offsets and outside regions the native panel is untouched. Labels and anchors are looked up by id among the stage's direct children.
 - Pickups are native StatusEffect panels (3 s cadence); clips and images stay engine-owned, size and gaps stay the game's (`pickupSize`/`pickupSpacing` size only top-bar icons). Stock CooldownOverlay is blank for pickups: the border art is given as a full track under the engine-clipped ring.
 - Ult: the kill streak flame is drawn for a 20 px badge and the upright badge is smaller, so it scales; the ring is already a share of its badge. The flame is wider than its badge, and a child wider than its parent starts at the parent's left edge under `horizontal-align: center`, so world.css centres it with a left margin (-6 px, upright -8 px; beta 17 showed it 8 px off and cut by its region).
 - Kill bounty pill: size via ui-scale (sharp), grows down from its top centre, tilt about its centre. Preview sample bounty: solo kill at 16:00, no comeback, enemy samples only.
@@ -177,7 +177,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - Outlives the IIFE: `$.HPColorsV3RendererAuthority` (epoch floor, retired epochs), `root.HPColorsV3StockLedger`, `grid.HPColorsV3PipState`, the previous instance (stopped first). Never evict retired epochs: that reopens replay.
 - `acceptsConfig` shares its rule with hp_colors_v3_timers_hud.js: keep the revision floor, refuse retired epochs; a restarted consumer may hydrate the current revision once, never an older one. The envelope is accepted in one place; consume the shared `accepted` record at once.
 - The publisher owns the envelope header; other messages stay opaque even if a player name has the magic. The panel validity read waits until a config message needs state.
-- `unaffected`: shared settings, own side (neutral reads enemy) and the other side's objective switch (classification reads both); unchanged sections are the same object. The running tick then only moves its key, so a revision alone does not repaint.
+- `unaffected`: shared settings, own side (neutral reads enemy) and the other side's objective switch (classification reads both); unchanged sections are the same object. The running tick then only moves its key, so a revision alone does not repaint. `moves` holds every side, so every accepted configuration clears it.
 - Teardown (also start's first step): stop scheduling, release panels (`checkCarriers` before `resetCache`), report "stopped", release the relay; release is guarded so native races cannot block cancellation or reinclusion.
 - The stock-write ledger persists across stop/restart and reinclusion, not across dead roots. start() asks for config at once: with a synchronous relay an overlay with classes paints before its first frame. [ENGINE: not proven in game]
 
@@ -211,10 +211,12 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - Colorblind view drives full-screen convars (one weight per type) that are not archived (0 each game, no read-back). It is saved in the bundle and resent once per game; a game that already has a choice keeps it.
 - `shownSide` mirrors the `HPC3SideAlly` class on the host; a reincluded menu inherits it.
 - A reincluded menu inherits the retired instance's settings and route key (no cross-context cache: no `GameUI`), so a reload does not re-route over a hand-applied preset.
+- Menu publisher `retire`: the HUD painter is retired first: its jobs have no generation check of their own.
 - `send()` adds `showBounds` only while on: the default message is exactly the settings envelope.
 - The preview follows edits while the save load still holds publication back. Nothing toggles before the first publication.
 - A repeated world request for the same revision needs no preview or HUD repaint.
 - Independently valid threshold rules may cross: `low < high` is re-enforced on the result.
+- A new revision means some control's value changed: only control rows are compared, and every settings key has one.
 - While the condition dialog is open every ability slot is read, so HUD-style outlines show live tiers.
 - The HUD painter is refreshed during a pending cold load to release a previous context's wash.
 
@@ -250,7 +252,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 ### Updates, dialogs, clipboard
 - Update notice: once per game session, after the fade-in, only while no dialog, picker or drag is active. Betas are never announced; a beta is older than its own release.
 - "!" badge is checked when the Escape menu opens (`.ShowEscapeMenu` on `#Hud`); badge and notice share one request.
-- DOWNLOAD: the build is detected by its bridge panel (QOLLOCK storage, ShowRank party); unknown build means no link. Only the mod's GameBanana page passes `store.isDownloadUrl`.
+- DOWNLOAD: QOLLOCK is named by `$.HPColorsV3Build` (set by its bridge script, which loads after the menu, so it is read when the notice shows); ShowRank is detected by its party bridge panel; else normal. A build with no listed page gets no link. Only the mod's GameBanana page passes `store.isDownloadUrl`.
 - `DIALOGS` entry fields: `isOpen`/`forget` = state and how to drop it (else the panel's `Open` class is the state); `focus` = opener to refocus; `closes` = closed before opening; `holdsRoute` = hero change waits; `quiet` = never busy; `close`/`escape` = extra work; `buttons` = leave like Escape. Closing refocuses only if it was open.
 
 ### Presets, bundles, codes
@@ -296,7 +298,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - `sameData`: two saves are the same data when key order differs (another window or the codec builds objects in its own order), and a key set to `undefined` counts as absent.
 - `stored`: compares bundles as a load would rebuild them (rule colors upper-cased, numbers on their steps), so an acknowledged draft equals the record it wrote.
 - `keyUnion`: keys are old ones then new own ones (ids like `__proto__` count), so each preset is compared once.
-- `yieldLanded`: when our write landed and was then replaced, a setting the newer record changed again belongs to the other writer; presets and metadata keep the conservative overlap check.
+- `yieldLanded`: our record is in `.prev`, so it was current and whoever replaced it had read it. Its setting edits count as delivered and are retired as an acknowledged write's are; later touches stay; presets and metadata keep the conservative overlap check.
 - `mergeDraft`: before the first load ability conditions merge per cell like settings; after it, rules are one metadata key under the two-writer policy (ADR 0002).
 - `mergeRuleCells`: rules stay an outstanding local edit only while they differ from what was just read.
 - `preloadRules` / `preloadAllRules`: track ability-condition cells edited before the first load (cell to edit token); a settings import then supplies all of them.
@@ -330,7 +332,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 
 - File header: `codec` reads the settings contract when it loads; `storage` and the menu read `$.HPColorsV3Codec.RECORD` and `SAVE_TOO_LARGE` at call time, and `RECORD` is the only owner of the limits.
 - `UPGRADE_STEPS`: a default change bumps `recordVersion` and adds an upgrade step that keeps the old value of absent slots, and changed defaults are then always emitted. Slot-only additions adopt the shipped default.
-- `copyJson` / `clone`: equals `JSON.parse(JSON.stringify(x))` without the text round trip, using JSON's own prototypes (they differ only when JSON is another realm's). Undefined or function top values, and values too deep to recurse, take the text path.
+- `copyJson` / `clone` (codec; the menu and storage call it): equals `JSON.parse(JSON.stringify(x))` without the text round trip, using JSON's own prototypes (they differ only when JSON is another realm's). Undefined or function top values, and values too deep to recurse, take the text path.
 - `tables`: slot and control lookups are built once per contract table and the first match wins.
 - `encode`: older JSON engines can leave lone UTF-16 surrogates unescaped, so they are escaped to stop UTF-8 encoding failing.
 - `frame`: from `compactFromVersion` 6 the wire drops the pair brackets; runtime diffs and v1-5 records stay pairs.
@@ -354,7 +356,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - `hudRoot`: does not use a top-panel shortcut, because the extra `IsValid` call is counted by the operation audit.
 - `recoverHud`: QOLLOCK's Colored Healthbar may clear the wash; a painted wash that reads empty drops its cache so both colors are rewritten. Only empty counts, one style read per 1 s check.
 - `resolveHud`: the whole parent chain is checked, so any replacement, move or detach re-resolves; a replaced bar must not keep the old wash, and a bar already owned keeps its write cache.
-- `paintHud`: the identity watch runs every 1 s once the bar is known and 5 s while it is missing; while off or loading it runs only until a refused release lands.
+- `paintHud`: the identity watch runs every 1 s once the bar is known and 5 s while it is missing; while off or loading it runs only until a refused release lands. The watch is scheduled before `syncLegacy`, whose tick can repaint: the inner call then cancels it.
 
 ### Separate (old) shield bar (hud)
 

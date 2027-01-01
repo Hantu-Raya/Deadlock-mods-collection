@@ -100,13 +100,11 @@
         writeHud(hud.owner, "backgroundColor", HUD_WHITE);
         writeHud(hud.owner, "washColor", color);
       } else releaseHud(hud.owner);
-      syncLegacy(found);
-      var refusedRelease = hud.stale.length > 0 || (!color && releasePending(hud.owner));
-      if (!live && !refusedRelease) return;
-      hud.job = $.Schedule(live && !found ? 5 : 1, function hudWatch() {
+      if (live || hud.stale.length > 0 || (!color && releasePending(hud.owner))) hud.job = $.Schedule(live && !found ? 5 : 1, function hudWatch() {
         hud.job = null;
         if (valid(env.root())) paintHud();
       });
+      syncLegacy(found);
     }
 
     // D = max(max HP, h+shield+barrier+recent loss); the game writes lower = h/D.

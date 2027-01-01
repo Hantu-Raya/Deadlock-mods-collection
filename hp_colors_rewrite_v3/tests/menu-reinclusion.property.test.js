@@ -4,8 +4,29 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { loadLayout, fromWire } = require('./boot-layout');
+const { profile, launch } = require('./storage-fixture');
+const { hudTree, setStyle, legacyJobs } = require('./shield-fixture');
 const { propRng, seeds } = require('./seeded');
 const work = h => h.scheduler.jobs.filter(job => !(job.fn && ['hudWatch', 'identityWatch', 'updateCheck'].includes(job.fn.name)));
+
+test('reinclusion: a failing cancel while retiring leaves no HUD job of the old menu', () => {
+  const boot = loadLayout('hud_escape_menu.xml'), f = launch(profile(), { boot: () => boot }); hudTree(f); f.run(2000);
+  setStyle(f, 'separate'); f.run(2000);
+  const h = f.harness, jobs = name => h.scheduler.jobs.filter(job => job.fn && job.fn.name === name);
+  assert.equal(jobs('hudWatch').length, 1);
+  assert.equal(legacyJobs(f).length, 1);
+  const identity = jobs('identityWatch')[0], cancel = h.$.CancelScheduled;
+  assert.ok(identity);
+  let thrown = false;
+  h.$.CancelScheduled = job => {
+    if (job === identity && !thrown) { thrown = true; throw new Error('gone'); }
+    return cancel(job);
+  };
+  boot.includeScripts(); boot.onload(); f.run(3000);
+  assert.equal(thrown, true);
+  assert.equal(jobs('hudWatch').length, 1);
+  assert.equal(legacyJobs(f).length, 1);
+});
 
 test('PROP reinclusion: a retired publisher never answers, broadcasts or outlives the script', () => {
   for (const seed of seeds(4)) { const LOG = []; try {

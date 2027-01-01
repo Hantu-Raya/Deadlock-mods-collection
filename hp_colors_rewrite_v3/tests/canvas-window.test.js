@@ -1106,6 +1106,52 @@ test('window edition: a block that cannot be made gives the game\'s own bar, nev
   assert.ok(decode(fx).regions.length > 1);
 });
 
+test('window edition: a one-region marker whose blocks cannot be made leaves the parts unmoved', () => {
+  const fx = bar({ settings: {} });
+  settle(fx);
+  const make = fx.h.$.CreatePanel;
+  let failed = 0;
+  fx.h.$.CreatePanel = (...args) => {
+    if (args[1] === fx.marker) { failed++; throw new Error('no panel'); }
+    return make(...args);
+  };
+  fx.edit('barOffsetY', -100);
+  fx.advance(600);
+  assert.ok(failed > 0, 'the marker needed blocks');
+  assert.notEqual(fx.marker.style.visibility, 'visible', 'no marker without its blocks');
+  assert.equal(fx.root.BHasClass('HPColorsV3Window'), false, 'no frames without the marker');
+  assert.ok(['', undefined, null, 'none'].includes(fx.primary.style.transform), 'the bar is not at a packed place: ' + fx.primary.style.transform);
+  fx.h.$.CreatePanel = make;
+  fx.advance(1700);
+  assert.equal(decode(fx).regions.length, 1);
+  assert.ok(fx.root.BHasClass('HPColorsV3Window'), 'one framed window');
+});
+
+test('window edition: a change to only the other side\'s movement reaches an overlay reused for that side, both ways', () => {
+  const fx = bar();
+  settle(fx);
+  const blanked = () => {
+    let seen = false;
+    for (let time = 0; time < 1500; time += 50) { fx.advance(50); seen = decode(fx)?.code === 63 || seen; }
+    return seen;
+  };
+  const reuse = classes => { fx.h.root.classes = classes; settle(fx); };
+  // The ally side starts to move while this overlay shows an enemy that does not.
+  fx.edit('hpPositionY', 40, 'ally'); fx.advance(200);
+  fx.h.root.classes = [];
+  assert.equal(blanked(), true, 'an overlay without classes is hidden: one side moves');
+  reuse(['player', 'friend']);
+  assert.deepEqual(corner(fx), [0, 40]);
+  // And stops again while the overlay shows an enemy.
+  reuse(['player', 'enemy']);
+  assert.equal(decode(fx), null);
+  fx.edit('hpPositionY', 0, 'ally'); fx.advance(200);
+  fx.h.root.classes = [];
+  assert.equal(blanked(), false, 'nothing to hide: no side moves');
+  reuse(['player', 'friend']);
+  assert.equal(decode(fx), null);
+});
+
 // Everything a region layout touches on the game's own panels: place in the tree and inline styles.
 const UNSET = { marginLeft: '0px', marginTop: '0px', uiScale: '100%', transform: 'none', preTransformScale2d: '1, 1' };
 function nativeState(fx) {

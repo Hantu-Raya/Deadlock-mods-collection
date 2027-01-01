@@ -5,6 +5,7 @@
 		<include src="s2r://panorama/styles/hud_escape_menu.vcss_c" />
 		<include src="s2r://panorama/styles/xmas_2026_snow.vcss_c" />
 		<include src="s2r://panorama/styles/citadel_ui_color_picker.vcss_c" />
+	<include src="s2r://panorama/styles/hp_colors_v3_status.vcss_c" />
 	<include src="s2r://panorama/styles/hp_colors_v3_world.vcss_c" />
 	<include src="s2r://panorama/styles/hp_colors_v3_menu.vcss_c" />
 		<include src="s2r://panorama/styles/showrank_barebones_topbar.vcss_c" />
@@ -7153,7 +7154,7 @@
 							<Button id="HPColorsPreviewCreditsButton" class="SecondaryButton light HPC3CreditsButton"><Label text="CREDITS" hittest="false" /></Button>
 							<Button id="HPColorsPreviewFeedbackButton" class="SecondaryButton light HPC3CreditsButton"><Label text="FEEDBACK" hittest="false" /></Button>
 							<Button id="HPColorsPreviewDonateButton" class="SecondaryButton light HPC3CreditsButton"><Label text="DONATE" hittest="false" /></Button>
-							<Label id="HPColorsPreviewVersion" class="HPC3PreviewVersion" text="v3.8.0-beta.19" hittest="false" />
+							<Label id="HPColorsPreviewVersion" class="HPC3PreviewVersion" text="v3.8.0" hittest="false" />
 						</Panel>
 						<CitadelHTMLPanel id="HPColorsSupporterStrip" class="HPC3SupporterStrip" hittest="false" hittestchildren="false" acceptsfocus="false" />
 					</Panel>

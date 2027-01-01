@@ -8,8 +8,9 @@ const { sourceRoot } = require('./boot-layout');
 // bag. Unknown macros remain names: a test must not invent unpinned base-sheet facts.
 const sheets = ['panorama/styles/unit_status_v2.css', 'panorama/styles/hp_colors_v3_world.css', 'panorama/styles/hp_colors_v3_menu.css',
   'panorama/styles/hp_colors_v3_status.css'];
-// Only citadel_status_effect.xml includes the status sheet, so a panel takes its rules only when a test marks
-// its layout's sheets (HPColorsV3Sheets) with it; every other panel sees the three own sheets.
+// A panel takes a sheet's rules only when its layout includes it: loadLayout marks each layout root with that layout's
+// own includes (HPColorsV3Sheets), and a test marks the status row, which has its own layout. This list is only the
+// fallback for a panel under no layout root.
 const ownSheets = sheets.filter(file => file !== 'panorama/styles/hp_colors_v3_status.css');
 const texts = sheets.map(file => fs.readFileSync(path.join(sourceRoot, file), 'utf8'));
 const macros = {};

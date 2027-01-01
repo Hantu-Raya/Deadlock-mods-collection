@@ -6,6 +6,7 @@
 		<include src="s2r://panorama/styles/xmas_2026_snow.vcss_c" />
 		<include src="s2r://panorama/styles/citadel_ui_color_picker.vcss_c" />
 		<include src="s2r://panorama/styles/ql_settings.vcss_c" />
+	<include src="s2r://panorama/styles/hp_colors_v3_status.vcss_c" />
 	<include src="s2r://panorama/styles/hp_colors_v3_world.vcss_c" />
 	<include src="s2r://panorama/styles/hp_colors_v3_menu.vcss_c" />
 	</styles>
@@ -15,6 +16,7 @@
 		<include src="s2r://panorama/scripts/core/ql_panel_helpers.vjs_c" />
 		<include src="s2r://panorama/scripts/core/ql_hud_state.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_shared_presets.vjs_c" />
+		<include src="s2r://panorama/scripts/ql_presets_catalog.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_settings_contract.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_legacy_compact.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_settings_code.vjs_c" />
@@ -300,14 +302,18 @@
 			</Panel>
 			<Panel class="FriendsOrPlayersContents" hittest="false">
 				<TabContents id="FriendsTabContents" tabid="FriendsTab" group="people_list_tabs" hittest="false" selected="true">
-					<CitadelFriendsList id="FriendsList" />
+					<CitadelFriendsList id="FriendsList">
+						<Panel class="friendSearchContainer">
+							<TextEntry id="FriendSearchInput" acceptsfocus="true" acceptsinput="true" placeholder="Search friends..." />
+							<Button id="FriendSearchClear" />
+						</Panel>
+					</CitadelFriendsList>
 				</TabContents>
 				<TabContents id="PlayersTabContents" tabid="PlayersTab" group="people_list_tabs" hittest="false">
 					<CitadelPlayersList id="PlayersList" />
 				</TabContents>
 			</Panel>
 		</Panel>
-		<CitadelHTMLPanel id="QOLStorageBridge" class="QOLStorageBridge" hittest="false" acceptsfocus="false" />
 		<Panel id="HPColorsMenuHost" class="HPC3Root" hittest="true">
 		<Button class="HPC3Backdrop" hittest="true" />
 		<Panel id="HPColorsEditorShell" class="HPC3Shell">
@@ -7257,7 +7263,7 @@
 							<Button id="HPColorsPreviewCreditsButton" class="SecondaryButton light HPC3CreditsButton"><Label text="CREDITS" hittest="false" /></Button>
 							<Button id="HPColorsPreviewFeedbackButton" class="SecondaryButton light HPC3CreditsButton"><Label text="FEEDBACK" hittest="false" /></Button>
 							<Button id="HPColorsPreviewDonateButton" class="SecondaryButton light HPC3CreditsButton"><Label text="DONATE" hittest="false" /></Button>
-							<Label id="HPColorsPreviewVersion" class="HPC3PreviewVersion" text="v3.8.0-beta.19" hittest="false" />
+							<Label id="HPColorsPreviewVersion" class="HPC3PreviewVersion" text="v3.8.0" hittest="false" />
 						</Panel>
 						<CitadelHTMLPanel id="HPColorsSupporterStrip" class="HPC3SupporterStrip" hittest="false" hittestchildren="false" acceptsfocus="false" />
 					</Panel>

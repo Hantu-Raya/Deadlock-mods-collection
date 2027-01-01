@@ -1,7 +1,7 @@
 {
   "repository": "SteamTracking/GameTracking-Deadlock",
-  "commit": "7710b45d095368535a94595755d14ae212893aba",
-  "clientVersion": 6965,
+  "commit": "f28be7d5a3bba65e28a161ed16422b1360aaf0b1",
+  "clientVersion": 6968,
   "files": [
     {
       "path": "vendor/unit_status_v2.css",

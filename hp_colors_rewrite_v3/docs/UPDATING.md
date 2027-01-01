@@ -15,11 +15,11 @@
 
 ## Rebase the QOLLOCK pin
 
-The QOLLOCK lane pins one QOLLOCK release in `hp_colors_rewrite_v3_qollock/vendor/pin.json`: the zip, its `pak03_dir.vpk`, the two composed layouts and the reviewed (`observed`) entries.
+The QOLLOCK lane pins one QOLLOCK release in `hp_colors_rewrite_v3_qollock/vendor/pin.json`: the zip, its `pak03_dir.vpk`, the composed Escape menu layout, the reviewed (`observed`) entries and the entries it must not ship (`absent`). The top bar is v3's own with the hero-name class.
 
-1. Put the new zip and its pak03 (rename a `pak01_dir.vpk` to `pak03_dir.vpk`) in `.tmp/qollock-<version>/`.
-2. Decompile the vendored layouts with Source2Viewer (`-d`), normalize to LF, and update the pin's release, hashes and entries.
-3. Review every changed `observed` entry before updating its hash. Check QOLLOCK's Escape menu, window API, top bar, own-HUD health scripts and styles.
+1. Put the new zip in `.tmp/qollock-<version>/` and copy its VPK (`QOLLOCK.vpk`) there as `pak03_dir.vpk`.
+2. Decompile the vendored layout with Source2Viewer (`-d`), normalize to LF, and update the pin's release, hashes and entries.
+3. Review every changed `observed` entry before updating its hash. Check QOLLOCK's Escape menu, window API, own-HUD health scripts and styles, the `#TopBar` block in its `hud.xml`, and that no `absent` entry now ships. The menu learns the build from `$.HPColorsV3Build`, set by `hp_colors_v3_qollock_bridge.js`, not from a QOLLOCK panel.
 4. `node hp_colors_rewrite_v3_qollock/tools/qollock.js`, then `--check`. The build decompiles the pak again and fails on any difference.
 
 ## ShowRank

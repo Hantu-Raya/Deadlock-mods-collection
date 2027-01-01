@@ -161,9 +161,7 @@
     return [clamp(at[0], reach.x0 + ext[0], reach.x1 - ext[2]), clamp(at[1], reach.y0 + ext[1], reach.y1 - ext[3])];
   }
   function staminaExtent(side) {
-    var arrow = side.staminaShape === "arrow";
-    var width = arrow ? 8 * side.staminaWidth / DEFAULT_STAMINA_WIDTH : side.staminaWidth;
-    var height = arrow ? 12 * side.staminaHeight / DEFAULT_STAMINA_HEIGHT : side.staminaHeight;
+    var size = staminaSize(side), width = size.width, height = size.height;
     var half = 4 * (width + 2), turn = turned(half, height / 2 + 1, side.staminaTilt);
     return { half: half, bottom: 67 + Math.max(0, height - 12), wider: turn[0] - half, taller: Math.max(0, turn[1] - height / 2 - 1) };
   }
@@ -211,7 +209,7 @@
       });
     }
     if (side.hpTextVisible) {
-      var chars = side.hpTextFormat === "percent" ? 5 : (sample ? 4 : 11) + (side.hpTextFormat === "both" ? 7 : 0);
+      var chars = verticalChars(side, sample);
       (side.pulseEnabled && side.pulseReadoutModifiers ? ["hpText", "pulseReadout"] : ["hpText"]).forEach(function (prefix) {
         begin(prefix === "hpText" ? "value" : "pulse");
         var text = readoutText(side, prefix, ADOPTED_BAR_X, ADOPTED_BAR_Y, STOCK_CANVAS_WIDTH);
@@ -807,8 +805,8 @@
   var notified = { active: /** @type {Loose} */ (null), source: /** @type {Loose} */ (null), epoch: /** @type {Loose} */ (null), revision: /** @type {Loose} */ (null), signature: /** @type {Loose} */ (null), parts: /** @type {Loose} */ (null) };
   function timerSource() {
     for (var i = 0; i < carriers.length; i++) {
-      var reads = classReads.get(carriers[i]);
-      if (carriers[i].id && reads && (reads[playerClasses[0]] === true || reads[playerClasses[1]] === true)) return String(carriers[i].id);
+      var reads = classReads.get(carriers[i]), id = reads && (reads[playerClasses[0]] === true || reads[playerClasses[1]] === true) && carriers[i].id;
+      if (id) return String(id);
     }
     return "";
   }
@@ -1275,7 +1273,7 @@
     return staminaWanted(carrier, config) && config.side[carrier.side].staminaColorEnabled && config.side[carrier.side].staminaLowThreshold > 0;
   }
   function readStamina(container, carrier, config, held) {
-    var low = staminaLow(carrier, config), read = staminaParts(container, !low && config.side[carrier.side].staminaShape === "arrow");
+    var low = staminaLow(carrier, config), side = config.side[carrier.side], read = staminaParts(container, !low && side.staminaColorEnabled && side.staminaShape === "arrow");
     if (low) read.empty = held && held(read) || pipEmpties(read.pips);
     return read;
   }
@@ -1346,19 +1344,16 @@
   function reconcileNativeIndicators() {
     if (!cache || !settings || !settings.shared.enabled || !kind || !kind.eligible || kind.kind !== "player") return;
     var entries = [["killStreak", ID_KILLSTREAK, cache.ult], ["rejuv", ID_REJUV, cache.rejuvAnchor]];
-    var /** @type {Array<Panel> | null} */ labelChildren = null, moving = !!(EDITION.framing && settings.side[kind.side] && drawnFor(settings, kind.side).to);
+    var moving = !!(EDITION.framing && settings.side[kind.side] && drawnFor(settings, kind.side).to);
     for (var labelIndex = 0; labelIndex < 3; labelIndex++) {
       var key = STATUS_LABELS[labelIndex];
       if (!cache[key] && !moving && labelAtDefault(settings.shared, key)) continue;
-      if (!labelChildren) labelChildren = stageOf().Children();
-      var anchorId = LABEL_ANCHOR_ID[labelIndex], nativeId = LABEL_NATIVE_ID[labelIndex], anchorKey = LABEL_ANCHOR_KEY[labelIndex];
-      stateVersion++;
-      cache[anchorKey] = labelChildren.filter(function (panel) { return panel.id === anchorId; })[0] || null;
-      var native = labelChildren.filter(function (panel) { return panel.id === nativeId; })[0] || null;
-      entries.push([key, nativeId, cache[anchorKey], native]);
+      var anchorKey = LABEL_ANCHOR_KEY[labelIndex], anchor = stageOf().FindChild(LABEL_ANCHOR_ID[labelIndex]);
+      if (anchor !== cache[anchorKey]) { cache[anchorKey] = anchor; stateVersion++; }
+      entries.push([key, LABEL_NATIVE_ID[labelIndex], anchor]);
     }
     entries.forEach(function (entry) {
-      var current = cache[entry[0]], native = entry.length > 3 ? entry[3] : stageOf().FindChild(entry[1]);
+      var current = cache[entry[0]], native = stageOf().FindChild(entry[1]);
       var parent = valid(current) ? current.GetParent() : null;
       var adopted = parent && ledger.some(function (owner) { return owner.panel === current && owner.key === LEASE_PARENT && owner.owned && owner.value === parent; });
       var next = native || (parent && (parent === entry[2] || adopted) ? current : null);
@@ -2640,12 +2635,11 @@
     return made;
   }
   function writeWindow() {
-    if (!valid(root)) return 0;
     var next = hiding ? HIDDEN_WINDOW : windowWanted || IDENTITY_WINDOW, /** @type {Loose} */ marker = next.marker;
     var key = !marker && !next.left && !next.top && next.s === 1 ? ""
       : [next.s, next.left, next.top, marker ? marker.code + "," + marker.regions.join(";") + "," + marker.ht + "," + marker.w + "," + marker.d + "," + marker.h : ""].join("|");
     var held = windowHeld || { key: "", s: 1, framed: false, marked: false, shifted: false }, shifted = !!(next.left || next.top);
-    if (held.key === key) return 0;
+    if (held.key === key || !valid(root)) return 0;
     var writes = 0, stage = root.FindChild(ID_STAGE), block = root.FindChild(ID_MARKER);
     function set(panel, name, value) { panel.style[name] = value; writes++; }
     var colors = marker ? markerColors(marker) : [], boxes = [];
@@ -2739,7 +2733,7 @@
       return 0;
     }
     appliedPlan = null;
-    var marker = next.window && next.window.marker, block = marker && marker.regions.length > 1 &&
+    var marker = next.window && next.window.marker, block = marker &&
       !(windowHeld && windowHeld.blocks >= MARKER_HEAD + MARKER_REGION * marker.regions.length) ? (/** @type {Panel} */ (root)).FindChild(ID_MARKER) : null;
     if (valid(block)) makeBlocks(block, marker);
     var target = { root: root, parts: cache, ledger: ledger, settle: false, rediscover: false };
@@ -2856,7 +2850,7 @@
       // HPV3_DEBUG if (Date.now() - debugCostAt >= 10000) { var debugSeconds = Math.max(1, Date.now() - debugCostAt) / 1000, debugRate = function (value) { return Math.round(value / debugSeconds * 10) / 10; }; if (cache && staminaWanted(kind, settings)) $.Msg("[HPV3] stamina cost " + (debugLastName || debugName()) + " " + kind.side + " reads/s=" + debugRate(debugFastReads) + " skipped/s=" + debugRate(debugFastSkipped) + " ticks/s=" + debugRate(debugCostTicks) + " paints=" + debugCostPaints + " ms=" + debugCostMs + (staminaLow(kind, settings) ? " gate=" + (cache.staminaGate || "none") + " pip0=" + debugClasses(cache.staminaPips[0]) + " icon0=" + debugClasses(cache.staminaIcons[0]) : " low=off")); debugCostAt = Date.now(); debugCostTicks = 0; debugFastTicks = 0; debugFastSkipped = 0; debugFastReads = 0; debugCostPaints = 0; debugCostMs = 0; };
       // HPV3_DEBUG if (Date.now() - timingAt >= 5000) { $.Msg("[HPV3] renderer timing ticks=" + timingTicks + " ms=" + timingMs + " paints=" + status.fullPaints + " state=" + status.state); timingAt = Date.now(); timingTicks = 0; timingMs = 0; };
       try { writeWindow(); } catch (failed) { rediscover = true; }
-      if (running && valid(root)) scheduleTick(arrivalUntil ? TICK_UNCLASSIFIED : status.state === "dormant" ? TICK_DORMANT : TICK_ACTIVE, token);
+      if (running) scheduleTick(arrivalUntil ? TICK_UNCLASSIFIED : status.state === "dormant" ? TICK_DORMANT : TICK_ACTIVE, token);
       notifyTimers();
     }
   }
@@ -2873,13 +2867,13 @@
       if ($.HPColorsV3Bridge) $.HPColorsV3Bridge.emit(raw);
       return;
     }
-    if (!valid(root) || raw === lastRaw || raw.length > MAX_ENVELOPE) return;
+    if (raw === lastRaw || raw.length > MAX_ENVELOPE || !valid(root)) return;
     try {
       var next = acceptConfig(raw);
       if (!next) return;
       retireEpoch(next.epoch);
       var same = settings && next.showBounds === showBounds && unaffected(settings, next.settings), oldKey = epoch + "|" + revision;
-      if (!same) { stateVersion++; moves = null; }
+      moves = null; if (!same) stateVersion++;
       if (!settings && next.settings.shared.enabled) arrivalUntil = Date.now() + HIDE_MS;
       settings = next.settings; revision = next.revision; epoch = next.epoch; lastRaw = raw; showBounds = next.showBounds;
       authority.epoch = epoch; authority.revision = revision;

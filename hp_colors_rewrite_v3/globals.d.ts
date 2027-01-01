@@ -23,6 +23,7 @@ interface PanoramaRoot {
   HPColorsV3TimerRetirement: Loose;
   HPColorsV3Timers: Loose;
   HPColorsV3TimersAuthority: Loose;
+  HPColorsV3Build: Loose;
   HPColorsV3UpdateNotified: Loose;
   HPColorsV3WorldSettings: Loose;
 }

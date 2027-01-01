@@ -41,6 +41,8 @@ Set in `tools/lib/stock-layouts.js` (the relay layout is handwritten).
 | `hp_colors_v3_relay` | `bridge` |
 | `citadel_status_effect` | No scripts; adds `hp_colors_v3_status.css` |
 
+The Escape menu also includes `hp_colors_v3_status.css`, for the preview sample.
+
 Scripts read each other at call time, except `codec`, which reads the settings contract when it loads. The menu context loads the renderer without the bridge, so the renderer guards its bridge calls.
 
 ## Tool modules
@@ -88,13 +90,13 @@ Both variants consume v3 one way. v3 never imports or stages a variant. Each com
 
 | Lane | Composer | How it consumes v3 |
 | --- | --- | --- |
-| `hp_colors_rewrite_v3_qollock` | `tools/qollock.js` | Starts from the pinned QOLLOCK Escape menu and top bar (`vendor/pin.json`), applies `generate.menuParts()` with the QOLLOCK profile, adds `HPColorsV3TimersHeroNames` to the top bar root and `hp_colors_v3_qollock_bridge.js` after the menu script. QOLLOCK's pak03 keeps `hud.xml`, its HUD and its storage. |
+| `hp_colors_rewrite_v3_qollock` | `tools/qollock.js` | Starts from the pinned QOLLOCK Escape menu (`vendor/pin.json`), applies `generate.menuParts()` with the QOLLOCK profile and adds `hp_colors_v3_qollock_bridge.js` after the menu script, which also names the build for the update notice. The top bar is v3's own with `HPColorsV3TimersHeroNames` on its root. QOLLOCK's pak03 keeps `hud.xml`, its HUD and its storage. |
 | `hp_colors_rewrite_v3_showrank` | `tools/showrank.js` | Starts from v3's generated Escape menu and top bar and injects ShowRank Barebones' Escape hooks, party bridge, top bar panels and includes, read from `showrank_barebones/` by element id and include path. ShowRank's pak89 supplies its runtime. |
 
 - `qollock.js --check` and `showrank.js --check` fail while their layouts are stale.
 - The QOLLOCK build decompiles the pinned pak03 again and fails if a reviewed entry changed.
 - A variant-only behaviour goes behind a seam the composer adds, plus a VM check that normal and ShowRank are unchanged.
-- QOLLOCK and ShowRank together are unsupported: QOLLOCK's pak03 also overrides `citadel_hud_top_bar_player`.
+- QOLLOCK and ShowRank together are untested and unsupported.
 - The addons layout and install rules are in [BUILD](BUILD.md#install).
 
 ## State and authority
@@ -113,7 +115,7 @@ Both variants consume v3 one way. v3 never imports or stages a variant. Each com
 ### Menu and preview
 
 - `CONTROL_TYPES` holds one `ids(row)` per control type and `BASE_TYPE` the defaults; an unknown type throws at boot. The generator throws for an enum with more than four options (there is no dropdown).
-- Clear the nav-dot and row-class caches where `panels` is replaced.
+- Clear the row-class cache where `panels` is replaced.
 - Preview ancestry is memoized within one paint only. Renderer validity and per-axis UI scale are shared within one measurement only.
 - Unrelated publications skip own-HUD resolution. The separate one-second watch still checks the full ancestry.
 

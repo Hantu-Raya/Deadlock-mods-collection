@@ -795,6 +795,27 @@ test('idle full paint with nothing changed skips the ledger walk and makes no en
   assert.equal(walk.reads(), 0, 'no ledger walk');
   assert.equal(fx.fill.__styleWrites ? fx.fill.__styleWrites.length : 0, writes);
 });
+test('idle full paint of a moved status label skips the ledger walk: its unchanged anchor is not a change', () => {
+  const fx = fixture(); fx.advance(600); fx.edit('criticalOffsetX', 5); fx.advance(1600); fx.advance(3000);
+  assert.equal(fx.api.status.state, 'idle');
+  assert.equal(fx.root.FindChildTraverse('CriticalIndicator').GetParent().id, 'HPColorsV3CriticalAnchor', 'the label is adopted');
+  const walk = countLedgerWalk(fx), paints = fx.api.status.fullPaints;
+  fx.advance(4600);
+  assert.ok(fx.api.status.fullPaints >= paints + 2, 'idle full paints ran');
+  assert.equal(walk.reads(), 0, 'no ledger walk');
+});
+test('arrow charges with custom stamina color off are not probed: a spent charge repaints nothing', () => {
+  const fx = fixture({ prepare: engineStamina }); fx.advance(600);
+  fx.edit('staminaColorEnabled', false); fx.edit('staminaWidth', 22); fx.advance(1600); fx.advance(3000);
+  assert.equal(fx.api.status.state, 'idle');
+  const icons = () => fx.parts.staminaPips.map(({ icon }) => ({ ...icon.style })), before = icons();
+  assert.equal(before[0].width, '16px');
+  const walk = countLedgerWalk(fx);
+  fx.parts.staminaPips[0].pip.AddClass('PipEmpty');
+  fx.advance(4600);
+  assert.deepEqual(icons(), before);
+  assert.equal(walk.reads(), 0, 'no ledger walk');
+});
 test('a lease the engine or stock scripts changed behind the renderer is not rewritten by an idle paint (as before the skip)', () => {
   const fx = fixture(); fx.advance(600); fx.advance(1000); fx.advance(3000);
   assert.equal(fx.root.BHasClass('HPColorsV3Core'), true);

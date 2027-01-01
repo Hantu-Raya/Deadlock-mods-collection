@@ -136,28 +136,6 @@
 		</Panel>
 	</Panel>
 		<Panel id="HPColorsV3CanvasBounds" hittest="false" hittestchildren="false" />
-		<Panel id="HPColorsV3CanvasMarker" hittest="false" hittestchildren="false">
-			<Panel id="HPColorsV3Marker0" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker1" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker2" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker3" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker4" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker5" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker6" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker7" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker8" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker9" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker10" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker11" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker12" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker13" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker14" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker15" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker16" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker17" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker18" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker19" class="HPColorsV3MarkerBlock" hittest="false" />
-			<Panel id="HPColorsV3Marker20" class="HPColorsV3MarkerBlock" hittest="false" />
-		</Panel>
+		<Panel id="HPColorsV3CanvasMarker" hittest="false" hittestchildren="false" />
 	</Panel>
 </root>
