@@ -99,6 +99,49 @@ test('an edit after a lost acknowledgement still moves the record it replaces in
   assert.equal(w.disk.get(PREVIOUS), first);
 });
 
+test('a write that landed is not replayed, even when the other window put our old value back', () => {
+  const LOW = contract.defaults.side.enemy.barColorLow, ALLY = contract.defaults.side.ally.barColorLow;
+  for (const reloadFirst of [false, true]) for (const unsent of [false, true]) {
+    const name = `reloadFirst=${reloadFirst} unsent=${unsent}`;
+    // A page that is down keeps A's load waiting, so A reads the save only after B's write landed.
+    const w = model.boot({ seed: {}, contexts: { A: { edits: [], pageDown: reloadFirst }, B: { edits: [] } } }), { A, B } = w.contexts;
+    edit(B, low('#00000B'));
+    loseAcknowledgement(w, B);
+    if (unsent) edit(B, draft => { draft.settings.side.ally.barColorLow = '#0000BB'; });
+    if (reloadFirst) {
+      drive(w, A);
+      assert.equal(A.draft.settings.side.enemy.barColorLow, '#00000B', name + ': A sees what B wrote');
+    } else edit(A, low('#00000C'));
+    edit(A, low(LOW));
+    edit(A, draft => { draft.settings.side.enemy.barColorHigh = '#0000AA'; });
+    drive(w, A);
+    assert.match(A.status, /^Saved/, name);
+    model.complete(w);
+    for (const [who, settings] of [['disk', onDisk(w).settings], ['B', B.draft.settings]]) {
+      assert.equal(settings.side.enemy.barColorLow, LOW, name + ' ' + who);
+      assert.equal(settings.side.enemy.barColorHigh, '#0000AA', name + ' ' + who);
+      assert.equal(settings.side.ally.barColorLow, unsent ? '#0000BB' : ALLY, name + ' ' + who);
+    }
+    assert.match(A.status, /^Saved/, name);
+    assert.match(B.status, /^Saved/, name);
+  }
+});
+
+test('a lost write that never landed is still saved over the other window\'s change', () => {
+  const w = world({}, ['A', 'B']), { A, B } = w.contexts;
+  edit(B, low('#00000B'));
+  model.fireTimer(B);
+  B.requests.length = 0; // the write never reaches the page
+  model.fireTimer(B);
+  edit(A, draft => { draft.settings.side.enemy.barColorHigh = '#0000AA'; });
+  drive(w, A);
+  assert.match(A.status, /^Saved/);
+  model.complete(w);
+  assert.equal(onDisk(w).settings.side.enemy.barColorLow, '#00000B');
+  assert.equal(onDisk(w).settings.side.enemy.barColorHigh, '#0000AA');
+  assert.match(B.status, /^Saved/);
+});
+
 test('a write that landed and was then replaced by the other window is not replayed over it', () => {
   for (const unsent of [false, true]) {
     const w = world({}, ['A', 'B']), { A, B } = w.contexts;

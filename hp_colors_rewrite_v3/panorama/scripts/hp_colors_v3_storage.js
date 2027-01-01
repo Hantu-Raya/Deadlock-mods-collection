@@ -514,12 +514,8 @@
       if (replacing && token >= replacing.token) replacing = null;
       retries = 0; conflicts = 0; resetPending = false; resetMatch = "";
     }
-    function yieldLanded(token, remote) {
-      var valuesOf = deps.codec.valuesOf;
-      deps.settings.slots.forEach(function (slot) {
-        if (touched[slot.slot] <= token && valuesOf(remote.settings, slot)[slot.setting] !== valuesOf(baseline.settings, slot)[slot.setting])
-          delete touched[slot.slot];
-      });
+    function yieldLanded(token) {
+      Object.keys(touched).forEach(function (key) { if (touched[key] <= token) delete touched[key]; });
       if (replacing && token >= replacing.token) replacing = null;
     }
     function refuse(text) {
@@ -738,7 +734,7 @@
           status("Save from a newer version", "error"); return;
         }
         if (result.own) acknowledge(observed, result.ownToken, result.match);
-        else if (result.landedToken !== undefined) yieldLanded(result.landedToken, restored);
+        else if (result.landedToken !== undefined) yieldLanded(result.landedToken);
         if (pending && !readonly) {
           if (replacing) {
             if (replacing.match && !result.own && result.match !== replacing.match) { refuse(conflictText("the save")); return; }
