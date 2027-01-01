@@ -74,7 +74,8 @@ function previewPaneEmitter({ id, out }, release) {
     // SHOW BOUNDS outline (ticket 22): the canvas-sized rim sits outside the motion frame, like the world bar's.
     const tree = [node('Scale', 'HPC3PreviewScale', [node('Canvas', 'HPC3PreviewCanvas ShowCriticalState', [node('CanvasBounds', 'HPC3PreviewCanvasBounds', []),
       node('Name', 'HPC3PreviewName', null, 'Label', 'Infernus'),
-      node('Motion', 'HPC3PreviewMotion', [readout]), node('UnitStatus', 'HPC3PreviewUnitStatus', [info]), stamina, pickups,
+      node('Motion', 'HPC3PreviewMotion', [readout]), node('UnitStatus', 'HPC3PreviewUnitStatus', [info]), stamina,
+      node('StaminaAnchor', 'HPC3PreviewStaminaAnchor', []), pickups,
       node('KillStreak', 'HPC3PreviewKillStreak', [node('KillStreakImage', 'HPC3PreviewKillStreakImage', [])]),
       node('RejuvenatorAnchor', 'HPC3PreviewRejuvenatorAnchor', []), node('Rejuvenator', 'HPC3PreviewRejuvenator', []),
       ...OVERLAY_PARTS.statusLabels.flatMap(name => [

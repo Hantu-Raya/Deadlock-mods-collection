@@ -486,7 +486,7 @@
   // ====== REGIONS ======
   var DRAW_ORDER = ["effects", "bar", "ult", "native", "level", "name", "value", "pulse", "stamina", "rejuv", "bounty", "critical", "assassinate", "unkillable"];
   var SWINGING = { bar: true, ult: true, level: true, name: true, native: true, value: true, pulse: true };
-  var SWINGING_UPRIGHT = { rejuv: true, bounty: true, critical: true, assassinate: true, unkillable: true };
+  var SWINGING_UPRIGHT = { rejuv: true, bounty: true, critical: true, assassinate: true, unkillable: true, stamina: true };
   var CRITICAL_GROWTH = 1.2;
   var ICON_PULSE = 8;
   var REGION_GAP = 3;
@@ -962,7 +962,7 @@
   var LABEL_BOXES = [[80, 38, 80, 107], [80, 50, 86, 108], [110, 35, 72, 95]], LABEL_MIDDLES = [85, 85, 110], LABEL_SPOTS = [80, 95, 110];
   var LABEL_ANCHOR_ID = ["HPColorsV3CriticalAnchor", "HPColorsV3AssassinateAnchor", "HPColorsV3UnkillableAnchor"];
   var LABEL_NATIVE_ID = ["CriticalIndicator", "AssassinateIndicator", "UnkillableIndicator"];
-  var ID_KILLSTREAK = "KillStreakIndicator", ID_REJUV = "RejuvenatorActive";
+  var ID_KILLSTREAK = "KillStreakIndicator", ID_REJUV = "RejuvenatorActive", ID_STAMINA = "StaminaContainer", ID_STAMINA_ANCHOR = "HPColorsV3StaminaAnchor";
   var ID_BOUNTY_ANCHOR = "HPColorsV3BountyAnchor", ID_BOUNTY_PILL = "HPColorsV3Bounty", ID_BOUNTY_VALUE = "HPColorsV3BountyValue";
   var SUFFIX_ULT_OVERLAY = "UltimateOverlay", SUFFIX_ULT_DARK = "UltimateDark", SUFFIX_ULT_FILL = "UltimateFill";
   // Columns: key, id, parent, parent, find, flags (1 guarded, 2 owned, 4 no preview, 8 held,
@@ -1042,7 +1042,8 @@
     for (k = 0; k < ACCESSORIES.length; k++) byRow[ACCESSORIES[k]].accessory = k + 1;
     var extra = [
       full({ key: "root", find: "derived", preview: false }),
-      full({ key: "stamina", id: "StaminaContainer", parents: ["root"], find: "native" }),
+      full({ key: "stamina", id: ID_STAMINA, parents: ["root", "staminaAnchor"], find: "native" }),
+      full({ key: "staminaAnchor", id: ID_STAMINA_ANCHOR, parents: ["root"], find: "runtime", owned: true, suffix: ID_STAMINA_ANCHOR.slice(WORLD_PREFIX.length) }),
       full({ key: "pickupContainer", id: "StatusEffectContainer", parents: ["effects"], find: "traverse" }),
       full({ key: "killStreak", id: ID_KILLSTREAK, parents: ["ult"], find: "native" }),
       full({ key: "rejuv", id: ID_REJUV, parents: ["rejuvAnchor"], find: "native" })];
@@ -1201,7 +1202,7 @@
     var next = { status: null, info: null, stack: null, primary: null, inner: null, fill: null, motion: null, anchor: null, row: null,
       shield: null, armor: null, deferred: null, healing: null, delta: null, lines: null, outline: null, value: null, hpPercent: null,
       nameFrame: null, name: null, killMarker: null, lineChildren: [], level: null, levelLabel: null, levelNumber: 0, ult: null,
-      stamina: null, staminaIcons: [], staminaEmpty: [], staminaPips: [], staminaShown: false, staminaGate: "", staminaLowOn: false, staminaChecked: -Infinity, staminaStale: false, pulseOverlay: null,
+      stamina: null, staminaAnchor: null, staminaIcons: [], staminaEmpty: [], staminaPips: [], staminaShown: false, staminaGate: "", staminaLowOn: false, staminaChecked: -Infinity, staminaStale: false, pulseOverlay: null,
       killStreak: null, rejuv: null, rejuvAnchor: null, effects: null,
       pickupIcons: [], pickupInners: [], pickupBorders: [], pickupTracks: [], pickupGlyphs: [], pickupKinds: [],
       pipGrid: null, pipOutline: null, pipEmpty: null, pipShield: null, pipArmor: null, pipFill: null, pipHealing: null, pipDelta: null, pipKillMarker: null,
@@ -1448,7 +1449,8 @@
     if (!staminaWanted(kind, settings)) { cache.staminaLowOn = false; return; }
     var low = staminaLow(kind, settings);
     if (low && cache.staminaLowOn && valid(cache.stamina) && !cache.staminaStale && Date.now() - cache.staminaChecked < STAMINA_STRUCTURE_MS) return;
-    var container = stageOf().FindChild("StaminaContainer");
+    if (!valid(cache.staminaAnchor)) cache.staminaAnchor = stageOf().FindChild(ID_STAMINA_ANCHOR);
+    var container = stageOf().FindChild(ID_STAMINA) || (valid(cache.staminaAnchor) ? cache.staminaAnchor.FindChild(ID_STAMINA) : null);
     function sameTree(read) {
       return cache.stamina === container && read.icons.length === cache.staminaIcons.length &&
         read.icons.every(function (panel, i) { return panel === cache.staminaIcons[i] && read.pips[i] === cache.staminaPips[i]; });
@@ -2059,7 +2061,20 @@
       styles.pickupGlyphs = { washColor: shared.pickupGlyphColor };
     }
   }
-  function planStamina({ input, config, side, classes, styles, upright, to, V, places }) {
+  // Stock .StaminaPip margins: 25px above, 1px below.
+  var STAMINA_PIP_DROP = 12;
+  function placeStamina(c) {
+    var { side, styles, upright, to, V, places, parents } = c, tilt = side.staminaTilt;
+    var turnedDrop = spin(0, STAMINA_PIP_DROP, tilt), shift = [-turnedDrop[0], STAMINA_PIP_DROP - turnedDrop[1]];
+    if (upright) {
+      parents.stamina = "staminaAnchor";
+      styles.staminaAnchor = anchorAt(c, "staminaAnchor", "stamina", V.stamina.x - 100 + to("stamina")[0], V.stamina.top - STAMINA_STOCK_TOP + to("stamina")[1]);
+      if (tilt) styles.stamina.transform = translation(shift[0], shift[1]);
+    } else if (places || side.staminaOffsetX || side.staminaOffsetY || tilt)
+      styles.stamina.transform = translation(side.staminaOffsetX + to("stamina")[0] + shift[0], side.staminaOffsetY + to("stamina")[1] + shift[1]);
+  }
+  function planStamina(c) {
+    var { input, config, side, classes, styles, upright, V } = c;
     if (staminaWanted(input, config)) {
       var shaped = side.staminaShape !== "arrow", widthOwned = side.staminaWidth !== DEFAULT_STAMINA_WIDTH, heightOwned = side.staminaHeight !== DEFAULT_STAMINA_HEIGHT;
       var colored = side.staminaColorEnabled, charges = input.stamina || [];
@@ -2069,9 +2084,7 @@
       var chargeColor = lowStamina ? side.staminaLowColor : fillColor;
       classes.stamina = { HPColorsV3StaminaCircle: side.staminaShape === "circle", HPColorsV3StaminaBox: side.staminaShape === "box" };
       styles.stamina = turnStyle(side.staminaTilt);
-      if (upright) styles.stamina.transform = translation(V.stamina.x - 100 + to("stamina")[0], V.stamina.top - STAMINA_STOCK_TOP + to("stamina")[1]);
-      else if (places || side.staminaOffsetX || side.staminaOffsetY)
-        styles.stamina.transform = translation(side.staminaOffsetX + to("stamina")[0], side.staminaOffsetY + to("stamina")[1]);
+      placeStamina(c);
       if (colored) styles.stamina.washColor = shaped ? chargeColor : "#FFFFFF";
       styles.staminaIcons = charges.map(function (empty) {
         var icon = {};

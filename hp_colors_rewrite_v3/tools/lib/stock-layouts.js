@@ -136,7 +136,10 @@ function patchOverlay(stock) {
   overlay = patchStock(overlay, '<Panel id="unit_healthbar_lagging" class="HealthAmount" />',
     '<Panel id="unit_healthbar_lagging" class="HealthAmount" />\n\t\t\t\t\t\t\t<Panel id="HPColorsV3PulseOverlay" class="HPColorsV3PulseOverlay" hittest="false" hittestchildren="false" />');
   overlay = patchStock(overlay, '<Panel id="RejuvenatorActive" />',
-    '<Panel id="HPColorsV3RejuvenatorAnchor" hittest="false" hittestchildren="false" />\n\t\t<Panel id="RejuvenatorActive" />');
+    '<Panel id="HPColorsV3RejuvenatorAnchor" class="HPColorsV3FrameAnchor" hittest="false" hittestchildren="false" />\n\t\t<Panel id="RejuvenatorActive" />');
+  // Vertical: the stock stamina moves into a full-canvas anchor that shakes with the bar (yesdaddy, beta 18).
+  overlay = patchStock(overlay, '<Panel id="StaminaContainer" />',
+    '<Panel id="StaminaContainer" />\n\t\t<Panel id="HPColorsV3StaminaAnchor" class="HPColorsV3FrameAnchor" hittest="false" hittestchildren="false" />');
   for (const name of OVERLAY_PARTS.statusLabels)
     overlay = patchStock(overlay, `<Panel id="${name}Indicator">`,
       `<Panel id="HPColorsV3${name}Anchor" class="HPColorsV3StatusLabelAnchor" hittest="false" hittestchildren="false" />\n\t\t<Panel id="${name}Indicator">`);

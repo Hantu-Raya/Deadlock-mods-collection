@@ -828,7 +828,8 @@
 {
 	margin: -20.5px 0px 0px -8px;
 }
-.WindowRoot #HPColorsV3RejuvenatorAnchor
+/* Rejuvenator and stamina anchors; the window edition widens them with the other frames below. */
+.WindowRoot .HPColorsV3FrameAnchor
 {
 	width: 100%;
 	height: 100%;
@@ -1524,7 +1525,7 @@
    menu.css's preview frames are its twins (settings/window.json). */
 .WindowRoot.HPColorsV3Window #HPColorsV3Stage,
 .WindowRoot.HPColorsV3Window .HPColorsV3StatusLabelAnchor,
-.WindowRoot.HPColorsV3Window #HPColorsV3RejuvenatorAnchor,
+.WindowRoot.HPColorsV3Window .HPColorsV3FrameAnchor,
 .WindowRoot.HPColorsV3Window .HPColorsV3BountyAnchor,
 .WindowRoot.HPColorsV3Window #HPColorsV3MotionFrame,
 .WindowRoot.HPColorsV3Window #HPColorsV3Readout,

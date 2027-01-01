@@ -653,6 +653,7 @@
 .HPC3PreviewKillStreakImage { width: 100%; height: 100%; background-image: url("s2r://panorama/images/hud/healthbar/on_fire1_png.vtex"); background-size: cover; }
 .HPC3PreviewKindHero .HPC3PreviewKillStreak { visibility: visible; }
 .HPC3PreviewRejuvenatorAnchor { width: 100%; height: 100%; ignore-parent-flow: true; overflow: noclip; }
+.HPC3PreviewStaminaAnchor { width: 100%; height: 100%; ignore-parent-flow: true; overflow: noclip; }
 .HPC3PreviewRejuvenator { width: 24px; height: 24px; horizontal-align: center; margin-top: 56px; margin-left: 94px; transform: rotateZ(6deg); background-image: url("s2r://panorama/images/hud/healthbar/healthbar_rejuv_png.vtex"); background-size: contain; visibility: collapse; }
 .HPC3PreviewKindHero .HPC3PreviewRejuvenator { visibility: visible; }
 
@@ -860,6 +861,7 @@
 #HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewAssassinateAnchor,
 #HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewUnkillableAnchor,
 #HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewRejuvenatorAnchor,
+#HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewStaminaAnchor,
 #HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewBountyAnchor,
 #HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewMotion,
 #HPColorsPreviewCanvas.HPColorsV3Window #HPColorsPreviewReadout,
