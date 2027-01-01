@@ -77,6 +77,12 @@ float2 on_canvas(float4 clip, float4 eye, float4 ax, float4 ay, float sd)
 }
 
 
+// A point nearer than eye / NEAR_SCALE slides to there along the world's up (up: clip's change a world unit of it).
+float4 slid(float4 clip, float4 up, float nearest)
+{
+    return abs(up.w) > 1e-6 ? clip + up * (max(nearest - clip.w, 0.0) / up.w) : clip;
+}
+
 // a = position, b = uv, c..e = the rows of the quad's object-to-world matrix, f..i = the columns of world-to-projection,
 // j = what the stock code adds to a world position first. place.xyz = position, place.w = s (0: stock), spot.xy = uv of
 // the stock picture.
@@ -123,22 +129,19 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
             int count = int(head & 7) + 1;
             float s = 1.0 + code / SCALE_STEPS;
             float2 low = 1e6, far = -1e6;
-            float4 o0 = 0.0, o1 = 0.0, o2 = 0.0, o3 = 0.0, d0 = 0.0, d1 = 0.0, d2 = 0.0, d3 = 0.0;   // places, 1 / sizes
+            float4x4 o = 0, d = 0;   // places, 1 / sizes: xy the even region, zw the odd one
             [loop] for (int i = 0; i < count; i++)
             {
                 int at = HEAD + REGION * i;
-                uint a = checked(at);
-                a |= checked(at + 1) << 6;
-                a |= checked(at + 2) << 12;
-                a |= checked(at + 3) << 18;
-                uint m = checked(at + 4);
-                a |= (m & 3) << 24;
-                uint b = m >> 2;
-                b |= checked(at + 5) << 4;
-                b |= checked(at + 6) << 10;
-                b |= checked(at + 7) << 16;
-                b |= checked(at + 8) << 22;
-                uint mode = checked(at + 9);
+                uint a = 0, b = 0;
+                [loop] for (int k = 0; k < REGION - 1; k++)            // 54 bits come in at the top of b:a
+                {
+                    a = a >> 6 | b << 26;
+                    b = b >> 6 | checked(at + k) << 26;
+                }
+                a = (a >> 10 | b << 22) & 0x3FFFFFF;                   // place and stretch: 26 bits
+                b >>= 4;                                               // source: 28 bits
+                uint mode = checked(at + REGION - 1);
                 float2 to = float2(int(a & 2047) - ORIGIN, int(a >> 11 & 2047) - ORIGIN);
                 float2 size = max(1.0, float2(b >> 14 & 127, b >> 21 & 127) * GRID) * s;
                 size.x *= 1.0 + (a >> 22 & 15) / STRETCH_STEPS;
@@ -147,20 +150,14 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                 side = mode == MODE_LEFT ? -1.0 : mode == MODE_RIGHT ? 1.0 : side;
                 low = min(low, to);
                 far = max(far, to + size);
-                bool4 pair = uint4(0, 1, 2, 3) == uint(i) >> 1;
-                bool4 own = bool4(!(i & 1), !(i & 1), i & 1, i & 1);          // xy: the even region, zw: the odd one
-                float4 place4 = own ? to.xyxy : 0.0, size4 = own ? 1.0 / size.xyxy : 0.0;
-                o0 += pair.x ? place4 : 0.0;
-                o1 += pair.y ? place4 : 0.0;
-                o2 += pair.z ? place4 : 0.0;
-                o3 += pair.w ? place4 : 0.0;
-                d0 += pair.x ? size4 : 0.0;
-                d1 += pair.y ? size4 : 0.0;
-                d2 += pair.z ? size4 : 0.0;
-                d3 += pair.w ? size4 : 0.0;
-                uint4 word = uint4(0, 1, 2, 3) == (uint(i) & 3) ? b : 0;
-                r0 |= i < 4 ? word : 0;
-                r1 |= i < 4 ? 0 : word;
+                [unroll] for (int p = 0; p < 4; p++)
+                {
+                    bool4 own = i >> 1 == p && bool4(!(i & 1), !(i & 1), i & 1, i & 1);
+                    o[p] = own ? to.xyxy : o[p];
+                    d[p] = own ? 1.0 / size.xyxy : d[p];
+                }
+                r0 = uint(i) == uint4(0, 1, 2, 3) ? b : r0;
+                r1 = uint(i) == uint4(4, 5, 6, 7) ? b : r1;
             }
             if (check == want && head >> 9 == VERSION)
             {
@@ -175,10 +172,8 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                     eye.w = max(eye.w, 1e-3);                                // behind the camera: not drawn, but finite
                     float4 ax = col0 * ex.x + col1 * ex.y + col2 * ex.z, ay = col0 * ey.x + col1 * ey.y + col2 * ey.z;
                     // the head: col2 is clip's change a world unit up
-                    float4 clip = eye - col2 * (ht * length(ex));
                     float nearest = eye.w / NEAR_SCALE;
-                    if (clip.w < nearest && abs(col2.w) > 1e-6)
-                        clip += col2 * ((nearest - clip.w) / col2.w);
+                    float4 clip = slid(eye - col2 * (ht * length(ex)), col2, nearest);
                     // the sine of the camera's elevation: how far the quad's up is from the world's
                     float sine = length(ey.xy) / max(length(ey), 1e-6);
                     // a: the screen direction of the world's down through the head; length 1 seen level
@@ -202,15 +197,10 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                     float q = floor(clamp(body_zoom, LEAST_SCALE, MOST_SCALE) * 1024.0 + 0.5) / 1024.0;
                     // the bar's middle: the point of the hero beside which the layout has it seen level, or his chest
                     float hang = floor(HANG * tall + 0.5);
-                    float4 mid = eye - col2 * ((ht + hang - RAISE * tall * smoothstep(0.0, 0.6, sine)) * length(ex));
+                    float4 mid = slid(eye - col2 * ((ht + hang - RAISE * tall * smoothstep(0.0, 0.6, sine)) * length(ex)), col2, nearest);
                     // the hero's outline beside it: two discs, shoulders and feet, each as wide as he is there
-                    float4 high_ = eye - col2 * ((ht + 0.8 * wide) * length(ex)), low_ = eye - col2 * ((ht + tall - 8.0) * length(ex));
-                    if (abs(col2.w) > 1e-6)
-                    {
-                        mid += col2 * (max(nearest - mid.w, 0.0) / col2.w);
-                        high_ += col2 * (max(nearest - high_.w, 0.0) / col2.w);
-                        low_ += col2 * (max(nearest - low_.w, 0.0) / col2.w);
-                    }
+                    float4 high_ = slid(eye - col2 * ((ht + 0.8 * wide) * length(ex)), col2, nearest);
+                    float4 low_ = slid(eye - col2 * ((ht + tall - 8.0) * length(ex)), col2, nearest);
                     float2 centre = floor(on_canvas(mid, eye, ax, ay, sd) * 64.0 + 0.5) / 64.0;
                     // nearer than q follows, the bar's top stays by the head and its lower end rises
                     float rise = max(body_zoom - MOST_SCALE, 0.0) * hang;
@@ -235,11 +225,10 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
                 place = float4(pos.xy * ((at - middle) / from), pos.z, s);
                 spot.xy = edge / float2(CANVAS_W, CANVAS_H);
             // 0..1 across a region, linear on the quad; a region that is not used stays at -1
-            #define SPOT(o, d, first) ((d) > 0.0 ? (edge.xyxy - (o)) * (d) : -1.0)
-                q0 = SPOT(o0, d0, 0);
-                q1 = SPOT(o1, d1, 2);
-                q2 = SPOT(o2, d2, 4);
-                q3 = SPOT(o3, d3, 6);
+                q0 = d[0] > 0.0 ? (edge.xyxy - o[0]) * d[0] : -1.0;
+                q1 = d[1] > 0.0 ? (edge.xyxy - o[1]) * d[1] : -1.0;
+                q2 = d[2] > 0.0 ? (edge.xyxy - o[2]) * d[2] : -1.0;
+                q3 = d[3] > 0.0 ? (edge.xyxy - o[3]) * d[3] : -1.0;
             }
         }
     }
@@ -247,15 +236,6 @@ void main(float3 pos : A, float2 uv : B, float4 row0 : C, float4 row1 : D, float
 #endif
 
 #ifdef PART_PIXEL
-// Catmull-Rom; a group's picture is enlarged more up close and takes the sharper cubic (Keys, a = -1).
-float4 weights(float f, bool group)
-{
-    float4 c3 = group ? float4(-1.0, 1.0, -1.0, 1.0) : float4(-0.5, 1.5, -1.5, 0.5);
-    float4 c2 = group ? float4(2.0, -2.0, 1.0, -1.0) : float4(1.0, -2.5, 2.0, -0.5);
-    float4 c1 = group ? float4(-1.0, 0.0, 1.0, 0.0) : float4(-0.5, 0.0, 0.5, 0.0);
-    return ((c3 * f + c2) * f + c1) * f + float4(0.0, 1.0, 0.0, 0.0);
-}
-
 // A cubic over 4 x 4 texels, clamped to the inner 2 x 2 (no halo); bilinear when the picture is much smaller.
 // The colour may pass the opacity only by as much as it does in one of those texels (added light): the picture is
 // premultiplied, and clamping each channel alone made corners too bright.
@@ -263,7 +243,16 @@ float4 weights(float f, bool group)
 float4 pick(float2 at, float2 lo, float2 hi, bool sharp, bool group)
 {
     float2 t = at - 0.5, first = floor(t), f = t - first;
-    float4 wx = sharp ? weights(f.x, group) : float4(0.0, 1.0 - f.x, f.x, 0.0), wy = sharp ? weights(f.y, group) : float4(0.0, 1.0 - f.y, f.y, 0.0);
+    int4 x = int4(clamp(first.x + float4(-1.0, 0.0, 1.0, 2.0), lo.x, hi.x)), y = int4(clamp(first.y + float4(-1.0, 0.0, 1.0, 2.0), lo.y, hi.y));
+    float2 g = 1.0 - f;
+    [branch] if (!sharp)      // bilinear: 4 reads, within their range and added light, so nothing to clamp
+        return (canvas.Load(int3(x.y, y.y, 0)) * g.x + canvas.Load(int3(x.z, y.y, 0)) * f.x) * g.y
+             + (canvas.Load(int3(x.y, y.z, 0)) * g.x + canvas.Load(int3(x.z, y.z, 0)) * f.x) * f.y;
+    // Catmull-Rom; a group's picture is enlarged more up close and takes the sharper cubic (Keys, a = -1)
+    float a = group ? -1.0 : -0.5;
+    float2 c = f * g, u = a * c, v = (a + 2.0) * c;
+    float4 wx = float4(u.x * g.x, g.x + c.x - v.x * f.x, f.x + c.x - v.x * g.x, u.x * f.x);
+    float4 wy = float4(u.y * g.y, g.y + c.y - v.y * f.y, f.y + c.y - v.y * g.y, u.y * f.y);
     float4 sum = 0.0, least = 0.0, most = 0.0;
     float3 added = 0.0;
     [unroll] for (int j = 0; j < 4; j++)
@@ -271,7 +260,7 @@ float4 pick(float2 at, float2 lo, float2 hi, bool sharp, bool group)
         float4 row = 0.0;
         [unroll] for (int i = 0; i < 4; i++)
         {
-            float4 c = canvas.Load(int3(clamp(first + float2(i - 1, j - 1), lo, hi), 0));
+            float4 c = canvas.Load(int3(x[i], y[j], 0));
             row += c * wx[i];
             if ((i == 1 || i == 2) && (j == 1 || j == 2))
             {

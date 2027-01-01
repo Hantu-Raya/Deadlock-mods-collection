@@ -57,7 +57,7 @@
  "sources": [
   {
    "path": "research/canvas-shader/canvas_window.hlsl",
-   "sha256": "7e57f91f3247a2a9f0a781f9dacec6be412aae4a26286ce9e460a1951aca13f8"
+   "sha256": "7a4eb2f8fa564fa224c7d7a4523583f7be75de2625a7842de353afea9a75f133"
   },
   {
    "path": "research/canvas-shader/canvas_shader.py",
