@@ -1,0 +1,105 @@
+{
+  "native": {
+    "note": "AMD's own D3D11 driver, Anti-Lag 2 works",
+    "primeSecs": 90
+  },
+  "dxvkall": {
+    "dir": "E:/dxvk-deadlock/builds/dxvk-all-2.6.10",
+    "note": "what was installed on 2027-01-01",
+    "primeSecs": 90
+  },
+  "up321": {
+    "dir": "E:/dxvk-deadlock/builds/dxvk-3.2.1/x64",
+    "note": "upstream DXVK 3.2.1, defaults"
+  },
+  "up321heap": {
+    "dir": "E:/dxvk-deadlock/builds/dxvk-3.2.1/x64",
+    "conf": {
+      "dxvk.enableDescriptorHeap": "True"
+    }
+  },
+  "ll311": {
+    "dir": "E:/dxvk-deadlock/builds/x64",
+    "note": "newest released low-latency fork, 3.1.1-2"
+  },
+  "base": {
+    "dir": "E:/dxvk-deadlock/builds/base",
+    "note": "our merge (fork + upstream master), fork defaults: low-latency pacer, descriptor buffer"
+  },
+  "base-heap": {
+    "dir": "E:/dxvk-deadlock/builds/base",
+    "conf": {
+      "dxvk.enableDescriptorHeap": "True"
+    }
+  },
+  "base-heap-mfl": {
+    "dir": "E:/dxvk-deadlock/builds/base",
+    "conf": {
+      "dxvk.enableDescriptorHeap": "True",
+      "dxvk.framePace": "max-frame-latency"
+    },
+    "note": "upstream pacing and submission thresholds"
+  },
+  "ll-bigbatch": {
+    "dir": "E:/dxvk-deadlock/builds/base",
+    "conf": { "dxvk.enableDescriptorHeap": "True", "dxvk.framePace": "low-latency", "dxvk.lowLatencyEagerSubmit": "False" },
+    "cacheFrom": "base-heap-mfl",
+    "note": "low-latency sleep with upstream submission batches"
+  },
+  "mfl-eager": {
+    "dir": "E:/dxvk-deadlock/builds/base",
+    "conf": { "dxvk.enableDescriptorHeap": "True", "dxvk.framePace": "max-frame-latency", "dxvk.lowLatencyEagerSubmit": "True" },
+    "cacheFrom": "base-heap-mfl",
+    "note": "upstream sleep with the fork's small submission batches"
+  },
+  "deadlock": {
+    "dir": "E:/dxvk-deadlock/builds/deadlock",
+    "cacheFrom": "base",
+    "note": "our build as shipped: settings come from its built-in Deadlock profile"
+  },
+  "final": {
+    "dir": "E:/dxvk-deadlock/builds/base",
+    "conf": { "dxvk.framePace": "max-frame-latency", "dxvk.lowLatencyEagerSubmit": "True" },
+    "cacheFrom": "base",
+    "note": "candidate: upstream pacing, small batches, descriptor buffer"
+  },
+  "final-lat1": {
+    "dir": "E:/dxvk-deadlock/builds/base",
+    "conf": { "dxvk.framePace": "max-frame-latency", "dxvk.lowLatencyEagerSubmit": "True", "dxgi.maxFrameLatency": "1" },
+    "cacheFrom": "base",
+    "note": "candidate with at most one queued frame"
+  },
+  "mfl-lat1": {
+    "dir": "E:/dxvk-deadlock/builds/base",
+    "conf": {
+      "dxvk.enableDescriptorHeap": "True",
+      "dxvk.framePace": "max-frame-latency",
+      "dxgi.maxFrameLatency": "1"
+    },
+    "cacheFrom": "base-heap-mfl"
+  },
+  "mfl-zen3": {
+    "dir": "E:/dxvk-deadlock/builds/zen3",
+    "conf": {
+      "dxvk.enableDescriptorHeap": "True",
+      "dxvk.framePace": "max-frame-latency"
+    },
+    "cacheFrom": "base-heap-mfl"
+  },
+  "mfl-zen3lto": {
+    "dir": "E:/dxvk-deadlock/builds/zen3lto",
+    "conf": {
+      "dxvk.enableDescriptorHeap": "True",
+      "dxvk.framePace": "max-frame-latency"
+    },
+    "cacheFrom": "base-heap-mfl"
+  },
+  "mfl-buffer": {
+    "dir": "E:/dxvk-deadlock/builds/base",
+    "conf": {
+      "dxvk.framePace": "max-frame-latency"
+    },
+    "cacheFrom": "base",
+    "note": "descriptor buffer instead of heap"
+  }
+}

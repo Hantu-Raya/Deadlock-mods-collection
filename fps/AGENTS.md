@@ -76,6 +76,11 @@ changes; never hide unit-status names (breaks HP Colors v2). Thread pool: the us
 keeps 7 workers. `-tools` launches are allowed since 2026-10-13 (goal: a DLL-free alternative to the
 addons cvar-unhide proxy for end users).
 
+## DXVK AND NATIVE D3D11
+
+`dxvk_bench/README.md` has the tool, its rules and the 2027-01-02 results. Native D3D11 was fastest with the lowest latency in the
+hideout; our DXVK build was second. "No Vulkan" above means the game's own Vulkan renderer, not DXVK.
+
 ## KEY FILES
 
 | File | Purpose | Size |
