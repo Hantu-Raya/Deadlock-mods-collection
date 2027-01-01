@@ -176,12 +176,14 @@
     "staminaOffsetY",1,3,-210,210,0.1,"",0,
     "verticalStaminaOffsetX",1,3,-200,200,1,"",0,
     "verticalStaminaOffsetY",1,3,-210,210,1,"",0,
+    "staminaTilt",1,3,-360,360,1,"",0,
     "staminaWidth",2,3,4,22,0.1,"",11,
     "staminaHeight",2,3,1.6,9,0.01,"",4.48,
     "staminaOffsetX",2,3,-200,200,0.1,"",0,
     "staminaOffsetY",2,3,-210,210,0.1,"",0,
     "verticalStaminaOffsetX",2,3,-200,200,1,"",0,
     "verticalStaminaOffsetY",2,3,-210,210,1,"",0,
+    "staminaTilt",2,3,-360,360,1,"",0,
     "pulseEnabled",1,0,0,0,0,"",true,
     "pulseThreshold",1,3,0,100,1,"",25,
     "pulseColorEnabled",1,0,0,0,0,"",false,
@@ -339,7 +341,7 @@
     "shrineLow",2,1,0,0,0,"","#FFEFD7",
     "shrineLineOpacity",2,3,0,100,1,"",100,
   ];
-  var LAYOUT = "3128e575";
+  var LAYOUT = "78064460";
   /** @type {Loose} */ var defaults = null, held = [];
   function check(row, value) {
     var type = rows[row + 2];

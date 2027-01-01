@@ -31,7 +31,7 @@ const STRUCTURE = [
     ['Lines and pips', [['linesVisible', EA], ['lineColorEnabled', EA], ['lineColor', EA]], [['lineOpacity', EA]]],
     ['Kill marker', [['killMarkerEnabled', E], ['killMarkerColor', E]], [['killMarkerThreshold', E], ['killMarkerWidth', E]]],
     ['Stamina', [['staminaColorEnabled', EA], ['staminaColorMode', EA], ['staminaColor', EA], ['staminaLowThreshold', EA], ['staminaLowColor', EA], ['staminaShape', EA]],
-      [['staminaWidth', EA], ['staminaHeight', EA], ['staminaOffsetX', EA], ['staminaOffsetY', EA], ['verticalStaminaOffsetX', EA], ['verticalStaminaOffsetY', EA]]],
+      [['staminaWidth', EA], ['staminaHeight', EA], ['staminaOffsetX', EA], ['staminaOffsetY', EA], ['verticalStaminaOffsetX', EA], ['verticalStaminaOffsetY', EA], ['staminaTilt', EA]]],
     ['Pulse', [['pulseEnabled', EA], ['pulseThreshold', EA], ['pulseColorEnabled', EA], ['pulseColor', EA], ['pulseReadout', EA]],
       [['pulseReadoutModifiers', E], ['pulseReadoutSize', E], ['pulseReadoutOffsetX', E], ['pulseReadoutOffsetY', E], ['verticalPulseReadoutOffsetX', E], ['verticalPulseReadoutOffsetY', E], ['pulseBpm', EA], ['pulseIntensity', EA], ['pulseColorMode', EA], ['pulseHideBar', E]]],
     ['Labels', [['criticalIndicatorVisible', S], ['assassinateIndicatorVisible', S], ['unkillableIndicatorVisible', S]],

@@ -90,6 +90,9 @@ function scenes(sideName) {
 const SCENES = Object.fromEntries(SIDES.map(name => [name, scenes(name)]));
 
 function middle(style, x, y) {
+  // A vertical bar's anchors move by position: the shake owns their transform.
+  const moved = /^([-\d.]+)px ([-\d.]+)px/.exec(style.position || '');
+  if (moved) return [x + Number(moved[1]), y + Number(moved[2])];
   const [, dx, dy] = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(style.transform).map(Number), tilt = Number((/rotateZ\(([-\d.]+)deg/.exec(style.transform) || [])[1] || 0) * Math.PI / 180;
   return [x + dx * Math.cos(tilt) - dy * Math.sin(tilt), y + dx * Math.sin(tilt) + dy * Math.cos(tilt)];
 }

@@ -69,7 +69,9 @@
 .active_damage .WindowRoot.HPColorsV3Core #HPColorsV3MotionFrame,
 .active_damage .WindowRoot.HPColorsV3Core #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
 .active_damage.WindowRoot.HPColorsV3Core #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
+.active_damage.WindowRoot.HPColorsV3Core #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage .WindowRoot.HPColorsV3Core #HPColorsV3Stage > .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core #HPColorsV3Stage > .HPColorsV3Swing
 {
 	animation-name: active_damage_wiggle;
 	animation-duration: 0.2s;
@@ -82,7 +84,9 @@
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3MotionFrame,
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
 .active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3Stage > .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake1 #HPColorsV3Stage > .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake1;
 }
@@ -90,7 +94,9 @@
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake2 #HPColorsV3MotionFrame,
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake2 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
 .active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake2 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake2 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake2 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake2 #HPColorsV3Stage > .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake2 #HPColorsV3Stage > .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake2;
 }
@@ -98,7 +104,9 @@
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake4 #HPColorsV3MotionFrame,
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake4 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
 .active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake4 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake4 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake4 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake4 #HPColorsV3Stage > .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake4 #HPColorsV3Stage > .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake4;
 }
@@ -106,7 +114,9 @@
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake5 #HPColorsV3MotionFrame,
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake5 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
 .active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake5 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake5 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake5 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake5 #HPColorsV3Stage > .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake5 #HPColorsV3Stage > .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake5;
 }
@@ -114,7 +124,9 @@
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake6 #HPColorsV3MotionFrame,
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake6 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
 .active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake6 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake6 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake6 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake6 #HPColorsV3Stage > .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake6 #HPColorsV3Stage > .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake6;
 }
@@ -122,7 +134,9 @@
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake7 #HPColorsV3MotionFrame,
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake7 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
 .active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake7 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake7 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake7 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake7 #HPColorsV3Stage > .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake7 #HPColorsV3Stage > .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake7;
 }
@@ -130,7 +144,9 @@
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake8 #HPColorsV3MotionFrame,
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake8 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
 .active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake8 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake8 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake8 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake8 #HPColorsV3Stage > .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake8 #HPColorsV3Stage > .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake8;
 }
@@ -138,7 +154,9 @@
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake9 #HPColorsV3MotionFrame,
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake9 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
 .active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake9 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake9 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake9 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake9 #HPColorsV3Stage > .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake9 #HPColorsV3Stage > .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake9;
 }
@@ -146,7 +164,9 @@
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake10 #HPColorsV3MotionFrame,
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake10 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
 .active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake10 #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake10 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake10 #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3Shake10 #HPColorsV3Stage > .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3Shake10 #HPColorsV3Stage > .HPColorsV3Swing
 {
 	animation-name: HPColorsV3Shake10;
 }
@@ -154,7 +174,9 @@
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsV3MotionFrame,
 .active_damage .WindowRoot.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
 .active_damage.WindowRoot.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsV3MotionFrame,
-.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsV3Stage #HPColorsV3MotionFrame .HPColorsV3Swing,
+.active_damage .WindowRoot.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsV3Stage > .HPColorsV3Swing,
+.active_damage.WindowRoot.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsV3Stage > .HPColorsV3Swing
 {
 	animation-name: none;
 }
@@ -791,13 +813,20 @@
 .WindowRoot #KillStreakIndicator.HPColorsV3KillStreakAdopted,
 .HPC3PreviewKillStreak.HPColorsV3KillStreakAdopted
 {
-	/* 32x45 flame behind the 20x20 badge: centred would be top -12.5; it sits 7.5px higher. */
-	margin: -20px 0px 0px 0px;
-	horizontal-align: center;
+	/* 32x45 flame behind the 20x20 badge: centred would be top -12.5; it sits 7.5px higher. Centred by margin: a child
+	   wider than its parent is not centred by horizontal-align (beta 17, the flame stood 8 px right of the badge). */
+	margin: -20px 0px 0px -6px;
+	horizontal-align: left;
 	vertical-align: top;
 	ignore-parent-flow: true;
 	overflow: noclip;
 	z-index: 2;
+}
+/* The upright badge is 16 px: the same flame, 6 px over the badge's middle once scaled to 0.8 (partBoxes counts that). */
+.WindowRoot.HPColorsV3Vertical #KillStreakIndicator.HPColorsV3KillStreakAdopted,
+#HPColorsPreviewCanvas.HPColorsV3Vertical .HPC3PreviewKillStreak.HPColorsV3KillStreakAdopted
+{
+	margin: -20.5px 0px 0px -8px;
 }
 .WindowRoot #HPColorsV3RejuvenatorAnchor
 {

@@ -338,10 +338,13 @@ test('in Vertical the critical growth of the turned bar is off', () => {
 });
 
 // Each part of a vertical bar turns in its own frame. FRAME: the panel that turns and the box its origin is a percentage of.
-const FRAME = { bar: 'stack', name: 'nameFrame', value: 'anchor', pulse: 'anchor', ult: 'ult' };
+const FRAME = { bar: 'stack', name: 'nameFrame', value: 'anchor', pulse: 'anchor', ult: 'ult', rejuv: 'rejuvAnchor', bounty: 'bountyAnchor',
+  critical: 'criticalAnchor', assassinate: 'assassinateAnchor', unkillable: 'unkillableAnchor' };
 function originOf(plan, part, layout) {
-  const [x, y] = plan.styles[FRAME[part]].transformOrigin.split(' ').map(parseFloat);
-  if (part !== 'ult') return [x * 18 - 800, y * 18.1 - 800];
+  const style = plan.styles[FRAME[part]], [x, y] = style.transformOrigin.split(' ').map(parseFloat);
+  // An anchor's frame moved by its position (yesdaddy, 2026-12-30: tags, rejuvenator and bounty shake too).
+  const [px, py] = style.position ? style.position.split(' ').map(parseFloat) : [0, 0];
+  if (part !== 'ult') return [x * 18 - 800 + px, y * 18.1 - 800 + py];
   const box = layout.ult.size + 120;
   return [parseFloat(plan.styles.ult.marginLeft) + x / 100 * box, parseFloat(plan.styles.ult.marginTop) + y / 100 * box];
 }
@@ -349,14 +352,17 @@ test('the damage shake moves every part as one piece, about the bar\u2019s top, 
   let packed = 0;
   for (const hero of Object.keys(BODIES)) for (const barSide of ['left', 'right']) for (const barStyle of ['none', 'old'])
     for (const [damageShakeStrength, sliders] of [[3, {}], [10, {}], [3, { verticalHpTextOffsetX: 98, verticalNameOffsetX: -60, verticalNameOffsetY: -90 }]]) {
-      const settings = config({ barSide, ...sliders }, { barStyle, damageShakeStrength, damageShakeEnabled: true }), note = [hero, barSide, barStyle, damageShakeStrength].join(' ');
+      const settings = config({ barSide, ...sliders }, { barStyle, damageShakeStrength, damageShakeEnabled: true, killBountyEnabled: true,
+        criticalIndicatorVisible: true, assassinateIndicatorVisible: true, unkillableIndicatorVisible: true, labelTilt: 20 }), note = [hero, barSide, barStyle, damageShakeStrength].join(' ');
       const drawn = api.windowFor(settings, 'enemy', true, hero), marker = decode(api.markerColors(drawn.marker)), boxes = api.verticalBoxes(settings, 'enemy', hero);
-      const plan = api.plan({ ...api.facts(), hero }, settings), layout = api.verticalLayout(settings, 'enemy', hero), s = drawn.s;
+      const plan = api.plan({ ...api.facts(), hero, bounty: 1500 }, settings), layout = api.verticalLayout(settings, 'enemy', hero), s = drawn.s;
       const angle = damageShakeStrength * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
       const turned = (x, y, [px, py]) => [px + (x - px) * cos + (y - py) * sin, py - (x - px) * sin + (y - py) * cos];
       const bar = boxes.find(box => box.parts[0] === 'bar'), top = [bar.x1, bar.y0];
-      for (const part of ['bar', 'name', 'value', 'ult']) {
-        const box = boxes.find(entry => entry.parts[0] === part), to = drawn.to[part], origin = originOf(plan, part, layout);
+      for (const part of ['bar', 'name', 'value', 'ult', 'rejuv', 'bounty', 'critical', 'assassinate', 'unkillable']) {
+        const box = boxes.find(entry => entry.parts[0] === part), to = drawn.to[part];
+        assert.ok(box && plan.styles[FRAME[part]], `${note} ${part} is drawn`);
+        const origin = originOf(plan, part, layout);
         assert.equal(plan.classes[FRAME[part]].HPColorsV3Swing, true, `${note} ${part} shakes`);
         if (Math.hypot(to[0] - drawn.to.bar[0], to[1] - drawn.to.bar[1]) > 1) packed++;
         const midX = (box.x0 + box.x1) / 2 + to[0], midY = (box.y0 + box.y1) / 2 + to[1];
@@ -374,9 +380,12 @@ test('the damage shake moves every part as one piece, about the bar\u2019s top, 
 });
 
 test('a vertical bar\u2019s frame stands still while its parts shake, at the strength of the setting; without a bar the point stays', () => {
-  const fx = world(), wiggle = panel => computed(panel, 'animationName') || 'none', parts = ['stack', 'nameFrame', 'anchor'].map(key => fx[key]).concat(fx.ult);
+  const fx = world(), wiggle = panel => computed(panel, 'animationName') || 'none';
   fx.h.root.classes = ['player', 'enemy', 'hero_inferno', 'active_damage'];
   fx.advance(1700);
+  const anchors = ['HPColorsV3RejuvenatorAnchor', 'HPColorsV3CriticalAnchor', 'HPColorsV3AssassinateAnchor', 'HPColorsV3UnkillableAnchor'].map(id => fx.stage.FindChild(id));
+  const parts = ['stack', 'nameFrame', 'anchor'].map(key => fx[key]).concat(fx.ult, anchors);
+  anchors.forEach((anchor, i) => assert.ok(anchor, 'anchor ' + i));
   assert.equal(wiggle(fx.motion), 'none');
   for (const panel of parts) assert.equal(wiggle(panel), 'active_damage_wiggle', panel.id || 'ultimate');
   for (const [key, value, expected] of [['damageShakeStrength', 10, 'HPColorsV3Shake10'], ['damageShakeEnabled', false, 'none']]) {
@@ -560,8 +569,14 @@ test('a tilt turns name, HP number and labels in their place, and the canvas kee
       assert.equal(plan(settings).name.transformOrigin, grows * 100 + '% 50%', note);
       const a = tilt * Math.PI / 180, corners = [-grows * width, (1 - grows) * width].flatMap(cx => [-9, 9].map(cy => [now[0] + cx * Math.cos(a) - cy * Math.sin(a), now[1] + cx * Math.sin(a) + cy * Math.cos(a)]));
       assert.ok(marker.regions.some(r => corners.every(([cx, cy]) => cx >= r.x * s && cx <= (r.x + r.w) * s && cy >= r.y * s && cy <= (r.y + r.h) * s)), note + ' name is cut at ' + width);
-      const label = plan(settings).criticalAnchor;
-      assert.match(label.transform, new RegExp('rotateZ\\(' + tilt + 'deg'), note); assert.ok(label.transformOrigin, note);
+      // The label turns about its panel's middle (x 85), its text's middle lies 7.5 px left of that at 150 %:
+      // the anchor makes up the difference, so the text's middle stays where the level label's is.
+      const label = plan(settings).criticalAnchor, flat = plan(level).criticalAnchor, apart = -7.5;
+      assert.equal(label.transform, undefined, note + ': the shake owns the anchor\'s transform');
+      assert.equal(plan(settings).critical.preTransformRotate2d, tilt + 'deg', note);
+      const [lx, ly] = label.position.split(' ').map(parseFloat), [fx, fy] = flat.position.split(' ').map(parseFloat);
+      const t = drawn.to.critical, f = seen(level).to.critical;
+      near(lx - t[0] + apart * Math.cos(a), fx - f[0] + apart, note + ' label x'); near(ly - t[1] + apart * Math.sin(a), fy - f[1], note + ' label y');
       near(middle(plan(settings).row, 0, 0)[0] - drawn.to.value[0], middle(plan(level).row, 0, 0)[0] - seen(level).to.value[0], note + ' row x');
     }
   }
@@ -571,6 +586,43 @@ test('the parts at the ends of all their sliders at once still get a vertical ba
     const ends = Object.fromEntries(['verticalUltOffset', 'verticalStaminaOffset', 'verticalLevelOffset', 'verticalPulseReadoutOffset'].flatMap((key, i) => [[key + 'X', (i % 2 ? sign : -sign) * 200], [key + 'Y', sign * 210]]));
     const settings = config({ ...(sign > 0 ? SLIDERS.most : SLIDERS.least), barSide, levelsVisible: true, pulseEnabled: true, pulseReadoutModifiers: true, hpTextTilt: tilt, ...ends }, { ...ends, nameTilt: tilt, labelTilt: tilt, labelSize: 200, ultSize: 40 });
     assert.ok(api.windowFor(settings, 'enemy', true, hero).vertical, [hero, barSide, sign, tilt].join(' '));
+  }
+});
+// Beta 17 (yesdaddy, 2026-12-30): the flame stood 8 px right of the badge, past the ultimate's region, and a sliver of it
+// showed in the next region. A 32 px flame in a 16 px badge is not centred by horizontal-align; its margin centres it.
+test('the kill-streak flame stands over the middle of the upright badge, inside the ultimate\u2019s part of the canvas', () => {
+  const fx = world(), flame = fx.ult.FindChild('KillStreakIndicator');
+  assert.ok(flame.GetParent() === fx.ult, 'adopted into the badge');
+  fx.h.root.AddClass('has_killstreak');
+  const k = parseFloat(flame.style.preTransformScale2d), content = 16;
+  const left = -content / 2 + parseFloat(computed(flame, 'marginLeft')), top = -content / 2 + parseFloat(computed(flame, 'marginTop'));
+  const middle = [left + 16, top + 22.5], half = [16 * k, 22.5 * k];
+  near(middle[0], 0, 'flame across');
+  const settings = config(), layout = api.verticalLayout(settings, 'enemy', 'hero_inferno');
+  const box = api.verticalBoxes(settings, 'enemy', 'hero_inferno').find(entry => entry.parts[0] === 'ult');
+  const drawn = [layout.ult.x + middle[0] - half[0], layout.ult.y + middle[1] - half[1], layout.ult.x + middle[0] + half[0], layout.ult.y + middle[1] + half[1]];
+  assert.ok(drawn[0] >= box.x0 - 0.01 && drawn[1] >= box.y0 - 0.01 && drawn[2] <= box.x1 + 0.01 && drawn[3] <= box.y1 + 0.01,
+    `flame ${drawn.map(v => v.toFixed(2))} in ult box ${[box.x0, box.y0, box.x1, box.y1].map(v => v.toFixed(2))}`);
+});
+// yesdaddy, 2026-12-30: "Stamina also doesn't have a tilt setting".
+test('stamina tilt turns the dash charges about their middle, keeps their place, and the canvas has room for them', () => {
+  const facts = { ...api.facts(), stamina: [false, false, true] };
+  for (const hpType of ['horizontal', 'vertical']) for (const tilt of [0, 30, -90]) {
+    const flat = config({ hpType }), turned = config({ hpType, staminaTilt: tilt }), note = hpType + ' ' + tilt;
+    const style = api.plan(facts, turned).styles.stamina || {}, level = api.plan(facts, flat).styles.stamina || {};
+    assert.equal(style.preTransformRotate2d, tilt ? tilt + 'deg' : undefined, note);
+    // On the screen: the canvas offset of a packed part may change with its box.
+    const screen = (s, c) => { if (!s.transform) return [0, 0]; const to = (api.windowFor(c, 'enemy', true, facts.hero || '').to || {}).stamina || [0, 0];
+      const [, x, y] = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(s.transform).map(Number); return [x - to[0], y - to[1]]; };
+    const [sx, sy] = screen(style, turned), [lx, ly] = screen(level, flat);
+    near(sx, lx, note + ': the offset stays level, across'); near(sy, ly, note + ': the offset stays level, down');
+    if (hpType !== 'vertical') continue;
+    const at = api.verticalLayout(turned, 'enemy', 'hero_inferno').stamina, box = api.verticalBoxes(turned, 'enemy', 'hero_inferno').find(entry => entry.parts[0] === 'stamina');
+    const a = tilt * Math.PI / 180, mx = at.x, my = at.top + at.height / 2;
+    for (const cx of [-at.cap / 2, at.cap / 2]) for (const cy of [-at.height / 2, at.height / 2]) {
+      const x = mx + cx * Math.cos(a) - cy * Math.sin(a), y = my + cx * Math.sin(a) + cy * Math.cos(a);
+      assert.ok(x >= box.x0 - 0.01 && x <= box.x1 + 0.01 && y >= box.y0 - 0.01 && y <= box.y1 + 0.01, `${note}: corner ${x.toFixed(1)},${y.toFixed(1)} is cut`);
+    }
   }
 });
 test('panels that turn or shake have room for what is drawn past their box', () => {

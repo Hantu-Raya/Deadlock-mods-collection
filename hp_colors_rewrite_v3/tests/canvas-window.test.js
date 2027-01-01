@@ -1557,7 +1557,8 @@ test('window edition: margins and marker are whole numbers, and the whole-HP pos
 // Cleared with null: proven by releases shipped builds already make, or through their base property (margin, font,
 // animation, border, uiScale). Anything else must be restored by writing a value (EXPLICIT_STOCK or the captured inline one).
 const NULL_CLEARABLE = ['animationDuration', 'animationName', 'backgroundColor', 'border', 'brightness', 'clip', 'fontFamily', 'fontSize',
-  'height', 'marginLeft', 'marginRight', 'marginTop', 'opacity', 'padding', 'preTransformScale2d', 'textShadow', 'transform',
+  // position and preTransformRotate2d (beta 18): null like transform; the release in the game is still to be seen.
+  'height', 'marginLeft', 'marginRight', 'marginTop', 'opacity', 'padding', 'position', 'preTransformRotate2d', 'preTransformScale2d', 'textShadow', 'transform',
   'transformOrigin', 'uiScaleX', 'uiScaleY', 'visibility', 'washColor', 'width'];
 test('every style the renderer leases has a valid restore path', () => {
   const net = network();

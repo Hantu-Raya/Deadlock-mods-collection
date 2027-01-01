@@ -379,7 +379,7 @@ const PAINTS = {
   verticalUltOffsetX: ['UltPanel'], verticalUltOffsetY: ['UltPanel'], verticalLevelOffsetX: ['Level'], verticalLevelOffsetY: ['Level'],
   verticalStaminaOffsetX: ['Stamina'], verticalStaminaOffsetY: ['Stamina'], verticalPulseReadoutOffsetX: ['ReadoutLine'],
   verticalPulseReadoutOffsetY: ['ReadoutLine'], labelSize: ['CriticalIndicator', 'AssassinateIndicator', 'UnkillableIndicator'],
-  labelTilt: ['CriticalAnchor', 'AssassinateAnchor', 'UnkillableAnchor'], nameTilt: ['Name'], hpTextTilt: ['HpText'],
+  labelTilt: ['CriticalIndicator', 'AssassinateIndicator', 'UnkillableIndicator'], nameTilt: ['Name'], hpTextTilt: ['HpText'],
   ultSize: ['UltBackground'],
 };
 const painted = (m, part) => {

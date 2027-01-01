@@ -2343,5 +2343,19 @@
     "setting": "verticalStatusOffsetY",
     "side": "ally",
     "type": "number"
+  },
+  {
+    "slot": 342,
+    "key": "enemyStaminaTilt",
+    "setting": "staminaTilt",
+    "side": "enemy",
+    "type": "number"
+  },
+  {
+    "slot": 343,
+    "key": "allyStaminaTilt",
+    "setting": "staminaTilt",
+    "side": "ally",
+    "type": "number"
   }
 ]
