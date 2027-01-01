@@ -42,13 +42,21 @@
   },
   "ll-bigbatch": {
     "dir": "E:/dxvk-deadlock/builds/base",
-    "conf": { "dxvk.enableDescriptorHeap": "True", "dxvk.framePace": "low-latency", "dxvk.lowLatencyEagerSubmit": "False" },
+    "conf": {
+      "dxvk.enableDescriptorHeap": "True",
+      "dxvk.framePace": "low-latency",
+      "dxvk.lowLatencyEagerSubmit": "False"
+    },
     "cacheFrom": "base-heap-mfl",
     "note": "low-latency sleep with upstream submission batches"
   },
   "mfl-eager": {
     "dir": "E:/dxvk-deadlock/builds/base",
-    "conf": { "dxvk.enableDescriptorHeap": "True", "dxvk.framePace": "max-frame-latency", "dxvk.lowLatencyEagerSubmit": "True" },
+    "conf": {
+      "dxvk.enableDescriptorHeap": "True",
+      "dxvk.framePace": "max-frame-latency",
+      "dxvk.lowLatencyEagerSubmit": "True"
+    },
     "cacheFrom": "base-heap-mfl",
     "note": "upstream sleep with the fork's small submission batches"
   },
@@ -57,15 +65,30 @@
     "cacheFrom": "base",
     "note": "our build as shipped: settings come from its built-in Deadlock profile"
   },
+  "stages": {
+    "dir": "E:/dxvk-deadlock/builds/deadlock",
+    "conf": {
+      "dxvk.logFrameStages": "True"
+    },
+    "cacheFrom": "base",
+    "note": "our build with per-stage latency logging"
+  },
   "final": {
     "dir": "E:/dxvk-deadlock/builds/base",
-    "conf": { "dxvk.framePace": "max-frame-latency", "dxvk.lowLatencyEagerSubmit": "True" },
+    "conf": {
+      "dxvk.framePace": "max-frame-latency",
+      "dxvk.lowLatencyEagerSubmit": "True"
+    },
     "cacheFrom": "base",
     "note": "candidate: upstream pacing, small batches, descriptor buffer"
   },
   "final-lat1": {
     "dir": "E:/dxvk-deadlock/builds/base",
-    "conf": { "dxvk.framePace": "max-frame-latency", "dxvk.lowLatencyEagerSubmit": "True", "dxgi.maxFrameLatency": "1" },
+    "conf": {
+      "dxvk.framePace": "max-frame-latency",
+      "dxvk.lowLatencyEagerSubmit": "True",
+      "dxgi.maxFrameLatency": "1"
+    },
     "cacheFrom": "base",
     "note": "candidate with at most one queued frame"
   },

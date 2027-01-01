@@ -78,8 +78,9 @@ addons cvar-unhide proxy for end users).
 
 ## DXVK AND NATIVE D3D11
 
-`dxvk_bench/README.md` has the tool, its rules and the 2027-01-02 results. Native D3D11 was fastest with the lowest latency in the
-hideout; our DXVK build was second. "No Vulkan" above means the game's own Vulkan renderer, not DXVK.
+`dxvk_bench/README.md` has the tool, its rules and the 2027-01-02 results. In a match replay our DXVK build beat native D3D11 slightly on
+FPS, latency and smoothness; in the hideout native won. Judge on the replay. "No Vulkan" above means the game's own Vulkan renderer, not
+DXVK.
 
 ## KEY FILES
 

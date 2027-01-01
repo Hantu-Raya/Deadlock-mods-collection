@@ -31,9 +31,11 @@ function gamePids() {
 }
 
 // ---------- arms ----------
-function loadArms(file) {
+function loadArms(file, used) {
   const arms = JSON.parse(fs.readFileSync(file, 'utf8'));
-  for (const [name, arm] of Object.entries(arms)) {
+  for (const name of used) {
+    const arm = arms[name];
+    if (!arm) throw new Error(`no arm "${name}" in ${file}`);
     if (!arm.dir) continue;                                              // native driver
     for (const dll of ['d3d11.dll', 'dxgi.dll'])
       if (!fs.existsSync(path.join(arm.dir, dll))) throw new Error(`arm ${name}: ${dll} missing in ${arm.dir}`);
@@ -158,6 +160,21 @@ class Console {                                                          // VCon
   close() { this.socket?.destroy(); }
 }
 
+// Plays a demo from a fixed tick, so every run renders the same fight.
+async function startDemo(con, p, demo, tick) {
+  const mark = () => readLog(p.log).length, since = n => readLog(p.log).slice(n);
+  let at = mark();
+  con.send(`playdemo ${demo}`);
+  await waitFor(`demo ${demo}`, 240000, () => /Host activate: Playing Demo/.test(since(at)));   // earlier log lines are too early to seek
+  await sleep(8000);
+  con.send('demo_pause'); await sleep(4000);
+  at = mark();
+  con.send(`demo_gototick ${tick}`);
+  await waitFor(`demo tick ${tick}`, 120000, () => since(at).includes(`skipping to demo tick ${tick}`));
+  await sleep(6000);
+  con.send('demo_resume');
+}
+
 const readLog = file => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };
 async function waitFor(what, timeoutMs, test) {
   const end = Date.now() + timeoutMs;
@@ -233,9 +250,11 @@ function windowStats(rows, from, to) {
   const shown = win.filter(r => num(r.MsUntilDisplayed) !== null);
   const pcl = sorted(win.map(r => num(r.MsPCLatency)));                   // the game's own simulation start -> screen
   const half = (from + to) / 2, fpsOf = rs => { const f = rs.map(r => num(r.MsBetweenPresents)).filter(x => x > 0); return 1000 / mean(f); };
-  const steps = win.slice(1).map((r, i) => Math.abs(num(r.MsBetweenPresents) - num(win[i].MsBetweenPresents)));
+  const shownGaps = win.map(r => num(r.MsBetweenDisplayChange)).filter(x => x !== null);   // on screen; Present happens at different points per DLL
+  const steps = shownGaps.slice(1).map((x, i) => Math.abs(x - shownGaps[i]));
+  const gaps = sorted(shownGaps);
   return {
-    frames: ft.length, fps: 1000 / mean(ft), low1: 1000 / mean(ft.slice(-Math.ceil(ft.length * 0.01))), p99ms: pick(ft, 0.99), p999ms: pick(ft, 0.999), maxms: ft.at(-1),
+    frames: ft.length, fps: 1000 / mean(ft), low1: 1000 / mean(gaps.slice(-Math.ceil(gaps.length * 0.01))), p99ms: pick(gaps, 0.99), p999ms: pick(gaps, 0.999), maxms: gaps.at(-1),
     jitter: mean(steps), drift: fpsOf(win.filter(r => startCol(r) >= half)) / fpsOf(win.filter(r => startCol(r) < half)) - 1,
     gpuBusy: mean(sorted(win.map(r => num(r.MsGPUBusy)))), cpuBusy: mean(sorted(win.map(r => num(r.MsCPUBusy)))),
     renderLatency: mean(sorted(shown.map(r => num(r.MsUntilDisplayed)))), dropped: 1 - shown.length / win.length,
@@ -260,8 +279,9 @@ async function runOnce(p, name, arm, opts, out, cache) {
     pid = await launch(p, opts, out);
     startPresentMon(pid, out);
     await waitFor(`map ${MAP}`, 240000, () => { if (!gamePids().includes(pid)) throw new Error('the game exited while loading'); return inHideout(readLog(p.log)); });
-    run.mapReady = qpcMs();
     await con.open(60000);
+    if (opts.demo) await startDemo(con, p, opts.demo, opts.tick);
+    run.mapReady = qpcMs();
     con.send('r_low_latency 1');
     for (const c of opts.commands) con.send(c);
     await sleep(warm * 1000);
@@ -294,6 +314,7 @@ async function runOnce(p, name, arm, opts, out, cache) {
   for (const f of ['deadlock_d3d11.log', 'deadlock_dxgi.log'])
     if (fs.existsSync(path.join(p.bin, f))) fs.copyFileSync(path.join(p.bin, f), path.join(out, f));
   run.swapChain = log.match(/Successfully created dx11 swap chain \[([^\]]*)\]/)?.[1].replace(/\s+/g, ' ').replace('|', '/').trim();
+  run.stages = fs.existsSync(path.join(out, 'deadlock_d3d11.log')) ? [...readLog(path.join(out, 'deadlock_d3d11.log')).matchAll(/Frame stages \(ms\): (.*)/g)].map(m => m[1]) : [];
   run.pos = [...log.matchAll(/setpos[^\n]*/g)].map(m => m[0].trim());
   if (!run.error) {
     try {
@@ -342,6 +363,13 @@ function spread(a) {
 
 function report(dir) {
   const runs = fs.readdirSync(dir).filter(d => fs.existsSync(path.join(dir, d, 'run.json'))).sort().map(d => ({ id: d, ...JSON.parse(fs.readFileSync(path.join(dir, d, 'run.json'), 'utf8')) }));
+  for (const r of runs) {                                                  // recompute, so saved runs follow the current metric definitions
+    const csv = path.join(dir, r.id, 'presentmon.csv');
+    if (r.error || !fs.existsSync(csv)) continue;
+    const rows = parseCsv(fs.readFileSync(csv, 'utf8'));
+    r.stats = windowStats(rows, ...r.idle);
+    if (r.off) r.offStats = windowStats(rows, ...r.off);
+  }
   // The round comes from the position in the plan, so a failed or excluded run never shifts the pairs after it.
   const measured = runs.filter(r => r.kind !== 'prime'), armCount = new Set(measured.map(r => r.arm)).size;
   measured.forEach((r, i) => { r.round = Math.floor(i / armCount); });
@@ -388,6 +416,7 @@ function parse(argv) {
     else if (a === '--cmd') o.commands.push(next());
     else if (a === '--prime-secs') o.primeSecs = +next();
     else if (a === '--cache') o.cache = next();
+    else if (a === '--demo') [o.demo, o.tick] = next().split(':');
     else if (a === '--plan') o.plan = true;
     else if (a === '--tag') o.tag = '-' + next();
     else if (!a.startsWith('--') && !o.dir) o.dir = a;
@@ -401,10 +430,10 @@ async function main() {
   if (cmd === 'restore') return console.log(restore(p.bin));
   if (cmd === 'clear') { if (gamePids().length) throw new Error('close Deadlock first'); return console.log(clearCaches(p.game)); }
   if (cmd === 'report') return console.log(report(o.dir));
-  const arms = loadArms(o.arms);
+  const arms = loadArms(o.arms, o.run);
   if (cmd === 'arms') return console.log(Object.entries(arms).map(([n, a]) => `${n}: ${a.dir || 'native driver'} ${JSON.stringify(a.conf || {})} ${a.note || ''}`).join('\n'));
+  if (o.demo && !/^\d+$/.test(o.tick || '')) throw new Error('--demo needs <demo name>:<tick>');
   if (cmd !== 'run' || !o.run.length) throw new Error('usage: node bench.js run --arms a,b [--rounds 3] | arms | clear | restore | report <dir>');
-  for (const n of o.run) if (!arms[n]) throw new Error(`no arm "${n}" in ${o.arms}`);
   // Round 1 runs A B C, round 2 C B A, and so on, so slow drift of the PC hits every arm alike.
   const rounds = Array.from({ length: o.rounds }, (_, i) => (i % 2 ? [...o.run].reverse() : o.run)).flat();
   const caches = o.cache || path.join(RUNS, 'primed-' + stamp() + o.tag);
