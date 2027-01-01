@@ -59,7 +59,10 @@ test('every slider names an icon class the pinned game data really uses on a hea
     const block = vdata.slice(start, vdata.indexOf('\n\t}', start));
     const at = block.indexOf('m_strSmallIconCssClass = "' + cssClass + '"');
     assert.ok(at >= 0, key + ': ' + ability + ' uses ' + cssClass);
-    assert.match(block.slice(Math.max(0, at - 600), at + 600), /m_eModifierDisplayLocaiton = "MODIFIER_DISPLAY_HEALTHBAR"/, key + ' is shown on the health bar');
+    // The modifier with that class: its own lines, from the brace one level out to its closing brace.
+    const indent = block.slice(block.lastIndexOf('\n', at) + 1, at);
+    const modifier = block.slice(block.lastIndexOf('\n' + indent.slice(1) + '{', at), block.indexOf('\n' + indent.slice(1) + '}', at));
+    assert.ok(modifier.includes('\n' + indent + 'm_eModifierDisplayLocaiton = "MODIFIER_DISPLAY_HEALTHBAR"'), key + ' is shown on the health bar');
   }
 });
 

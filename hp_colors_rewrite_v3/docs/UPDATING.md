@@ -6,9 +6,12 @@
 
 `game-data-pin.json` names the SteamTracking commit, the game build and a hash for each file in `vendor/`: the unit-status stylesheet, `heroes.vdata`, `abilities.vdata`, the English hero names, and the Escape menu, unit-status overlay, top bar and status-effect layouts.
 
-1. `node hp_colors_rewrite_v3/tools/game-data.js --check-upstream` lists which pinned files drifted at upstream HEAD.
+The two `.vdata` files are extracts: the fields `tools/game-data.js` and the tests read (`VDATA` in that file) and the blocks that lead to them, as the game's own lines. Their pin entries hold `upstreamSha256` (the full upstream file) and `sha256` (the committed extract). To read a new field, add it to `VDATA` and extract again from the full file at the pinned commit.
+
+1. `node hp_colors_rewrite_v3/tools/game-data.js --check-upstream` lists which pinned files drifted at upstream HEAD. Any changed byte of a `.vdata` is drift; the line after it says whether the extract changes too.
 2. Replace each drifted file with the upstream copy from `https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/<commit>/<upstream path>`, with LF line endings. Never rebuild stock files from memory.
-3. Set `commit`, `clientVersion` and each changed `sha256` in `game-data-pin.json`.
+   For a `.vdata`, save the upstream copy outside `vendor/` and write its extract there, from Git Bash (Windows PowerShell's `>` writes UTF-16): `node hp_colors_rewrite_v3/tools/game-data.js --extract .tmp/heroes.vdata > hp_colors_rewrite_v3/vendor/heroes.vdata`. It prints both hashes, and fails if a field it keeps is nowhere in the file (renamed upstream).
+3. Set `commit`, `clientVersion` and each changed `sha256` and `upstreamSha256` in `game-data-pin.json`. If only `upstreamSha256` changed, the committed extract stays as it is.
 4. `node hp_colors_rewrite_v3/tools/generate.js`. Layout and stylesheet patches match exact anchors and fail closed; fix the anchor in `tools/lib/stock-layouts.js` or `tools/game-data.js` after checking what changed.
 5. Check the hero picker. Every shown hero needs a portrait and four ability images (`tests/game-data.test.js`); a missing one usually means the pin is older than the hero.
 6. Run the steps in [After any rebase](#after-any-rebase).

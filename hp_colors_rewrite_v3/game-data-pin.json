@@ -11,12 +11,14 @@
     {
       "path": "vendor/heroes.vdata",
       "upstream": "game/citadel/pak01_dir/scripts/heroes.vdata",
-      "sha256": "f3fb8c6c42bb14555e22f9bf268eb863324e2b825246c4c4213e6abb43865b90"
+      "upstreamSha256": "f3fb8c6c42bb14555e22f9bf268eb863324e2b825246c4c4213e6abb43865b90",
+      "sha256": "55aebe30003f7c8bead144a8921d42c674828d0b726c4b997da1f3bd3d3c2b6a"
     },
     {
       "path": "vendor/abilities.vdata",
       "upstream": "game/citadel/pak01_dir/scripts/abilities.vdata",
-      "sha256": "19665666e36564e93692a05e09121704e1a87cdae485a22fbfb209c65f263740"
+      "upstreamSha256": "19665666e36564e93692a05e09121704e1a87cdae485a22fbfb209c65f263740",
+      "sha256": "68a4249b32feeec9e9a57d2a2d0ded3a292c80372e3f6b01d3cd92df9b625cee"
     },
     {
       "path": "vendor/citadel_gc_hero_names_english.txt",
