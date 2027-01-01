@@ -73,8 +73,10 @@ const audit = [
   // Ticket 52: the preview's status effect sample is one more looked-up part; its inside-the-pane walk at each
   // attach adds 40 parent reads (1974 -> 2014 measured). Painting adds none.
   // The bar size is two style properties (ui-scale-x, ui-scale-y) instead of one: 40 more writes to check (8832 measured).
-  { scenario: 'preview', metric: 'boundaryValidityCalls', op: '<=', limit: 8832 },
-  { scenario: 'preview', metric: 'parentReads', op: '<=', limit: 2020 },
+  // Beta 19: the stamina anchor is one more looked-up part: 40 more validity calls (8872 measured) and 40 more parent
+  // reads (2054 measured).
+  { scenario: 'preview', metric: 'boundaryValidityCalls', op: '<=', limit: 8872 },
+  { scenario: 'preview', metric: 'parentReads', op: '<=', limit: 2060 },
   { scenario: 'ownHud', metric: 'parentReads', op: '<=', limit: 10, reason: 'unrelated gestures retain only the full topology watch' },
   // +1 class read per identity sample since 2026-11-02: the ESC update badge reads #Hud.ShowEscapeMenu (70 -> 80, 80 measured).
   { scenario: 'heroRoutingRootHud', metric: 'classReads', op: '<=', limit: 80 },

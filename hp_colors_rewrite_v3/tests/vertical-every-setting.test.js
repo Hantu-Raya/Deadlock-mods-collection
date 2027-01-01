@@ -97,7 +97,7 @@ function middle(style, x, y) {
   return [x + dx * Math.cos(tilt) - dy * Math.sin(tilt), y + dx * Math.sin(tilt) + dy * Math.cos(tilt)];
 }
 // The panels a plan places by a translation, and the window's name for each.
-const PLACED = { primary: 'bar', effects: 'effects', name: 'name', stamina: 'stamina', row: 'value', rejuvAnchor: 'rejuv', bountyAnchor: 'bounty',
+const PLACED = { primary: 'bar', effects: 'effects', name: 'name', staminaAnchor: 'stamina', row: 'value', rejuvAnchor: 'rejuv', bountyAnchor: 'bounty',
   criticalAnchor: 'critical', assassinateAnchor: 'assassinate', unkillableAnchor: 'unkillable' };
 // A class that is off and one that is not named are the same, as is an empty style.
 const drawnOnly = value => JSON.parse(JSON.stringify(value === undefined ? null : value, (_, at) =>
@@ -202,7 +202,7 @@ function places(settings, sideName) {
   // A moved level pads its row, in a frame that then drops its own 800 px of padding.
   const pad = parseFloat(styles.row.padding || '0'), wide = pad ? 800 - pad : 0, row = middle(styles.row, -to.value[0], -to.value[1]);
   row[0] -= { left: wide, center: 0, right: -wide }[styles.row.horizontalAlign]; row[1] -= wide;
-  const found = { bar: at(styles.primary, 'bar'), effects: at(styles.effects, 'effects'), name: at(styles.name, 'name'), stamina: at(styles.stamina, 'stamina'),
+  const found = { bar: at(styles.primary, 'bar'), effects: at(styles.effects, 'effects'), name: at(styles.name, 'name'), stamina: at(styles.staminaAnchor, 'stamina'),
     ult: [parseFloat(styles.ult.marginLeft) - to.ult[0], parseFloat(styles.ult.marginTop) - to.ult[1]], number: row,
     critical: at(styles.criticalAnchor, 'critical'), assassinate: at(styles.assassinateAnchor, 'assassinate'), unkillable: at(styles.unkillableAnchor, 'unkillable'),
     rejuv: at(styles.rejuvAnchor, 'rejuv') };

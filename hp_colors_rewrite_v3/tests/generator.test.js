@@ -408,7 +408,7 @@ test('the world overlay and the menu preview come from one part table and the re
   const flat = nodes => nodes.flatMap(node => [node, ...flat(node.children || [])]);
   const expected = [
     ...OVERLAY_PARTS.pipLayers.map(name => ['Pip' + name, 'Pip' + name]),
-    ...OVERLAY_PARTS.statusLabels.map(name => [name + 'Anchor', name + 'Anchor']),
+    ...OVERLAY_PARTS.statusLabels.map(name => [name + 'Anchor', name + 'Anchor']), ['StaminaAnchor', 'StaminaAnchor'],
     ...flat([...OVERLAY_PARTS.readout, ...OVERLAY_PARTS.bounty]).filter(node => !node.idless).map(node => [node.key, node.preview || node.key]),
   ];
   for (const [key, previewKey] of expected) {

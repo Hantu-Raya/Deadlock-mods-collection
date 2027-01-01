@@ -339,10 +339,10 @@ test('in Vertical the critical growth of the turned bar is off', () => {
 
 // Each part of a vertical bar turns in its own frame. FRAME: the panel that turns and the box its origin is a percentage of.
 const FRAME = { bar: 'stack', name: 'nameFrame', value: 'anchor', pulse: 'anchor', ult: 'ult', rejuv: 'rejuvAnchor', bounty: 'bountyAnchor',
-  critical: 'criticalAnchor', assassinate: 'assassinateAnchor', unkillable: 'unkillableAnchor' };
+  critical: 'criticalAnchor', assassinate: 'assassinateAnchor', unkillable: 'unkillableAnchor', stamina: 'staminaAnchor' };
 function originOf(plan, part, layout) {
   const style = plan.styles[FRAME[part]], [x, y] = style.transformOrigin.split(' ').map(parseFloat);
-  // An anchor's frame moved by its position (yesdaddy, 2026-12-30: tags, rejuvenator and bounty shake too).
+  // An anchor's frame moved by its position (yesdaddy, 2026-12-30: tags, rejuvenator and bounty shake too; 2027-01-01: stamina).
   const [px, py] = style.position ? style.position.split(' ').map(parseFloat) : [0, 0];
   if (part !== 'ult') return [x * 18 - 800 + px, y * 18.1 - 800 + py];
   const box = layout.ult.size + 120;
@@ -359,7 +359,7 @@ test('the damage shake moves every part as one piece, about the bar\u2019s top, 
       const angle = damageShakeStrength * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
       const turned = (x, y, [px, py]) => [px + (x - px) * cos + (y - py) * sin, py - (x - px) * sin + (y - py) * cos];
       const bar = boxes.find(box => box.parts[0] === 'bar'), top = [bar.x1, bar.y0];
-      for (const part of ['bar', 'name', 'value', 'ult', 'rejuv', 'bounty', 'critical', 'assassinate', 'unkillable']) {
+      for (const part of ['bar', 'name', 'value', 'ult', 'rejuv', 'bounty', 'critical', 'assassinate', 'unkillable', 'stamina']) {
         const box = boxes.find(entry => entry.parts[0] === part), to = drawn.to[part];
         assert.ok(box && plan.styles[FRAME[part]], `${note} ${part} is drawn`);
         const origin = originOf(plan, part, layout);
@@ -383,9 +383,10 @@ test('a vertical bar\u2019s frame stands still while its parts shake, at the str
   const fx = world(), wiggle = panel => computed(panel, 'animationName') || 'none';
   fx.h.root.classes = ['player', 'enemy', 'hero_inferno', 'active_damage'];
   fx.advance(1700);
-  const anchors = ['HPColorsV3RejuvenatorAnchor', 'HPColorsV3CriticalAnchor', 'HPColorsV3AssassinateAnchor', 'HPColorsV3UnkillableAnchor'].map(id => fx.stage.FindChild(id));
+  const anchors = ['HPColorsV3RejuvenatorAnchor', 'HPColorsV3CriticalAnchor', 'HPColorsV3AssassinateAnchor', 'HPColorsV3UnkillableAnchor', 'HPColorsV3StaminaAnchor'].map(id => fx.stage.FindChild(id));
   const parts = ['stack', 'nameFrame', 'anchor'].map(key => fx[key]).concat(fx.ult, anchors);
   anchors.forEach((anchor, i) => assert.ok(anchor, 'anchor ' + i));
+  assert.ok(anchors[4].FindChild('StaminaContainer'), 'the stamina shakes in its anchor');
   assert.equal(wiggle(fx.motion), 'none');
   for (const panel of parts) assert.equal(wiggle(panel), 'active_damage_wiggle', panel.id || 'ultimate');
   for (const [key, value, expected] of [['damageShakeStrength', 10, 'HPColorsV3Shake10'], ['damageShakeEnabled', false, 'none']]) {
@@ -488,6 +489,7 @@ test('a world bar turns, groups badge and number, columns its icons, and gives e
   fx.edit('barStyle', 'original'); fx.advance(1700); fx.advance(1700);
   assert.ok(!fx.root.BHasClass('HPColorsV3Vertical'));
   assert.ok(value.GetParent() === fx.row && level.GetParent() === fx.info);
+  assert.ok(fx.stage.FindChild('StaminaContainer'), 'the stamina is back on the stage, out of its anchor');
   assert.ok(!effects.BHasClass('HPColorsV3FxColumn'));
   for (const key of ['uiScaleX', 'width', 'height', 'transform']) assert.ok(!effects.style[key], 'icons ' + key);
   assert.ok(!/rotateZ\(-90deg\)/.test(fx.primary.style.transform || ''));
@@ -543,7 +545,8 @@ test('each vertical offset moves its own part, exactly as far as it says, and no
     assert.equal(styles.anchor.padding, styles.row.padding && '0px');
     const pad = parseFloat(styles.row.padding || '0'), wide = pad ? 800 - pad : 0, level = styles.level.transform ? middle(styles.level, 0, 0) : [0, 0], pulse = hp ? to.pulse : to.value;
     row[0] -= { left: wide, center: 0, right: -wide }[styles.row.horizontalAlign]; row[1] -= wide;
-    return { ult: [parseFloat(styles.ult.marginLeft) - to.ult[0], parseFloat(styles.ult.marginTop) - to.ult[1]], stamina: middle(styles.stamina, -to.stamina[0], -to.stamina[1]),
+    const staminaAt = styles.staminaAnchor.position.split(' ').map(parseFloat);
+    return { ult: [parseFloat(styles.ult.marginLeft) - to.ult[0], parseFloat(styles.ult.marginTop) - to.ult[1]], stamina: [staminaAt[0] - to.stamina[0], staminaAt[1] - to.stamina[1]],
       number: [row[0] - pulse[0], row[1] - pulse[1]], level: [row[0] - pulse[0] + level[0], row[1] - pulse[1] + level[1]], name: middle(styles.name, -to.name[0], -to.name[1]) };
   };
   const pulse = { pulseEnabled: true, pulseReadoutModifiers: true, pulseThreshold: 50, pulseReadout: true };
@@ -604,18 +607,29 @@ test('the kill-streak flame stands over the middle of the upright badge, inside 
   assert.ok(drawn[0] >= box.x0 - 0.01 && drawn[1] >= box.y0 - 0.01 && drawn[2] <= box.x1 + 0.01 && drawn[3] <= box.y1 + 0.01,
     `flame ${drawn.map(v => v.toFixed(2))} in ult box ${[box.x0, box.y0, box.x1, box.y1].map(v => v.toFixed(2))}`);
 });
-// yesdaddy, 2026-12-30: "Stamina also doesn't have a tilt setting".
+// yesdaddy, 2026-12-30: "Stamina also doesn't have a tilt setting". 2027-01-01, on beta 18: "Stamina seems to rotate around a
+// point above the actual indicator rather than the center of it": the stock pips sit at the bottom of their container.
 test('stamina tilt turns the dash charges about their middle, keeps their place, and the canvas has room for them', () => {
   const facts = { ...api.facts(), stamina: [false, false, true] };
+  const stock = fs.readFileSync(path.join(__dirname, '..', 'panorama', 'styles', 'unit_status_v2.css'), 'utf8');
+  const [, above, , below] = /\n\.StaminaPip\s*\{[^}]*margin:\s*([\d.]+)px\s+([\d.]+)px\s+([\d.]+)px/.exec(stock).map(Number);
+  const drop = (above - below) / 2;
+  assert.ok(drop > 5, 'the stock pips lie below their container\u2019s middle: ' + drop);
   for (const hpType of ['horizontal', 'vertical']) for (const tilt of [0, 30, -90]) {
     const flat = config({ hpType }), turned = config({ hpType, staminaTilt: tilt }), note = hpType + ' ' + tilt;
-    const style = api.plan(facts, turned).styles.stamina || {}, level = api.plan(facts, flat).styles.stamina || {};
+    const style = api.plan(facts, turned).styles.stamina || {};
     assert.equal(style.preTransformRotate2d, tilt ? tilt + 'deg' : undefined, note);
-    // On the screen: the canvas offset of a packed part may change with its box.
-    const screen = (s, c) => { if (!s.transform) return [0, 0]; const to = (api.windowFor(c, 'enemy', true, facts.hero || '').to || {}).stamina || [0, 0];
-      const [, x, y] = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(s.transform).map(Number); return [x - to[0], y - to[1]]; };
-    const [sx, sy] = screen(style, turned), [lx, ly] = screen(level, flat);
-    near(sx, lx, note + ': the offset stays level, across'); near(sy, ly, note + ': the offset stays level, down');
+    // Where the pips' middle is drawn on the screen: pre-transform-rotate2d turns the container about its own middle,
+    // then its translation and its anchor's position move it; the canvas offset of a packed part is taken off.
+    const pips = (c, angle) => {
+      const styles = api.plan(facts, c).styles, s = styles.stamina || {}, anchor = styles.staminaAnchor || {};
+      const to = (api.windowFor(c, 'enemy', true, facts.hero || '').to || {}).stamina || [0, 0];
+      const [, x, y] = (/translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(s.transform || '') || [0, 0, 0]).map(Number);
+      const [px, py] = anchor.position ? anchor.position.split(' ').map(parseFloat) : [0, 0], a = angle * Math.PI / 180;
+      return [x + px - to[0] - drop * Math.sin(a), y + py - to[1] + drop * Math.cos(a)];
+    };
+    const [sx, sy] = pips(turned, tilt), [lx, ly] = pips(flat, 0);
+    near(sx, lx, note + ': the charges stay in place, across'); near(sy, ly, note + ': the charges stay in place, down');
     if (hpType !== 'vertical') continue;
     const at = api.verticalLayout(turned, 'enemy', 'hero_inferno').stamina, box = api.verticalBoxes(turned, 'enemy', 'hero_inferno').find(entry => entry.parts[0] === 'stamina');
     const a = tilt * Math.PI / 180, mx = at.x, my = at.top + at.height / 2;

@@ -6867,6 +6867,7 @@
 												<Panel id="HPColorsPreviewStaminaIcon3" class="StaminaPipIcon" hittest="false" />
 											</Panel>
 										</Panel>
+										<Panel id="HPColorsPreviewStaminaAnchor" class="HPC3PreviewStaminaAnchor" hittest="false" />
 										<Panel id="HPColorsPreviewPickups" class="HPC3PreviewPickups" hittest="false">
 											<Panel id="HPColorsPreviewEffect" class="HPC3PreviewEffect" hittest="false">
 												<Panel id="HPColorsPreviewEffectBorder" class="HPC3PreviewEffectBorder" hittest="false" />
@@ -6946,7 +6947,7 @@
 							<Button id="HPColorsPreviewCreditsButton" class="SecondaryButton light HPC3CreditsButton"><Label text="CREDITS" hittest="false" /></Button>
 							<Button id="HPColorsPreviewFeedbackButton" class="SecondaryButton light HPC3CreditsButton"><Label text="FEEDBACK" hittest="false" /></Button>
 							<Button id="HPColorsPreviewDonateButton" class="SecondaryButton light HPC3CreditsButton"><Label text="DONATE" hittest="false" /></Button>
-							<Label id="HPColorsPreviewVersion" class="HPC3PreviewVersion" text="v3.8.0-beta.18" hittest="false" />
+							<Label id="HPColorsPreviewVersion" class="HPC3PreviewVersion" text="v3.8.0-beta.19" hittest="false" />
 						</Panel>
 						<CitadelHTMLPanel id="HPColorsSupporterStrip" class="HPC3SupporterStrip" hittest="false" hittestchildren="false" acceptsfocus="false" />
 					</Panel>

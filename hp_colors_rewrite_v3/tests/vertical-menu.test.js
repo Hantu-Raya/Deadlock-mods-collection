@@ -377,7 +377,7 @@ test('each of the thirteen: the slider stores it, a reload keeps it, a share cod
 // The panels each row is meant to change.
 const PAINTS = {
   verticalUltOffsetX: ['UltPanel'], verticalUltOffsetY: ['UltPanel'], verticalLevelOffsetX: ['Level'], verticalLevelOffsetY: ['Level'],
-  verticalStaminaOffsetX: ['Stamina'], verticalStaminaOffsetY: ['Stamina'], verticalPulseReadoutOffsetX: ['ReadoutLine'],
+  verticalStaminaOffsetX: ['StaminaAnchor'], verticalStaminaOffsetY: ['StaminaAnchor'], verticalPulseReadoutOffsetX: ['ReadoutLine'],
   verticalPulseReadoutOffsetY: ['ReadoutLine'], labelSize: ['CriticalIndicator', 'AssassinateIndicator', 'UnkillableIndicator'],
   labelTilt: ['CriticalIndicator', 'AssassinateIndicator', 'UnkillableIndicator'], nameTilt: ['Name'], hpTextTilt: ['HpText'],
   ultSize: ['UltBackground'],
