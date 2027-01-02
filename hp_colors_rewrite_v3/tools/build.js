@@ -5,7 +5,7 @@
 // checks. It replaced the retired PowerShell build wrappers and produces the same pak.
 //
 //   node hp_colors_rewrite_v3/tools/build.js --project v3|qollock|showrank|all --skip-deploy
-//        [--debug] [--allow-pin-mismatch] [--installed-steam-inf <steam.inf>] [--check-upstream (v3 only)] [--canvas-window (v3 or qollock)]
+//        [--debug] [--allow-pin-mismatch] [--installed-steam-inf <steam.inf>] [--check-upstream (v3 only)] [--canvas-window]
 //
 // All three lanes are build-only: a build without --skip-deploy is refused.
 const path = require('node:path');
@@ -48,7 +48,6 @@ function parseArgs(argv) {
   opts.projects = expandProjects(opts.project);
   // --check-upstream is a v3 (canonical) step; with 'all' it applies to the v3 build.
   if (opts.checkUpstream && !opts.projects.includes('v3')) throw new Error('--check-upstream applies to the v3 project only.');
-  if (opts.canvasWindow && !['v3', 'qollock'].includes(opts.projects.join())) throw new Error('--canvas-window (the window edition) builds --project v3 or qollock only.');
   return opts;
 }
 
