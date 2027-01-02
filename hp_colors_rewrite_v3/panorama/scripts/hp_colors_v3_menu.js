@@ -985,7 +985,7 @@
     }
     if (!moved || !host()) return;
     contractRef.menu.containers.forEach(function (box) {
-      rowClass(box.id, "HPC3TypeHidden", box.rows.every(function (id) { return !!typeHidden[id]; }));
+      rowClass(box.id, "HPC3TypeHidden", box.rows.length > 0 && box.rows.every(function (id) { return !!typeHidden[id]; }));
     });
     syncFoldCounts();
   }

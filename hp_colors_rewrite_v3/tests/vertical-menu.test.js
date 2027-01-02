@@ -325,6 +325,22 @@ test('an empty section goes too, no card or fold is left empty, and the fold cou
   }
 });
 
+// Beta 18 and 19 hid PRESETS, NEW and COLORBLIND, which hold no setting rows, once a type or style had changed.
+test('every page of the menu can be seen when it is opened, whatever the HP types and the bar style', () => {
+  const m = opened(), menu = m.h.$.HPColorsV3Settings.menu;
+  for (const types of [HORIZONTAL, VERTICAL, { enemy: 'vertical', ally: 'horizontal' }, HORIZONTAL]) {
+    for (const barStyle of ['none', 'old', 'original']) {
+      set(m, types, { barStyle });
+      for (const page of menu.pages) {
+        activate(m.find, page.navId);
+        const body = m.find(page.id), note = page.name + ' ' + types.enemy + '/' + types.ally + ' ' + barStyle;
+        assert.equal(computed(body, 'visibility'), 'visible', note);
+        assert.ok(body.Children().some(child => computed(child, 'visibility') !== 'collapse'), note + ': nothing on it');
+      }
+    }
+  }
+});
+
 // ====== 2. THE THIRTEEN NUMBER ROWS ======
 
 const storeMenu = storeProfile => {
