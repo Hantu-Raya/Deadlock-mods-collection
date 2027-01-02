@@ -85,6 +85,7 @@ function worldBar(net, transformScript) {
         PICKUPS.forEach(([name, mark], i) => { make(container, 'Fact' + name, mark).visible = drawn.pickups[i]; });
         for (let i = 0; i < carrier.fillers + drawn.extra; i++) make(container, 'FactEffect' + i, 'fixated');
         container.actuallayoutwidth = container.children.length * 46;
+        container.actualuiscale_y = 1; container.actuallayoutheight = 30 * (1 + drawn.extra);
       }
       give(SAMPLE_TIMERS);
       bar.advance(7000);
@@ -123,6 +124,7 @@ function previewBar(transformScript) {
       PICKUPS.forEach(([name], i) => { find('Pickup' + name).visible = drawn.pickups[i]; });
       for (const child of [...row.children]) if (child.id.startsWith('FactEffect')) child.DeleteAsync(0);
       for (let i = 0; i < drawn.extra; i++) make(row, 'FactEffect' + i, 'fixated');
+      row.actualuiscale_y = 1; row.actuallayoutheight = 30 * (1 + drawn.extra);
       api.setSettings(settings);
       // A changed window frame repaints a layout pass later.
       for (let pass = 0; pass < 3; pass++) m.jobs().forEach(job => { const fn = job.fn; job.fn = null; fn(); });

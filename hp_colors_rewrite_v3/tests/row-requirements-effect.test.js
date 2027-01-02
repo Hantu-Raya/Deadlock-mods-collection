@@ -161,6 +161,8 @@ function wrongRows(harness, inputs, only = /./) {
     const usable = !panel.BHasClass('HPC3RowDisabled') && !panel.BHasClass('HPC3TypeHidden');
     if (usable && ELSEWHERE.test(row.key)) continue;
     if (!usable && ROOM_ONLY[row.key] && ROOM_ONLY[row.key](settings, row.side)) continue;
+    // Camps flash the enemy's delta color; the row of either side stays usable for them.
+    if (usable && row.key === 'barDeltaColor' && settings.shared.neutralEnabled) continue;
     const holder = config => row.side === 'shared' ? config.shared : config.side[row.side];
     const differs = (next, before) => inputs.some((input, at) =>
       // A bar of unknown team falls back to the row's own color: enough to justify a usable row, not to condemn a greyed one.

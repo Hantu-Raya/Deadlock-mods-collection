@@ -223,7 +223,7 @@
       // A font change settles after paint: never keep a zero-width row.
       var valueStyle = last.plan.styles.value || {}, nameStyle = last.plan.styles.name || {};
       var rootClasses = last.plan.classes.root || {}, customRow = last.plan.parents.value === "row";
-      var nextReadoutKey = JSON.stringify([kind, side, cameraZoom, customRow, parts.value.text,
+      var nextReadoutKey = JSON.stringify([kind, side, cameraZoom, customRow, parts.value.text, sampleFx, last.facts.effects, last.plan.classes.effects,
         valueStyle.fontFamily, valueStyle.fontSize, valueStyle.padding, valueStyle.marginLeft, valueStyle.marginRight,
         nameStyle.fontSize, nameStyle.padding, nameStyle.maxWidth, nameStyle.maxHeight,
         rootClasses.HPColorsV3Core, rootClasses.HPColorsV3NameHidden, rootClasses.HPColorsV3Level, rootClasses.HPColorsV3UltPlaced,

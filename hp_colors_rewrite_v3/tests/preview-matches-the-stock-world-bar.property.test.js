@@ -226,10 +226,10 @@ function pair() {
       api.setSettings(settings);
       // A changed window frame repaints a layout pass later.
       for (let pass = 0; pass < 3; pass++) { m.relayout(); m.jobs().forEach(job => { const fn = job.fn; job.fn = null; fn(); }); api.setSettings(settings); }
-      // The world bar measures its texts and counts its status icons as the preview does.
+      // The world bar measures its texts and its status icons as the preview does.
       const facts = api.inspect().facts;
-      while (row.children.length < facts.effects) new MockPanel('Panel', row, 'FactEffect' + row.children.length);
-      row.actuallayoutwidth = row.children.length * 46;
+      if (!row.children.length) new MockPanel('Panel', row, 'FactEffect');
+      row.actualuiscale_y = 2; row.actuallayoutheight = facts.effects * 2;
       for (const [part, panel] of [['name', bar.name], ['row', bar.row]]) {
         const size = facts[part] && facts[part].width > 0 ? facts[part] : { width: panel.actuallayoutwidth / 2, height: panel.actuallayoutheight / 2 };
         panel.actuallayoutwidth = size.width * 2; panel.actuallayoutheight = size.height * 2;

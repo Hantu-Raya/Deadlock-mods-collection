@@ -32,7 +32,7 @@ const domain = row => row.type === 'boolean' ? [true, false] : row.type === 'enu
     if (JSON.stringify(want) !== JSON.stringify(got)) { same = false; first = first || i + ' ' + JSON.stringify(got) + ' != ' + JSON.stringify(want); }
   });
   check('T1 world row table equals the menu control table (337 rows x 8 fields)', same, first || rows.length / 8 + ' rows');
-  check('T1 wire layout id is shared', /var LAYOUT = "(\d+)"/.exec(text)[1] === c.wireLayout, c.wireLayout);
+  check('T1 wire layout id is shared', /var LAYOUT = "([0-9a-f]+)"/.exec(text)[1] === c.wireLayout, c.wireLayout);
   check('T1 no enum option contains "|" (the world joins options with it)', c.controls.every(r => r.type !== 'enum' || r.options.every(o => !o.value.includes('|'))));
 }
 

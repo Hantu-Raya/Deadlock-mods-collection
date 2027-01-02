@@ -30,7 +30,7 @@ const HORIZONTAL_ONLY = ['barWidth', 'barHeight', 'barOffsetX', 'barOffsetY', 'h
   'nameSize', 'nameOffsetX', 'nameOffsetY', 'nameAlign', 'nameRiseWithPips', 'staminaOffsetX', 'staminaOffsetY', 'pulseReadoutOffsetX',
   'pulseReadoutOffsetY', 'levelOffsetX', 'levelOffsetY', 'ultOffsetX', 'ultOffsetY', 'accessoryAnchorEnabled'];
 const VERTICAL_ONLY = ['barSide', 'verticalBarLength', 'verticalLengthByHero', 'verticalThickness', 'verticalGap', 'verticalOffsetY',
-  'verticalStatusOffsetX', 'verticalStatusOffsetY', 'verticalStatusSize', 'verticalHpTextSize', 'verticalHpTextOffsetX',
+  'verticalStatusOffsetX', 'verticalStatusOffsetY', 'verticalStatusSize', 'verticalStatusLayout', 'verticalHpTextSize', 'verticalHpTextOffsetX',
   'verticalHpTextOffsetY', 'verticalHpTextAlign', 'verticalNameSize', 'verticalNameOffsetX', 'verticalNameOffsetY', 'verticalNameAlign',
   'verticalStaminaOffsetX', 'verticalStaminaOffsetY',
   'verticalPulseReadoutOffsetX', 'verticalPulseReadoutOffsetY', 'verticalLevelOffsetX', 'verticalLevelOffsetY', 'verticalUltOffsetX',

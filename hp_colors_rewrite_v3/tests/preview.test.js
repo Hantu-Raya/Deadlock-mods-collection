@@ -952,7 +952,7 @@ test('HP type Vertical: the preview stands the bar beside the hero in the window
       zoom: () => m.find('HPColorsPreviewScale').style.uiScale, parent: id => m.find(id).GetParent().id,
       column: () => m.find('HPColorsPreviewPickups').BHasClass('HPColorsV3FxColumn') };
   };
-  const vertical = sides => { sides.enemy.hpType = 'vertical'; };
+  const vertical = sides => { sides.enemy.hpType = 'vertical'; sides.enemy.verticalBarLength = 110; };
 
   const p = read(window, (m, change) => change(vertical));
   assert.equal(p.upright(), true);

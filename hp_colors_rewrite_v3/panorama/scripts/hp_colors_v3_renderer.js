@@ -291,16 +291,7 @@
   var V_ULT_RISE = 24.5, V_SCALE_BODY = 110, V_USUAL_BODY = 25;
   var V_CLEAR = 3, V_ICON_GAP = 4, V_NAME_HEIGHT = 23;
   var V_USUAL = Object.freeze({ verticalHpTextSize: 14.5, verticalGap: 6, verticalThickness: 14.4, hpTextOutline: DEFAULT_HP_TEXT_OUTLINE });
-  var V_ICON_COLUMNS = 3, V_ICON_WIDEST = 150;
-  var V_ICON_PX = 30, V_ICON_MARGIN = 4.6;
-  function iconRoom(size, big, width, height) {
-    var stock = size * (V_ICON_PX + V_ICON_MARGIN), first = size * big[0], second = size * big[1];
-    function rows(room) { return Math.max(0, Math.floor(room / stock + 1e-6)); }
-    if (first > height + 1e-6 || first > width + 1e-6) return 0;
-    if (first + second > width + 1e-6) return first + second <= height + 1e-6 ? 2 + rows(height - first - second) : 1;
-    var columns = Math.min(V_ICON_COLUMNS, 2 + Math.floor((width - first - second) / stock + 1e-6));
-    return 2 + rows(height - first) + rows(height - second) + (columns - 2) * rows(height);
-  }
+  var V_ICON_PX = 30, V_GRID_WIDEST = 150;
   var INNER_MIDDLE = 0.5;
   var INNER_START = 6, INNER_END = 75;
   var PIP_BOTTOM = 6.5;
@@ -374,12 +365,11 @@
       var at = labelGrown(shared, index);
       return [head - LABEL_SPOTS[index] + shared[key + "OffsetX"], labelBottom - at.y - at.tall + shared[key + "OffsetY"]];
     });
-    var size = side.verticalStatusSize / 100, big = largestIcons(shared).map(function (icon) { return V_ICON_PX * icon + V_ICON_MARGIN; });
-    var stock = V_ICON_PX + V_ICON_MARGIN, pair = size * (big[0] + big[1]);
-    var columns = pair > V_ICON_WIDEST ? 1 : Math.min(V_ICON_COLUMNS, 2 + Math.floor((V_ICON_WIDEST - pair) / (size * stock) + 1e-6));
-    var boxWidth = columns === 1 ? size * big[0] : pair + (columns - 2) * size * stock, boxHeight = Math.max(side.verticalBarLength, size * big[0]);
-    while (live.icons && size > 0.2 && iconRoom(size, big, boxWidth, boxHeight) < live.icons) size = Math.round((size - 0.05) * 100) / 100;
-    var effectsX = right ? middleX + outer + V_ICON_GAP : middleX - outer - V_ICON_GAP - boxWidth;
+    var grid = side.verticalStatusLayout === "grid", big = largestIcons(shared), across = V_ICON_PX * (grid ? big[0] + big[1] : big[0]) + (grid ? 1 : 0);
+    var size = grid ? Math.min(side.verticalStatusSize / 100, V_GRID_WIDEST / across) : side.verticalStatusSize / 100;
+    var iconsTall = grid ? size * across : Math.max(side.verticalBarLength, size * across);
+    var laidTall = size * (live.icons || 0), shrink = Math.min(1, iconsTall / laidTall), iconsWide = shrink * size * across;
+    var effectsX = right ? middleX + outer + V_ICON_GAP : middleX - outer - V_ICON_GAP - iconsWide;
     var rowGrows = alignWeight(side.verticalHpTextAlign), pulseMoved = pulseMove(side, live.pulse);
     return { right: right, body: body, push: push, head: head,
       bar: { x: middleX, y: panelTop + length / 2, length: length, thickness: thick, top: top,
@@ -388,7 +378,9 @@
       row: { x: head + side.verticalHpTextOffsetX + rowEdge(side, sideName, rowGrows, row.room) + pulseMoved[0], weight: rowGrows, y: line, width: row.width, height: row.height, room: row.room, top: line - row.height / 2 + pulseMoved[1] },
       name: { x: head + side.verticalNameOffsetX, weight: alignWeight(side.verticalNameAlign), top: nameAt, height: nameHeight, free: Math.abs(middleX + drawn - head) - ultHalf - V_CLEAR },
       stamina: { x: head + side.verticalStaminaOffsetX, top: header - 8 + side.verticalStaminaOffsetY, width: charge.width, height: charge.height, cap: Math.max(usual.width, 3 * (charge.width + 2)) }, native: line - 15,
-      effects: { x: effectsX + side.verticalStatusOffsetX, y: top + side.verticalStatusOffsetY, width: boxWidth, height: boxHeight, scale: size },
+      effects: { x: effectsX + side.verticalStatusOffsetX, y: top + side.verticalStatusOffsetY, width: iconsWide, height: iconsTall, scale: size, shrink: shrink,
+        // The box is laid out at the set size and shrinks about its middle.
+        boxWidth: across, inX: (1 - shrink) * size * across / 2, inY: (1 - shrink) * laidTall / 2, grid: grid },
       bounty: { x: head - 100 + shared.killBountyOffsetX, top: above - 24 * scale + shared.killBountyOffsetY }, labels: labels,
       rejuv: { x: head + (bounty ? 56 : 0) + shared.rejuvOffsetX, y: above - 12 + shared.rejuvOffsetY } };
   }
@@ -396,11 +388,6 @@
   function rowCounts(shared, sample) {
     if (shared.barStyle !== "old") return [0];
     return sample ? [1] : [1, PIP_TALL_ROWS];
-  }
-  function filledBy(layout, icons) {
-    var fx = layout.effects, icon = fx.scale * (V_ICON_PX + V_ICON_MARGIN), down = Math.max(1, Math.floor(fx.height / icon));
-    var width = Math.min(fx.width, Math.ceil(icons / down) * icon);
-    return { x: layout.right ? fx.x : fx.x + fx.width - width, y: fx.y, width: width, height: Math.min(down, icons) * icon };
   }
   function verticalBoxes(config, sideName, hero, sample) {
     var shared = config.shared, side = config.side[sideName], boxes = [], /** @type {Loose} */ box = null;
@@ -426,7 +413,7 @@
       var rejuv = shared.rejuvSize / 2;
       add(at.rejuv.x - rejuv, at.rejuv.y - rejuv, at.rejuv.x + rejuv, at.rejuv.y + rejuv, shared.rejuvTilt);
     }
-    var layouts = rowCounts(shared, sample).map(function (rows) { return verticalLayout(config, sideName, hero, { rows: rows, icons: sample }); });
+    var layouts = rowCounts(shared, sample).map(function (rows) { return verticalLayout(config, sideName, hero, { rows: rows }); });
     var at = layouts[0];
     if (side.barVisible || !side.barColorEnabled) {
       begin("bar", column);
@@ -436,7 +423,7 @@
     var ext = badgeExtent(shared, "ult"), k = V_BADGE / 20;
     layouts.forEach(function (l) { add(l.ult.x - ext[0] * k, l.ult.y - ext[1] * k, l.ult.x + ext[2] * k, l.ult.y + ext[3] * k); });
     begin("effects", column);
-    layouts.forEach(function (l) { var fx = sample ? filledBy(l, sample) : l.effects; add(fx.x, fx.y, fx.x + fx.width, fx.y + fx.height); });
+    layouts.forEach(function (l) { var fx = l.effects; add(fx.x, fx.y, fx.x + fx.width, fx.y + fx.height); });
     if (side.nameVisible) {
       begin("name", MODE_HEADER);
       var room = Math.max(2, Math.ceil(side.nameOutline));
@@ -1229,7 +1216,7 @@
   function crowdedWidth() {
     var row = cache.effectRow;
     if (!row) return 0;
-    try { return readEffects(row, kind, settings); } catch (error) { cache.effectRow = null; return 0; }
+    try { return readEffects(row, kind, settings, cache.effectWidth); } catch (error) { cache.effectRow = null; return 0; }
   }
   function verticalBar(carrier, config) {
     var side = carrier && carrier.kind === "player" && config && config.side[carrier.side];
@@ -1286,9 +1273,9 @@
   function effectsWanted(carrier, config, longRow) {
     return EDITION.framing && heroBar(carrier, config) && (longRow || verticalBar(carrier, config));
   }
-  function readEffects(row, carrier, config) {
+  function readEffects(row, carrier, config, last) {
     var count = row.GetChildCount();
-    if (verticalBar(carrier, config)) return count;
+    if (verticalBar(carrier, config)) return count ? Math.round(css(row, "actuallayoutheight", "y")) || last : 0;
     return count > STATUS_ROW_ICONS ? Math.round(css(row, "actuallayoutwidth")) : 0;
   }
   function oldWanted(config, carrier) {
@@ -1303,7 +1290,7 @@
     parts.ultimateAngle = ultimateFact(carrier, config, source);
     if (parts.ultimateAngle !== null) ultimateArtwork(parts, source.idPrefix);
     parts.bounty = bountyFact(carrier, config, source);
-    parts.effectWidth = effectsWanted(carrier, config, source.longRow) && valid(parts.effects) ? readEffects(parts.effects, carrier, config) : 0;
+    parts.effectWidth = effectsWanted(carrier, config, source.longRow) && valid(parts.effects) ? readEffects(parts.effects, carrier, config, parts.effectWidth || 0) : 0;
   }
   // ====== RECONCILE ======
   function reconcileLines() {
@@ -2007,10 +1994,11 @@
   function planEffects({ upright, classes, V, styles, to, side, surface, w, input, shared }) {
     // An icon moved out of its row is clipped.
     if (upright) {
-      classes.effects = { HPColorsV3FxColumn: true, HPColorsV3FxColumnRight: V.right };
+      classes.effects = { HPColorsV3FxColumn: true, HPColorsV3FxColumnRight: V.right, HPColorsV3FxGrid: V.effects.grid };
       var column = V.effects;
-      styles.effects = { uiScaleX: percent(column.scale), uiScaleY: percent(column.scale), width: pixels(column.width / column.scale),
-        height: pixels(column.height / column.scale), transform: translation(column.x + to("effects")[0], column.y + to("effects")[1]) };
+      styles.effects = { uiScaleX: percent(column.scale), uiScaleY: percent(column.scale), width: pixels(column.boxWidth),
+        transform: translation(column.x - column.inX + to("effects")[0], column.y - column.inY + to("effects")[1]) };
+      if (column.shrink < 1) styles.effects.preTransformScale2d = String(Math.round(column.shrink * 1000000) / 1000000);
     } else {
       var effectsMove = rowMove(side, shared), effectsX = effectsMove[0], effectsY = effectsMove[1];
       var rowAt = surface.row(effectsX, effectsY, w);
