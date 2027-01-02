@@ -27,42 +27,43 @@ const statusSheet = () => `/* CitadelStatusEffect takes rules only from its own 
 	height: fit-children;
 	min-height: 32px;
 }
-${sizeRules()}/* Vertical: the row becomes a column. The renderer puts HPColorsV3FxColumn (+ FxColumnRight) on
-   #StatusEffects and sets its ui-scale, size and place. After the FxOn rules so it wins over them. */
+${sizeRules()}/* Vertical: the row becomes a column, or rows of two (FxGrid), filled from the bar. The renderer puts HPColorsV3FxColumn
+   (+ FxColumnRight, FxGrid) on #StatusEffects, sets its ui-scale, width and place and reads its height. After the FxOn rules. */
 .WindowRoot #StatusEffects.HPColorsV3FxColumn
 {
 	horizontal-align: left;
 	vertical-align: top;
 	margin: 0px;
-	width: 62px;
-	height: 100px;
+	width: 30px;
+	height: fit-children;
 	min-height: 0px;
 	overflow: noclip;
 }
 .WindowRoot #StatusEffects.HPColorsV3FxColumn #StatusEffectContainer
 {
-	flow-children: down-wrap-left;
-	horizontal-align: right;
+	flow-children: down;
 	vertical-align: top;
-	width: fit-children;
-	height: 100%;
+	width: 100%;
+	height: fit-children;
 	min-height: 0px;
 	overflow: noclip;
 }
-.WindowRoot #StatusEffects.HPColorsV3FxColumn.HPColorsV3FxColumnRight #StatusEffectContainer
+.WindowRoot #StatusEffects.HPColorsV3FxColumn.HPColorsV3FxGrid #StatusEffectContainer
 {
-	flow-children: down-wrap;
-	horizontal-align: left;
+	flow-children: left-wrap;
 }
-/* 4.6px is 3px at the default 65% */
+.WindowRoot #StatusEffects.HPColorsV3FxColumn.HPColorsV3FxGrid.HPColorsV3FxColumnRight #StatusEffectContainer
+{
+	flow-children: right-wrap;
+}
 .WindowRoot #StatusEffects.HPColorsV3FxColumn .statusEffect
 {
 	vertical-align: top;
-	margin: 0px 0px 4.6px 4.6px;
+	horizontal-align: right;
 }
 .WindowRoot #StatusEffects.HPColorsV3FxColumn.HPColorsV3FxColumnRight .statusEffect
 {
-	margin: 0px 4.6px 4.6px 0px;
+	horizontal-align: left;
 }
 `;
 

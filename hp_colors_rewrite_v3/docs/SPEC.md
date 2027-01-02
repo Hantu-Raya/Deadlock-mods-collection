@@ -151,6 +151,7 @@ Modules (deep modules, small interfaces):
 - Logical css is the stock canvas (x 0..200, y 0..210). No setting changes meaning between editions.
 - Neutral and objective bars are never re-laid. Their custom HP number is held inside the canvas (default edition) or the reach (window edition, which windows it when it leaves the stock canvas).
 - A name, or a percent HP row, shares one transform between offset and tilt, so the tilt turns the offset: where that would draw it past the area, the drawn place is held and the offset written is its inverse. Within the area the saved values are written as they are.
+- Beside a vertical bar the status effects follow *Status effect layout*: one line that is never longer than the bar (the icons shrink together), or rows of two that keep the set size for four icons. No gap between icons, as in the game.
 - The game's status row is one centred line that never wraps; with more than six children the window edition scales it about its centre into the room of six icons of the largest set size, by its own width (read every active tick, on waking, and every tenth idle tick).
 - A moved hero overlay that loses its relation or hero class (another side, a neutral, another kind) is re-classified in the next tick.
 - The 0.5 s grace for missing classes is granted once; not again until the overlay has been classified.

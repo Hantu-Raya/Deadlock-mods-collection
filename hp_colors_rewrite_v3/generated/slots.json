@@ -2357,5 +2357,19 @@
     "setting": "staminaTilt",
     "side": "ally",
     "type": "number"
+  },
+  {
+    "slot": 344,
+    "key": "enemyVerticalStatusLayout",
+    "setting": "verticalStatusLayout",
+    "side": "enemy",
+    "type": "enum"
+  },
+  {
+    "slot": 345,
+    "key": "allyVerticalStatusLayout",
+    "setting": "verticalStatusLayout",
+    "side": "ally",
+    "type": "enum"
   }
 ]

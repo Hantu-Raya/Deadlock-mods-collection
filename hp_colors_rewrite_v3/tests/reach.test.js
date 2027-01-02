@@ -56,7 +56,7 @@ test('no slider end takes a horizontal part to the edge of the reach', () => {
 const OUT = ['barSide', 'verticalGap'], SHARED_KEYS = [...OUT, 'verticalBarLength', 'verticalLengthByHero', 'verticalNameOffsetY', 'verticalNameSize'];
 const VERTICAL = {
   bar: ['barSide', 'verticalGap', 'verticalThickness', 'verticalBarLength', 'verticalLengthByHero', 'verticalOffsetY', 'barOutlineThickness', 'barStyle'],
-  effects: ['barSide', 'verticalGap', 'verticalThickness', 'verticalBarLength', 'verticalOffsetY', 'barOutlineThickness', 'barStyle', 'verticalStatusSize'],
+  effects: ['barSide', 'verticalGap', 'verticalThickness', 'verticalBarLength', 'verticalOffsetY', 'barOutlineThickness', 'barStyle', 'verticalStatusSize', 'verticalStatusLayout'],
   value: [...OUT, 'verticalHpTextAlign', 'verticalHpTextOffsetX', 'verticalHpTextOffsetY', 'verticalHpTextSize', 'verticalBarLength', 'verticalLengthByHero'],
   name: [...SHARED_KEYS, 'verticalNameAlign', 'verticalNameOffsetX', 'verticalHpTextSize'],
   stamina: [...OUT, 'verticalBarLength', 'verticalLengthByHero', 'staminaWidth', 'staminaHeight', 'staminaShape'],

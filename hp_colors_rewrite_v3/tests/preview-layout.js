@@ -33,11 +33,23 @@ function modelPreviewLayout(m, baseScale, engine) {
   const shown = panel => panel.children.filter(child => computed(child, 'visibility') !== 'collapse');
   const flowing = child => computed(child, 'ignoreParentFlow') !== 'true';
   const outer = (child, axis) => size(child, axis) + margin(child, sides(axis)[0]) + margin(child, sides(axis)[1]);
+  // fit-children: one below the other, or rows as wide as the panel; each icon at its own ui-scale.
+  function iconsTall(panel) {
+    const grid = /-wrap$/.test(computed(panel, 'flowChildren')), room = grid ? size(panel, 'width') : 0;
+    let total = 0, wide = 0, tall = 0;
+    for (const child of shown(panel)) {
+      const own = parseFloat(computed(child, 'uiScale') || '100') / 100, w = outer(child, 'width') * own, h = outer(child, 'height') * own;
+      if (wide + w > room) { total += tall; wide = tall = 0; }
+      wide += w; tall = Math.max(tall, h);
+    }
+    return total + tall;
+  }
   function size(panel, axis) {
     const value = computed(panel, axis);
     if (value && value.endsWith('px')) return parseFloat(value);
     if (value && value.endsWith('%')) return content(panel.GetParent(), axis) * parseFloat(value) / 100;
     if (value === 'width-percentage(100%)') return size(panel, 'width');
+    if (panel.id === 'HPColorsPreviewPickups' && axis === 'height') return iconsTall(panel);
     if (panel.id === 'HPColorsPreviewName') return axis === 'width' ? 56 : 20;
     if (engine && panel.id === 'HPColorsPreviewReadoutLine') {
       const extents = shown(panel).filter(flowing).map(child => outer(child, axis));

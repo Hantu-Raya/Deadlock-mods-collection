@@ -765,7 +765,7 @@ test('HP type: each side keeps only its own sliders editable, also when an abili
   const row = (key, side) => controls.find(each => each.key === key && each.side === side);
   const off = (key, side) => m.find(row(key, side).rowId).BHasClass('HPC3RowDisabled');
   const pick = (key, side, value) => m.activate(row(key, side).options.find(option => option.value === value).id);
-  const vertical = ['barSide', 'verticalBarLength', 'verticalLengthByHero', 'verticalThickness', 'verticalGap', 'verticalOffsetY', 'verticalStatusSize',
+  const vertical = ['barSide', 'verticalBarLength', 'verticalLengthByHero', 'verticalThickness', 'verticalGap', 'verticalOffsetY', 'verticalStatusSize', 'verticalStatusLayout',
     'verticalNameSize', 'verticalNameOffsetX', 'verticalNameOffsetY', 'verticalNameAlign', 'verticalHpTextSize', 'verticalHpTextOffsetX', 'verticalHpTextOffsetY', 'verticalHpTextAlign',
     'verticalStaminaOffsetX', 'verticalStaminaOffsetY'];
   const horizontal = ['barWidth', 'barHeight', 'barOffsetX', 'barOffsetY', 'nameSize', 'nameOffsetX', 'nameOffsetY', 'nameAlign',

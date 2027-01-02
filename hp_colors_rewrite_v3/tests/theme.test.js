@@ -326,7 +326,7 @@ test('the standard edition locks exactly the vertical rows and keeps horizontal 
   next.side.enemy.hpType = next.side.ally.hpType = 'vertical';
   m.api.applySettings(next);
   const vertical = row => row.key === 'hpType' || row.key === 'barSide' || row.key.startsWith('vertical');
-  assert.equal(new Set(m.contract.controls.filter(vertical).map(row => row.key)).size, 26);
+  assert.equal(new Set(m.contract.controls.filter(vertical).map(row => row.key)).size, 27);
   for (const row of m.contract.controls) {
     const locked = m.find(row.rowId).BHasClass('HPC3RowDisabled');
     m.fire(row.rowId, 'onmouseover');

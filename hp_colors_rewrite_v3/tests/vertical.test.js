@@ -308,16 +308,35 @@ test('like the game\u2019s own bar, the size of one part moves no other part', (
   }
 });
 
-test('the status column keeps room for the two largest icons and shrinks only when they do not fit', () => {
-  const column = (scales, icons) => api.verticalLayout(config({}, scales), 'enemy', 'hero_inferno', { icons }).effects;
-  const stock = 34.6 * 0.65, big = scale => (30 * scale + 4.6) * 0.65;
-  near(column({}, 0).width, 3 * stock, 'stock icons: three columns');
-  near(column({ statusScaleFixation: 250 }, 0).width, big(2.5) + 2 * stock, 'one large and two stock');
-  near(column({ statusScaleFixation: 250, statusScaleMalice: 200 }, 0).width, big(2.5) + big(2) + stock, 'two large and one stock');
-  for (const scales of [{}, { statusScaleFixation: 250 }, { statusScaleFixation: 250, statusScaleMalice: 250 }]) {
-    assert.equal(column(scales, 4).scale, 0.65, 'the game\'s four fit ' + JSON.stringify(scales));
-    assert.ok(column(scales, 24).scale < 0.65, 'twenty-four do not ' + JSON.stringify(scales));
+// `icons` is the height the icons take at 100%: n stock icons are 30n in a line and 30 per pair in the block.
+test('one line of status effects is as long as its icons, at most the bar; 2 x 2 is a square block that keeps the set size for four', () => {
+  const effects = (side, icons, scales = {}) => api.verticalLayout(config(side, scales), 'enemy', 'hero_inferno', { icons }).effects;
+  for (const barSide of ['left', 'right']) for (const verticalBarLength of [20, 55, 96, 130]) for (const verticalStatusSize of [30, 65, 90, 250]) {
+    const side = { barSide, verticalBarLength, verticalStatusSize }, set = verticalStatusSize / 100;
+    for (let n = 1; n <= 9; n++) {
+      const note = JSON.stringify({ ...side, n }), line = effects(side, 30 * n), room = Math.max(verticalBarLength, 30 * set);
+      const drawn = box => box.scale * box.shrink;
+      assert.equal(line.scale, set, note + ' laid out at the set size, which is what the next reading measures');
+      assert.ok(30 * n * drawn(line) <= room + 1e-9, note + ' longer than the bar');
+      near(drawn(line), Math.min(set, room / (30 * n)), note + ' no smaller than it must be');
+      near(line.width, 30 * drawn(line), note + ' one icon wide');
+      const grid = effects({ ...side, verticalStatusLayout: 'grid' }, 30 * Math.ceil(n / 2)), most = Math.min(set, 150 / 61);
+      if (n <= 4) near(drawn(grid), most, note + ' four keep their size in the block');
+      assert.ok(30 * Math.ceil(n / 2) * drawn(grid) <= 61 * most + 1e-9 && grid.width <= 150 + 1e-9, note + ' the block stays in its room');
+      // Shrunk about the middle of its laid-out box, the picture's corner at the bar's top stays where it was.
+      for (const [box, tall] of [[line, 30 * n], [grid, 30 * Math.ceil(n / 2)]]) {
+        near(box.inX, (box.boxWidth * box.scale - box.width) / 2, note + ' moved back sideways');
+        near(box.inY, tall * box.scale * (1 - box.shrink) / 2, note + ' moved back up');
+      }
+      // Both hang on the bar: the edge next to it does not move when the icons shrink.
+      for (const [box, full] of [[line, effects(side, 0)], [grid, effects({ ...side, verticalStatusLayout: 'grid' }, 0)]]) {
+        near(barSide === 'left' ? box.x + box.width : box.x, barSide === 'left' ? full.x + full.width : full.x, note + ' beside the bar');
+        assert.ok(box.width <= full.width + 1e-9 && box.height <= full.height + 1e-9, note + ' inside the room the window keeps');
+      }
+    }
   }
+  near(effects({}, 0, { statusScaleFixation: 250 }).width, 75 * 0.65, 'a line is as wide as its largest icon');
+  near(effects({ verticalStatusLayout: 'grid' }, 0, { statusScaleFixation: 250, statusScaleMalice: 200 }).width, 136 * 0.65, 'the block holds the two largest side by side');
 });
 
 test('in Vertical the critical growth of the turned bar is off', () => {

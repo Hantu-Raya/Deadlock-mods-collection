@@ -948,14 +948,21 @@
 #HPColorsPreviewCanvas.HPColorsV3BarOld.HPColorsV3BarPips.HPColorsV3VerticalRight #HPColorsPreviewBar #HPColorsPreviewPipGrid.HPColorsV3PipGridActive {
   vertical-align: top; margin-top: 2.5px; margin-bottom: 0px;
 }
-/* The status icons as a column, as status.css; the renderer sets its ui-scale, size and place. */
+/* The status icons as a column or rows of two, as status.css: two samples in the column, four in the grid. */
 #HPColorsPreviewCanvas #HPColorsPreviewPickups.HPColorsV3FxColumn {
-  horizontal-align: left; vertical-align: top; margin: 0px; flow-children: down-wrap-left; overflow: noclip;
+  horizontal-align: left; vertical-align: top; margin: 0px; height: fit-children; min-height: 0px; flow-children: down; overflow: noclip;
 }
-#HPColorsPreviewCanvas #HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxColumnRight { flow-children: down-wrap; }
+#HPColorsPreviewCanvas #HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxGrid { flow-children: left-wrap; }
+#HPColorsPreviewCanvas #HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxGrid.HPColorsV3FxColumnRight { flow-children: right-wrap; }
 #HPColorsPreviewPickups.HPColorsV3FxColumn .HPC3PreviewEffect,
 #HPColorsPreviewPickups.HPColorsV3FxColumn .HPC3PreviewPickup,
-#HPColorsPreviewPickups.HPColorsV3FxColumn .HPC3PreviewFx { vertical-align: top; margin: 0px 0px 4.6px 4.6px; }
+#HPColorsPreviewPickups.HPColorsV3FxColumn .HPC3PreviewFx { vertical-align: top; horizontal-align: right; margin: 0px; }
 #HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxColumnRight .HPC3PreviewEffect,
 #HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxColumnRight .HPC3PreviewPickup,
-#HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxColumnRight .HPC3PreviewFx { margin: 0px 4.6px 4.6px 0px; }
+#HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxColumnRight .HPC3PreviewFx { horizontal-align: left; }
+#HPColorsPreviewPickups.HPColorsV3FxColumn #HPColorsPreviewPickupMovement,
+#HPColorsPreviewPickups.HPColorsV3FxColumn #HPColorsPreviewPickupSpirit,
+#HPColorsPreviewPickups.HPColorsV3FxColumn #HPColorsPreviewPickupSurvival { visibility: collapse; }
+#HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxGrid #HPColorsPreviewPickupMovement,
+#HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxGrid #HPColorsPreviewPickupSpirit { visibility: visible; }
+.HPC3PreviewSampleFx #HPColorsPreviewPickups.HPColorsV3FxColumn.HPColorsV3FxGrid #HPColorsPreviewPickupSpirit { visibility: collapse; }

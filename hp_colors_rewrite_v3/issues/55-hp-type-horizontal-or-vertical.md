@@ -97,6 +97,8 @@ Lab pack `.tmp/vs_probe/out/v55_dir.vpk`, md5 `1bdaa841` in the last run, game b
 - World bars: every counted scenario stays at its beta 6 cost and limit; an active vertical bar makes 154 tree reads in 10 s (limit 180). Menu `syncAll`: 570 to 610 checks for 24 new controls, limit raised to 638.
 - Longest settings code: 4,430 of 8,192 characters.
 
+- 2027-01-02, user: status effects in one line that follows the bar length, closer together as in the game, or 2 x 2 by choice (*Status effect layout*, slots 344-345, record v33). Before, up to three columns with 4.6 px around each icon, sized by the number of children, hidden ones included.
+
 ## Acceptance
 
 - [x] With Horizontal selected, every plan is the same as before (600 random configurations against beta 6; only the marker's version and body blocks differ).
