@@ -5,8 +5,37 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { MockPanel } = require('./boot-layout');
-const { fixture, deleteLive } = require('./renderer-fixture');
+const { fixture, network, mountMenu, editMenu, deleteLive } = require('./renderer-fixture');
+const { random, seeds } = require('./seeded');
 const { seeded, publisher, randomSettings, randomClasses, randomFacts, applyFacts, addClasses, engine } = require('./renderer-property');
+
+// The computer clock can be set back (time sync, the player). No bar may wait it out.
+test('PROP world: after the computer clock jumps back, a live bar, a reused overlay and a new bar still follow', () => {
+  for (const seed of seeds(6)) {
+    const r = random(seed), net = network(), menu = mountMenu(net), skew = { ms: 0 };
+    const set = (key, value, side) => editMenu(menu, key, value, side);
+    for (const [side, color] of [['enemy', '#FF0000'], ['ally', '#0000FF']]) {
+      set('barColorEnabled', true, side); set('barColorMode', 'fixed', side);
+      for (const key of ['barColorLow', 'barColorMid', 'barColorHigh']) set(key, color, side);
+    }
+    set('hpTextVisible', true, 'enemy'); set('hpTextColorMode', 'team', 'enemy');
+    const setBack = context => { const Clock = context.Date; context.Date = class extends Clock { static now() { return Clock.now() - skew.ms; } }; };
+    const live = fixture({ network: net }), reused = fixture({ network: net });
+    for (const context of [menu.context, live.boot.context, reused.boot.context]) setBack(context);
+    net.advance(1500);
+    const steps = 2 + r.int(6), jump = r.int(steps), back = 60000 + r.int(3600000), note = `seed ${seed}: ${back} ms back at step ${jump}`;
+    for (let step = 0; step < steps; step++) {
+      if (step === jump) skew.ms = back;
+      live.setHealth(20 + r.int(70)); net.advance(r.int(2000));
+    }
+    live.h.root.AddClass('team2'); reused.h.root.classes = ['player', 'friend'];
+    const fresh = fixture({ network: net });
+    net.advance(2500);
+    assert.equal(live.value.style.washColor.toUpperCase(), '#5B79E6', 'live bar, ' + note);
+    assert.equal(reused.fill.style.washColor, '#0000FF', 'reused overlay, ' + note);
+    assert.equal(fresh.fill.style.washColor, '#FF0000', 'new bar, ' + note);
+  }
+});
 
 const { net: world, config, controls, publish, change } = publisher();
 const OFTEN = ['barColorEnabled', 'barStyle', 'barVisible', 'pulseEnabled', 'hpTextVisible', 'nameVisible', 'barOffsetX', 'barOffsetY', 'neutralEnabled',

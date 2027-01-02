@@ -23,6 +23,21 @@ function setup(bundle) {
   return { ...m, h, tree, disk, find, fire, defaults, colors, bundle: () => copy(h.$.HPColorsV3Store.getBundle()) };
 }
 
+test('PROP route: a wall clock set back does not delay finding a late top bar', () => {
+  for (const seed of seeds(4)) {
+    const r = propRng(seed), m = launch(profile()), h = m.harness, Clock = m.context.Date;
+    let back = 0;
+    m.context.Date = class extends Clock { static now() { return Clock.now() - back; } };
+    m.run(3000); // no top bar yet: the menu waits before it looks again
+    const settings = copy(h.$.HPColorsV3Settings.defaults);
+    settings.side.enemy.barColorLow = '#112233';
+    h.$.HPColorsV3Store.replaceBundle({ settings: copy(h.$.HPColorsV3Settings.defaults), presets: ['A', 'B'].map(id => ({ id, name: id, settings })), heroPresets: MAP });
+    back = 10000 + r(3600000);
+    installTopBarIdentityTree(h, { heroName: 'Infernus' }); m.run(9000);
+    assert.equal(h.$.HPColorsV3Store.getBundle().settings.side.enemy.barColorLow, '#112233', `seed ${seed}: clock ${back} ms back`);
+  }
+});
+
 test('PROP route: manual presets and edits stay until the hero, phase or route changes', () => {
   for (const seed of seeds(6)) { const LOG = []; try {
     const r = propRng(seed), heroDefault = [null, 'C', 'C'][r(3)], m = setup({ heroDefault });

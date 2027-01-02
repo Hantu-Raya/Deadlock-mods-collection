@@ -102,15 +102,49 @@ test('stop write failure retains exact lease for reinclusion retry and cancels o
   fx.api.stop();assert.equal(fx.h.scheduler.jobs.length,0);assert.equal(fx.api.status.state,'stopped');
   assert.ok(fx.root.HPColorsV3StockLedger.some(owner=>owner.panel===fx.fill&&owner.owned));
   fail=false;fx.boot.includeScripts();fx.advance(600);fx.edit('enabled',false);assert.equal(fx.fill.style.washColor,'#abcdef');
-  assert.equal(fx.h.scheduler.jobs.length,1);
+  fx.advance(1100);assert.equal(fx.h.scheduler.jobs.length,0);
 });
+const rendererTicks=fx=>fx.h.scheduler.jobs.filter(job=>job.fn.name==='rendererTick').length;
 test('cold native class-read failures back off for a second instead of an overdue 1ms loop',()=>{
-  const fx=fixture();fx.advance(600);fx.edit('enabled',false);let attempts=0;
+  const ally=fixture({classes:['player','friend']});ally.advance(600);
+  const fx=fixture();fx.advance(600);let attempts=0;
   const carrier=fx.h.root,native=carrier.BHasClass.bind(carrier);
   carrier.BHasClass=name=>{attempts++;throw new Error('native class race: '+name);};
-  fx.advance(5500);assert.ok(attempts>=4&&attempts<=6,'bounded retries: '+attempts);assert.equal(fx.h.scheduler.jobs.length,1);
+  fx.advance(5500);assert.ok(attempts>=4&&attempts<=6,'bounded retries: '+attempts);assert.equal(rendererTicks(fx),1);
   assert.equal(fx.api.status.state,'dormant');carrier.BHasClass=native;carrier.classes=['player','friend'];
-  fx.advance(1100);assert.equal(computed(fx.fill,'washColor').toUpperCase(),'#FFEFD7');assert.equal(fx.h.scheduler.jobs.length,1);
+  fx.advance(1100);assert.ok(fx.root.BHasClass('HPColorsV3Core'));
+  assert.equal(computed(fx.fill,'washColor'),computed(ally.fill,'washColor'));assert.equal(rendererTicks(fx),1);
+});
+test('master off with every lease back: no job and no engine call',()=>{
+  const fx=fixture();fx.advance(600);fx.edit('enabled',false);fx.advance(1100);
+  assert.equal(fx.h.scheduler.jobs.length,0);
+  for(const key of Object.keys(fx.h.operationCounts)) fx.h.operationCounts[key]=0;
+  fx.advance(5000);
+  assert.deepEqual(Object.entries(fx.h.operationCounts).filter(([,count])=>count),[]);
+});
+test('master off: classes swapped while the bar sleeps are painted at once when it is turned on',()=>{
+  const ally=fixture({classes:['player','friend']});ally.advance(600);
+  const fx=fixture();fx.advance(600);fx.edit('enabled',false);fx.advance(1100);
+  fx.h.root.classes=['player','friend'];fx.advance(5000);
+  fx.edit('enabled',true);fx.advance(150);
+  assert.ok(fx.root.BHasClass('HPColorsV3Core'));
+  assert.equal(computed(fx.fill,'washColor'),computed(ally.fill,'washColor'));
+});
+test('master off: a restore that fails keeps the timer until the lease is back',()=>{
+  const fx=fixture({inline:'#abcdef'});fx.advance(600);
+  // The first tick tries twice: the release and its rollback.
+  let failures=2;const native=fx.fill.style;
+  fx.fill.style=new Proxy(native,{set(target,key,value){if(key==='washColor'&&failures){failures--;throw new Error('restore race');}target[key]=value;return true;}});
+  fx.edit('enabled',false);
+  assert.equal(failures,0);assert.equal(rendererTicks(fx),1,'the lease is still out');
+  assert.ok(fx.root.HPColorsV3StockLedger.some(owner=>owner.panel===fx.fill&&owner.owned));
+  fx.advance(1100);assert.equal(fx.fill.style.washColor,'#abcdef');assert.equal(rendererTicks(fx),0);
+});
+test('master off: an overlay deleted while its bar sleeps drops its handler at the next config',()=>{
+  const fx=fixture();fx.advance(600);fx.edit('enabled',false);fx.advance(1100);
+  const handlers=()=>fx.h.handlerEntries.filter(entry=>entry.channel==='ClientUI_FireOutput').length,before=handlers();
+  fx.root.valid=false;fx.edit('enabled',true);
+  assert.equal(fx.api.status.state,'stopped');assert.ok(handlers()<before,'handler unregistered');
 });
 test('deeper plain ancestry remains supported without claiming representative-depth operation ceilings',()=>{
   const fx=fixture({prepare(parts,h){let child=h.root;for(let i=0;i<6;i++){const parent=new MockPanel('Plain'+i,{operationCounts:h.operationCounts});parent.add(child);child=parent;}}});
@@ -794,6 +828,27 @@ test('idle full paint with nothing changed skips the ledger walk and makes no en
   assert.ok(fx.api.status.fullPaints >= paints + 2, 'idle full paints ran');
   assert.equal(walk.reads(), 0, 'no ledger walk');
   assert.equal(fx.fill.__styleWrites ? fx.fill.__styleWrites.length : 0, writes);
+});
+test('idle full paint of a moved status label skips the ledger walk: its unchanged anchor is not a change', () => {
+  const fx = fixture(); fx.advance(600); fx.edit('criticalOffsetX', 5); fx.advance(1600); fx.advance(3000);
+  assert.equal(fx.api.status.state, 'idle');
+  assert.equal(fx.root.FindChildTraverse('CriticalIndicator').GetParent().id, 'HPColorsV3CriticalAnchor', 'the label is adopted');
+  const walk = countLedgerWalk(fx), paints = fx.api.status.fullPaints;
+  fx.advance(4600);
+  assert.ok(fx.api.status.fullPaints >= paints + 2, 'idle full paints ran');
+  assert.equal(walk.reads(), 0, 'no ledger walk');
+});
+test('arrow charges with custom stamina color off are not probed: a spent charge repaints nothing', () => {
+  const fx = fixture({ prepare: engineStamina }); fx.advance(600);
+  fx.edit('staminaColorEnabled', false); fx.edit('staminaWidth', 22); fx.advance(1600); fx.advance(3000);
+  assert.equal(fx.api.status.state, 'idle');
+  const icons = () => fx.parts.staminaPips.map(({ icon }) => ({ ...icon.style })), before = icons();
+  assert.equal(before[0].width, '16px');
+  const walk = countLedgerWalk(fx);
+  fx.parts.staminaPips[0].pip.AddClass('PipEmpty');
+  fx.advance(4600);
+  assert.deepEqual(icons(), before);
+  assert.equal(walk.reads(), 0, 'no ledger walk');
 });
 test('a lease the engine or stock scripts changed behind the renderer is not rewritten by an idle paint (as before the skip)', () => {
   const fx = fixture(); fx.advance(600); fx.advance(1000); fx.advance(3000);

@@ -333,6 +333,29 @@ function boot(rng) {
   sameBundle(decode(disk.disk.get(CURRENT)), expected, 'disk');
   sameBundle(w.bundle(), expected, 'menu');
   if (reserved) assert.equal(disk.disk.get(PREVIOUS), backup, 'repaired bytes were rotated into the backup');
+
+  // The same player, still alone, loads the save again (a reloaded script, a recreated layout or page) and edits on,
+  // before or after that load has finished: nobody else wrote, so nothing is ever a conflict.
+  for (let round = 1 + rng.int(3); round > 0; round--) {
+    if (rng.chance(0.5)) w.reinclude(rng.chance(0.5)); else w.page.reloadPage();
+    w.run(rng.pick([0, 300, 3000]));
+    const slot = rng.pick(SLOTS), settings = clone(w.draft.settings), rules = clone(w.draft.rules);
+    if (rng.chance(0.5)) rules[slot.slot] = rule(slot);
+    else if (rng.chance(0.5)) delete rules[slot.slot];
+    else settingsOf(settings, slot)[slot.key] = rng.pick(slot.values);
+    w.commit(settings, rules);
+    expected.settings = clone(settings);
+    if (Object.keys(rules).length) expected.rules = clone(rules); else delete expected.rules;
+    w.run(rng.pick([0, 700, 20000]));
+  }
+  w.run(130000);
+  invariants(w, disk);
+  assert.deepEqual([...w.seen].filter(text => /CONFLICT|UNAVAILABLE/.test(text)), [], 'a lone player was refused');
+  sameBundle(decode(disk.disk.get(CURRENT)), expected, 'disk after the second load');
+  sameBundle(w.bundle(), expected, 'menu after the second load');
+  // What a reloaded script would inherit: every edit made before the load is merged, none is still marked as pending one.
+  const session = w.store().retire().session;
+  assert.deepEqual([session.hydrated, session.preloadRules, session.preloadAllRules], [true, {}, 0], 'pre-load marks kept');
 }
 
 // ---- Scenario 3: both records unreadable; only a confirmed reset, against those bytes, may replace them ----

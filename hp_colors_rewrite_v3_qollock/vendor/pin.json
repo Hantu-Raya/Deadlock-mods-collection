@@ -1,37 +1,27 @@
 {
-  "release": "QOLLOCK 4.1.1 22 December hotfix (zip ships pak03_dir.vpk)",
+  "release": "QOLLOCK 4.2.1 (zip ships QOLLOCK.vpk; install and pin it as pak03_dir.vpk)",
   "zip": {
-    "name": "QoLLock_411_22DecemberHOTFIX.zip",
-    "source": ".tmp/qollock-411-22dec/QoLLock_411_22DecemberHOTFIX.zip",
-    "sha256": "2f20f9b834f4b35fa4992af96a6fba53950d3b3734ebc7606b06d5aa184945e2"
+    "name": "QOL-Lock-421.zip",
+    "source": ".tmp/qollock-421/QOL-Lock-421.zip",
+    "sha256": "9249bf03bb698aca946167b7f1ae9564b50b614b3c7686c93b7ac462c21dcf1d"
   },
   "pak03": {
-    "path": ".tmp/qollock-411-22dec/pak03_dir.vpk",
-    "sha256": "8c32bf26a597dec6af91a323b3fee31579c1dd1fc411272049a8837eabd10437"
+    "path": ".tmp/qollock-421/pak03_dir.vpk",
+    "sha256": "46a73a22f3898e7a98865367eeb14399abc5eee1a0bde9c298e73ea5db4307dd"
   },
   "decompiler": "Source2Viewer-CLI 19.2.0.0 (-d), LF-normalized",
   "files": [
     {
       "path": "vendor/hud_escape_menu.xml",
       "entry": "panorama/layout/hud_escape_menu.vxml_c",
-      "sha256": "db2c5d01ea893211754c0ebdbf4ee7037be1e0e8488c848369cd496087eb3357"
-    },
-    {
-      "path": "vendor/citadel_hud_top_bar.xml",
-      "entry": "panorama/layout/citadel_hud_top_bar.vxml_c",
-      "sha256": "d031816a682a4b00732fa91ea12d43f321cef0690b67975e0d691c90e9cf82a3"
+      "sha256": "d940d391c027d7e3bfc25bd0ee55c2ea5d930a49235fbed55ef81484e22e9f5a"
     }
   ],
   "observed": [
     {
       "entry": "panorama/layout/hud.vxml_c",
-      "sha256": "4111ad160dfa0612f775be8ad1cfd73e724284349ded2631978e05efd3ff1474",
-      "why": "QOLLOCK-owned HUD; never shipped in pak02"
-    },
-    {
-      "entry": "panorama/layout/citadel_hud_top_bar_player.vxml_c",
-      "sha256": "2d365879b10316bef84fc1c0e777627c21746df0409a22eb97fb2917ee115add",
-      "why": "keeps PlayerName, UltimateStatus, UltimateStatusBG, UltimateCooldownTextShown for v3 timers"
+      "sha256": "4860e1ac0e199446ee12ed3f4ee6696e57e4258632fe9cc715c1e47a57ab7e7a",
+      "why": "QOLLOCK-owned HUD; never shipped in pak02. 4.2.1 puts QOLLOCK's top-bar panels (Buff/Rejuv HUD, rank averages) here as inline children of #TopBar, so the top bar layout stays stock and pak02 ships v3's own"
     },
     {
       "entry": "panorama/styles/unit_status_v2.vcss_c",
@@ -56,7 +46,7 @@
     {
       "entry": "panorama/styles/ql_settings.vcss_c",
       "sha256": "7c7aae0cab976a0e0d12b2fd2e5d1d478eb8bedc45830d0ca00124bc0a0fd5e2",
-      "why": "Escape-menu sheet; 4.1.1 only @imports styles/settings/*, ability_property_icons, ql_feat_crosshair_stats; their selector roots touch v3 menu ids/classes only at #SubOptions/.nav_menu_item, as in 4.1.0"
+      "why": "Escape-menu sheet; unchanged text since 4.1.1"
     },
     {
       "entry": "panorama/styles/hud_escape_menu.vcss_c",
@@ -65,28 +55,33 @@
     },
     {
       "entry": "panorama/scripts/manifests/ql_healthbar/manifest.vjs_c",
-      "sha256": "9196e64ac2f173a7a9e999b33b67a232280fd39c75d15e55500a48436109efd9",
+      "sha256": "30d6f9ba6eb075d8253a19ba0daa3f7f957313dabddebfc3124654f3e1e98caa",
       "why": "local health_and_abilities_container only"
     },
     {
       "entry": "panorama/scripts/manifests/ql_color_warnings/manifest.vjs_c",
-      "sha256": "24cad3fb2b150ff122450fc57b6394aa80fc458d9138e5918cb31361559f4e6e",
-      "why": "washes local hud_health_bars/health_bar_Left (washColor + neutral backgroundColor) and topbar HealthBar_Fill (4.1.1; was ProgressBarLeft), which it finds through core/ql_topbar_health since 22 December"
+      "sha256": "02291dae0e54cc925b809da27a6796e38187af5ba1fa04b8363a9cfcfbecdfa3",
+      "why": "washes local hud_health_bars/health_bar_Left (washColor + neutral backgroundColor) and topbar HealthBar_Fill, found through core/ql_topbar_health"
     },
     {
       "entry": "panorama/scripts/manifests/ql_ult_cooldowns/manifest.vjs_c",
-      "sha256": "056f94fb6e2bcfa1837fbc84e455c03c4c91e61c016f465f141865ec55ae76c7",
-      "why": "writes UltimateCooldownTextShown text; v3 writes only its horizontalAlign"
+      "sha256": "e03f8405fd64a61d79fcb4e14642551e9df236de03007fcefd017b6bdd635f2e",
+      "why": "creates UltimateCooldownTextHidden/Shown at run time (4.2.1) and writes Shown's text; v3 writes only Shown's horizontalAlign. It finds UltimateStatus with FindChild on StatusRow, so the number is blank while v3's pickup container holds UltimateStatus (also in 4.1.1)"
     },
     {
       "entry": "panorama/scripts/core/ql_storage_bridge.vjs_c",
-      "sha256": "1b6f9e14bc3e476fa636ece825449e90b060f39a66deed5f301db57bee30ad3f",
-      "why": "#QOLStorageBridge on predi-i.github.io; v3 store is a separate panel and origin"
+      "sha256": "030d99263768c1ace9af04a02383beff622ca6c83d258ae1b3487b8d48f5e9d8",
+      "why": "#QOLStorageBridge on predi-i.github.io; v3 store is a separate panel and origin. 4.2.1 mounts it lazily (no static layout panel), so v3 must not use it to detect the QOLLOCK build"
+    },
+    {
+      "entry": "panorama/scripts/core/ql_storage_transport.vjs_c",
+      "sha256": "56c2623bcb70fff258105aee5326bad53e4456809e5f437b0f454aeb08e393c6",
+      "why": "creates #QOLStorageBridge (CitadelHTMLPanel) in the Escape menu on the first save/load and deletes it when idle"
     },
     {
       "entry": "panorama/scripts/ui/window.vjs_c",
-      "sha256": "66b4d737924e9d9adae9a136c0766aa44e5a893bfb5f80d5a5ff25447e3093be",
-      "why": "$.ToggleSettingsWindow/$.ForceCloseModSettings/$.IsModSettingsOpen wrapped by the window bridge"
+      "sha256": "716c1dad25b6ea9ea6c0d00fc60de29f28b4df13a31a08e480ccb5347a63b127",
+      "why": "$.ToggleSettingsWindow/$.ForceCloseModSettings/$.IsModSettingsOpen and QOL.ui.window wrapped by the window bridge; hookEscapeMenu, setOpen, toggle and isOpen unchanged since 4.1.1"
     },
     {
       "entry": "panorama/styles/features/ql_feat_native_unit_status_icons.vcss_c",
@@ -100,8 +95,8 @@
     },
     {
       "entry": "panorama/styles/features/ql_feat_native_hud_escape_menu.vcss_c",
-      "sha256": "5b72dd47b32309396b597e1633c6841488ba1d3e1eff989f118ca0ec76e63309",
-      "why": "4.0.5 inline Escape-menu rules, moved; the v3 nav button sits in this layout"
+      "sha256": "d0e52cd08303713dc2a9529ebf919b2b18a6a650cc9eeb105db10ddf1f9d2a6b",
+      "why": "Escape-menu rules for the layout the v3 nav button sits in; 4.2.1 only drops a .specials_active friend-search rule"
     },
     {
       "entry": "panorama/styles/base/hud_escape_menu.vcss_c",
@@ -110,6 +105,8 @@
     }
   ],
   "absent": [
+    "panorama/layout/citadel_hud_top_bar.vxml_c",
+    "panorama/layout/citadel_hud_top_bar_player.vxml_c",
     "panorama/layout/unit_status_overlay_v2.vxml_c"
   ]
 }

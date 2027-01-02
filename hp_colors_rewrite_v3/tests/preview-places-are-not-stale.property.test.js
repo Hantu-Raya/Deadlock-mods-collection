@@ -3,15 +3,13 @@
 // frame and close/reopen, once the game has laid out, every part sits where a freshly opened preview of the same settings
 // puts it (past bug: places were stale right after switching the HP type). Run from hp_colors_rewrite_v3/tests/.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const test = require('node:test');
 const { booted } = require('./preview-fixture');
 const { computed } = require('./style-cascade');
 const { seeds, propRng, randomValue } = require('./property-fixture');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 
-const WINDOW = enableCanvasWindow(fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'));
+const WINDOW = windowRenderer();
 // The window edition, in a game that lays panels out on the next frame.
 const menu = () => booted({ previewLayout: 'engine',
   transformScript: (name, source) => name.endsWith('hp_colors_v3_renderer.js') ? WINDOW : source });

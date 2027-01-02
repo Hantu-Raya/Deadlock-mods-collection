@@ -3,21 +3,18 @@
 // geometry of every panel the renderer places equals that of a new overlay that only ever saw the last state.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { network, mountMenu, fixture, engineStamina, enginePickups } = require('./renderer-fixture');
 const { latestPublishedConfig } = require('./boot-layout');
 const { computed } = require('./style-cascade');
-const { seeded, randomSettings } = require('./renderer-property');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { seeded, randomSettings, changeWith } = require('./renderer-property');
+const { windowRenderer } = require('./boot-layout');
 const { frame } = require('../settings/window.json'), PAD = [-frame.left, -frame.top]; // a window frame's padding
 
 // The window edition is the repo's renderer with its switch on (as canvas-window.test.js builds it): a staged tree's
 // renderer may be minified, and a staged window tree is that edition only.
 const STAGED_WINDOW = process.env.HPV3_CANVAS_WINDOW === '1';
-const RENDERER = 'panorama/scripts/hp_colors_v3_renderer.js';
 const WINDOW = STAGED_WINDOW ? undefined : (relative, source) => relative.endsWith('hp_colors_v3_renderer.js')
-  ? enableCanvasWindow(fs.readFileSync(path.join(__dirname, '..', RENDERER), 'utf8')) : source;
+  ? windowRenderer() : source;
 
 // `k` is UnitStatus's ui-scale for the unit's class, as the game lays it.
 const KINDS = {
@@ -147,23 +144,11 @@ function world(window) {
   const transformScript = window ? WINDOW : undefined;
   const net = network(), menu = mountMenu(net, { transformScript }), config = latestPublishedConfig(menu.harness);
   const controls = menu.harness.$.HPColorsV3Settings.controls;
-  const validate = menu.harness.$.HPColorsV3Settings.validate;
   let revision = config.revision;
   // A bar that asks gets the menu's own settings; publish() then delivers these, also after a new bar has booted.
   let latest = config.settings;
   const publish = (settings = latest) => net.broadcast(JSON.stringify({ ...config, revision: ++revision, settings: latest = settings }));
-  function change(rng, settings, control, side) {
-    const next = structuredClone(settings), values = control.side === 'shared' ? next.shared : next.side[side];
-    if (!(control.key in values)) return settings;
-    if (control.type === 'boolean') values[control.key] = rng.chance(0.55);
-    else if (control.type === 'enum') values[control.key] = rng.pick(control.options).value;
-    else if (control.type === 'color') values[control.key] = '#' + rng.int(0x1000000).toString(16).padStart(6, '0').toUpperCase();
-    else if (control.type === 'number') {
-      const [low, high] = control.bounds, random = low + rng.int(Math.round((high - low) / control.step) + 1) * control.step;
-      values[control.key] = Math.round((rng.chance(0.2) ? control.default : random) * 1000) / 1000;
-    }
-    return validate(next) ? next : settings;
-  }
+  const change = changeWith(menu.harness.$.HPColorsV3Settings.validate);
   function settingsFor(rng) {
     const settings = randomSettings(rng, { config, controls, change }, OFTEN);
     settings.shared.enabled = true;

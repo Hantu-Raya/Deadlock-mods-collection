@@ -15,6 +15,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { profile, launch } = require('./storage-fixture');
 const { hudTree, row, setStyle, master, legacyJobs, own, ownZero, ownBarrier, ownBarrierNumber, ownLines, expectTicks, fill, shown, allWrites, expectOldCounters } = require('./shield-fixture');
+const { MockPanel } = require('./boot-layout');
 
 // The watch runs at most 120 times a second (one game frame at 120 fps); FRAME steps one callback.
 const WATCH = 1 / 120, FRAME = 9;
@@ -30,6 +31,25 @@ test('ticket 38: Shield bar is a shared Bar setting under Your health bar, Merge
     ['shared', 'Bar', 'Your health bar', 'basic', 'merged', ['merged', 'separate']]);
   assert.equal(f.settings().shared.hudShieldStyle, 'merged');
   assert.match(r.help, /green bar/); assert.match(r.help, /leaves the shield out/);
+});
+
+test('a health bar replaced under a retired painter leaves one HUD watch', () => {
+  const f = launch(profile()), h = hudTree(f); f.run(2000);
+  master(f); f.run(2000); // HP Colors off: the menu's own painter is idle
+  const watches = () => f.harness.scheduler.jobs.filter(job => job.fn && job.fn.name === 'hudWatch').length;
+  assert.equal(watches(), 0);
+  const painter = f.harness.$.HPColorsV3Hud.create({ root: () => h.hud, hero: () => 'hero_inferno' });
+  const next = { enabled: true, hudHealthColorMode: 'custom', hudHealthColor: '#FF0000', hudShieldStyle: 'separate' };
+  painter.show(next); f.run(300);
+  painter.retire(); f.run(200); // past the next full sample
+  const parent = h.health.GetParent(); h.health.DeleteAsync(0);
+  const health = new MockPanel('ProgressBarWithMiddle', parent, 'health_bar');
+  health.lowervalue = 1; health.uppervalue = 1; health.max = 1;
+  new MockPanel('Panel', health, 'health_bar_Left');
+  painter.show(next);
+  assert.equal(watches(), 1, 'the repaint from the legacy tick owns the only watch');
+  f.run(1000);
+  assert.equal(watches(), 1);
 });
 
 test('ticket 38: Merged (the default) writes nothing to the HUD and schedules nothing', () => {

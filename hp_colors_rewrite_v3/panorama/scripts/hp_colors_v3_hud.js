@@ -100,13 +100,11 @@
         writeHud(hud.owner, "backgroundColor", HUD_WHITE);
         writeHud(hud.owner, "washColor", color);
       } else releaseHud(hud.owner);
-      syncLegacy(found);
-      var refusedRelease = hud.stale.length > 0 || (!color && releasePending(hud.owner));
-      if (!live && !refusedRelease) return;
-      hud.job = $.Schedule(live && !found ? 5 : 1, function hudWatch() {
+      if (live || hud.stale.length > 0 || (!color && releasePending(hud.owner))) hud.job = $.Schedule(live && !found ? 5 : 1, function hudWatch() {
         hud.job = null;
         if (valid(env.root())) paintHud();
       });
+      syncLegacy(found);
     }
 
     // D = max(max HP, h+shield+barrier+recent loss); the game writes lower = h/D.
@@ -281,7 +279,7 @@
       legacy.job = null;
       if (!legacyWanted() || !legacy.p) return;
       var p = legacy.p, r = legacy.read, now = Date.now(), lower = NaN, upper = NaN, top = NaN, points = NaN;
-      var full = !r || !(now - legacy.fullAt < (r.capacity || r.barrier || legacy.scale !== 1 ? LEGACY_SAMPLE_FAST_MS : LEGACY_SAMPLE_SLOW_MS));
+      var full = !r || !(Math.abs(now - legacy.fullAt) < (r.capacity || r.barrier || legacy.scale !== 1 ? LEGACY_SAMPLE_FAST_MS : LEGACY_SAMPLE_SLOW_MS));
       try {
         if (r && !r.barrier && !(r.shieldValue > 0)) {
           lower = Number(p.health.lowervalue); top = Number(p.armor.uppervalue);

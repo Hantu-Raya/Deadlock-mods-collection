@@ -7,16 +7,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { fixture, network, mountMenu, editMenu, engineStamina } = require('./renderer-fixture');
 const { runInVm, MockPanel } = require('./boot-layout');
-const { computed } = require('./style-cascade');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { computed, painted } = require('./style-cascade');
+const { windowRenderer } = require('./boot-layout');
 const { seeded } = require('./renderer-property');
 
 const STAGED_WINDOW = process.env.HPV3_CANVAS_WINDOW === '1';
-const RENDERER = 'panorama/scripts/hp_colors_v3_renderer.js';
 const { sourceRoot, latestPublishedConfig } = require('./boot-layout');
 // The window edition of the source renderer (the staged window tree already is one).
 const WINDOW = STAGED_WINDOW ? undefined : (relative, source) => relative.endsWith('hp_colors_v3_renderer.js')
-  ? enableCanvasWindow(fs.readFileSync(path.join(__dirname, '..', RENDERER), 'utf8')) : source;
+  ? windowRenderer() : source;
 const shaderless = STAGED_WINDOW ? 'the staged tree is the window edition' : false;
 const { frame } = require('../settings/window.json');
 const PAD = [-frame.left, -frame.top]; // a window frame's padding
@@ -25,7 +24,7 @@ const UNIT_REACH = { x0: -187, y0: -190, x1: 387, y1: 401 };
 // The reference: the same renderer with no regions and one window big enough for any layout. It never packs or
 // squeezes anything, so where it writes a part, moved by the whole-HP position, is where the settings ask for it.
 function oneWindow() {
-  let source = enableCanvasWindow(fs.readFileSync(path.join(__dirname, '..', RENDERER), 'utf8'));
+  let source = windowRenderer();
   for (const [from, to] of [['side && code ? regionsFor(boxes, turn, fits ? code : HIDDEN_CODE) : null', 'null'],
     ['SCALE_STEPS = 16', 'SCALE_STEPS = 8'], ['WIDEST_CODE = 32', 'WIDEST_CODE = 62']]) {
     assert.equal(source.split(from).length, 2, 'the reference renderer needs: ' + from);
@@ -948,19 +947,6 @@ test('window edition: the widest and tallest bar, with room to grow at critical 
   assertShown(fx, ['bar', 'level', 'ult', 'name'], 'widest bar');
 });
 
-// The order the overlay's own tree and stylesheets paint these panels in: at the first common parent the lower z-index
-// first, then the earlier child.
-function painted(panels) {
-  const chain = panel => { const list = []; for (let at = panel; at; at = at.GetParent()) list.unshift(at); return list; };
-  const layer = panel => Number(computed(panel, 'zIndex')) || 0;
-  return Object.keys(panels).sort((a, b) => {
-    const p = chain(panels[a]), q = chain(panels[b]);
-    let i = 0;
-    while (p[i] && p[i] === q[i]) i++;
-    assert.ok(p[i] && q[i], a + ' and ' + b + ' are not inside each other');
-    return layer(p[i]) - layer(q[i]) || p[i].GetParent().Children().indexOf(p[i]) - p[i].GetParent().Children().indexOf(q[i]);
-  });
-}
 test('window edition: the draw order of the parts is the one of the real overlay', () => {
   // The project's own source: the staged scripts a build tests are minified and have lost the name.
   const source = fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8');
@@ -1104,6 +1090,52 @@ test('window edition: a block that cannot be made gives the game\'s own bar, nev
   fx.h.$.CreatePanel = make;
   fx.advance(1700);
   assert.ok(decode(fx).regions.length > 1);
+});
+
+test('window edition: a one-region marker whose blocks cannot be made leaves the parts unmoved', () => {
+  const fx = bar({ settings: {} });
+  settle(fx);
+  const make = fx.h.$.CreatePanel;
+  let failed = 0;
+  fx.h.$.CreatePanel = (...args) => {
+    if (args[1] === fx.marker) { failed++; throw new Error('no panel'); }
+    return make(...args);
+  };
+  fx.edit('barOffsetY', -100);
+  fx.advance(600);
+  assert.ok(failed > 0, 'the marker needed blocks');
+  assert.notEqual(fx.marker.style.visibility, 'visible', 'no marker without its blocks');
+  assert.equal(fx.root.BHasClass('HPColorsV3Window'), false, 'no frames without the marker');
+  assert.ok(['', undefined, null, 'none'].includes(fx.primary.style.transform), 'the bar is not at a packed place: ' + fx.primary.style.transform);
+  fx.h.$.CreatePanel = make;
+  fx.advance(1700);
+  assert.equal(decode(fx).regions.length, 1);
+  assert.ok(fx.root.BHasClass('HPColorsV3Window'), 'one framed window');
+});
+
+test('window edition: a change to only the other side\'s movement reaches an overlay reused for that side, both ways', () => {
+  const fx = bar();
+  settle(fx);
+  const blanked = () => {
+    let seen = false;
+    for (let time = 0; time < 1500; time += 50) { fx.advance(50); seen = decode(fx)?.code === 63 || seen; }
+    return seen;
+  };
+  const reuse = classes => { fx.h.root.classes = classes; settle(fx); };
+  // The ally side starts to move while this overlay shows an enemy that does not.
+  fx.edit('hpPositionY', 40, 'ally'); fx.advance(200);
+  fx.h.root.classes = [];
+  assert.equal(blanked(), true, 'an overlay without classes is hidden: one side moves');
+  reuse(['player', 'friend']);
+  assert.deepEqual(corner(fx), [0, 40]);
+  // And stops again while the overlay shows an enemy.
+  reuse(['player', 'enemy']);
+  assert.equal(decode(fx), null);
+  fx.edit('hpPositionY', 0, 'ally'); fx.advance(200);
+  fx.h.root.classes = [];
+  assert.equal(blanked(), false, 'nothing to hide: no side moves');
+  reuse(['player', 'friend']);
+  assert.equal(decode(fx), null);
 });
 
 // Everything a region layout touches on the game's own panels: place in the tree and inline styles.

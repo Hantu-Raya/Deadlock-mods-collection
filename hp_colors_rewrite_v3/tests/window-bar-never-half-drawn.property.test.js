@@ -11,9 +11,9 @@ const { latestPublishedConfig } = require('./boot-layout');
 const { decode } = require('./marker-fixture');
 const { random, seeds } = require('./seeded');
 const { randomValue } = require('./property-fixture');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 
-const SOURCE = fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'), WINDOW = enableCanvasWindow(SOURCE);
+const SOURCE = fs.readFileSync(path.join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'), WINDOW = windowRenderer();
 const edition = text => (relative, source) => relative.endsWith('hp_colors_v3_renderer.js') ? text : source;
 
 const UNSET = [undefined, null, '', '0px', '100%', 'none'];
@@ -121,11 +121,11 @@ test('PROP window: parts are never where another marker or none says, whatever b
     for (let step = 0; step < 40; step++) {
       const event = r.pick(['edit', 'edit', 'edit', 'refuse', 'allow', 'lose']), block = bar.root.FindChild('HPColorsV3CanvasMarker');
       if (event === 'edit') publish(settings());
-      else if (event === 'refuse') budget = r.int(30);
+      else if (event === 'refuse') budget = r.chance(0.5) ? 0 : r.int(30);
       else if (event === 'allow') budget = Infinity;
-      // The engine drops some of the added blocks. Past bug: dropped while no new one can be made, the parts stayed packed
-      // and scaled, with a marker the shader cannot read, and no stock bar came back.
-      else if (block.Children().length > 21) { for (const child of block.Children().slice(21 + r.int(block.Children().length - 21))) child.DeleteAsync(0); seen.lost++; }
+      // The engine drops any one block. Past bugs: dropped while no new one can be made, the parts stayed packed and scaled,
+      // with a marker the shader cannot read, and no stock bar came back; a lost block hid behind the collapsed spare ones.
+      else if (block.Children().length) { block.Children()[r.int(block.Children().length)].DeleteAsync(0); seen.lost++; }
       events.push(event);
       net.advance(1700);
       whole.add(JSON.stringify(picture(twin)));

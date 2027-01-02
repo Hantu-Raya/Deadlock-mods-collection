@@ -1,4 +1,5 @@
 'use strict';
+const assert = require('node:assert/strict');
 // Seeded choices for the property tests. PROP_SEED=<n> runs one seed again, PROP_SEEDS=<count> that many.
 const seeds = count => process.env.PROP_SEED ? [Number(process.env.PROP_SEED)] : Array.from({ length: Number(process.env.PROP_SEEDS) || count }, (_, i) => i + 1);
 // n => a whole number from 0 to n - 1 (xorshift).
@@ -18,5 +19,15 @@ function random(seed) {
   return next;
 }
 const clone = value => JSON.parse(JSON.stringify(value));
+// A random value a menu row takes; rng is from random().
+function rowValue(rng, row) {
+  if (row.type === 'boolean') return rng.chance(0.5);
+  if (row.type === 'color') return '#' + rng.int(0x1000000).toString(16).padStart(6, '0').toUpperCase();
+  if (row.type === 'enum') return rng.pick(Array.from(row.options)).value;
+  assert.equal(row.type, 'number', 'a new control type needs a generator here');
+  const decimals = (String(row.step).split('.')[1] || '').length;
+  const steps = Math.floor((row.bounds[1] - row.bounds[0]) / row.step + 1e-9);
+  return Number((row.bounds[0] + rng.int(steps + 1) * row.step).toFixed(decimals));
+}
 
-module.exports = { seeds, propRng, random, clone };
+module.exports = { seeds, propRng, random, clone, rowValue };

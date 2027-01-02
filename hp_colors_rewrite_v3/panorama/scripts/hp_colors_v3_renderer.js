@@ -161,9 +161,7 @@
     return [clamp(at[0], reach.x0 + ext[0], reach.x1 - ext[2]), clamp(at[1], reach.y0 + ext[1], reach.y1 - ext[3])];
   }
   function staminaExtent(side) {
-    var arrow = side.staminaShape === "arrow";
-    var width = arrow ? 8 * side.staminaWidth / DEFAULT_STAMINA_WIDTH : side.staminaWidth;
-    var height = arrow ? 12 * side.staminaHeight / DEFAULT_STAMINA_HEIGHT : side.staminaHeight;
+    var size = staminaSize(side), width = size.width, height = size.height;
     var half = 4 * (width + 2), turn = turned(half, height / 2 + 1, side.staminaTilt);
     return { half: half, bottom: 67 + Math.max(0, height - 12), wider: turn[0] - half, taller: Math.max(0, turn[1] - height / 2 - 1) };
   }
@@ -211,7 +209,7 @@
       });
     }
     if (side.hpTextVisible) {
-      var chars = side.hpTextFormat === "percent" ? 5 : (sample ? 4 : 11) + (side.hpTextFormat === "both" ? 7 : 0);
+      var chars = verticalChars(side, sample);
       (side.pulseEnabled && side.pulseReadoutModifiers ? ["hpText", "pulseReadout"] : ["hpText"]).forEach(function (prefix) {
         begin(prefix === "hpText" ? "value" : "pulse");
         var text = readoutText(side, prefix, ADOPTED_BAR_X, ADOPTED_BAR_Y, STOCK_CANVAS_WIDTH);
@@ -769,7 +767,6 @@
   var /** @type {Loose} */ settings = null, revision = -1, epoch = "", lastRaw = "", ledger = [], carrierSignature = "", /** @type {Loose} */ kind = null;
   var showBounds = false;
   var /** @type {number | null} */ job = null, jobTicket = 0, /** @type {number | null} */ requestJob = null, /** @type {Loose} */ handlerId = null, generation = 0, running = false;
-  // Never evict retired epochs: that reopens replay.
   var authority = $.HPColorsV3RendererAuthority || { epoch: "", revision: -1, retired: [] };
   $.HPColorsV3RendererAuthority = authority;
   var retiredEpochs = authority.retired;
@@ -807,8 +804,8 @@
   var notified = { active: /** @type {Loose} */ (null), source: /** @type {Loose} */ (null), epoch: /** @type {Loose} */ (null), revision: /** @type {Loose} */ (null), signature: /** @type {Loose} */ (null), parts: /** @type {Loose} */ (null) };
   function timerSource() {
     for (var i = 0; i < carriers.length; i++) {
-      var reads = classReads.get(carriers[i]);
-      if (carriers[i].id && reads && (reads[playerClasses[0]] === true || reads[playerClasses[1]] === true)) return String(carriers[i].id);
+      var reads = classReads.get(carriers[i]), id = reads && (reads[playerClasses[0]] === true || reads[playerClasses[1]] === true) && carriers[i].id;
+      if (id) return String(id);
     }
     return "";
   }
@@ -871,6 +868,7 @@
     if (scope === "probe" || scope === "painted") lastProbe = "";
     else if (scope === "geometry") { geometry = null; lastGeometry = -Infinity; }
   }
+  function elapsed(at) { var gone = Date.now() - at; return gone < 0 ? Infinity : gone; }
   function scheduleTick(delay, token) {
     cancelTick();
     var ticket = jobTicket;
@@ -1275,7 +1273,7 @@
     return staminaWanted(carrier, config) && config.side[carrier.side].staminaColorEnabled && config.side[carrier.side].staminaLowThreshold > 0;
   }
   function readStamina(container, carrier, config, held) {
-    var low = staminaLow(carrier, config), read = staminaParts(container, !low && config.side[carrier.side].staminaShape === "arrow");
+    var low = staminaLow(carrier, config), side = config.side[carrier.side], read = staminaParts(container, !low && side.staminaColorEnabled && side.staminaShape === "arrow");
     if (low) read.empty = held && held(read) || pipEmpties(read.pips);
     return read;
   }
@@ -1346,19 +1344,16 @@
   function reconcileNativeIndicators() {
     if (!cache || !settings || !settings.shared.enabled || !kind || !kind.eligible || kind.kind !== "player") return;
     var entries = [["killStreak", ID_KILLSTREAK, cache.ult], ["rejuv", ID_REJUV, cache.rejuvAnchor]];
-    var /** @type {Array<Panel> | null} */ labelChildren = null, moving = !!(EDITION.framing && settings.side[kind.side] && drawnFor(settings, kind.side).to);
+    var moving = !!(EDITION.framing && settings.side[kind.side] && drawnFor(settings, kind.side).to);
     for (var labelIndex = 0; labelIndex < 3; labelIndex++) {
       var key = STATUS_LABELS[labelIndex];
       if (!cache[key] && !moving && labelAtDefault(settings.shared, key)) continue;
-      if (!labelChildren) labelChildren = stageOf().Children();
-      var anchorId = LABEL_ANCHOR_ID[labelIndex], nativeId = LABEL_NATIVE_ID[labelIndex], anchorKey = LABEL_ANCHOR_KEY[labelIndex];
-      stateVersion++;
-      cache[anchorKey] = labelChildren.filter(function (panel) { return panel.id === anchorId; })[0] || null;
-      var native = labelChildren.filter(function (panel) { return panel.id === nativeId; })[0] || null;
-      entries.push([key, nativeId, cache[anchorKey], native]);
+      var anchorKey = LABEL_ANCHOR_KEY[labelIndex], anchor = stageOf().FindChild(LABEL_ANCHOR_ID[labelIndex]);
+      if (anchor !== cache[anchorKey]) { cache[anchorKey] = anchor; stateVersion++; }
+      entries.push([key, LABEL_NATIVE_ID[labelIndex], anchor]);
     }
     entries.forEach(function (entry) {
-      var current = cache[entry[0]], native = entry.length > 3 ? entry[3] : stageOf().FindChild(entry[1]);
+      var current = cache[entry[0]], native = stageOf().FindChild(entry[1]);
       var parent = valid(current) ? current.GetParent() : null;
       var adopted = parent && ledger.some(function (owner) { return owner.panel === current && owner.key === LEASE_PARENT && owner.owned && owner.value === parent; });
       var next = native || (parent && (parent === entry[2] || adopted) ? current : null);
@@ -1448,7 +1443,7 @@
     if (!cache) return;
     if (!staminaWanted(kind, settings)) { cache.staminaLowOn = false; return; }
     var low = staminaLow(kind, settings);
-    if (low && cache.staminaLowOn && valid(cache.stamina) && !cache.staminaStale && Date.now() - cache.staminaChecked < STAMINA_STRUCTURE_MS) return;
+    if (low && cache.staminaLowOn && valid(cache.stamina) && !cache.staminaStale && elapsed(cache.staminaChecked) < STAMINA_STRUCTURE_MS) return;
     if (!valid(cache.staminaAnchor)) cache.staminaAnchor = stageOf().FindChild(ID_STAMINA_ANCHOR);
     var container = stageOf().FindChild(ID_STAMINA) || (valid(cache.staminaAnchor) ? cache.staminaAnchor.FindChild(ID_STAMINA) : null);
     function sameTree(read) {
@@ -1827,7 +1822,7 @@
   }
   // Each packed part turns by itself, about the bar's top as seen from there.
   function planSwing({ upright, places, drawn, classes, styles, to, V, w, h, pulseModifiers, anchored }) {
-    if (!upright || !places) return;
+    if (!upright) return;
     function swing(part, origin) {
       classes[part] = Object.assign({ HPColorsV3Swing: true }, classes[part]);
       styles[part] = Object.assign({ transformOrigin: origin }, styles[part]);
@@ -1837,7 +1832,7 @@
     swing("nameFrame", turnAt(drawn, w, h, to("name")));
     swing("ult", within(V.ult.x, V.ult.y, V.ult.size + 2 * ULT_ROOM, V.ult.size + 2 * ULT_ROOM));
     if (styles.anchor) swing("anchor", turnAt(drawn, w, h, to(pulseModifiers ? "pulse" : "value")));
-    if (places.native) swing("value", within(V.head + 20 - UNIT_NUMBER_WIDTH / 2, V.native + UNIT_NUMBER_HEIGHT / 2, UNIT_NUMBER_WIDTH, UNIT_NUMBER_HEIGHT));
+    if (places && places.native) swing("value", within(V.head + 20 - UNIT_NUMBER_WIDTH / 2, V.native + UNIT_NUMBER_HEIGHT / 2, UNIT_NUMBER_WIDTH, UNIT_NUMBER_HEIGHT));
     Object.keys(anchored).forEach(function (anchor) {
       var part = anchored[anchor].part, at = anchored[anchor].at;
       swing(anchor, turnAt(drawn, w, h, [to(part)[0] - at[0], to(part)[1] - at[1]]));
@@ -2640,12 +2635,11 @@
     return made;
   }
   function writeWindow() {
-    if (!valid(root)) return 0;
     var next = hiding ? HIDDEN_WINDOW : windowWanted || IDENTITY_WINDOW, /** @type {Loose} */ marker = next.marker;
     var key = !marker && !next.left && !next.top && next.s === 1 ? ""
       : [next.s, next.left, next.top, marker ? marker.code + "," + marker.regions.join(";") + "," + marker.ht + "," + marker.w + "," + marker.d + "," + marker.h : ""].join("|");
     var held = windowHeld || { key: "", s: 1, framed: false, marked: false, shifted: false }, shifted = !!(next.left || next.top);
-    if (held.key === key) return 0;
+    if (held.key === key || !valid(root)) return 0;
     var writes = 0, stage = root.FindChild(ID_STAGE), block = root.FindChild(ID_MARKER);
     function set(panel, name, value) { panel.style[name] = value; writes++; }
     var colors = marker ? markerColors(marker) : [], boxes = [];
@@ -2657,7 +2651,7 @@
       if (marker) {
         for (var i = 0; i < boxes.length; i++) {
           if (i >= colors.length) { set(boxes[i], "visibility", "collapse"); continue; }
-          if (i >= MARKER_HEAD + MARKER_REGION) set(boxes[i], "visibility", "visible");
+          set(boxes[i], "visibility", "visible");
           set(boxes[i], "width", pixels(MARKER_SIZE * next.s)); set(boxes[i], "height", pixels(MARKER_SIZE * next.s));
           set(boxes[i], "marginLeft", pixels((MARKER_LEFT + MARKER_SIZE * i) * next.s)); set(boxes[i], "marginTop", pixels((MARKER_LINE - MARKER_SIZE / 2) * next.s));
           set(boxes[i], "backgroundColor", colors[i]);
@@ -2665,7 +2659,7 @@
       }
       set(block, "visibility", marker ? "visible" : "collapse");
     }
-    windowHeld = root.HPColorsV3Window = { key: key, s: next.s, framed: next.framed, marked: !!marker, shifted: shifted, blocks: colors.length };
+    windowHeld = root.HPColorsV3Window = { key: key, s: next.s, framed: next.framed, marked: !!marker, shifted: shifted, blocks: marker ? boxes.length : 0 };
     // HPV3_DEBUG if (marker && next.vertical) $.Msg("[HPV3] marker hero=" + (kind && kind.hero || "-") + " ht=" + marker.ht + " w=" + marker.w);
     return writes;
   }
@@ -2703,7 +2697,7 @@
   function watchArrival() {
     if (arrivalUntil) {
       if (classesArrived()) arrivalUntil = 0;
-      else if (Date.now() >= arrivalUntil) { arrivalUntil = 0; gaveUp = true; }
+      else if (elapsed(arrivalUntil - HIDE_MS) >= HIDE_MS) { arrivalUntil = 0; gaveUp = true; }
     }
     hiding = !!arrivalUntil && anySideMoved().marker;
   }
@@ -2739,7 +2733,7 @@
       return 0;
     }
     appliedPlan = null;
-    var marker = next.window && next.window.marker, block = marker && marker.regions.length > 1 &&
+    var marker = next.window && next.window.marker, block = marker &&
       !(windowHeld && windowHeld.blocks >= MARKER_HEAD + MARKER_REGION * marker.regions.length) ? (/** @type {Panel} */ (root)).FindChild(ID_MARKER) : null;
     if (valid(block)) makeBlocks(block, marker);
     var target = { root: root, parts: cache, ledger: ledger, settle: false, rediscover: false };
@@ -2798,15 +2792,19 @@
     reconcileNativeIndicators();
     reconcileEffectRow();
   }
+  function needsTick() {
+    return running && (status.state !== "dormant" || !settings || settings.shared.enabled || rediscover ||
+      ledger.some(function (owner) { return owner.owned; }) || !!(windowHeld && windowHeld.key));
+  }
   function tick(token, force) {
     if (!running || token !== generation) return;
     if (!valid(root)) { teardown(); return; }
     // HPV3_DEBUG var began = Date.now();
     try {
       var recycled = !arrivalUntil && kind && kind.eligible && settings && settings.shared.enabled &&
-        Date.now() - lastCarrierCheck < CARRIER_CHECK_MS && anySideMoved().any && !(kind.kind === "player" ? relationHeld() : unitHeld());
+        elapsed(lastCarrierCheck) < CARRIER_CHECK_MS && anySideMoved().any && !(kind.kind === "player" ? relationHeld() : unitHeld());
       if (recycled) heroMisses = 0;
-      if (force || rediscover || arrivalUntil || recycled || Date.now() - lastCarrierCheck >= CARRIER_CHECK_MS || !ancestry.length) checkCarriers();
+      if (force || rediscover || arrivalUntil || recycled || elapsed(lastCarrierCheck) >= CARRIER_CHECK_MS || !ancestry.length) checkCarriers();
       if (settings && settings.shared.enabled && kind) watchArrival();
       else { arrivalUntil = 0; hiding = false; }
       if (!settings || !settings.shared.enabled || !kind || !kind.eligible) {
@@ -2816,19 +2814,19 @@
       if (!valid(cache.fill)) { status.state = "dormant"; return; }
       if (linesWanted(kind, settings) && settings.shared.barStyle !== "old" &&
           valid(cache.lines) && cache.lines.GetChildCount() !== cache.nativeLineCount) reconcileLines();
-      if (force || Date.now() - lastPickups >= PICKUPS_MS) reconcilePickups();
+      if (force || elapsed(lastPickups) >= PICKUPS_MS) reconcilePickups();
       cache.ultimateAngle = ultimateFact(kind, settings, timerFacts); cache.bounty = bountyFact(kind, settings, timerFacts);
       var counting = effectsWanted(kind, settings, true);
       if (counting && (status.state !== "idle" || ++effectIdleTicks % EFFECTS_IDLE_EVERY === 0)) cache.effectWidth = crowdedWidth();
       if (cache.ultimateAngle !== null && (!valid(cache.ultimateOverlay) || !valid(cache.ultimateDark) || !valid(cache.ultimateFill)))
         ultimateArtwork(cache, WORLD_PREFIX);
       if (cache.bounty !== null && !cache.bountyLooked) bountyParts(cache);
-      if (!geometry || settleGeometry || force || Date.now() - lastGeometry >= GEOMETRY_MS) sampleGeometry();
+      if (!geometry || settleGeometry || force || elapsed(lastGeometry) >= GEOMETRY_MS) sampleGeometry();
       if (cache.stamina && staminaLow(kind, settings) && (status.state !== "idle" ||
           ++staminaIdleTicks % Math.max(2, Math.ceil((cache.staminaPips.length + 1) / STAMINA_IDLE_CHARGES)) === 0)) sampleStamina();
       var input = probe(), changed = input.signature !== lastProbe, configKey = epoch + "|" + revision, probed = input.signature;
       if (counting && changed && status.state === "idle") { input.effects = cache.effectWidth = crowdedWidth(); probed = signProbe(input).signature; }
-      if (status.state !== "idle" || changed || configKey !== lastConfigKey || Date.now() - lastFull >= FULL_PAINT_MS) {
+      if (status.state !== "idle" || changed || configKey !== lastConfigKey || elapsed(lastFull) >= FULL_PAINT_MS) {
         if (refreshLayerVisibility(input, cache)) signProbe(input);
         changed = input.signature !== lastProbe; probed = input.signature;
         if (oldWanted(settings, kind)) { input.old = oldSignal(cache); refreshLayerVisibility(input, cache, ["healing", "delta"]); signProbe(input); }
@@ -2856,7 +2854,7 @@
       // HPV3_DEBUG if (Date.now() - debugCostAt >= 10000) { var debugSeconds = Math.max(1, Date.now() - debugCostAt) / 1000, debugRate = function (value) { return Math.round(value / debugSeconds * 10) / 10; }; if (cache && staminaWanted(kind, settings)) $.Msg("[HPV3] stamina cost " + (debugLastName || debugName()) + " " + kind.side + " reads/s=" + debugRate(debugFastReads) + " skipped/s=" + debugRate(debugFastSkipped) + " ticks/s=" + debugRate(debugCostTicks) + " paints=" + debugCostPaints + " ms=" + debugCostMs + (staminaLow(kind, settings) ? " gate=" + (cache.staminaGate || "none") + " pip0=" + debugClasses(cache.staminaPips[0]) + " icon0=" + debugClasses(cache.staminaIcons[0]) : " low=off")); debugCostAt = Date.now(); debugCostTicks = 0; debugFastTicks = 0; debugFastSkipped = 0; debugFastReads = 0; debugCostPaints = 0; debugCostMs = 0; };
       // HPV3_DEBUG if (Date.now() - timingAt >= 5000) { $.Msg("[HPV3] renderer timing ticks=" + timingTicks + " ms=" + timingMs + " paints=" + status.fullPaints + " state=" + status.state); timingAt = Date.now(); timingTicks = 0; timingMs = 0; };
       try { writeWindow(); } catch (failed) { rediscover = true; }
-      if (running && valid(root)) scheduleTick(arrivalUntil ? TICK_UNCLASSIFIED : status.state === "dormant" ? TICK_DORMANT : TICK_ACTIVE, token);
+      if (needsTick()) scheduleTick(arrivalUntil ? TICK_UNCLASSIFIED : status.state === "dormant" ? TICK_DORMANT : TICK_ACTIVE, token);
       notifyTimers();
     }
   }
@@ -2868,18 +2866,18 @@
   }
   function onConfig(raw) {
     if (!running || typeof raw !== "string") return;
-    // Match the envelope header only: a player name may hold the magic.
     if (!(headerRe || (headerRe = new RegExp('^\\s*\\{\\s*"magic"\\s*:\\s*"' + MAGIC + '"\\s*[,}]'))).test(raw)) {
       if ($.HPColorsV3Bridge) $.HPColorsV3Bridge.emit(raw);
       return;
     }
-    if (!valid(root) || raw === lastRaw || raw.length > MAX_ENVELOPE) return;
+    if (!valid(root)) { teardown(); return; }
+    if (raw === lastRaw || raw.length > MAX_ENVELOPE) return;
     try {
       var next = acceptConfig(raw);
       if (!next) return;
       retireEpoch(next.epoch);
       var same = settings && next.showBounds === showBounds && unaffected(settings, next.settings), oldKey = epoch + "|" + revision;
-      if (!same) { stateVersion++; moves = null; }
+      moves = null; if (!same) stateVersion++;
       if (!settings && next.settings.shared.enabled) arrivalUntil = Date.now() + HIDE_MS;
       settings = next.settings; revision = next.revision; epoch = next.epoch; lastRaw = raw; showBounds = next.showBounds;
       authority.epoch = epoch; authority.revision = revision;

@@ -9,7 +9,7 @@ const http = require('node:http');
 const { spawn, spawnSync } = require('node:child_process');
 const vm = require('node:vm');
 const { loadLayout } = require('./boot-layout');
-const { derive, runCommand: gameData } = require('../tools/game-data');
+const { derive, extract, runCommand: gameData } = require('../tools/game-data');
 const { runCommand: generator } = require('../tools/generate');
 const { buildMenu } = require('../tools/menu-layout');
 const { stockLayouts } = require('../tools/lib/stock-layouts');
@@ -23,16 +23,18 @@ function generate(...args) {
   catch (error) { return { status: 1, stdout, stderr: error.message + '\n' }; }
 }
 // The same for game-data.js.
-async function checkData(...args) {
+async function checkData(...args) { return checkLane(root, ...args); }
+async function checkLane(lane, ...args) {
   let stdout = '', stderr = '';
   const out = line => { stdout += line + '\n'; }, warn = line => { stderr += line + '\n'; };
-  try { await gameData(root, args, out, warn); return { status: 0, stdout, stderr }; }
+  try { await gameData(lane, args, out, warn); return { status: 0, stdout, stderr }; }
   catch (error) { return { status: 1, stdout, stderr: stderr + error.message + '\n' }; }
 }
 // The real game-data.js command line, without blocking: the upstream fixture serves from this process, and
 // independent cases run side by side.
-const spawnData = (...args) => new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [path.join(root, 'tools/game-data.js'), ...args]);
+const spawnData = (...args) => spawnLane(root, ...args);
+const spawnLane = (lane, ...args) => new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, [path.join(lane, 'tools/game-data.js'), ...args]);
   let stdout = '', stderr = '';
   child.stdout.on('data', chunk => { stdout += chunk; });
   child.stderr.on('data', chunk => { stderr += chunk; });
@@ -201,6 +203,11 @@ test('CLI fails closed for missing vendor files and invalid pin metadata', t => 
   assert.match(result.stderr, /Missing vendored game-data file: vendor\/heroes.vdata/);
   assert.equal(fs.existsSync(path.join(dir, 'out')), false);
   const manifest = pin();
+  delete manifest.files.find(entry => entry.path === 'vendor/abilities.vdata').upstreamSha256;
+  fs.writeFileSync(path.join(dir, 'game-data-pin.json'), JSON.stringify(manifest));
+  result = generate('--game-data-root', dir, '--output-root', path.join(dir, 'out'));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Invalid game-data pin entry: vendor\/abilities.vdata/);
   manifest.commit = 'master';
   fs.writeFileSync(path.join(dir, 'game-data-pin.json'), JSON.stringify(manifest));
   result = generate('--game-data-root', dir, '--output-root', path.join(dir, 'out'));
@@ -212,7 +219,7 @@ test('CLI parses top-level KV3 identities only and rejects malformed data, dupli
   const dir = copyData(t);
   const output = path.join(dir, 'out');
   const header = '<!-- kv3 encoding:text -->\n';
-  const body = '{ generic_data_type="CitadelHeroData_t" hero_baba={ _class="CitadelHeroData_t" m_HeroID=88 m_bDisabled=false m_bInDevelopment=true m_bNeedsTesting=true m_bLimitedTesting=false nested={ hero_fake={ _class="CitadelHeroData_t" m_HeroID=999 } } reference=resource_name:"hero_fake" } }';
+  const body = '{ generic_data_type="CitadelHeroData_t" hero_baba={ _class="CitadelHeroData_t" m_HeroID=88 m_bDisabled=false m_bInDevelopment=true m_bNeedsTesting=true m_bLimitedTesting=false m_strHeroSearchName="" m_strIconImageSmall=panorama:"" m_mapBoundAbilities={ ESlot_Signature_1="a" ESlot_Signature_2="b" ESlot_Signature_3="c" ESlot_Signature_4="d" } nested={ hero_fake={ _class="CitadelHeroData_t" m_HeroID=999 } } reference=resource_name:"hero_fake" } }';
   replacePinned(dir, 'vendor/heroes.vdata', header + body);
   let result = generate('--game-data-root', dir, '--output-root', output);
   assert.equal(result.status, 0, result.stderr);
@@ -266,8 +273,64 @@ test('CLI rejects missing or ambiguous stock-layout patch anchors before writing
   }
 });
 
+test('a VData extract keeps the read fields in the game\'s own text, extracts to itself and fails on a missing field', async t => {
+  const dir = copyData(t);
+  for (const [file, field] of [['vendor/heroes.vdata', 'm_strIconImageSmall'], ['vendor/abilities.vdata', 'm_strAbilityImage']]) {
+    const small = fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
+    assert.equal(extract(small), small, file);
+    // A fuller file with Windows line ends: unread fields inside a kept block and a whole unread block.
+    const full = small.replace('\n\t{\n', '\n\t{\n\t\tm_unread = \n\t\t{\n\t\t\tm_x = [ 1, 2 ]\n\t\t}\n')
+      .replace(/\n\}\n$/, '\n\tunread_block = \n\t{\n\t\tm_x = 1\n\t}\n}\n');
+    const source = path.join(dir, 'full.vdata');
+    fs.writeFileSync(source, full.replace(/\n/g, '\r\n'));
+    const result = await checkData('--extract', source);
+    assert.deepEqual(result, { status: 0, stdout: small, stderr: 'upstreamSha256=' + hash(full) + ' sha256=' + hash(small) + '\n' }, file);
+    const renamed = small.replaceAll(field + ' ', 'm_renamed ');
+    assert.throws(() => extract(renamed), new RegExp('Missing field ' + field + ' in ' + file));
+    replacePinned(dir, file, renamed);
+    assert.throws(() => derive(dir), new RegExp('Missing field ' + field + ' in ' + file));
+    replacePinned(dir, file, small);
+  }
+});
+
+test('a VData extract keeps a root or ability key that has a dot', () => {
+  for (const [file, record] of [['vendor/heroes.vdata', '"hero_test.v2" = \n\t{\n\t\tm_HeroID = 999'],
+    ['vendor/abilities.vdata', '"ability_test.v2" = \n\t{\n\t\tm_strAbilityImage = "x"']]) {
+    const small = fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
+    const dotted = small.replace(/\n\}\n$/, '\n\t' + record + '\n\t}\n}\n');
+    assert.equal(extract(dotted), dotted, file);
+  }
+});
+
+test('--extract of a file without a final newline keeps the last brace', async t => {
+  const small = fs.readFileSync(path.join(root, 'vendor/heroes.vdata'), 'utf8').replace(/\r\n/g, '\n');
+  const source = path.join(temporary(t), 'full.vdata');
+  fs.writeFileSync(source, small.slice(0, -1));
+  const result = await checkData('--extract', source);
+  assert.equal(result.stdout, small);
+  assert.ok(result.stderr.endsWith('sha256=' + hash(small) + '\n'), result.stderr);
+});
+
+// A lane copy whose pin names a fuller upstream .vdata than its extract: the extract plus one field nothing reads.
 async function driftFixture(t, mode) {
-  const manifest = pin();
+  const lane = copyData(t);
+  fs.cpSync(path.join(root, 'tools'), path.join(lane, 'tools'), { recursive: true });
+  const manifest = pin(), served = new Map();
+  for (const entry of manifest.files) {
+    let text = fs.readFileSync(path.join(root, entry.path), 'latin1').replace(/\r\n/g, '\n');
+    if (entry.upstreamSha256) {
+      text = text.replace('\n\t{\n', '\n\t{\n\t\tm_flUnread = 1\n');
+      entry.upstreamSha256 = hash(Buffer.from(text, 'latin1'));
+    }
+    const abilities = entry.path.endsWith('abilities.vdata');
+    if (mode === 'drift' && entry.path.endsWith('unit_status_v2.css') ||
+        mode === 'topbar-drift' && entry.path.endsWith('citadel_hud_top_bar.xml')) text += '\nchanged';
+    if (abilities && mode === 'ability-drift') text = text.replace('m_strAbilityImage = panorama:"', '$&changed_');
+    if (abilities && mode === 'unread-drift') text = text.replace('m_flUnread = 1', 'm_flUnread = 2');
+    if (abilities && mode === 'renamed-field') text = text.replaceAll('m_strAbilityImage ', 'm_renamed ');
+    served.set(entry.upstream, Buffer.from(text, 'latin1'));
+  }
+  fs.writeFileSync(path.join(lane, 'game-data-pin.json'), JSON.stringify(manifest));
   const head = '1234567890abcdef1234567890abcdef12345678';
   const requests = [];
   const server = http.createServer((req, res) => {
@@ -276,25 +339,24 @@ async function driftFixture(t, mode) {
     if (req.url === '/raw/' + head + '/game/citadel/steam.inf') {
       return res.end('ClientVersion=' + manifest.clientVersion + '\n');
     }
-    const entry = manifest.files.find(file => req.url === '/raw/' + head + '/' + file.upstream);
-    if (!entry || mode === 'unavailable') { res.statusCode = 404; return res.end('missing'); }
-    const bytes = Buffer.from(fs.readFileSync(path.join(root, entry.path), 'latin1').replace(/\r\n/g, '\n'), 'latin1');
-    const changed = mode === 'drift' && entry.path.endsWith('unit_status_v2.css') ||
-      mode === 'topbar-drift' && entry.path.endsWith('citadel_hud_top_bar.xml') ||
-      mode === 'ability-drift' && entry.path.endsWith('abilities.vdata');
-    res.end(changed ? Buffer.concat([bytes, Buffer.from('\nchanged')]) : bytes);
+    const bytes = served.get(req.url.slice(('/raw/' + head + '/').length));
+    if (!bytes || mode === 'unavailable') { res.statusCode = 404; return res.end('missing'); }
+    res.end(bytes);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
-  const before = manifest.files.map(file => hash(fs.readFileSync(path.join(root, file.path))));
+  const files = ['game-data-pin.json', ...manifest.files.map(file => file.path)];
+  const hashes = () => files.map(file => hash(fs.readFileSync(path.join(lane, file))));
+  const before = hashes();
   // Drift goes through the real command line (exit code, message, pin untouched); the other modes run in process.
-  const result = await (mode === 'drift' ? spawnData : checkData)('--check-upstream', '--upstream-base', 'http://127.0.0.1:' + server.address().port);
-  assert.deepEqual(manifest.files.map(file => hash(fs.readFileSync(path.join(root, file.path)))), before);
+  const args = ['--check-upstream', '--upstream-base', 'http://127.0.0.1:' + server.address().port];
+  const result = await (mode === 'drift' ? spawnLane(lane, ...args) : checkLane(lane, ...args));
+  assert.deepEqual(hashes(), before);
   assert.equal(requests.filter(url => url === '/commits/HEAD').length, 1);
   assert.ok(requests.slice(1).every(url => url.startsWith('/raw/' + head + '/')));
   return result;
 }
-for (const mode of ['same', 'drift', 'topbar-drift', 'ability-drift', 'unavailable']) {
+for (const mode of ['same', 'drift', 'topbar-drift', 'ability-drift', 'unread-drift', 'renamed-field', 'unavailable']) {
   test('explicit CLI upstream check reports ' + mode + ' without changing the pin', async t => {
     const result = await driftFixture(t, mode);
     assert.equal(result.status, mode === 'same' ? 0 : 1, result.stderr);
@@ -310,9 +372,12 @@ for (const mode of ['same', 'drift', 'topbar-drift', 'ability-drift', 'unavailab
       assert.match(result.stderr, /Upstream game-data drift/);
       assert.match(result.stdout, /DRIFT.*citadel_hud_top_bar.xml/);
     }
-    if (mode === 'ability-drift') {
+    const states = { 'ability-drift': 'extract would change', 'unread-drift': 'extract unchanged',
+      'renamed-field': 'extract fails: Missing field m_strAbilityImage' };
+    if (states[mode]) {
       assert.match(result.stderr, /Upstream game-data drift/);
       assert.match(result.stdout, /DRIFT.*abilities.vdata/);
+      assert.ok(result.stdout.includes('vendor/abilities.vdata: ' + states[mode]), result.stdout);
     }
     if (mode === 'unavailable') assert.match(result.stderr, /HTTP 404/);
     console.log('drift CLI evidence (' + mode + '): exit=' + result.status + '\n' + result.stdout + result.stderr);

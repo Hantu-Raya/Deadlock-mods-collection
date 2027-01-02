@@ -3,22 +3,10 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadLayout, runInVm, latestPublishedConfig, fromWire } = require('./boot-layout');
+const { loadLayout, runInVm, latestPublishedConfig, fromWire, focusModel } = require('./boot-layout');
 const { profile, launch, CURRENT } = require('./storage-fixture');
 const { presetControls } = require('./preset-controls');
 const copy = value => JSON.parse(JSON.stringify(value));
-function focusModel(root) {
-  let focused = null;
-  (function patch(panel) {
-    panel.SetFocus = () => {
-      if (focused === panel) return;
-      const previous = focused; focused = panel;
-      if (previous) { previous.focused = false; if (previous.events.onblur) previous.events.onblur(); }
-      panel.focused = true; if (panel.events.onfocus) panel.events.onfocus();
-    };
-    panel.Children().forEach(patch);
-  })(root);
-}
 function controls(f) {
   const root = f.harness.contextPanel;
   const find = id => { const p = root.FindChildTraverse(id); assert.ok(p, id); return p; };

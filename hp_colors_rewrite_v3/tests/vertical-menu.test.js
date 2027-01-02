@@ -10,12 +10,11 @@ const { loadLayout, latestPublishedConfig } = require('./boot-layout');
 const { booted } = require('./preview-fixture');
 const { profile, launch } = require('./storage-fixture');
 const { computed } = require('./style-cascade');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 
 const root = path.resolve(__dirname, '..');
 const schema = JSON.parse(fs.readFileSync(path.join(root, 'settings/schema.json'), 'utf8'));
-// From the source: a staged renderer has its window switch folded away.
-const renderer = enableCanvasWindow(fs.readFileSync(path.join(root, 'panorama/scripts/hp_colors_v3_renderer.js'), 'utf8'));
+const renderer = windowRenderer();
 const windowEdition = { transformScript: (file, source) => file.includes('hp_colors_v3_renderer') ? renderer : source };
 
 const PAGES = ['Bar', 'HP Text', 'Name', 'Indicators', 'Icons'];
@@ -321,6 +320,22 @@ test('an empty section goes too, no card or fold is left empty, and the fold cou
           assert.ok(shown > 0, fold.id + ' ' + side);
           assert.equal(m.find(fold.labelId).text, fold.level.toUpperCase() + ' · ' + shown);
         }
+      }
+    }
+  }
+});
+
+// Beta 18 and 19 hid PRESETS, NEW and COLORBLIND, which hold no setting rows, once a type or style had changed.
+test('every page of the menu can be seen when it is opened, whatever the HP types and the bar style', () => {
+  const m = opened(), menu = m.h.$.HPColorsV3Settings.menu;
+  for (const types of [HORIZONTAL, VERTICAL, { enemy: 'vertical', ally: 'horizontal' }, HORIZONTAL]) {
+    for (const barStyle of ['none', 'old', 'original']) {
+      set(m, types, { barStyle });
+      for (const page of menu.pages) {
+        activate(m.find, page.navId);
+        const body = m.find(page.id), note = page.name + ' ' + types.enemy + '/' + types.ally + ' ' + barStyle;
+        assert.equal(computed(body, 'visibility'), 'visible', note);
+        assert.ok(body.Children().some(child => computed(child, 'visibility') !== 'collapse'), note + ': nothing on it');
       }
     }
   }

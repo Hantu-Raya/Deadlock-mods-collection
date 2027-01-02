@@ -102,9 +102,10 @@ function engineFindings(file, raw) {
 // stockSheet in tools/generate.js) to their generated text: that text is checked instead of any file in `dir`,
 // and such a sheet may use the game's @define colour macros but never a mask. `shipped` (names without
 // `.css`, from the include lists in lib/stock-layouts.js) makes the folder and the layouts agree: a sheet in
-// the folder that no layout includes, or one a layout includes that is missing, fails.
-function checkStylesheets(dir, { stock = {}, shipped = null } = {}) {
-  const files = [...new Set([...fs.readdirSync(dir).filter(name => name.endsWith('.css')), ...Object.keys(stock)])].sort();
+// the folder that no layout includes, or one a layout includes that is missing, fails. `own` maps generated v3
+// sheets to their text, checked instead of the file in `dir` as owned sheets.
+function checkStylesheets(dir, { stock = {}, own = {}, shipped = null } = {}) {
+  const files = [...new Set([...fs.readdirSync(dir).filter(name => name.endsWith('.css')), ...Object.keys(stock), ...Object.keys(own)])].sort();
   if (!files.length) throw new Error('No stylesheets found in ' + dir);
   if (shipped) {
     const orphan = files.filter(name => !shipped.includes(name.slice(0, -4)));
@@ -117,7 +118,7 @@ function checkStylesheets(dir, { stock = {}, shipped = null } = {}) {
   for (const name of files) {
     const file = path.join(dir, name);
     const isStock = Object.hasOwn(stock, name);
-    const raw = isStock ? stock[name] : fs.readFileSync(file, 'utf8');
+    const raw = isStock ? stock[name] : Object.hasOwn(own, name) ? own[name] : fs.readFileSync(file, 'utf8');
     const text = raw.replace(/\/\*[\s\S]*?\*\//g, comment => comment.replace(/[^\n]/g, ''));
     let depth = 0, prelude = '', skip = false, line = 1, start = 1;
     for (const ch of text) {

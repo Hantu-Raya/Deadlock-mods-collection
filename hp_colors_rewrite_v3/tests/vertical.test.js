@@ -6,11 +6,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { fixture, editMenu, engineLines } = require('./renderer-fixture');
 const { latestPublishedConfig } = require('./boot-layout');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 const { decode } = require('./marker-fixture');
 const { computed } = require('./style-cascade');
 
-const RENDERER = 'panorama/scripts/hp_colors_v3_renderer.js';
 const VERTICAL = { hpType: 'vertical', barSide: 'left', verticalBarLength: 55, verticalLengthByHero: false, verticalThickness: 14.4, verticalGap: 6, verticalOffsetY: 0,
   verticalStatusSize: 65, verticalNameSize: 14, verticalNameOffsetX: 0, verticalNameOffsetY: 0, verticalNameAlign: 'center', verticalHpTextAlign: 'center', verticalHpTextSize: 14.5, verticalHpTextOffsetX: 0, verticalHpTextOffsetY: 0 };
 // name: [HT, W, H]: the head line under the panel's middle is the same for all; "" is a unit without a hero class.
@@ -32,7 +31,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
 function source(relative, text) {
   if (!relative.endsWith('hp_colors_v3_renderer.js')) return text;
   const from = 'settings = next.settings;';
-  const window = enableCanvasWindow(fs.readFileSync(path.join(__dirname, '..', RENDERER), 'utf8'));
+  const window = windowRenderer();
   assert.equal(window.split(from).length, 2, 'one place takes the settings');
   return window.replace(from, `settings = (function (accepted, forced) {
     if (forced === null) return accepted;

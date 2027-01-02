@@ -2,9 +2,7 @@
 // The three stock layouts the v3 lane overrides, patched at exact anchors: the Escape menu (menu entry,
 // styles, scripts, generated menu fragment), the world unit-status overlay (owned anchors and frames)
 // and the HUD topbar (timer scripts and root class). Each anchor must match exactly once.
-const path = require('node:path');
 const { patchOnce } = require('./layout-compose');
-const { readWindow } = require('./window-contract');
 
 // A stock patch is data: one exact `anchor` replaced by `replacement`, `label` naming it for a lane that words its own
 // failure. The main lane and the QOLLOCK lane run the same steps; `profile` selects the few base differences:
@@ -28,7 +26,7 @@ const styleLine = (name, indent = '\t') => indent + '<include src="s2r://panoram
 
 // Shared v3 Escape-menu and topbar pieces, also published to variant lanes through menuParts().
 const MENU_RESUME = 'if (!$.HPColorsMenuCancel()) $.DispatchEvent(&apos;CitadelResumePlaying&apos;, $.GetContextPanel())';
-const MENU_OWN_STYLES = ['hp_colors_v3_world', 'hp_colors_v3_menu'];
+const MENU_OWN_STYLES = ['hp_colors_v3_status', 'hp_colors_v3_world', 'hp_colors_v3_menu'];
 const MENU_STYLES = ['citadel_ui_color_picker', ...MENU_OWN_STYLES].map(name => styleLine(name)).join('');
 const MENU_SCRIPT_NAMES = ['hp_colors_v3_settings', 'hp_colors_v3_codec', 'hp_colors_v3_storage', 'hp_colors_v3_renderer', 'hp_colors_v3_preview', 'hp_colors_v3_hud', 'hp_colors_v3_menu'];
 const MENU_SCRIPTS = MENU_SCRIPT_NAMES.map(includeLine).join('');
@@ -151,37 +149,27 @@ function patchOverlay(stock) {
 }
 
 // Canvas window: the stock root's children move into one owned stage (the window and the whole-HP position move it).
-// Outside it, drawn on top: the SHOW BOUNDS rim (the canvas itself) and, last, the marker the window shader reads.
-const MARKER = readWindow(path.join(__dirname, '../..')).marker, MARKER_BLOCKS = MARKER.head + MARKER.region; // one region; the renderer adds more
+// Outside it, drawn on top: the SHOW BOUNDS rim (the canvas itself) and, last, the empty marker panel; the renderer
+// makes the blocks the window shader reads.
 function stagePanels(overlay) {
   const rootOpen = '<Panel class="WindowRoot" hittest="false">';
   const staged = patchStock(overlay, rootOpen, rootOpen + '\n\t\t<Panel id="HPColorsV3Stage" hittest="false">');
   const end = /<\/Panel>\s*<\/root>\s*$/.exec(staged);
   if (!end) throw new Error('Stock layout patch anchor missing: the closing tag of .WindowRoot before </root>');
-  const blocks = Array.from({ length: MARKER_BLOCKS }, (_, i) =>
-    '\t\t\t<Panel id="HPColorsV3Marker' + i + '" class="HPColorsV3MarkerBlock" hittest="false" />\n').join('');
   return staged.slice(0, end.index) + '</Panel>\n' +
     '\t\t<Panel id="HPColorsV3CanvasBounds" hittest="false" hittestchildren="false" />\n' +
-    '\t\t<Panel id="HPColorsV3CanvasMarker" hittest="false" hittestchildren="false">\n' + blocks + '\t\t</Panel>\n\t' +
+    '\t\t<Panel id="HPColorsV3CanvasMarker" hittest="false" hittestchildren="false" />\n\t' +
     staged.slice(end.index);
 }
 
 // The ShowRank lane (hp_colors_rewrite_v3_showrank PIECES.notificationAnchor/averageAnchor) anchors inside this stock
 // topbar's panels, so a topbar anchor change here is also a ShowRank anchor review.
-// `rootClass` is the full class list of the topbar root (a lane may add its own to TOPBAR_CLASS).
-function topbarSteps(profile, rootClass = TOPBAR_CLASS) {
-  const qollock = profile === 'qollock';
-  const steps = ['citadel_base_styles', 'hud_common', 'citadel_hud_top_bar', 'unit_status_icons']
-    .map(sheet => step('topbar styles', sheet + '.vcss' + (qollock ? '"' : ''), sheet + '.vcss_c' + (qollock ? '"' : '')));
-  const scripts = '<scripts>\n' + TOPBAR_SCRIPTS.map(includeLine).join('') + '\t</scripts>';
-  // QOLLOCK 4.1.0 dropped its empty <scripts />, so both profiles add the block after </styles>.
-  steps.push(step('topbar scripts', '</styles>', '</styles>\n\t' + scripts));
-  steps.push(step('topbar root', '<CitadelHudTopBar hittest="false">', '<CitadelHudTopBar class="' + rootClass + '" hittest="false">'));
-  return steps;
-}
-
 function patchTopbar(stock) {
-  return runSteps(stock, topbarSteps('stock'));
+  let topbar = stock;
+  for (const sheet of ['citadel_base_styles', 'hud_common', 'citadel_hud_top_bar', 'unit_status_icons'])
+    topbar = patchStock(topbar, sheet + '.vcss', sheet + '.vcss_c');
+  topbar = patchStock(topbar, '</styles>', '</styles>\n\t<scripts>\n' + TOPBAR_SCRIPTS.map(includeLine).join('') + '\t</scripts>');
+  return patchStock(topbar, '<CitadelHudTopBar hittest="false">', '<CitadelHudTopBar class="' + TOPBAR_CLASS + '" hittest="false">');
 }
 
 // The status row has its own layout and takes rules only from that layout's sheets (live 6861), so the
@@ -203,4 +191,4 @@ function stockLayouts(gameData, menu) {
   };
 }
 
-module.exports = { includeLine, stockLayouts, runSteps, menuSteps, topbarSteps, MENU_RESUME, MENU_STYLES, MENU_SCRIPTS, TOPBAR_SCRIPTS, TOPBAR_CLASS, OVERLAY_SCRIPTS, OVERLAY_STYLES, STATUS_STYLES, OWNED_STYLES, OWNED_SCRIPTS, OVERLAY_PARTS };
+module.exports = { includeLine, stockLayouts, runSteps, menuSteps, MENU_RESUME, MENU_STYLES, MENU_SCRIPTS, TOPBAR_SCRIPTS, TOPBAR_CLASS, OVERLAY_SCRIPTS, OVERLAY_STYLES, STATUS_STYLES, OWNED_STYLES, OWNED_SCRIPTS, OVERLAY_PARTS };

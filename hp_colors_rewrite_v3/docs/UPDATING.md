@@ -6,20 +6,23 @@
 
 `game-data-pin.json` names the SteamTracking commit, the game build and a hash for each file in `vendor/`: the unit-status stylesheet, `heroes.vdata`, `abilities.vdata`, the English hero names, and the Escape menu, unit-status overlay, top bar and status-effect layouts.
 
-1. `node hp_colors_rewrite_v3/tools/game-data.js --check-upstream` lists which pinned files drifted at upstream HEAD.
+The two `.vdata` files are extracts: the fields `tools/game-data.js` and the tests read (`VDATA` in that file) and the blocks that lead to them, as the game's own lines. Their pin entries hold `upstreamSha256` (the full upstream file) and `sha256` (the committed extract). To read a new field, add it to `VDATA` and extract again from the full file at the pinned commit.
+
+1. `node hp_colors_rewrite_v3/tools/game-data.js --check-upstream` lists which pinned files drifted at upstream HEAD. Any changed byte of a `.vdata` is drift; the line after it says whether the extract changes too.
 2. Replace each drifted file with the upstream copy from `https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/<commit>/<upstream path>`, with LF line endings. Never rebuild stock files from memory.
-3. Set `commit`, `clientVersion` and each changed `sha256` in `game-data-pin.json`.
+   For a `.vdata`, save the upstream copy outside `vendor/` and write its extract there, from Git Bash (Windows PowerShell's `>` writes UTF-16): `node hp_colors_rewrite_v3/tools/game-data.js --extract .tmp/heroes.vdata > hp_colors_rewrite_v3/vendor/heroes.vdata`. It prints both hashes, and fails if a field it keeps is nowhere in the file (renamed upstream).
+3. Set `commit`, `clientVersion` and each changed `sha256` and `upstreamSha256` in `game-data-pin.json`. If only `upstreamSha256` changed, the committed extract stays as it is.
 4. `node hp_colors_rewrite_v3/tools/generate.js`. Layout and stylesheet patches match exact anchors and fail closed; fix the anchor in `tools/lib/stock-layouts.js` or `tools/game-data.js` after checking what changed.
 5. Check the hero picker. Every shown hero needs a portrait and four ability images (`tests/game-data.test.js`); a missing one usually means the pin is older than the hero.
 6. Run the steps in [After any rebase](#after-any-rebase).
 
 ## Rebase the QOLLOCK pin
 
-The QOLLOCK lane pins one QOLLOCK release in `hp_colors_rewrite_v3_qollock/vendor/pin.json`: the zip, its `pak03_dir.vpk`, the two composed layouts and the reviewed (`observed`) entries.
+The QOLLOCK lane pins one QOLLOCK release in `hp_colors_rewrite_v3_qollock/vendor/pin.json`: the zip, its `pak03_dir.vpk`, the composed Escape menu layout, the reviewed (`observed`) entries and the entries it must not ship (`absent`). The top bar is v3's own with the hero-name class.
 
-1. Put the new zip and its pak03 (rename a `pak01_dir.vpk` to `pak03_dir.vpk`) in `.tmp/qollock-<version>/`.
-2. Decompile the vendored layouts with Source2Viewer (`-d`), normalize to LF, and update the pin's release, hashes and entries.
-3. Review every changed `observed` entry before updating its hash. Check QOLLOCK's Escape menu, window API, top bar, own-HUD health scripts and styles.
+1. Put the new zip in `.tmp/qollock-<version>/` and copy its VPK (`QOLLOCK.vpk`) there as `pak03_dir.vpk`.
+2. Decompile the vendored layout with Source2Viewer (`-d`), normalize to LF, and update the pin's release, hashes and entries.
+3. Review every changed `observed` entry before updating its hash. Check QOLLOCK's Escape menu, window API, own-HUD health scripts and styles, the `#TopBar` block in its `hud.xml`, and that no `absent` entry now ships. The menu learns the build from `$.HPColorsV3Build`, set by `hp_colors_v3_qollock_bridge.js`, not from a QOLLOCK panel.
 4. `node hp_colors_rewrite_v3_qollock/tools/qollock.js`, then `--check`. The build decompiles the pak again and fails on any difference.
 
 ## ShowRank

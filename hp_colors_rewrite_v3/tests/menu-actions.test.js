@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
-const { loadLayout, MockPanel, runInVm, latestPublishedConfig } = require('./boot-layout');
+const { loadLayout, MockPanel, runInVm, latestPublishedConfig, focusModel } = require('./boot-layout');
 const { profile, launch, CURRENT, PREVIOUS } = require('./storage-fixture');
 const { presetControls } = require('./preset-controls');
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -33,16 +33,7 @@ function menu(options = {}) {
   const native = h.contextPanel.FindChildTraverse('HPColorsNativePicker');
   if (native && options.native !== false) new MockPanel('TextEntry', native, 'HexValue');
   if (native && options.native === false) native.DeleteAsync(0);
-  let focused = null;
-  (function patch(panel) {
-    panel.SetFocus = () => {
-      if (focused === panel) return;
-      const previous = focused; focused = panel;
-      if (previous) { previous.focused = false; if (previous.events.onblur) previous.events.onblur(); }
-      panel.focused = true; if (panel.events.onfocus) panel.events.onfocus();
-    };
-    panel.Children().forEach(patch);
-  })(h.contextPanel);
+  focusModel(h.contextPanel);
   const dispatch = h.$.DispatchEvent;
   h.$.DispatchEvent = (...args) => {
     const result = dispatch(...args);

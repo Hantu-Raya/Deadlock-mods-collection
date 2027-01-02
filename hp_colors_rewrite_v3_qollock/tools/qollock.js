@@ -1,23 +1,23 @@
 #!/usr/bin/env node
 'use strict';
 // QOLLOCK pak02 lane (ticket 22b). QOLLOCK's pak03 owns hud.xml; this pak02 overrides only the
-// Escape menu and the topbar, so both are composed from the pinned QOLLOCK layouts plus the exact v3
-// pieces the normal menu gets (hp_colors_rewrite_v3/tools/generate.js menuParts). The v3 lane never
-// depends on this lane. `qollock.js` writes panorama/layout/*.xml, `--check` fails while they (or the
-// v3 generated outputs they consume) are stale. The build re-decompiles the pinned pak03 (--verify).
+// Escape menu and the topbar. The menu is composed from the pinned QOLLOCK layout plus the exact v3
+// pieces the normal menu gets (hp_colors_rewrite_v3/tools/generate.js menuParts); the topbar is v3's own
+// plus the hero-name class. The v3 lane never depends on this lane. `qollock.js` writes
+// panorama/layout/*.xml, `--check` fails while they (or the v3 generated outputs they consume) are stale.
+// The build re-decompiles the pinned pak03 (--verify).
 const fs = require('node:fs');
 const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
 const V3_ROOT = path.resolve(ROOT, '../hp_colors_rewrite_v3');
 const { lf, refs, repeatedIds, signature: nodeSignature, matchStructure } = require(path.join(V3_ROOT, 'tools/lib/layout-compose'));
 const { writeOrCheck: writeLaneOutputs, runLaneCli } = require(path.join(V3_ROOT, 'tools/lib/output'));
-const { includeLine, runSteps } = require(path.join(V3_ROOT, 'tools/lib/stock-layouts'));
+const { includeLine, runSteps, TOPBAR_CLASS } = require(path.join(V3_ROOT, 'tools/lib/stock-layouts'));
 const { sha256, isHex64, readPinnedTexts } = require(path.join(V3_ROOT, 'tools/lib/pin'));
 const PIN = 'vendor/pin.json';
-// Vendored path -> pak03 entry. Exactly these two layouts are composed; nothing else is copied.
+// Vendored path -> pak03 entry. Exactly this one layout is composed; nothing else is copied.
 const FILES = {
   'vendor/hud_escape_menu.xml': 'panorama/layout/hud_escape_menu.vxml_c',
-  'vendor/citadel_hud_top_bar.xml': 'panorama/layout/citadel_hud_top_bar.vxml_c',
 };
 const BRIDGE = 'hp_colors_v3_qollock_bridge';
 const HERO_NAMES_CLASS = 'HPColorsV3TimersHeroNames'; // read by v3's hp_colors_v3_timers_hud.js
@@ -38,15 +38,15 @@ function readPin(root = ROOT) {
     missing: (file, error) => 'Missing vendored QOLLOCK file: ' + file.path + ' (' + error.code + ')',
     mismatch: (file, actual) => 'QOLLOCK pin mismatch: ' + file.path + ' expected=' + file.sha256 + ' actual=' + actual + '; re-vendor from the pinned pak03, do not edit by hand.',
   } });
-  return { pin, menu: texts['vendor/hud_escape_menu.xml'], topbar: texts['vendor/citadel_hud_top_bar.xml'] };
+  return { pin, menu: texts['vendor/hud_escape_menu.xml'] };
 }
 
-// The v3 steps (parts.menuPatches/topbarPatches) fail with the lane's wording: 'QOLLOCK <label> anchor missing or ambiguous'.
+// The patch steps fail with the lane's wording: 'QOLLOCK <label> anchor missing or ambiguous'.
 const failure = (matches, step) => 'QOLLOCK ' + step.label + ' anchor missing or ambiguous: ' + step.anchor;
 
 // The only pinned attributes the composition rewrites (v3 hooks). They are exempt only when comparing
 // pinned to composed; composed to packed compares every attribute.
-const HOOKS = { CitadelHudEscapeMenu: ['onload', 'oncancel'], CitadelHudTopBar: ['class'], '#EscapeBackground': ['onactivate'], '#EscapeButton': ['onactivate'] };
+const HOOKS = { CitadelHudEscapeMenu: ['onload', 'oncancel'], '#EscapeBackground': ['onactivate'], '#EscapeButton': ['onactivate'] };
 function signature(node, pinnedSide, hooks) {
   return nodeSignature(node, HOOKS, hooks, pinnedSide && ((key, value) => key === 'src' ? value.replace(/\.vcss$/, '.vcss_c') : value));
 }
@@ -72,16 +72,16 @@ function guard(label, pinned, composed, required) {
   structure(label, pinned, composed, false);
 }
 
-// parts: menuParts(v3Root, { profile: 'qollock', ... }): the v3 patch steps (menuPatches, topbarPatches) plus the
-// include lines and ids the guards require (scripts, ids, topbarScripts).
+// parts: menuParts(v3Root, { profile: 'qollock' }): the v3 menu patch steps (menuPatches), the include lines and
+// ids the guard requires (scripts, ids) and the generated v3 outputs (files).
 function compose(pinned, parts) {
   // v3 scripts run after ql_settings; the window bridge wraps both toggles, so it loads last.
   const menu = runSteps(pinned.menu, [...parts.menuPatches, { label: 'menu scripts', anchor: '\t</scripts>', replacement: includeLine(BRIDGE) + '\t</scripts>' }], failure);
   const menuScripts = [...parts.scripts.matchAll(/src="[^"]+"/g)].map(match => match[0]);
   guard('Escape menu', pinned.menu, menu, parts.ids.map(id => 'id="' + id + '"').concat(menuScripts, 'src="s2r://panorama/scripts/' + BRIDGE + '.vjs_c"'));
 
-  const topbar = runSteps(pinned.topbar, parts.topbarPatches, failure);
-  guard('topbar', pinned.topbar, topbar, parts.topbarScripts.map(name => 'src="s2r://panorama/scripts/' + name + '.vjs_c"'));
+  // QOLLOCK 4.2.1 ships no top bar: pak02 takes v3's own and opts its root in to hero names (ticket 39).
+  const topbar = runSteps(parts.files[OUTPUTS.topbar], [{ label: 'topbar root', anchor: 'class="' + TOPBAR_CLASS + '"', replacement: 'class="' + TOPBAR_CLASS + ' ' + HERO_NAMES_CLASS + '"' }], failure);
   return { [OUTPUTS.menu]: menu, [OUTPUTS.topbar]: topbar };
 }
 
@@ -106,7 +106,7 @@ function verifyInputs(repoRoot, root = ROOT) {
   const { pin } = readPin(root);
   const fileHash = file => sha256(fs.readFileSync(file));
   const pak = path.resolve(repoRoot, pin.pak03.path);
-  if (!fs.existsSync(pak)) throw new Error('Pinned QOLLOCK pak03 not found: ' + pak + ' (extract pak03_dir.vpk from ' + pin.zip.name + ')');
+  if (!fs.existsSync(pak)) throw new Error('Pinned QOLLOCK pak03 not found: ' + pak + ' (copy the VPK in ' + pin.zip.name + ' to pak03_dir.vpk)');
   const actual = fileHash(pak);
   if (actual !== pin.pak03.sha256) throw new Error('Pinned QOLLOCK pak03 drifted: expected=' + pin.pak03.sha256 + ' actual=' + actual + ' (' + pak + ')');
   let zip = 'absent';
@@ -133,11 +133,10 @@ function checkPacked(decompiled, root = ROOT) {
   return Object.keys(OUTPUTS).length;
 }
 
-// Composes the lane outputs from the pinned layouts and the v3 lane's own generated pieces. A v3
+// Composes the lane outputs from the pinned menu and the v3 lane's own generated pieces. A v3
 // checkout whose generated menu is stale is refused: the lane consumes v3's committed outputs.
 function layouts(root = ROOT, v3Root = V3_ROOT) {
-  // QOLLOCK-only: v3's timers also match cards by hero name (Street Brawl hero-titled world bars, ticket 39).
-  const parts = require(path.join(v3Root, 'tools/generate.js')).menuParts(v3Root, { profile: 'qollock', topbarClasses: [HERO_NAMES_CLASS] });
+  const parts = require(path.join(v3Root, 'tools/generate.js')).menuParts(v3Root, { profile: 'qollock' });
   parts.assertFresh();
   return compose(readPin(root), parts);
 }

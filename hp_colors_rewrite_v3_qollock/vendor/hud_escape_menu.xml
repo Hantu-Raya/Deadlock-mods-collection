@@ -13,6 +13,7 @@
 		<include src="s2r://panorama/scripts/core/ql_panel_helpers.vjs_c" />
 		<include src="s2r://panorama/scripts/core/ql_hud_state.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_shared_presets.vjs_c" />
+		<include src="s2r://panorama/scripts/ql_presets_catalog.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_settings_contract.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_legacy_compact.vjs_c" />
 		<include src="s2r://panorama/scripts/ql_settings_code.vjs_c" />
@@ -286,13 +287,17 @@
 			</Panel>
 			<Panel class="FriendsOrPlayersContents" hittest="false">
 				<TabContents id="FriendsTabContents" tabid="FriendsTab" group="people_list_tabs" hittest="false" selected="true">
-					<CitadelFriendsList id="FriendsList" />
+					<CitadelFriendsList id="FriendsList">
+						<Panel class="friendSearchContainer">
+							<TextEntry id="FriendSearchInput" acceptsfocus="true" acceptsinput="true" placeholder="Search friends..." />
+							<Button id="FriendSearchClear" />
+						</Panel>
+					</CitadelFriendsList>
 				</TabContents>
 				<TabContents id="PlayersTabContents" tabid="PlayersTab" group="people_list_tabs" hittest="false">
 					<CitadelPlayersList id="PlayersList" />
 				</TabContents>
 			</Panel>
 		</Panel>
-		<CitadelHTMLPanel id="QOLStorageBridge" class="QOLStorageBridge" hittest="false" acceptsfocus="false" />
 	</CitadelHudEscapeMenu>
 </root>

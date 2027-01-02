@@ -11,7 +11,7 @@ Run commands from the collection root. Every tool takes `--help`. Use these tool
 | Pack and list | `vpk cli/vpkeditcli.exe` |
 | Decompile and pin checks | `.tmp/vrf-cli-19.2/Source2Viewer-CLI.exe` (ValveResourceFormat 19.2, `cli-windows-x64.zip`). For stock decompiles use `.tmp/vrf-cli-21.2`: 19.2 fails on some stock panorama files ("Unknown KVType 26") |
 | Release builds | `npx` can fetch the pinned Closure compiler (`tools/closure.js`) |
-| QOLLOCK build | `.tmp/qollock-411-22dec/pak03_dir.vpk`, with the zip it came from; hashes in `hp_colors_rewrite_v3_qollock/vendor/pin.json` |
+| QOLLOCK build | `.tmp/qollock-421/pak03_dir.vpk`, with the zip it came from; hashes in `hp_colors_rewrite_v3_qollock/vendor/pin.json` |
 | ShowRank build | ShowRank Barebones' script in addons `pak89_dir.vpk` or in `showrank_barebones_dir.vpk` at the root |
 | Store-page tests | A checkout at `D:/hpv2-store`; those tests are skipped without it |
 | Installed version check | A Deadlock install, found through Steam or `DEADLOCK_DIR`; without it builds use the offline pin |
@@ -104,6 +104,7 @@ The user has standing approval for installing v3 after a successful build (root 
 - The game must be closed. Back up the installed pak and compare hashes; `install` in `tools/source2/publish.js` does all three (`node tools/source2/publish.js <job.json>` with `{"install": {"file", "folder", "name"}}`).
 - All three variants use pak02. Install one.
 - QOLLOCK build: only next to QOLLOCK's own `pak03_dir.vpk`. Do not put it beside a different pak03 without the user's say-so.
+- QOLLOCK 4.2.1 ships its pak as `QOLLOCK.vpk`. Install it as `pak03_dir.vpk`, beside our `pak02_dir.vpk`.
 - ShowRank build: next to ShowRank Barebones as `pak89_dir.vpk`.
 - After installing, fully restart the game. Record the game build and the installed hash.
 

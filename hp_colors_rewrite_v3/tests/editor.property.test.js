@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
-const { createPanoramaHarness, createVmContext, runInVm, sourceRoot, latestPublishedConfig } = require('./boot-layout');
+const { createPanoramaHarness, createVmContext, runInVm, sourceRoot, latestPublishedConfig, keyFocusModel } = require('./boot-layout');
 const { profile, launch, CURRENT } = require('./storage-fixture');
 const { installTopBarIdentityTree, MockPanel } = require('../../scripts/hp-colors-panorama-test-adapter');
 
@@ -56,29 +56,10 @@ const number = (rng, row) => Math.round(row.bounds[0] + rng() * (row.bounds[1] -
 const settingsWith = color => { const settings = plain(contract.defaults); settings.side.enemy.barColorLow = color; return settings; };
 const presetOf = (id, color) => ({ id, name: 'Preset ' + id, settings: settingsWith(color) });
 
-// The shared mock does not model focus: moving it blurs the panel that had it, as the game does.
-function focusModel(h) {
-  let focused = null;
-  const patch = panel => {
-    panel.BHasKeyFocus = () => focused === panel;
-    panel.SetFocus = () => {
-      const previous = focused;
-      if (previous === panel) return;
-      focused = panel;
-      if (previous && previous.events.onblur) previous.events.onblur();
-      if (panel.events.onfocus) panel.events.onfocus();
-    };
-    for (const child of panel.children) patch(child);
-  };
-  patch(h.contextPanel);
-  const create = h.$.CreatePanel;
-  h.$.CreatePanel = (...args) => { const panel = create(...args); patch(panel); return panel; };
-}
-
 // One booted game over the profile, with the controls a player has.
 function session(disk, options) {
   const m = launch(disk, options), h = m.harness;
-  focusModel(h);
+  keyFocusModel(h);
   const tree = installTopBarIdentityTree(h, { heroName: '' });
   const signature = tree.hud.add(new MockPanel('hud_signature'));
   const owner = signature.add(new MockPanel('abilities'));

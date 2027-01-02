@@ -57,7 +57,7 @@
  "sources": [
   {
    "path": "research/canvas-shader/canvas_window.hlsl",
-   "sha256": "7e57f91f3247a2a9f0a781f9dacec6be412aae4a26286ce9e460a1951aca13f8"
+   "sha256": "7a4eb2f8fa564fa224c7d7a4523583f7be75de2625a7842de353afea9a75f133"
   },
   {
    "path": "research/canvas-shader/canvas_shader.py",
@@ -69,7 +69,7 @@
   },
   {
    "path": "research/canvas-shader/canvas_checks.py",
-   "sha256": "0e9e1385d7a475dfb3f79c2cf9c355c93887c6f6172a8b92bc1c1b55f1739a8d"
+   "sha256": "9937be148594bd1d8dead42ed061b2393a497ed09e8cf7b98566bf0ec8ea9025"
   },
   {
    "path": "research/canvas-shader/canvas_twins.py",

@@ -688,6 +688,9 @@
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout #HPColorsPreviewMotion,
 .HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Layout #HPColorsPreviewMotion,
+.HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core > .HPColorsV3Swing,
+.HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core > .HPColorsV3Swing,
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core > .HPColorsV3Swing,
 .HPC3PreviewDamageA.HPC3PreviewKindHero #HPColorsPreviewUnitStatus,
 .HPC3PreviewDamageB.HPC3PreviewKindHero #HPColorsPreviewUnitStatus,
 .HPC3PreviewDamageA.HPC3PreviewKindNeutral #HPColorsPreviewUnitStatus,
@@ -701,34 +704,64 @@
 /* DAMAGE SHAKE / SHAKE STRENGTH: the same root classes and keyframes as world.css. */
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake1 #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake1 #HPColorsPreviewMotion,
-.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake1 #HPColorsPreviewMotion { animation-name: HPColorsV3Shake1; }
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake1 #HPColorsPreviewMotion,
+.HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake1 > .HPColorsV3Swing,
+.HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake1 > .HPColorsV3Swing,
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake1 > .HPColorsV3Swing { animation-name: HPColorsV3Shake1; }
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake2 #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake2 #HPColorsPreviewMotion,
-.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake2 #HPColorsPreviewMotion { animation-name: HPColorsV3Shake2; }
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake2 #HPColorsPreviewMotion,
+.HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake2 > .HPColorsV3Swing,
+.HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake2 > .HPColorsV3Swing,
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake2 > .HPColorsV3Swing { animation-name: HPColorsV3Shake2; }
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake4 #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake4 #HPColorsPreviewMotion,
-.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake4 #HPColorsPreviewMotion { animation-name: HPColorsV3Shake4; }
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake4 #HPColorsPreviewMotion,
+.HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake4 > .HPColorsV3Swing,
+.HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake4 > .HPColorsV3Swing,
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake4 > .HPColorsV3Swing { animation-name: HPColorsV3Shake4; }
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake5 #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake5 #HPColorsPreviewMotion,
-.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake5 #HPColorsPreviewMotion { animation-name: HPColorsV3Shake5; }
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake5 #HPColorsPreviewMotion,
+.HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake5 > .HPColorsV3Swing,
+.HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake5 > .HPColorsV3Swing,
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake5 > .HPColorsV3Swing { animation-name: HPColorsV3Shake5; }
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake6 #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake6 #HPColorsPreviewMotion,
-.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake6 #HPColorsPreviewMotion { animation-name: HPColorsV3Shake6; }
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake6 #HPColorsPreviewMotion,
+.HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake6 > .HPColorsV3Swing,
+.HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake6 > .HPColorsV3Swing,
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake6 > .HPColorsV3Swing { animation-name: HPColorsV3Shake6; }
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake7 #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake7 #HPColorsPreviewMotion,
-.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake7 #HPColorsPreviewMotion { animation-name: HPColorsV3Shake7; }
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake7 #HPColorsPreviewMotion,
+.HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake7 > .HPColorsV3Swing,
+.HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake7 > .HPColorsV3Swing,
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake7 > .HPColorsV3Swing { animation-name: HPColorsV3Shake7; }
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake8 #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake8 #HPColorsPreviewMotion,
-.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake8 #HPColorsPreviewMotion { animation-name: HPColorsV3Shake8; }
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake8 #HPColorsPreviewMotion,
+.HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake8 > .HPColorsV3Swing,
+.HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake8 > .HPColorsV3Swing,
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake8 > .HPColorsV3Swing { animation-name: HPColorsV3Shake8; }
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake9 #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake9 #HPColorsPreviewMotion,
-.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake9 #HPColorsPreviewMotion { animation-name: HPColorsV3Shake9; }
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake9 #HPColorsPreviewMotion,
+.HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake9 > .HPColorsV3Swing,
+.HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake9 > .HPColorsV3Swing,
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake9 > .HPColorsV3Swing { animation-name: HPColorsV3Shake9; }
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake10 #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake10 #HPColorsPreviewMotion,
-.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake10 #HPColorsPreviewMotion { animation-name: HPColorsV3Shake10; }
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake10 #HPColorsPreviewMotion,
+.HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake10 > .HPColorsV3Swing,
+.HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake10 > .HPColorsV3Swing,
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3Shake10 > .HPColorsV3Swing { animation-name: HPColorsV3Shake10; }
 .HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsPreviewMotion,
 .HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsPreviewMotion,
-.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsPreviewMotion { animation-name: none; }
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3ShakeOff #HPColorsPreviewMotion,
+.HPC3PreviewDamageA #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3ShakeOff > .HPColorsV3Swing,
+.HPC3PreviewDamageB #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3ShakeOff > .HPColorsV3Swing,
+.HPC3PreviewShakeEdit #HPColorsPreviewCanvas.HPColorsV3Core.HPColorsV3ShakeOff > .HPColorsV3Swing { animation-name: none; }
 /* Stock buildings suppress damage motion (unit_status_v2.css); match the owned world motion frame. */
 
 /* Condition actions stay reachable after controls/reset, including search and keyboard focus. */

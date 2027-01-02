@@ -80,7 +80,7 @@ function validate(rows) {
 // Dependent rows (2026-10-28): `requires` lists what must hold for a row to be usable; the menu greys it
 // otherwise. A condition is { key } (switch on), { key, is: [options] } (mode), { key, above: n } (number)
 // or { any: [conditions] } (either-of). Each must point at another real row, readable from every side the
-// row has, and the requirement graph has no loops.
+// row has (inside an either-of a side without the row reads as off), and the requirement graph has no loops.
 function validateRequires(rows) {
   const byKey = new Map(rows.map(row => [row.key, row]));
   const edges = new Map();
@@ -109,7 +109,7 @@ function validateRequires(rows) {
         if (!Number.isFinite(condition.above) || Object.hasOwn(condition, 'is')) fail('A number requirement needs above: ' + condition.key);
       } else fail('A color cannot be a requirement: ' + condition.key);
       for (const side of sidesOf(row)) {
-        if (side !== 'shared' && target.side !== 'shared' && !sidesOf(target).includes(side)) fail('Requirement ' + condition.key + ' has no ' + side + ' value');
+        if (!nested && side !== 'shared' && target.side !== 'shared' && !sidesOf(target).includes(side)) fail('Requirement ' + condition.key + ' has no ' + side + ' value');
       }
       targets.add(condition.key);
     };

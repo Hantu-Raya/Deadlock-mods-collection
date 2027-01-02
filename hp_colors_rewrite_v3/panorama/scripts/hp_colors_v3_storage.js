@@ -147,7 +147,7 @@
       if (active || !ready || !queue.length) return;
       active = queue.shift();
       if (active.op === "latest" && !latestSupported) return settle(active, { ok: false, error: "unsupported" });
-      if (active.op === "write") active.match = currentMatch;
+      if (active.op === "write") active.match = active.commit.match = currentMatch;
       transmit(active);
     }
 
@@ -387,7 +387,7 @@
           if (currentRecord.own || currentRecord.kind !== "valid" || !unacked.length) return usable();
           return readKey(KEY_PREVIOUS, function (previous) {
             if (!previous.ok) return callback({ kind: "error", error: previous.error });
-            var landed = unacked.filter(function (candidate) { return candidate.record === previous.record; }).pop();
+            var landed = unacked.filter(function (candidate) { return candidate.record === previous.record && candidate.match !== currentMatch && candidate.match !== deps.codec.checksum(previous.record); }).pop();
             if (landed) currentRecord.landedToken = landed.token;
             usable();
           });
@@ -514,12 +514,8 @@
       if (replacing && token >= replacing.token) replacing = null;
       retries = 0; conflicts = 0; resetPending = false; resetMatch = "";
     }
-    function yieldLanded(token, remote) {
-      var valuesOf = deps.codec.valuesOf;
-      deps.settings.slots.forEach(function (slot) {
-        if (touched[slot.slot] <= token && valuesOf(remote.settings, slot)[slot.setting] !== valuesOf(baseline.settings, slot)[slot.setting])
-          delete touched[slot.slot];
-      });
+    function yieldLanded(token) {
+      Object.keys(touched).forEach(function (key) { if (touched[key] <= token) delete touched[key]; });
       if (replacing && token >= replacing.token) replacing = null;
     }
     function refuse(text) {
@@ -603,7 +599,7 @@
       if (gate) { status("SAVING"); schedule(0.5); }
       else if (started && !loading && !corrupt) {
         cancel();
-        timer = $.Schedule(Math.max(0, retryAt - Date.now()) / 1000, function () {
+        timer = $.Schedule(Math.max(0, Math.min(UNAVAILABLE_RETRY_MS, retryAt - Date.now())) / 1000, function () {
           timer = null;
           if (!stopped && pending && !gate && !loading && !readonly && !corrupt) beginLoad(true);
         });
@@ -738,7 +734,7 @@
           status("Save from a newer version", "error"); return;
         }
         if (result.own) acknowledge(observed, result.ownToken, result.match);
-        else if (result.landedToken !== undefined) yieldLanded(result.landedToken, restored);
+        else if (result.landedToken !== undefined) yieldLanded(result.landedToken);
         if (pending && !readonly) {
           if (replacing) {
             if (replacing.match && !result.own && result.match !== replacing.match) { refuse(conflictText("the save")); return; }

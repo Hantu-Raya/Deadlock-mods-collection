@@ -1,4 +1,4 @@
-<!-- xml reconstructed by Source 2 Viewer 19.2.0.0 - https://valveresourceformat.github.io -->
+<!-- xml reconstructed by Source 2 Viewer - https://valveresourceformat.github.io -->
 <root>
 	<styles>
 		<include src="s2r://panorama/styles/citadel_base_styles.vcss_c" />
@@ -12,7 +12,7 @@
 	</scripts>
 	<CitadelHudTopBar class="HPColorsV3TimersTopBar HPColorsV3TimersHeroNames" hittest="false">
 		<GlobalClassListener classes="gDetailView gShopOpen gScoreboardOpen gStreetBrawl gPVE" />
-		<Panel id="GradientBacker" hittest="false" hittestchildren="false" />
+		<Panel id="GradientBacker" />
 		<Panel class="GameClock">
 			<Label class="GameTime" id="GameTime" text="{s:game_clock}" />
 			<Label class="Overtime" text="#Citadel_Overtime" />
@@ -52,32 +52,7 @@
 			<CitadelHudTopBarTeam id="TeamFriendly" team="2" />
 			<CitadelHudTopBarTeam id="TeamEnemy" team="3" />
 		</Panel>
-		<Panel id="QOLRankTeamAverages" hittest="false" hittestchildren="false">
-			<Image id="QOLRankAverageTeamFriendly" scaling="stretch-to-fit-preserve-aspect" />
-			<Image id="QOLRankAverageTeamEnemy" scaling="stretch-to-fit-preserve-aspect" />
-		</Panel>
 		<CitadelObjectivesMap id="ObjectivesMap" liveGame="true" />
-		<Panel id="BuffHUD" class="BuffP" hittest="false" hittestchildren="false">
-			<Label id="BuffTimeHUD" text="0:00" />
-			<Image id="BuffImgHUD" src="s2r://panorama/images/hud/modifiers/icon_powerup.svg" />
-		</Panel>
-		<Panel id="RejuvHUD" hittest="false" hittestchildren="false">
-			<Label id="RejuvTimeHUD" text="0:00" />
-			<Image id="RejuvImgHUD" src="s2r://panorama/images/hud/modifiers/icon_rejuvenator.svg" />
-			<Label id="RejuvNumHUD" text="1" />
-		</Panel>
-		<Panel id="RejuvBuff" hittest="false" hittestchildren="false">
-			<Label id="RejuvTimeBuff" text="0:00" />
-		</Panel>
-		<Panel id="Buff" class="BuffP" hittest="false" hittestchildren="false">
-			<Label id="BuffTime" text="0:00" />
-			<Image id="BuffImg" src="s2r://panorama/images/hud/modifiers/icon_powerup.svg" />
-		</Panel>
-		<Panel id="Rejuv" hittest="false" hittestchildren="false">
-			<Label id="RejuvTime" text="0:00" />
-			<Image id="RejuvImg" src="s2r://panorama/images/hud/modifiers/icon_rejuvenator.svg" />
-			<Label id="RejuvNum" text="1" />
-		</Panel>
 		<Panel id="RejuvenatorCharges">
 			<Panel id="RejuvenatorFriendly" onmouseout="UIHideTextTooltip()">
 				<Panel class="rejuvIcon" />

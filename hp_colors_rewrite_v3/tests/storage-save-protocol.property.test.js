@@ -8,6 +8,7 @@ const test = require('node:test');
 const model = require('./storage-model');
 const configs = require('./storage-model-configs');
 const { CURRENT, PREVIOUS, launch, profile } = require('./storage-fixture');
+const { propRng, seeds } = require('./seeded');
 
 const { codec, contract, decoded } = model;
 const CELL = contract.slots.find(slot => slot.key === 'enemyBarColorLow').slot;
@@ -97,6 +98,211 @@ test('an edit after a lost acknowledgement still moves the record it replaces in
   assert.equal(A.status, 'Saved');
   assert.equal(onDisk(w).settings.side.enemy.barColorLow, '#000002');
   assert.equal(w.disk.get(PREVIOUS), first);
+});
+
+test('a write that landed is not replayed, even when the other window put our old value back', () => {
+  const LOW = contract.defaults.side.enemy.barColorLow, ALLY = contract.defaults.side.ally.barColorLow;
+  for (const reloadFirst of [false, true]) for (const unsent of [false, true]) {
+    const name = `reloadFirst=${reloadFirst} unsent=${unsent}`;
+    // A page that is down keeps A's load waiting, so A reads the save only after B's write landed.
+    const w = model.boot({ seed: {}, contexts: { A: { edits: [], pageDown: reloadFirst }, B: { edits: [] } } }), { A, B } = w.contexts;
+    edit(B, low('#00000B'));
+    loseAcknowledgement(w, B);
+    if (unsent) edit(B, draft => { draft.settings.side.ally.barColorLow = '#0000BB'; });
+    if (reloadFirst) {
+      drive(w, A);
+      assert.equal(A.draft.settings.side.enemy.barColorLow, '#00000B', name + ': A sees what B wrote');
+    } else edit(A, low('#00000C'));
+    edit(A, low(LOW));
+    edit(A, draft => { draft.settings.side.enemy.barColorHigh = '#0000AA'; });
+    drive(w, A);
+    assert.match(A.status, /^Saved/, name);
+    model.complete(w);
+    for (const [who, settings] of [['disk', onDisk(w).settings], ['B', B.draft.settings]]) {
+      assert.equal(settings.side.enemy.barColorLow, LOW, name + ' ' + who);
+      assert.equal(settings.side.enemy.barColorHigh, '#0000AA', name + ' ' + who);
+      assert.equal(settings.side.ally.barColorLow, unsent ? '#0000BB' : ALLY, name + ' ' + who);
+    }
+    assert.match(A.status, /^Saved/, name);
+    assert.match(B.status, /^Saved/, name);
+  }
+});
+
+test('an undo whose write never reached the page is written again, not taken for landed because .prev holds it', () => {
+  const HIGH = '#0000AA';
+  for (const later of [false, true]) {
+    const w = world(), A = w.contexts.A;
+    edit(A, low('#000001'));
+    model.complete(w);
+    const before = w.disk.get(CURRENT);
+    edit(A, low('#000002'));
+    model.complete(w);
+    edit(A, low('#000001'));
+    // The undo and every retry of it are lost before the page, so the next thing this window does is read.
+    for (let step = 0; step < 40 && A.status !== 'UNAVAILABLE'; step++) { model.fireTimer(A); A.requests.length = 0; }
+    assert.equal(A.status, 'UNAVAILABLE');
+    assert.equal(w.disk.get(PREVIOUS), before, 'the backup is byte for byte what the undo writes');
+    if (later) edit(A, draft => { draft.settings.side.enemy.barColorHigh = HIGH; });
+    model.complete(w);
+    assert.equal(A.status, 'Saved', 'later=' + later);
+    assert.equal(onDisk(w).settings.side.enemy.barColorLow, '#000001', 'later=' + later);
+    assert.equal(onDisk(w).settings.side.enemy.barColorHigh, later ? HIGH : contract.defaults.side.enemy.barColorHigh);
+    assert.equal(A.draft.settings.side.enemy.barColorLow, '#000001', 'later=' + later);
+  }
+});
+
+// Random edits, undos and reloads of one or two windows, with writes acknowledged, lost before the page, or lost after
+// the commit. A window that says Saved has its last edit of every slot on disk, unless another window saved a new edit
+// of that slot over it. Three cases are left out, because the disk is the same as after another history. A window writes
+// its saved edits again when the other puts back, byte for byte, a record this window had already written over, or saves
+// twice or more before this window reads. A lost write counts as delivered when the other window had already saved
+// exactly the record it carried.
+const SLOTS = [['enemy', 'barColorLow'], ['enemy', 'barColorHigh'], ['ally', 'barColorLow']];
+const slotOf = (bundle, [side, key]) => bundle.settings.side[side][key];
+const isWrite = url => JSON.parse(decodeURIComponent(url.slice(url.indexOf('#') + 1))).o === 'w';
+
+function randomRun(seed, windows) {
+  const r = propRng(seed), names = ['A', 'B'].slice(0, windows), w = world({}, names), log = [];
+  const state = Object.fromEntries(names.map(name => [name, { last: new Map(), undo: [] }]));
+  const writtenOver = new Set(), foreignSince = Object.fromEntries(names.map(name => [name, 0]));
+  const fromOthers = Object.fromEntries(names.map(name => [name, new Set()]));
+  // A commit by window `writer`: which edits it delivered, and whose saved edit it rightly replaced.
+  function landed(writer, fromRecord, toRecord) {
+    const from = decoded(fromRecord), to = decoded(toRecord), again = writtenOver.has(writer + fromRecord) || foreignSince[writer] >= 2;
+    writtenOver.add(writer + fromRecord);
+    for (const name of names) foreignSince[name] = name === writer ? 0 : foreignSince[name] + 1;
+    for (const name of names) if (name !== writer) fromOthers[name].add(toRecord);
+    SLOTS.forEach((slot, index) => {
+      const mine = state[writer].last.get(index), value = slotOf(to, slot), old = slotOf(from, slot);
+      for (const other of names.filter(name => name !== writer)) {
+        const theirs = state[other].last.get(index);
+        if (theirs && old === theirs.value && value !== old && mine && mine.value === value && (mine.fresh || again)) theirs.replaced = true;
+      }
+      if (mine && mine.value === value) mine.fresh = false;
+    });
+  }
+  // One message or timer of window `c`; false when it has nothing to do within 20 s.
+  function step(c, lose) {
+    if (c.requests.length) {
+      if (lose === 'before' && isWrite(c.requests[0])) { c.requests.shift(); model.fireTimer(c); return 'lost'; }
+      const write = isWrite(c.requests[0]), before = w.disk.get(CURRENT);
+      model.deliverRequest(w, c);
+      if (write && w.disk.get(CURRENT) !== before) {
+        landed(c.name, before, w.disk.get(CURRENT));
+        if (lose === 'after') { c.replies.length = 0; model.fireTimer(c); return 'lost'; }
+      }
+    } else if (c.replies.length) model.deliverReply(c, false);
+    else if (c.timers.some(timer => timer.due <= c.now + 20000)) model.fireTimer(c);
+    else return false;
+    return true;
+  }
+  function run(c, lose) {
+    for (let count = 0; count < 200; count++) { const done = step(c, lose); if (done !== true) return; }
+    assert.fail(`seed ${seed}: ${c.name} never went quiet after ${log.join(' ')}`);
+  }
+  function settle() {
+    for (let round = 0; round < 20; round++) {
+      let busy = false;
+      for (const name of names) {
+        const c = w.contexts[name];
+        if (c.requests.length || c.replies.length || c.timers.some(timer => timer.due <= c.now + 20000)) { busy = true; run(c); }
+      }
+      if (!busy) return;
+    }
+    assert.fail(`seed ${seed}: never settled after ${log.join(' ')}`);
+  }
+  function check() {
+    const disk = decoded(w.disk.get(CURRENT));
+    for (const name of names) {
+      const c = w.contexts[name];
+      if (c.tone !== 'ok' || !/^Saved/.test(c.status) || c.requests.length || c.replies.length) continue;
+      for (const [index, mine] of state[name].last) {
+        if (!mine.replaced) assert.equal(slotOf(disk, SLOTS[index]), mine.value,
+          `seed ${seed}: ${name} says "${c.status}" without its ${SLOTS[index].join('.')} after ${log.join(' ')}`);
+      }
+    }
+  }
+  function change(name, index, value, remember) {
+    const c = w.contexts[name], [side, key] = SLOTS[index], old = slotOf(c.draft, SLOTS[index]);
+    if (old === value) return false;
+    if (remember) state[name].undo.push([index, old]);
+    state[name].last.set(index, { value, fresh: true, replaced: false });
+    edit(c, draft => { draft.settings.side[side][key] = value; });
+    if (fromOthers[name].has(codec.encodeRecord(c.draft)))
+      for (const mine of state[name].last.values()) if (mine.fresh) mine.replaced = true;
+    return true;
+  }
+  for (let round = 0; round < 24; round++) {
+    const name = names[r(names.length)], c = w.contexts[name], op = r(10);
+    let changed = false;
+    if (op < 5) {
+      const index = r(SLOTS.length), value = ['#000001', '#000002', contract.defaults.side[SLOTS[index][0]][SLOTS[index][1]]][r(3)];
+      changed = change(name, index, value, true);
+      log.push(`${name}:edit(${index},${value})`);
+    } else if (op < 8 && state[name].undo.length) {
+      const [index, value] = state[name].undo.pop();
+      changed = change(name, index, value, false);
+      log.push(`${name}:undo(${index},${value})`);
+    } else if (op === 8) {
+      model.apply(w, name + ':menuReload');
+      log.push(name + ':reload');
+    }
+    const outcome = ['saved', 'before', 'after', 'pending'][r(4)];
+    if (changed) log.push(outcome);
+    if (outcome !== 'pending') run(c, outcome === 'saved' ? undefined : outcome);
+    if (r(3) === 0) { settle(); log.push('settle'); }
+    check();
+  }
+  settle();
+  check();
+}
+
+test('PROP one and two windows: a window that says Saved has its last edits, whatever writes were lost', () => {
+  for (const seed of [...seeds(30), 151]) for (const windows of [1, 2]) randomRun(seed, windows);
+});
+
+test('an undo back to the very record the window last read is not taken for landed when its write is lost', () => {
+  const w = world({}, ['A', 'B']), { A, B } = w.contexts, read = w.disk.get(CURRENT);
+  const loseWrite = () => { model.fireTimer(A); A.requests.length = 0; model.fireTimer(A); };
+  edit(B, low('#00000B'));
+  drive(w, B); // A has not seen it
+  edit(A, low('#000001'));
+  loseWrite();
+  edit(A, low(contract.defaults.side.enemy.barColorLow)); // A's whole save is again the record it read
+  loseWrite();
+  assert.equal(w.disk.get(PREVIOUS), read);
+  model.complete(w);
+  assert.equal(A.status.slice(0, 5), 'Saved');
+  assert.equal(onDisk(w).settings.side.enemy.barColorLow, contract.defaults.side.enemy.barColorLow);
+});
+
+test('a lost write that never landed is still saved over the other window\'s change', () => {
+  const w = world({}, ['A', 'B']), { A, B } = w.contexts;
+  edit(B, low('#00000B'));
+  model.fireTimer(B);
+  B.requests.length = 0; // the write never reaches the page
+  model.fireTimer(B);
+  edit(A, draft => { draft.settings.side.enemy.barColorHigh = '#0000AA'; });
+  drive(w, A);
+  assert.match(A.status, /^Saved/);
+  model.complete(w);
+  assert.equal(onDisk(w).settings.side.enemy.barColorLow, '#00000B');
+  assert.equal(onDisk(w).settings.side.enemy.barColorHigh, '#0000AA');
+  assert.match(B.status, /^Saved/);
+});
+
+test('a wall clock set back does not hold the retry of an unavailable save for as long as the step', () => {
+  for (const back of [1000, 60000, 3600000]) {
+    const w = world(), A = w.contexts.A;
+    edit(A, low('#000001'));
+    for (let step = 0; step < 40 && A.status !== 'UNAVAILABLE'; step++) { model.fireTimer(A); A.requests.length = 0; }
+    assert.equal(A.status, 'UNAVAILABLE');
+    A.now -= back;
+    edit(A, low('#000002'));
+    drive(w, A);
+    assert.equal(A.status, 'Saved', `clock ${back} ms back`);
+    assert.equal(onDisk(w).settings.side.enemy.barColorLow, '#000002');
+  }
 });
 
 test('a write that landed and was then replaced by the other window is not replayed over it', () => {

@@ -1,4 +1,5 @@
 'use strict';
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { sourceRoot } = require('./boot-layout');
@@ -8,8 +9,9 @@ const { sourceRoot } = require('./boot-layout');
 // bag. Unknown macros remain names: a test must not invent unpinned base-sheet facts.
 const sheets = ['panorama/styles/unit_status_v2.css', 'panorama/styles/hp_colors_v3_world.css', 'panorama/styles/hp_colors_v3_menu.css',
   'panorama/styles/hp_colors_v3_status.css'];
-// Only citadel_status_effect.xml includes the status sheet, so a panel takes its rules only when a test marks
-// its layout's sheets (HPColorsV3Sheets) with it; every other panel sees the three own sheets.
+// A panel takes a sheet's rules only when its layout includes it: loadLayout marks each layout root with that layout's
+// own includes (HPColorsV3Sheets), and a test marks the status row, which has its own layout. This list is only the
+// fallback for a panel under no layout root.
 const ownSheets = sheets.filter(file => file !== 'panorama/styles/hp_colors_v3_status.css');
 const texts = sheets.map(file => fs.readFileSync(path.join(sourceRoot, file), 'utf8'));
 const macros = {};
@@ -137,4 +139,18 @@ function keyframes(name) {
   }
   return null;
 }
-module.exports = { computed, keyframes, inline };
+// The order the overlay's own tree and stylesheets paint these panels in: at the first common parent the lower z-index
+// first, then the earlier child.
+function painted(panels) {
+  const chain = panel => { const list = []; for (let at = panel; at; at = at.GetParent()) list.unshift(at); return list; };
+  const layer = panel => Number(computed(panel, 'zIndex')) || 0;
+  return Object.keys(panels).sort((a, b) => {
+    const p = chain(panels[a]), q = chain(panels[b]);
+    let i = 0;
+    while (p[i] && p[i] === q[i]) i++;
+    assert.ok(p[i] && q[i], a + ' and ' + b + ' are not inside each other');
+    return layer(p[i]) - layer(q[i]) || p[i].GetParent().Children().indexOf(p[i]) - p[i].GetParent().Children().indexOf(q[i]);
+  });
+}
+
+module.exports = { computed, keyframes, inline, painted };

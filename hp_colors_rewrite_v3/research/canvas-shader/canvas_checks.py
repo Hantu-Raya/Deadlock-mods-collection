@@ -3,6 +3,7 @@ against a numpy reference of the region rules, and the Vulkan half (canvas_twins
 import ctypes as C
 import hashlib
 import os
+import re
 import struct
 
 import numpy as np
@@ -455,6 +456,7 @@ def selftest():
     lean_steps(check)
     capsule_checks(check)
     camera_checks(under, "DX11 (D3D11 WARP)", check, views=150)
+    hero_checks(under, check)
     v5_checks(gpu, shaders, check)
     sharpness_checks(gpu, shaders, check)
     canvas_twins.check_twins(gpu, check)
@@ -1015,17 +1017,18 @@ PARTS = {side: [(40, 74, 40, 0, 120, 52, 0, S.MODES["header"])] + [(X, Y, *sourc
 
 class Camera:
     """A perspective view (horizontal field 100 degrees, 1920 x 1080) of a panel parallel to its image: pitch (down
-    positive), where = -1, 0, 1 (left, middle, right of the screen), the hero `metres` away; sd follows the distance as
-    the game's does. look() narrows the picture to a box of canvas css."""
+    positive), where = -1, 0, 1 (left, middle, right of the screen), height the same from the bottom to the top, the hero
+    `metres` away; sd follows the distance as the game's does. look() narrows the picture to a box of canvas css."""
     FX, FY = 1 / np.tan(np.radians(50)), 1 / np.tan(np.radians(50)) * 1920 / 1080
     EYE, UP = np.array((0.0, 0.0, 2000.0)), np.array((0.0, 0.0, 1.0))             # above world z 0, see LIFT
 
-    def __init__(s, pitch, where, metres):
+    def __init__(s, pitch, where, metres, height=0.0):
         p = np.radians(pitch)
         s.F, s.R, s.U = np.array((np.cos(p), 0, -np.sin(p))), np.array((0.0, -1, 0)), np.array((np.sin(p), 0, np.cos(p)))
         s.pitch, k, distance = pitch, 0.7 * where, metres * 39.37
-        s.d = distance / np.sqrt(1 + (k / s.FX) ** 2)
-        s.O = s.EYE + s.d * s.F + k * s.d / s.FX * s.R
+        m = 0.8 * height
+        s.d = distance / np.sqrt(1 + (k / s.FX) ** 2 + (m / s.FY) ** 2)
+        s.O = s.EYE + s.d * s.F + k * s.d / s.FX * s.R + m * s.d / s.FY * s.U
         s.sd = 0.2 + 0.8 * min(1.0, distance / 800)
         s.ppc = s.FX * 960 * s.sd / s.d                                             # screen px a canvas css px
         s.window = (0.0, 0.0, 1920.0, 1080.0)                                      # screen px in the picture
@@ -1258,6 +1261,148 @@ def clear_space(camera, bar, HT, W, H):
     return space
 
 
+def hero_bodies():
+    """(name, HT, W, H) of every hero the script knows (HERO_BODIES of the renderer)."""
+    with open(os.path.join(S.PROJECT, "panorama", "scripts", "hp_colors_v3_renderer.js"), encoding="utf-8") as f:
+        text = f.read()
+    head = int(re.search(r"\bV_HEAD = (\d+)", text).group(1))
+    listed = "".join(re.findall(r'"([^"]*)"', re.search(r"var HERO_BODIES = ([^;]*);", text).group(1)))
+    return [(name, head, int(w), int(h)) for name, w, h in (entry.split(":") for entry in listed.split())]
+
+
+def vertical_layout(rng, HT, W, D):
+    """A vertical layout for this body: the bar where the script has it (14 x 56, 6 css outside the hero's half width and
+    the clearance, from 13 css over the head), a header and two parts of the column anywhere around."""
+    side = ("left", "right")[int(rng.integers(2))]
+    x, y = int(CW) // 2, int(CH) // 2 + HT
+    bar = (x - W - D - 20 if side == "left" else x + W + D + 6, y - 13, 4, 56, 14, 56, 0, S.MODES[side])
+    others = []
+    for mode, source in ((S.MODES["header"], (30, 0)), (S.MODES[side], (30, 60)), (S.MODES[side], (100, 60))):
+        w, h = int(rng.integers(8, 31)) * 2, int(rng.integers(8, 29)) * 2         # its own source, so it is drawn alone
+        others.append((x + int(rng.integers(-80, 50)), y + int(rng.integers(-70, 50)), *source, w, h, 0, mode))
+    return side, [bar] + others
+
+
+def measured_group(draw, camera, regions, blocks):
+    """[(middle of a red band, of a blue band as far from the other end, area)] in canvas css of every region, drawn alone. The box to draw is
+    found from a coarse picture of all of them, never from the rules."""
+    middle = camera.css(camera.screen(camera.O))
+    wide = (*(np.floor(middle) - 800), 1600.0, 1600.0)
+    white = np.zeros((420, 400, 4), np.uint8)
+    for r in regions:
+        x, y, w, h = r[2:6]
+        white[2 * y:2 * (y + h), 2 * x:2 * (x + w)] = 255
+    ys, xs = np.nonzero(draw(stamp(white, blocks), camera, wide, (400, 400))[..., 3] > 0.5)
+    if not len(xs):
+        return None
+    low = np.array((wide[0] + xs.min() * 4.0, wide[1] + ys.min() * 4.0)) - 8
+    high = np.array((wide[0] + (xs.max() + 1) * 4.0, wide[1] + (ys.max() + 1) * 4.0)) + 8
+    box = (*low, *(high - low))
+    step = min(6.0, 800 / max(box[2:]))
+    size = (int(box[2] * step), int(box[3] * step))
+    px, py = box[2] / size[0], box[3] / size[1]
+
+    def centre(weight):                                   # weighted: a band's filtered edge counts for what it shows
+        ys, xs = np.nonzero(weight > 0.01)
+        if not len(xs):
+            return np.full(2, np.nan)
+        k = weight[ys, xs]
+        return np.array((box[0] + ((xs * k).sum() / k.sum() + 0.5) * px, box[1] + ((ys * k).sum() / k.sum() + 0.5) * py))
+    out = []
+    for r in regions:
+        x, y, w, h = r[2:6]
+        own = np.zeros((420, 400, 4), np.uint8)
+        own[2 * y:2 * (y + h), 2 * x:2 * (x + w)] = 255
+        # the bands lie inside the region: the ragged rows of a turned edge then cancel between a band's two sides
+        own[2 * y + h // 4:2 * y + h // 2, 2 * x:2 * (x + w)] = (255, 0, 0, 255)
+        own[2 * (y + h) - h // 2:2 * (y + h) - h // 4, 2 * x:2 * (x + w)] = (0, 0, 255, 255)
+        img = draw(stamp(own, blocks), camera, box, size)
+        on = img[..., 3] > 0.5
+        out.append((centre(np.where(on, img[..., 0] - img[..., 1], 0)),          # red, and blue, against the white
+                    centre(np.where(on, img[..., 2] - img[..., 1], 0)), float(on.sum()) * px * py))
+    return out
+
+
+def hero_checks(draw, check, views=240):
+    """The rules of a vertical group on the drawn pictures alone, with no numpy copy of the shader's rule: one point, one
+    scale and one turn carry all parts from their layout places; seen level or from below the layout's head point is at
+    the hero's head along the group's axis; the bar stays beside the hero and does not cross him."""
+    print("\nthe vertical group, read off the pictures (seed 27)")
+    rng = np.random.default_rng(27)
+    bodies = hero_bodies()
+    worst = dict.fromkeys(("place", "turn", "area", "head"), (0.0, None))
+    low_views, cross, far, leans, missing = 0, [], [], [], []
+
+    def note(key, value, case):
+        if not value <= worst[key][0]:
+            worst[key] = (value, case)
+    for n in range(views):
+        name, HT, W, H = bodies[n % len(bodies)]
+        D = int(rng.choice((0, 0, rng.integers(1, 21))))
+        beside = n % 2 == 0                          # the views the bar must stay clear of him in, or any view at all
+        pitch = float(rng.uniform(-50, 50) if beside else rng.uniform(-88, 88))
+        pitch = 0.0 if n % 8 == 0 else pitch
+        where = float(rng.uniform(-1.14, 1.14) if beside else rng.uniform(-1.4, 1.4))
+        height = float(rng.uniform(-0.3, 0.3) if beside else rng.uniform(-1, 1))
+        metres = float(rng.uniform(3, 12) if beside else rng.uniform(1.5, 25))
+        camera = Camera(pitch, where, metres, height)
+        side, regions = vertical_layout(rng, HT, W, D)
+        case = "view %d, %s, D %d, %s, pitch %.1f where %.2f height %.2f %.1f m" % (n, name, D, side, pitch, where, height, metres)
+        got = measured_group(draw, camera, regions, S.marker(regions, body=(HT, W, D, H)))
+        if got is None or not all(np.isfinite((*r, *b)).all() for r, b, _ in got):
+            missing.append(case)
+            continue
+        layout = np.array([(r[0] + r[4] / 2, r[1] + r[5] / 2) for r in regions]) - (CW / 2, CH / 2 + HT)
+        centres = np.array([(r + b) / 2 for r, b, _ in got])
+        a, c = layout - layout.mean(0), centres - centres.mean(0)
+        cos, sin = float((a * c).sum()), float((a[:, 1] * c[:, 0] - a[:, 0] * c[:, 1]).sum())
+        q, turn = np.hypot(cos, sin) / (a * a).sum(), np.arctan2(sin, cos)
+        down = np.array((np.sin(turn), np.cos(turn)))
+        across = np.array((down[1], -down[0]))
+        carry = lambda v: q * (v[0] * across + v[1] * down)
+        point = centres.mean(0) - carry(layout.mean(0))               # where the layout's head point is drawn
+        for region, place, middle, (red, blue, area) in zip(regions, layout, centres, got):
+            w, h = region[4:6]
+            note("place", float(np.linalg.norm(middle - point - carry(place))), case)
+            note("turn", float(np.linalg.norm(blue - red - down * q * (h - (h // 4 + h // 2) / 2))), case)    # between the bands
+            note("area", abs(area / (q * q * w * h) - 1), case)
+        # the hero: his head, no nearer than eye / nearScale along the world's up, and his feet
+        head = camera.O - HT * camera.UP
+        near = camera.d / S.NEAR_SCALE - (head - camera.EYE) @ camera.F
+        if near > 0:
+            head = head + camera.UP * near / (camera.UP @ camera.F)
+        head = camera.css(camera.screen(head))
+        if pitch <= 0:
+            low_views += 1
+            note("head", abs(float((point - head) @ down)), case)
+        zoom = camera.zoom(HT, H)
+        bar = (point + carry(layout[0] - np.array(regions[0][4:6]) / 2), across, down, q * regions[0][4], q * regions[0][5])
+        space = clear_space(camera, bar, HT, W, H)
+        if beside and space < 1e9:
+            cross.append((-space, case))
+            far.append((space / (W * zoom), case))
+            feet = camera.O - (HT + H) * camera.UP
+            if abs(pitch) <= 45 and near <= 0 and (feet - camera.EYE) @ camera.F > camera.d / S.NEAR_SCALE:
+                axis = camera.css(camera.screen(feet)) - head                      # his own axis on the screen
+                angle = np.arctan2(axis[0], axis[1])
+                if abs(np.degrees(angle)) > 15:
+                    leans.append((float(turn / angle), case))
+    check(not missing, "%d views of every hero's body (%d), random vertical layouts: every part is drawn %s" % (views, len(bodies), missing[:1]))
+    check(worst["place"][0] <= 0.5, "one group: every part at one point + one q x one turn of its layout place, to %.3f css (%s)" % worst["place"])
+    check(worst["turn"][0] <= 0.6, "every part turned by that angle and q times as long, to %.3f css (%s)" % worst["turn"])
+    check(worst["area"][0] <= 0.03, "every part q x q its own area, to %.4f (%s)" % worst["area"])
+    check(worst["head"][0] <= 0.5, "seen level or from below (%d views) the layout's head point is drawn at the hero's head "
+          "along the group's axis, to %.3f css (%s)" % (low_views, *worst["head"]))
+    crossed, deepest = sum(v > 1.0 for v, _ in cross), max(cross, default=(0.0, None))
+    check(len(cross) > 100 and crossed <= 0.02 * len(cross) and deepest[0] <= 6, "pitch to 50 down and up, 3..12 m: the bar "
+          "crosses the hero by more than 1 css in %d of %d views, deepest %.1f css (%s)" % (crossed, len(cross), *deepest))
+    distant = max(far, default=(0.0, None))
+    check(distant[0] <= 2.5, "and stays by him: at most %.2f of his half widths off (%s)" % distant)
+    low, high = min(leans, default=(0.0, None)), max(leans, default=(0.0, None))
+    check(len(leans) > 10 and low[0] >= 0.3 and high[0] <= 1.0, "where his axis leans over 15 degrees on the screen, the group "
+          "turns the same way, %.2f..%.2f of it, in %d views (lowest %s)" % (low[0], high[0], len(leans), low[1]))
+
+
 def capsule_checks(check):
     """The rules' bar (14.4 css drawn, gap 6) against the hero as a capsule 2 W wide from head to feet: pitch to 50 down
     and up, hero to 0.8 of the half width, 3 to 12 m."""
@@ -1418,6 +1563,58 @@ def contrast(img, ref):
     return float(np.sqrt((a[edge] ** 2).mean() / (b[edge] ** 2).mean()))
 
 
+def noise_canvas(seed):
+    """A premultiplied canvas of random texels: no colour above its opacity, an edge at every texel."""
+    rng = np.random.default_rng(seed)
+    a = rng.integers(0, 256, (420, 400, 1))
+    return np.concatenate([(rng.random((420, 400, 3)) * (a + 1)).astype(np.uint8), a.astype(np.uint8)], axis=2)
+
+
+# screen px a css: the least edge contrast of an enlarged (plain, group's) region over stock's on noise_canvas(), which the
+# cubic with a = -0.5 and with a = -1 reach (about 5 % above)
+SHARPEST = {2.4: (1.30, 1.43), 4.0: (1.48, 1.62), 5.4: (1.26, 1.355), 7.8: (1.22, 1.30)}
+
+
+def random_filter_checks(gpu, sh, check):
+    rng = np.random.default_rng(31)
+    worst, drawn = (0.0, None), 0
+    for seed in range(60):                                    # premultiplied in: never brighter than opaque out
+        regions, code, box, size = random_case(seed)
+        if seed % 2:
+            regions = [(*r, S.MODES["header"]) for r in regions]
+        img = gpu.draw(sh.vs, sh.ps, stamp(noise_canvas(seed), S.marker(regions, code)), box=box, size=size)
+        excess = float((img[..., :3] - img[..., 3:] ** 2).max())           # the stock code multiplies the colour by alpha
+        drawn += int((img[..., 3] > 0).sum())
+        if excess > worst[0]:
+            worst = (excess, "seed %d" % seed)
+    check(worst[0] < 2e-3 and drawn > 100000, "60 random markers, plain and group, over random premultiplied canvases: no "
+          "pixel's colour above its opacity (%.5f %s)" % worst)
+    low = {d: [9.0, 9.0] for d in SHARPEST}
+    over = 0.0
+    for seed in range(3):
+        canvas = noise_canvas(100 + seed)
+        x, y = 2 * int(rng.integers(0, 50)), 2 * int(rng.integers(0, 70))
+        region = (x, y, x, y, 100, 60, 0)                                          # at its source: stock shows it there
+        for density, floor in SHARPEST.items():
+            size = (round(100 * density), round(60 * density))
+            kw = dict(box=(float(x), float(y), 100.0, 60.0), size=size)
+            stock_img = gpu.draw(sh.vs0, sh.ps0, canvas, **kw)
+            for group, regions in enumerate(([region], [(*region, S.MODES["header"])])):
+                img = gpu.draw(sh.vs, sh.ps, stamp(canvas, S.marker(regions)), **kw)
+                low[density][group] = min(low[density][group], contrast(img, stock_img))
+            # no pixel more (or less) opaque than the four texels around it
+            u = x * 2 + (np.arange(size[0]) + .5) / size[0] * 200 - .5
+            v = y * 2 + (np.arange(size[1]) + .5) / size[1] * 120 - .5
+            i, j = np.floor(u).astype(int), np.floor(v).astype(int)
+            alpha = canvas[..., 3] / 255
+            four = np.stack([alpha[np.clip(j + b, 0, 419)][:, np.clip(i + a, 0, 399)] for a in (0, 1) for b in (0, 1)])
+            over = max(over, float(np.maximum(img[..., 3] - four.max(0), four.min(0) - img[..., 3])[2:-2, 2:-2].max()))
+    check(over < 2e-3, "a group's enlarged noise: no pixel's opacity outside its 2 x 2 texels' (%.5f)" % over)
+    short = [(d, g, round(low[d][g], 3)) for d, floor in SHARPEST.items() for g in (0, 1) if low[d][g] < floor[g]]
+    check(not short, "enlarged noise keeps its edge contrast, plain / group over stock: %s %s"
+          % (", ".join("%g px/css %.2f / %.2f" % (d, *v) for d, v in low.items()), short))
+
+
 def sharpness_checks(gpu, sh, check):
     print("\nmagnified, a region at s = 1 against stock (D3D11 WARP)")
     canvas = content_canvas()
@@ -1457,3 +1654,4 @@ def sharpness_checks(gpu, sh, check):
     text = ", ".join("%g px/css %+.1f %%" % (d, 100 * g) for d, g in gains)
     check(all(g > 0.01 for _, g in gains), "a group's edge contrast over a plain region's: %s" % text)
     check(worst < TOLERANCE + 7.8 / 2 / 256, "a group's picture against the rules (max error %.5f)" % worst)
+    random_filter_checks(gpu, sh, check)

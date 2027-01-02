@@ -6,7 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { loadLayout, parseLayout, runInVm, sourceRoot, latestPublishedConfig, createPanoramaHarness, createVmContext } = require('./boot-layout');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { profile, launch } = require('./storage-fixture');
+const { windowRenderer } = require('./boot-layout');
 // HUD paint and local-hero detection continue independently of menu interaction work.
 const work = h => h.scheduler.jobs.filter(job => !(job.fn && ['hudWatch', 'identityWatch', 'updateCheck'].includes(job.fn.name)));
 
@@ -756,7 +757,7 @@ test('preview stage: the script camera box is the CSS box minus its 1px transpar
 // The window edition is the renderer with its switch on, as tools/stage-scripts.js builds it.
 // From the source: a staged renderer has its switch folded away.
 const windowEdition = { transformScript: (file, source) => file.includes('hp_colors_v3_renderer')
-  ? enableCanvasWindow(require('node:fs').readFileSync(require('node:path').join(__dirname, '../panorama/scripts/hp_colors_v3_renderer.js'), 'utf8')) : source };
+  ? windowRenderer() : source };
 
 test('HP type: each side keeps only its own sliders editable, also when an ability rule switches the type', () => {
   const m = booted(windowEdition);
@@ -837,4 +838,81 @@ test('HP type in the standard edition: the row is locked and horizontal rows sta
   m.api().applySettings(next);
   assert.equal(m.settings().side.enemy.hpType, 'vertical', 'the preset keeps its value');
   locked();
+});
+
+const valuesOf = (settings, row) => row.side === 'shared' ? settings.shared : settings.side[row.side];
+function otherValue(row, value) {
+  if (row.type === 'boolean') return !value;
+  if (row.type === 'color') return value === '#010203' ? '#040506' : '#010203';
+  if (row.type === 'enum') return row.options.find(option => option.value !== value).value;
+  assert.equal(row.type, 'number', row.id);
+  // low stays below high: low only moves down, high only up.
+  const up = row.key !== 'lowThreshold' && value + row.step <= row.bounds[1];
+  return Number((up ? value + row.step : value - row.step).toFixed(4));
+}
+
+test('settings copies are private: editing what the menu hands out or was given changes nothing it holds', () => {
+  let api = null;
+  const m = booted({ store: { attach(value) { api = value; } } });
+  const rows = m.h.$.HPColorsV3Settings.controls;
+  assert.equal(api.hydrateSettings(api.getSettings()), true);
+  const held = JSON.stringify(api.getSettings());
+  const spoil = settings => { for (const row of rows) valuesOf(settings, row)[row.key] = otherValue(row, valuesOf(settings, row)[row.key]); };
+
+  const copy = api.getSettings();
+  spoil(copy);
+  copy.side.enemy = null;
+  api.getRules().extra = { slot: 1, minTier: 1, value: true };
+  assert.equal(JSON.stringify(api.getSettings()), held);
+  assert.equal(JSON.stringify(api.getRules()), '{}');
+
+  const given = api.getSettings();
+  assert.equal(api.applySettings(given), true);
+  spoil(given);
+  assert.equal(JSON.stringify(api.getSettings()), held);
+  assert.equal(JSON.stringify(m.settings()), held);
+});
+
+test('settings that differ in any one control are published as a new revision, equal settings are not', () => {
+  let api = null;
+  const m = booted({ store: { attach(value) { api = value; } } });
+  const contract = m.h.$.HPColorsV3Settings;
+  // The equality check walks the control rows only: every default needs one, with a primitive value.
+  const rowKeys = new Set(contract.controls.map(row => row.side + '.' + row.key));
+  assert.deepEqual(Object.keys(contract.defaults).sort(), ['shared', 'side']);
+  for (const [side, values] of [['shared', contract.defaults.shared], ...Object.entries(contract.defaults.side)]) {
+    for (const [key, value] of Object.entries(values)) {
+      assert.ok(rowKeys.has(side + '.' + key), side + '.' + key + ' has no control row');
+      assert.ok(['boolean', 'number', 'string'].includes(typeof value), side + '.' + key);
+    }
+  }
+  assert.equal(api.hydrateSettings(api.getSettings()), true);
+  assert.deepEqual([...new Set(contract.controls.map(row => row.type))].sort(), ['boolean', 'color', 'enum', 'number']);
+  for (const row of contract.controls) {
+    const next = api.getSettings(), value = otherValue(row, valuesOf(next, row)[row.key]);
+    valuesOf(next, row)[row.key] = value;
+    const revision = m.config().revision;
+    assert.equal(api.applySettings(next), true, row.id);
+    assert.ok(m.config().revision > revision, row.id + ': a difference is a new revision');
+    assert.equal(valuesOf(m.settings(), row)[row.key], value, row.id);
+    const after = m.config().revision;
+    assert.equal(api.applySettings(api.getSettings()), true);
+    assert.equal(m.config().revision, after, row.id + ': equal settings keep the revision');
+  }
+});
+
+test('DOWNLOAD opens the QOLLOCK page once the lane names its build, without any storage bridge panel', () => {
+  const page = id => 'https://gamebanana.com/mods/download/603113#FileInfo_' + id;
+  const body = { hpv3: '99.0.0', download: { hpv3: { normal: page(1852662), qollock: page(1852663), showrank: page(1852664) } } };
+  const f = launch(profile(), { latest: { status: 200, body, delaySec: 0.1 } });
+  const h = f.harness, find = id => h.contextPanel.FindChildTraverse(id), opened = [], dispatch = h.$.DispatchEvent;
+  h.$.DispatchEvent = (...args) => args[0] === 'ExternalBrowserGoToURL' ? (opened.push(args[1]), true) : dispatch(...args);
+  assert.ok(!find('QOLStorageBridge'));
+  // The lane's bridge script sets it after the menu script has loaded.
+  h.$.HPColorsV3Build = 'qollock';
+  f.run(2000);
+  h.$.HPColorsMenuToggle(); f.run(1500);
+  assert.ok(find('HPColorsUpdateDialog').BHasClass('Open'));
+  find('HPColorsUpdateDownloadButton').events.onactivate();
+  assert.deepEqual(opened, [page(1852663)]);
 });

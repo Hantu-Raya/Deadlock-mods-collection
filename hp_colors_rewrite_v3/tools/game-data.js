@@ -3,7 +3,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
-const { sha256, readPinnedTexts, pinMismatchMessage } = require('./lib/pin');
+const { sha256, isHex64, readPinnedTexts, pinMismatchMessage } = require('./lib/pin');
+const { lf } = require('./lib/layout-compose');
 const SOURCES = {
   'vendor/unit_status_v2.css': 'game/citadel/pak01_dir/panorama/styles/unit_status_v2.css',
   'vendor/heroes.vdata': 'game/citadel/pak01_dir/scripts/heroes.vdata',
@@ -32,6 +33,23 @@ const STOCK_DELETIONS = [
   ['#UnitHealthbarInner', [MASK]],
   ['#UnitHealthbarLines', [MASK]],
 ];
+// The vendored .vdata are extracts of the game's files: the lines of these fields and of the blocks that lead to
+// them, as the game wrote them and in its order. `needs` is what derive() reads, `tests` what only the tests read.
+// Each pattern matches a property's dotted path (docs/UPDATING.md).
+const HERO_FIELDS = ['_class', 'm_HeroID', 'm_strHeroSearchName', 'm_strIconImageSmall', 'm_bDisabled', 'm_bInDevelopment', 'm_bNeedsTesting', 'm_bLimitedTesting',
+  ...[1, 2, 3, 4].map(slot => 'm_mapBoundAbilities.ESlot_Signature_' + slot)];
+const VDATA = {
+  'vendor/heroes.vdata': {
+    type: 'CitadelHeroData_t',
+    needs: Object.fromEntries(HERO_FIELDS.map(field => [field, new RegExp('^hero_[^.]*\\.' + field.replace('.', '\\.') + '$')])),
+    tests: {},
+  },
+  'vendor/abilities.vdata': {
+    type: 'CitadelAbilityVData',
+    needs: { m_strAbilityImage: /^[^.]+\.m_strAbilityImage$/ },
+    tests: { m_strSmallIconCssClass: /\.m_strSmallIconCssClass$/, m_eModifierDisplayLocaiton: /\.m_eModifierDisplayLocaiton$/ },
+  },
+};
 function rectangularStock(text) {
   for (const [selector, declarations] of STOCK_DELETIONS) {
     const pattern = new RegExp('\\n\\n' + selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\n\\{\\n([^{}]*)\\}\\n', 'g');
@@ -73,6 +91,8 @@ function readPinned(root = ROOT) {
   if (pin.repository !== 'SteamTracking/GameTracking-Deadlock' || !/^[0-9a-f]{40}$/.test(pin.commit) ||
       !Number.isSafeInteger(pin.clientVersion) || pin.clientVersion <= 0 ||
       !Array.isArray(pin.files) || pin.files.length !== Object.keys(SOURCES).length) throw new Error('Invalid game-data pin manifest');
+  const unhashed = pin.files.find(file => VDATA[file.path] && !isHex64(file.upstreamSha256));
+  if (unhashed) throw new Error('Invalid game-data pin entry: ' + unhashed.path);
   const texts = readPinnedTexts(root, pin.files, { sources: SOURCES, key: 'upstream', messages: {
     invalid: file => 'Invalid game-data pin entry: ' + file.path,
     missing: (file, error) => 'Missing vendored game-data file: ' + file.path + ' (' + error.code + ')',
@@ -92,16 +112,18 @@ const endsWord = code => code < 128 ? WORD_END[code] === 1 : UNICODE_SPACE.test(
 
 // Parse the pinned text grammars, including comments, nested containers and KV3 typed strings.
 // No include stripping or hero-key substring extraction: identity is read only from root objects.
-function parse(text, kv3) {
+// `spans`, when given, receives for every object and array where each of its entries starts and ends in `text`.
+function parse(text, kv3, spans) {
   if (kv3 && !/^<!-- kv3 [^>]+-->/.test(text)) throw new Error('KV3 header missing');
   const length = text.length;
   let offset = text.charCodeAt(0) === 0xfeff ? 1 : 0;
-  let token;
+  let token, last = 0; // `last`: where the token before `token` ends
   function fail(message) { throw new Error((kv3 ? 'KV3' : 'Localization') + ': ' + message + ' near byte ' + offset); }
-  // The next token, whitespace and comments skipped. Scanned by character code: the pinned ability data is 9 MB and
+  // The next token, whitespace and comments skipped. Scanned by character code: the full ability data is 9 MB and
   // a sticky regex (a match array per token) took most of a generator run. `offset` stays at the start of a token
   // that cannot be read and moves past one that can, which is the byte the error messages name.
   function next() {
+    last = offset;
     while (offset < length) {
       const code = text.charCodeAt(offset);
       if (isSpace(code)) { offset++; continue; }
@@ -151,22 +173,25 @@ function parse(text, kv3) {
   function value() {
     if (token === '{') return object();
     if (kv3 && token === '[') {
-      take('['); const values = [];
-      while (token !== ']') { values.push(value()); if (token === ',') next(); }
-      take(']'); return values;
+      take('['); const values = [], at = [];
+      while (token !== ']') { const start = offset - token?.length; values.push(value()); at.push([start, last]); if (token === ',') next(); }
+      take(']'); spans?.set(values, at); return values;
     }
     const result = scalar();
     if (kv3 && token === ':') { next(); return value(); }
     return result;
   }
   function object() {
-    take('{'); const result = Object.create(null);
+    take('{'); const result = Object.create(null), at = Object.create(null);
+    spans?.set(result, at);
     while (token !== '}') {
+      const start = offset - token?.length;
       const key = scalar();
       if (typeof key !== 'string') fail('Expected property name');
       if (Object.hasOwn(result, key)) fail('Duplicate property ' + key);
       if (kv3) take('=');
       result[key] = value();
+      at[key] = [start, last];
       if (kv3 && token === ',') next();
     }
     take('}'); return result;
@@ -178,12 +203,63 @@ function parse(text, kv3) {
   return result;
 }
 
+// A pattern that nothing matches is a field renamed upstream or missing from an old extract: fail, never let it
+// read as a default. take(node, key, block) gets each matched property and each block that holds one.
+function select(data, fields, file, take) {
+  const missing = new Set(Object.keys(fields));
+  (function walk(node, prefix) {
+    let found = false;
+    for (const [key, child] of Object.entries(node)) {
+      // A dot inside a key is part of its name, not a step of the path.
+      const at = prefix + key.replaceAll('.', '_'), field = Object.keys(fields).find(name => fields[name].test(at));
+      const block = !field && child !== null && typeof child === 'object' && walk(child, at + '.');
+      if (field) missing.delete(field);
+      if (field || block) { found = true; take?.(node, key, block); }
+    }
+    return found;
+  })(data, '');
+  if (missing.size) {
+    throw new Error('Missing field ' + [...missing].join(', ') + ' in ' + file +
+      ': renamed upstream, or the extract is older than the tool (game-data.js --extract on the full file).');
+  }
+}
+
+// The extract of a full heroes.vdata or abilities.vdata, told apart by generic_data_type: whole lines, LF.
+// Extracting an extract returns it unchanged.
+function extract(source) {
+  const text = lf(source), spans = new Map();
+  const data = parse(text, true, spans);
+  const file = Object.keys(VDATA).find(name => VDATA[name].type === data.generic_data_type);
+  if (!file) throw new Error('No extract for KV3 data type: ' + data.generic_data_type);
+  const lineStart = at => text.lastIndexOf('\n', at - 1) + 1;
+  const lineEnd = at => { const end = text.indexOf('\n', at); return end < 0 ? text.length : end + 1; };
+  const root = text.indexOf('{', text.indexOf('-->'));
+  const ranges = [[0, lineEnd(root)], [lineStart(text.lastIndexOf('}')), text.length]];
+  const keep = (node, key, block) => {
+    const [start, end] = spans.get(node)[key];
+    if (!block) return ranges.push([lineStart(start), lineEnd(end - 1)]);
+    // A block keeps its opening lines (key, `=`, bracket) and its closing line; its entries come on their own.
+    const bracket = text.slice(start, end).search(/[{[]/);
+    ranges.push([lineStart(start), lineEnd(start + bracket)], [lineStart(end - 1), lineEnd(end - 1)]);
+  };
+  keep(data, 'generic_data_type');
+  select(data, { ...VDATA[file].needs, ...VDATA[file].tests }, file, keep);
+  let out = '', done = 0;
+  for (const [start, end] of ranges.sort((a, b) => a[0] - b[0])) {
+    if (end > done) out += text.slice(Math.max(start, done), end);
+    done = Math.max(done, end);
+  }
+  return out.trimEnd() + '\n';
+}
+
 function derive(root = ROOT) {
   const { pin, texts } = readPinned(root);
   const heroes = parse(texts['vendor/heroes.vdata'], true);
   if (heroes.generic_data_type !== 'CitadelHeroData_t') throw new Error('KV3 hero data type changed');
   const abilities = parse(texts['vendor/abilities.vdata'], true);
   if (abilities.generic_data_type !== 'CitadelAbilityVData') throw new Error('KV3 ability data type changed');
+  select(heroes, VDATA['vendor/heroes.vdata'].needs, 'vendor/heroes.vdata');
+  select(abilities, VDATA['vendor/abilities.vdata'].needs, 'vendor/abilities.vdata');
   const localization = parse(texts['vendor/citadel_gc_hero_names_english.txt'], false);
   if (localization.Language !== 'english' || !localization.Tokens) throw new Error('Invalid hero localization');
   const ids = new Set();
@@ -250,19 +326,35 @@ async function checkUpstream(root, base, out) {
   if (upstreamVersion !== pin.clientVersion) drift.push('steam.inf ClientVersion');
   for (const file of pin.files) {
     const url = base ? base + '/raw/' + head + '/' + file.upstream : 'https://raw.githubusercontent.com/' + pin.repository + '/' + head + '/' + file.upstream;
-    const actual = sha256(await fetchBytes(url));
-    const changed = actual !== file.sha256;
-    out((changed ? 'DRIFT ' : 'MATCH ') + file.upstream + ' expected=' + file.sha256 + ' actual=' + actual);
+    const bytes = await fetchBytes(url);
+    // An extracted file drifts on any byte of the full upstream file, fields we do not read included.
+    const actual = sha256(bytes), expected = VDATA[file.path] ? file.upstreamSha256 : file.sha256;
+    const changed = actual !== expected;
+    out((changed ? 'DRIFT ' : 'MATCH ') + file.upstream + ' expected=' + expected + ' actual=' + actual);
     if (changed) drift.push(file.path);
+    if (changed && VDATA[file.path]) out(file.path + ': ' + extractState(bytes, file.sha256));
   }
   if (drift.length) throw new Error('Upstream game-data drift: ' + drift.join(', ') + '; review/rebase explicitly. Vendored inputs and pin unchanged.');
   out('No upstream drift; vendored inputs and pin unchanged.');
+}
+
+// Whether a drifted upstream file needs a rebase of the committed extract or only a new upstreamSha256.
+function extractState(bytes, pinned) {
+  try {
+    return sha256(Buffer.from(extract(bytes.toString('utf8')))) === pinned
+      ? 'extract unchanged; only upstreamSha256 needs the new hash' : 'extract would change; rebase it';
+  } catch (error) { return 'extract fails: ' + error.message; }
 }
 
 // The work behind the command line, for the lane in `root`: lines go to `out` and `warn`; a refusal rejects with the
 // message the command line prints. It never writes. Tests call it in process.
 async function runCommand(root, args, out = console.log, warn = console.warn) {
   let base, check = false, installed, allowMismatch = false;
+  if (args[0] === '--extract' && args.length === 2) {
+    const full = lf(fs.readFileSync(path.resolve(args[1]), 'utf8')), small = extract(full);
+    out(small.slice(0, -1));
+    return warn('upstreamSha256=' + sha256(Buffer.from(full)) + ' sha256=' + sha256(Buffer.from(small)));
+  }
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--check-upstream') check = true;
     else if (args[i] === '--allow-pin-mismatch') allowMismatch = true;
@@ -271,8 +363,8 @@ async function runCommand(root, args, out = console.log, warn = console.warn) {
     else throw new Error('Unknown or incomplete argument: ' + args[i]);
   }
   if (installed && !check && !base) return checkInstalled(root, installed, allowMismatch, out, warn);
-  if (!check || installed || allowMismatch) throw new Error('Pass --check-upstream for the explicit network check, or --check-installed <steam.inf> for the offline installed-version check.');
+  if (!check || installed || allowMismatch) throw new Error('Pass --check-upstream for the explicit network check, --check-installed <steam.inf> for the offline installed-version check, or --extract <full .vdata>.');
   await checkUpstream(root, base, out);
 }
 if (require.main === module) runCommand(ROOT, process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });
-module.exports = { derive, runCommand };
+module.exports = { derive, extract, runCommand };

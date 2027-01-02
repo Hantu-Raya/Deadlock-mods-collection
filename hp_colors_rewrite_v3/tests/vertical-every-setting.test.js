@@ -1,18 +1,17 @@
 // HP type Vertical against settings/schema.json: every row of a hero bar, with its `requires` met and the part it styles
 // in the facts, changes what a vertical bar draws; a horizontal-only row changes nothing; and each vertical offset
-// moves its own part only.
+// moves its own part only. PROP: from any settings, a row changes its own parts only, and they carry the new value.
+// Past bugs: a vertical bar ignored a tilt or a size; the size or place of one part moved others; the gap stopped working.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
 const { fixture } = require('./renderer-fixture');
 const { latestPublishedConfig } = require('./boot-layout');
-const { enableCanvasWindow } = require('../tools/stage-scripts');
+const { windowRenderer } = require('./boot-layout');
 const { decode } = require('./marker-fixture');
+const { random, seeds, rowValue } = require('./seeded');
 const SCHEMA = require('../settings/schema.json');
 
-const RENDERER = 'panorama/scripts/hp_colors_v3_renderer.js';
 const VERTICAL = { hpType: 'vertical', barSide: 'left', verticalBarLength: 55, verticalLengthByHero: false, verticalThickness: 14.4, verticalGap: 6, verticalOffsetY: 0,
   verticalStatusSize: 65, verticalNameSize: 14, verticalNameOffsetX: 0, verticalNameOffsetY: 0, verticalNameAlign: 'center', verticalHpTextAlign: 'center', verticalHpTextSize: 14.5, verticalHpTextOffsetX: 0, verticalHpTextOffsetY: 0 };
 const SIDES = ['enemy', 'ally'], HERO = 'hero_inferno';
@@ -20,7 +19,7 @@ const clone = value => JSON.parse(JSON.stringify(value));
 
 // The window edition: the standard one has no Vertical.
 function source(relative, text) {
-  return relative.endsWith('hp_colors_v3_renderer.js') ? enableCanvasWindow(fs.readFileSync(path.join(__dirname, '..', RENDERER), 'utf8')) : text;
+  return relative.endsWith('hp_colors_v3_renderer.js') ? windowRenderer() : text;
 }
 const fx = fixture({ classes: ['player', 'enemy', HERO], transformScript: source });
 fx.advance(1700); fx.advance(1700);
@@ -102,26 +101,27 @@ const PLACED = { primary: 'bar', effects: 'effects', name: 'name', staminaAnchor
 // A class that is off and one that is not named are the same, as is an empty style.
 const drawnOnly = value => JSON.parse(JSON.stringify(value === undefined ? null : value, (_, at) =>
   at === false || at && typeof at === 'object' && !Array.isArray(at) && !Object.keys(at).length ? undefined : at));
-const plans = (settings, sideName) => SCENES[sideName].map(scene => {
-  const { styles, classes, texts, old } = api.plan(scene, settings);
+const plans = (settings, sideName, hero = HERO, facts = SCENES[sideName]) => facts.map(scene => {
+  const { styles, classes, texts, old } = api.plan({ ...scene, hero }, settings);
   return { styles, classes, texts, old };
 });
 // Everything the plan and the window say about one side.
 const look = (settings, sideName) => drawnOnly({ window: api.windowFor(settings, sideName, true, HERO), plans: plans(settings, sideName) });
 // What the player sees of it. The window packs parts into its canvas by shifting them (`to`) and the shader puts them
 // back, so a shift alone is no change: each place is taken less its shift. `move` is where the whole bar goes.
-function seen(settings, sideName) {
-  const { to, move } = api.windowFor(settings, sideName, true, HERO), side = settings.side[sideName];
-  return drawnOnly({ move, plans: plans(settings, sideName).map((plan, i) => {
+function seen(settings, sideName, hero = HERO, facts = SCENES[sideName]) {
+  const { to, move } = api.windowFor(settings, sideName, true, hero), side = settings.side[sideName];
+  return drawnOnly({ move, plans: plans(settings, sideName, hero, facts).map((plan, i) => {
     const styles = clone(plan.styles);
     for (const style of Object.values(styles)) delete style.transformOrigin;
     if (!to) return { ...plan, styles };
-    const pulsing = side.pulseEnabled && side.pulseReadoutModifiers && side.hpTextVisible && Math.floor(SCENES[sideName][i].fraction * 100) <= side.pulseThreshold;
+    const pulsing = side.pulseEnabled && side.pulseReadoutModifiers && side.hpTextVisible && Math.floor(facts[i].fraction * 100) <= side.pulseThreshold;
     for (const [key, part] of Object.entries(PLACED)) {
       const style = styles[key], shift = to[key === 'row' && pulsing ? 'pulse' : part];
-      if (!style || !style.transform || !shift) continue;
+      if (!style || !(style.transform || style.position) || !shift) continue;
       style.at = middle(style, -shift[0], -shift[1]).map(n => Math.round(n * 100));
-      style.transform = style.transform.replace(/translate3d\([^)]*\)/, '');
+      delete style.position;
+      if (style.transform) style.transform = style.transform.replace(/translate3d\([^)]*\)/, '');
     }
     if (styles.ult && to.ult) styles.ult = [parseFloat(styles.ult.marginLeft) - to.ult[0], parseFloat(styles.ult.marginTop) - to.ult[1]].map(n => Math.round(n * 100));
     // The game's own number, which a side with the HP number off keeps, is placed by margins.
@@ -192,6 +192,159 @@ test('the bar position moves every region of the vertical window, by what it say
     const still = regions(config()), moved = regions(config({ [key]: 90 }));
     assert.deepEqual(moved, still.map(region => ({ ...region, [axis ? 'Y' : 'X']: region[axis ? 'Y' : 'X'] + 90 })), `${name} ${key}`);
   }
+});
+
+// ====== OWNERSHIP ======
+// A part is a key the plan styles, classes or writes. Each belongs to one owner; a part without one fails.
+const OWNERS = {
+  window: /^move$/,
+  bar: /^(primary|outline|lines|lineWash|fill|delta|healing|shield|armor|deferred|killMarker|old|pulseOverlay|pipGrid|motion|stack)$|^class:(fill|pulseOverlay|pipGrid):|^class:root:HPColorsV3(Core|Layout|Window|Bounds|Bar|Outline|LinesHidden|KillMarker|Vertical)/,
+  ult: /^(ult|ultBackground|ultReady|ultimateOverlay|ultimateFill|ultimateDark|killStreak)$|^class:(ult|killStreak):|^class:root:HPColorsV3(Ultimate|UltPlaced)/,
+  number: /^(anchor|row|value|hpPercent)$|^class:(value|hpPercent|anchor):|^class:root:HPColorsV3HP|^text:hpPercent$/,
+  level: /^level$|^class:root:HPColorsV3Level$/,
+  name: /^(name|nameFrame)$|^class:root:HPColorsV3NameHidden$/,
+  effects: /^effects$|^class:effects:|^class:root:HPColorsV3Fx/,
+  pickups: /^pickup/,
+  stamina: /^(stamina|staminaAnchor|staminaIcons)$|^class:stamina:/,
+  rejuv: /^(rejuv|rejuvAnchor)$/,
+  bounty: /^(bountyAnchor|bountyPill)$|^class:bountyAnchor:|^class:root:HPColorsV3KillBounty$|^text:bountyValue$/,
+  critical: /^(critical|criticalAnchor)$|^class:criticalAnchor:/,
+  assassinate: /^(assassinate|assassinateAnchor)$|^class:assassinateAnchor:/,
+  unkillable: /^(unkillable|unkillableAnchor)$|^class:unkillableAnchor:/,
+  shake: /^class:root:HPColorsV3Shake/,
+};
+const LABELS = ['critical', 'assassinate', 'unkillable'];
+// Rows that may move a name only because a long centred one makes way for the ultimate.
+const CENTRED_ONLY = /^(verticalGap|verticalThickness|ultSize|ultimateTimerEnabled)$/;
+// The rows a vertical bar offers, by what they may change. The first match counts; a row without one fails.
+// Everything: the row changes the column's own shape (a longer bar lifts the header, a wider number moves it out).
+const MAY = [
+  [/^(enabled|hpType|barSide|barStyle|hpTextFormat|verticalBarLength|verticalLengthByHero)$/, Object.keys(OWNERS)],
+  [/^damageShake/, ['shake']],
+  [/^hpPosition/, ['window']],
+  // The header stays where it is while the bar, and what stands beside it, moves.
+  [/^verticalOffsetY$/, ['bar', 'ult', 'effects']],
+  // These move the ultimate toward or away from a long centred name, which then keeps clear of it.
+  [/^vertical(Gap|Thickness)$/, ['bar', 'ult', 'effects', 'name']],
+  [/^barOutline(Enabled|Thickness)$/, ['bar', 'effects']],
+  [/^(barOutline|barArmor|barDelta|barHealing|barDeferred|barShield|lineColor|lineOpacity|linesVisible|killMarker)/, ['bar']],
+  [/^(barColor|barVisible|pulseEnabled|pulseThreshold|pulseBpm|pulseColor|pulseHideBar|pulseIntensity|highThreshold|midThreshold|lowThreshold)/, ['bar', 'ult', 'number']],
+  [/^(pulseReadout|verticalPulseReadout|verticalHpText)/, ['number']],
+  // The level stands in the number's row.
+  [/^(hpText|levelsVisible|verticalLevelOffset)/, ['number', 'level']],
+  [/^(nameColor|nameOutline|nameVisible|nameTilt|verticalName)/, ['name']],
+  // The ultimate's size, which the timer row turns on; a long centred name keeps clear of it.
+  [/^(ultSize|ultimateTimerEnabled)$/, ['ult', 'name']],
+  [/^(ult|verticalUlt)/, ['ult']],
+  [/^(statusScale|verticalStatus)/, ['effects']],
+  [/^pickup(?!Offset)/, ['pickups']],
+  [/^(stamina|verticalStamina)/, ['stamina']],
+  [/^rejuv/, ['rejuv']],
+  // The rejuvenator stands beside the bounty.
+  [/^killBountyEnabled$/, ['bounty', 'rejuv']],
+  [/^killBounty/, ['bounty']],
+  [/^label/, LABELS],
+  ...LABELS.map(name => [new RegExp('^' + name), [name]]),
+  [/^team(Amber|Sapphire)Color$/, ['bar', 'ult', 'number', 'name', 'stamina']],
+];
+// What a row's own part shows for the new value, in one scene of the changed plan.
+const shows = (part, key, text) => (after, value) => after[part] && after[part][key] !== undefined && text(value) !== null ? [after[part][key], new RegExp(text(value))] : null;
+const turns = (part, key) => (after, value) => value && after[part] ? [String(after[part] && after[part][key]), new RegExp(`(^|rotateZ\\()${value}deg`)] : null;
+const px = value => `^${value}px$`, ratio = per => value => `^${Math.round(value / per * 1000000) / 1000000}$`;
+const CARRIES = {
+  nameTilt: turns('name', 'transform'),
+  hpTextTilt: (after, value) => value ? [[after.value, after.row].map(style => style && style.transform).join(' '), new RegExp(`rotateZ\\(${value}deg`)] : null,
+  labelTilt: turns('critical', 'preTransformRotate2d'),
+  rejuvTilt: turns('rejuv', 'transform'),
+  killBountyTilt: turns('bountyPill', 'transform'),
+  staminaTilt: turns('stamina', 'preTransformRotate2d'),
+  rejuvSize: shows('rejuv', 'preTransformScale2d', ratio(24)),
+  ultSize: shows('ultBackground', 'preTransformScale2d', ratio(20)),
+  labelSize: shows('critical', 'uiScaleX', value => value !== 100 ? `^${value}%$` : null),
+  verticalNameSize: shows('name', 'fontSize', px),
+  // A low pulse with its own readout takes that readout's size.
+  verticalHpTextSize: (after, value, side) => side.pulseEnabled && side.pulseReadoutModifiers ? null : shows('value', 'fontSize', px)(after, value),
+};
+const number = value => parseFloat(value || '0');
+// A window that packs nothing leaves the plan's own place.
+const spot = style => style.at ? style.at.map(n => n / 100) : middle(style, 0, 0);
+// A size or place of the bar follows its row in proportion, whatever the other settings are.
+const BAR_CARRIES = {
+  verticalThickness: (before, after, from, to) => [number(after.uiScaleY) / number(before.uiScaleY), to / from, 0.001],
+  verticalBarLength: (before, after, from, to) => [number(after.uiScaleX) / number(before.uiScaleX), to / from, 0.001],
+  verticalGap: (before, after, from, to, right) => [spot(after)[0] - spot(before)[0], (right ? 1 : -1) * (to - from), 0.05],
+  verticalOffsetY: (before, after, from, to) => [spot(after)[1] - spot(before)[1], to - from, 1.05],
+};
+// Equal but for rounding: places are in hundredths, and a style's numbers to a hundredth.
+const NUMBERS = /-?\d+(?:\.\d+)?/g;
+function same(a, b) {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) <= 1.5;
+  if (typeof a === 'string' && typeof b === 'string') {
+    const one = a.match(NUMBERS) || [], two = b.match(NUMBERS) || [];
+    return a.replace(NUMBERS, '#') === b.replace(NUMBERS, '#') && one.every((n, i) => Math.abs(n - two[i]) <= 0.011);
+  }
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return a === b;
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].every(key => same(a[key], b[key]));
+}
+// One scene of `seen` as parts.
+function parts({ styles = {}, classes = {}, texts = {}, old }) {
+  const found = { ...styles };
+  for (const [part, toggles] of Object.entries(classes)) for (const [name, on] of Object.entries(toggles)) found[name === 'HPColorsV3Swing' ? part + ':swing' : `class:${part}:${name}`] = on;
+  for (const [part, text] of Object.entries(texts)) found['text:' + part] = text;
+  if (old) found.old = old;
+  return found;
+}
+const HEROES = ['', 'hero_inferno', 'hero_atlas', 'hero_krill', 'hero_ratking', 'hero_familiar', 'hero_newcomer'];
+const WALKED = ROWS.filter(row => row.key !== 'hpType' && row.key !== 'enabled');
+// Every row twice, and the rows that set a size four times more: only their largest values push other parts.
+const SIZES = WALKED.filter(row => row.type === 'number' && /(Size|Outline|Thickness)$/.test(row.key));
+const DRAWS = [...WALKED, ...WALKED, ...SIZES, ...SIZES, ...SIZES, ...SIZES];
+
+test('from any settings, one row changes only its own parts, and they carry its new value', () => {
+  const wrong = [];
+  let cases = 0, unfit = 0;
+  for (const seed of seeds(DRAWS.length)) {
+    const rng = random(seed), row = DRAWS[(seed - 1) % DRAWS.length], settings = config({}, {});
+    const share = rng.pick([0.1, 0.6]);
+    for (const other of ROWS) for (const holder of holders(settings, other)) if (rng.chance(share)) holder[other.key] = rowValue(rng, other);
+    for (const name of SIDES) settings.side[name].hpType = 'vertical';
+    settings.shared.enabled = true;
+    meet(settings, row.requires);
+    const sideName = row.side === 'enemy' ? 'enemy' : rng.pick(SIDES), hero = rng.pick(HEROES), changed = clone(settings);
+    // A size or a place shows what it pushes at the ends of its slider.
+    const holder = row.side === 'shared' ? changed.shared : changed.side[sideName], from = holder[row.key];
+    const to = row.type === 'number' && rng.chance(0.5) ? rng.pick(row.bounds) : rowValue(rng, row);
+    if (from === to) continue;
+    holder[row.key] = to;
+    // Parts too far apart for the canvas leave the bar horizontal: the cut-off rules cover that.
+    if (![settings, changed].every(at => api.windowFor(at, sideName, true, hero).vertical)) { unfit++; continue; }
+    cases++;
+    const may = horizontalOnly(row) || NO_EFFECT[row.key] ? [] : (MAY.find(([pattern]) => pattern.test(row.key)) || [])[1];
+    const note = `seed ${seed}: ${row.key} ${from} -> ${to}, ${sideName} ${hero || 'dummy'}`;
+    if (!may) { wrong.push(`${note}: the row has no entry in MAY`); continue; }
+    // Full health of one team and critical health of the other: the shields, the critical flag and the low pulse.
+    const facts = [SCENES[sideName][0], SCENES[sideName][SCENES[sideName].length - 1]];
+    const before = seen(settings, sideName, hero, facts), after = seen(changed, sideName, hero, facts), strays = new Set();
+    for (const [i, plan] of after.plans.entries()) {
+      const was = parts(before.plans[i]), is = parts(plan);
+      was.move = before.move; is.move = after.move;
+      for (const part of new Set([...Object.keys(was), ...Object.keys(is)])) {
+        const owner = Object.keys(OWNERS).find(name => OWNERS[name].test(part.replace(/:swing$/, '')));
+        if (!owner) strays.add(`${part} has no owner`);
+        else if ((!may.includes(owner) || owner === 'name' && CENTRED_ONLY.test(row.key) && settings.side[sideName].verticalNameAlign !== 'center')
+          && !same(was[part], is[part])) strays.add(`${part} (${owner}) changes`);
+      }
+      const carried = CARRIES[row.key] && CARRIES[row.key](is, to, changed.side[sideName]);
+      if (carried && !carried[1].test(String(carried[0]))) strays.add(`the part shows ${carried[0]}, not ${carried[1]}`);
+      if (BAR_CARRIES[row.key] && was.primary && is.primary) {
+        const [got, want, within] = BAR_CARRIES[row.key](was.primary, is.primary, from, to, settings.side[sideName].barSide === 'right');
+        if (!(Math.abs(got - want) <= within)) strays.add(`the bar follows by ${got}, not ${want}`);
+      }
+    }
+    if (strays.size) wrong.push(`${note}: ${[...strays].join(', ')}`);
+  }
+  assert.deepEqual(wrong.slice(0, 12), [], `${wrong.length} of ${cases} cases`);
+  assert.ok(process.env.PROP_SEED || cases > DRAWS.length * 0.75 && unfit < cases / 4, `${cases} cases drawn, ${unfit} do not fit`);
 });
 
 // ====== OFFSETS ======
