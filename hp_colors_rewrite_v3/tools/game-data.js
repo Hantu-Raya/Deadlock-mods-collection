@@ -210,7 +210,8 @@ function select(data, fields, file, take) {
   (function walk(node, prefix) {
     let found = false;
     for (const [key, child] of Object.entries(node)) {
-      const at = prefix + key, field = Object.keys(fields).find(name => fields[name].test(at));
+      // A dot inside a key is part of its name, not a step of the path.
+      const at = prefix + key.replaceAll('.', '_'), field = Object.keys(fields).find(name => fields[name].test(at));
       const block = !field && child !== null && typeof child === 'object' && walk(child, at + '.');
       if (field) missing.delete(field);
       if (field || block) { found = true; take?.(node, key, block); }
@@ -248,7 +249,7 @@ function extract(source) {
     if (end > done) out += text.slice(Math.max(start, done), end);
     done = Math.max(done, end);
   }
-  return out;
+  return out.trimEnd() + '\n';
 }
 
 function derive(root = ROOT) {

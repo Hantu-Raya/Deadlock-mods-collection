@@ -54,7 +54,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - Body: block 7 = HT + `HEIGHT_BIAS`, then W, D and H / `BODY_STEP`. D tops out at 63.
 - Screen corners range -1024..1023; a part past that (never at default sizes) ends there.
 - A block is two canvas px at every scale. The layout ships the empty marker panel; every block is made when first needed.
-- Write order: blocks first, so if one cannot be made nothing is written and the next tick retries. A region picture without its marker means nothing: a panel that lost blocks is rewritten (`checkMarker`), and on failure the player gets the game's bar. A window already written with enough blocks is not re-checked before painting.
+- Write order: blocks first, so if one cannot be made nothing is written and the next tick retries. A region picture without its marker means nothing: a panel that lost blocks is rewritten (`checkMarker`, against the number of blocks made, or a lost active one would hide behind the collapsed spare ones), and on failure the player gets the game's bar. A window already written with enough blocks is not re-checked before painting.
 
 ### Window writer
 
@@ -301,7 +301,7 @@ Why the runtime scripts are the way they are. The scripts hold only short warnin
 - `sameData`: two saves are the same data when key order differs (another window or the codec builds objects in its own order), and a key set to `undefined` counts as absent.
 - `stored`: compares bundles as a load would rebuild them (rule colors upper-cased, numbers on their steps), so an acknowledged draft equals the record it wrote.
 - `keyUnion`: keys are old ones then new own ones (ids like `__proto__` count), so each preset is compared once.
-- `yieldLanded`: our record is in `.prev`, so it was current and whoever replaced it had read it. Its setting edits count as delivered and are retired as an acknowledged write's are; later touches stay; presets and metadata keep the conservative overlap check.
+- `yieldLanded`: our record is in `.prev` and current is no longer the record our write was conditional on (kept with each unacknowledged commit; an undo's own bytes can already sit in `.prev`), and our record was not that same record (a write that changes nothing leaves no trace), so it was current and whoever replaced it had read it. It cannot be told from a lost write, and is written again, if the other writer put that exact record back or wrote twice or more (`.prev` is one deep). The reverse also cannot: the other writer saved exactly our record and changed it before our lost write, which then counts as landed. Its setting edits count as delivered and are retired as an acknowledged write's are; later touches stay; presets and metadata keep the conservative overlap check.
 - `mergeDraft`: before the first load ability conditions merge per cell like settings; after it, rules are one metadata key under the two-writer policy (ADR 0002).
 - `mergeRuleCells`: rules stay an outstanding local edit only while they differ from what was just read.
 - `preloadRules` / `preloadAllRules`: track ability-condition cells edited before the first load (cell to edit token); a settings import then supplies all of them.

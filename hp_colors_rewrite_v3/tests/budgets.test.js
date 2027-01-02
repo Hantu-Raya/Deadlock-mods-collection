@@ -72,7 +72,7 @@ test('the real limits: every ceiling follows its mode, baselines are stricter an
   const expected = { active: 300, idle: 200, dormant: 30 };
   for (const [scenario, ceiling] of real.scenarios) {
     const mode = real.modeOf(scenario);
-    assert.equal(ceiling, expected[mode], scenario + ' ceiling follows its mode');
+    assert.equal(ceiling, scenario.startsWith('released') ? 0 : expected[mode], scenario + ' ceiling follows its mode');
     for (const { limit, reason } of real.baselinesFor(scenario, mode)) assert.ok(mode !== 'dormant' && limit < ceiling && reason, scenario + ' baseline is stricter');
   }
   const plain = budgets.rendererLimitsFor(real, 'active').baseline;

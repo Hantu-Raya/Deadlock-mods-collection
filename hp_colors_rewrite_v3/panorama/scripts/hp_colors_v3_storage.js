@@ -147,7 +147,7 @@
       if (active || !ready || !queue.length) return;
       active = queue.shift();
       if (active.op === "latest" && !latestSupported) return settle(active, { ok: false, error: "unsupported" });
-      if (active.op === "write") active.match = currentMatch;
+      if (active.op === "write") active.match = active.commit.match = currentMatch;
       transmit(active);
     }
 
@@ -387,7 +387,7 @@
           if (currentRecord.own || currentRecord.kind !== "valid" || !unacked.length) return usable();
           return readKey(KEY_PREVIOUS, function (previous) {
             if (!previous.ok) return callback({ kind: "error", error: previous.error });
-            var landed = unacked.filter(function (candidate) { return candidate.record === previous.record; }).pop();
+            var landed = unacked.filter(function (candidate) { return candidate.record === previous.record && candidate.match !== currentMatch && candidate.match !== deps.codec.checksum(previous.record); }).pop();
             if (landed) currentRecord.landedToken = landed.token;
             usable();
           });

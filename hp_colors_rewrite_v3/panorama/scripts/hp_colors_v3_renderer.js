@@ -2651,7 +2651,7 @@
       if (marker) {
         for (var i = 0; i < boxes.length; i++) {
           if (i >= colors.length) { set(boxes[i], "visibility", "collapse"); continue; }
-          if (i >= MARKER_HEAD + MARKER_REGION) set(boxes[i], "visibility", "visible");
+          set(boxes[i], "visibility", "visible");
           set(boxes[i], "width", pixels(MARKER_SIZE * next.s)); set(boxes[i], "height", pixels(MARKER_SIZE * next.s));
           set(boxes[i], "marginLeft", pixels((MARKER_LEFT + MARKER_SIZE * i) * next.s)); set(boxes[i], "marginTop", pixels((MARKER_LINE - MARKER_SIZE / 2) * next.s));
           set(boxes[i], "backgroundColor", colors[i]);
@@ -2659,7 +2659,7 @@
       }
       set(block, "visibility", marker ? "visible" : "collapse");
     }
-    windowHeld = root.HPColorsV3Window = { key: key, s: next.s, framed: next.framed, marked: !!marker, shifted: shifted, blocks: colors.length };
+    windowHeld = root.HPColorsV3Window = { key: key, s: next.s, framed: next.framed, marked: !!marker, shifted: shifted, blocks: marker ? boxes.length : 0 };
     // HPV3_DEBUG if (marker && next.vertical) $.Msg("[HPV3] marker hero=" + (kind && kind.hero || "-") + " ht=" + marker.ht + " w=" + marker.w);
     return writes;
   }

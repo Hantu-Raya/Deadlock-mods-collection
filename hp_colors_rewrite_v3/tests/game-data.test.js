@@ -293,6 +293,24 @@ test('a VData extract keeps the read fields in the game\'s own text, extracts to
   }
 });
 
+test('a VData extract keeps a root or ability key that has a dot', () => {
+  for (const [file, record] of [['vendor/heroes.vdata', '"hero_test.v2" = \n\t{\n\t\tm_HeroID = 999'],
+    ['vendor/abilities.vdata', '"ability_test.v2" = \n\t{\n\t\tm_strAbilityImage = "x"']]) {
+    const small = fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
+    const dotted = small.replace(/\n\}\n$/, '\n\t' + record + '\n\t}\n}\n');
+    assert.equal(extract(dotted), dotted, file);
+  }
+});
+
+test('--extract of a file without a final newline keeps the last brace', async t => {
+  const small = fs.readFileSync(path.join(root, 'vendor/heroes.vdata'), 'utf8').replace(/\r\n/g, '\n');
+  const source = path.join(temporary(t), 'full.vdata');
+  fs.writeFileSync(source, small.slice(0, -1));
+  const result = await checkData('--extract', source);
+  assert.equal(result.stdout, small);
+  assert.ok(result.stderr.endsWith('sha256=' + hash(small) + '\n'), result.stderr);
+});
+
 // A lane copy whose pin names a fuller upstream .vdata than its extract: the extract plus one field nothing reads.
 async function driftFixture(t, mode) {
   const lane = copyData(t);

@@ -34,7 +34,7 @@ Install one of these, never two.
 | Variant | For | Install |
 | --- | --- | --- |
 | Normal | Most players | `pak02_dir.vpk` |
-| QOLLOCK | QOLLOCK 4.2.1 players | `pak02_dir.vpk` next to QOLLOCK's `pak03_dir.vpk`. If your QOLLOCK download is `pak01_dir.vpk`, rename it to `pak03_dir.vpk`. |
+| QOLLOCK | QOLLOCK 4.2.1 players | `pak02_dir.vpk` next to QOLLOCK's `pak03_dir.vpk`. Rename QOLLOCK's `QOLLOCK.vpk` to `pak03_dir.vpk`. |
 | ShowRank | ShowRank Barebones players | Not published; build from source. `pak02_dir.vpk` next to ShowRank Barebones as `pak89_dir.vpk`. |
 
 QOLLOCK and ShowRank together are not supported.
